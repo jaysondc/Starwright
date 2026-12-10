@@ -1,0 +1,126 @@
+package com.starwright.game.ui.info
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import com.starwright.game.logic.Board
+import com.starwright.game.logic.Stars
+import com.starwright.game.ui.theme.Palette
+
+/** Colors that say what kind of thing a highlighted term is, so a card can be read at a glance. */
+object KeyColors {
+    /** Core numbers: power and damage. */
+    val Stat = Palette.Gold
+    val Lit = Color(0xFFFFD36B)
+    val Moon = Color(0xFFDDE6FF)
+    val Tide = Color(0xFF7FC4FF)
+    val Comet = Color(0xFFFF9A5C)
+    /** Anything bad an enemy does to the board. */
+    val Hazard = Palette.Rose
+    /** Ward and brace: damage held back. */
+    val Guard = Color(0xFFB8C8FF)
+    val Heal = Palette.Mint
+    /** Free actions. */
+    val Free = Palette.Teal
+    /** Actions that end your turn. */
+    val Cost = Color(0xFFFF9B8A)
+    val WordType = Color(0xFFCDB0FF)
+    val Charm = Palette.Teal
+    /** Plain body text and emphasized numbers. */
+    val Body = Color(0xFFD9DCF0)
+    val Emphasis = Color.White
+}
+
+/**
+ * Terms that hints highlight. [definition] is the one-line glossary entry shown under a card that mentions the
+ * term; null means the term is obvious from its name and only gets its color.
+ */
+enum class Keyword(val label: String, val color: Color, val definition: String? = null, val aliases: List<String> = emptyList()) {
+    POWER("Power", KeyColors.Stat, "Each letter's strength, 1 to 5. Rarer letters have more."),
+    DAMAGE("damage", KeyColors.Stat),
+    STAR_TILE("Star tile", KeyColors.Lit, "Forged by words of *6*+ letters. Kept until used, even through {Shuffle} and {New letters}.", listOf("star tiles", "star tile")),
+    LIT("Lit", KeyColors.Lit, "*+2* {Power}."),
+    MOONLIT("Moonlit", KeyColors.Moon, "*+1* {Power}. Gain *${Stars.MOON_WARD}* {Ward}."),
+    TIDAL("Tidal", KeyColors.Tide, "*+1* {Power}. Washes away the enemy's next move."),
+    COMET("Comet", KeyColors.Comet, "*+2* {Power}. The word strikes again for half."),
+    OVERKILL(
+        "Overkill", KeyColors.Stat,
+        "Damage past the enemy's last HP. *25%*+ of its max HP forges a {star tile} for the next battle; more forges better ones.",
+        listOf("Outshine", "Eclipse", "Starfall"),
+    ),
+    HAZARD("Hazard", KeyColors.Hazard, "A tile spoiled by an enemy. Ends with the battle, or with {Lantern Oil}.", listOf("hazards", "hazard")),
+    HOLLOWED("Hollowed", KeyColors.Hazard, "Worth *0* {Power}.", listOf("Hollow")),
+    ROOTED("Rooted", KeyColors.Hazard, "Can't be used until its countdown ends.", listOf("Root")),
+    DRIFTING("Drifting", KeyColors.Hazard, "Its letter changes every turn.", listOf("Drift")),
+    SHROUDED("Shrouded", KeyColors.Hazard, "Hidden until you select it.", listOf("Shroud")),
+    THORNED("Thorned", KeyColors.Hazard, "Using it costs Wren *${Board.THORN_DAMAGE}* HP.", listOf("Thorn")),
+    WARD("Ward", KeyColors.Guard, "Blocks damage Wren would take, then fades."),
+    BRACE("Brace", KeyColors.Guard, "Your next word deals less {damage}.", listOf("Braced")),
+    HEAL("Heal", KeyColors.Heal, aliases = listOf("heal", "heals", "HP")),
+    FREE("Free", KeyColors.Free),
+    ENDS_TURN("Ends turn", KeyColors.Cost),
+    CAST("Cast", KeyColors.Stat),
+    SHUFFLE("Shuffle", KeyColors.Free),
+    NEW_LETTERS("New letters", KeyColors.Cost),
+    NOUN("Noun", KeyColors.WordType, aliases = listOf("Nouns", "noun")),
+    VERB("Verb", KeyColors.WordType, aliases = listOf("Verbs", "verb")),
+    ADJECTIVE("Adjective", KeyColors.WordType, aliases = listOf("Adjectives", "adjective")),
+    DEWDROP("Dewdrop", KeyColors.Heal, aliases = listOf("Dewdrops")),
+    EMBER_VIAL("Ember Vial", KeyColors.Comet),
+    LANTERN_OIL("Lantern Oil", KeyColors.Lit),
+    CHARM("Charm", KeyColors.Charm, "Equipment. Wear up to *3*, chosen in the Codex.", listOf("charms", "charm")),
+    QU("Qu", KeyColors.Stat, "One tile that spells QU. Counts as *2* letters."),
+    CANT_USE("Can't use", KeyColors.Hazard),
+    ;
+
+    companion object {
+        private val byName: Map<String, Keyword> = buildMap {
+            Keyword.entries.forEach { k -> put(k.label.lowercase(), k); k.aliases.forEach { put(it.lowercase(), k) } }
+        }
+
+        fun find(text: String): Keyword? = byName[text.trim().lowercase()]
+    }
+}
+
+/**
+ * Hint markup: `{Term}` is a [Keyword] (colored, and listed in the glossary under the card);
+ * `{Term|Shown text}` shows other text in the term's color; `*text*` is an emphasized number or phrase.
+ */
+object Markup {
+
+    fun keywords(line: String): List<Keyword> =
+        Regex("\\{([^}|]+)(?:\\|[^}]*)?\\}").findAll(line).mapNotNull { Keyword.find(it.groupValues[1]) }.toList()
+
+    fun plain(line: String): String = render(line).text
+
+    fun render(line: String, base: Color = KeyColors.Body): AnnotatedString = buildAnnotatedString {
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                c == '{' && line.indexOf('}', i) > i -> {
+                    val end = line.indexOf('}', i)
+                    val body = line.substring(i + 1, end)
+                    val term = body.substringBefore('|')
+                    val shown = if ('|' in body) body.substringAfter('|') else term
+                    val color = Keyword.find(term)?.color ?: KeyColors.Emphasis
+                    withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold)) { append(shown) }
+                    i = end + 1
+                }
+                c == '*' && line.indexOf('*', i + 1) > i -> {
+                    val end = line.indexOf('*', i + 1)
+                    withStyle(SpanStyle(color = KeyColors.Emphasis, fontWeight = FontWeight.Bold)) { append(line.substring(i + 1, end)) }
+                    i = end + 1
+                }
+                else -> {
+                    val next = listOf(line.indexOf('{', i), line.indexOf('*', i)).filter { it > i }.minOrNull() ?: line.length
+                    withStyle(SpanStyle(color = base)) { append(line.substring(i, next)) }
+                    i = next
+                }
+            }
+        }
+    }
+}

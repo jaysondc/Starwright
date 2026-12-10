@@ -1,0 +1,219 @@
+package com.starwright.game.ui.info
+
+import com.starwright.game.logic.BattleEngine
+import com.starwright.game.logic.BattleState
+import com.starwright.game.logic.Charm
+import com.starwright.game.logic.Charms
+import com.starwright.game.logic.EnemyDef
+import com.starwright.game.logic.EnemyMove
+import com.starwright.game.logic.Hazard
+import com.starwright.game.logic.Item
+import com.starwright.game.logic.Items
+import com.starwright.game.logic.Letters
+import com.starwright.game.logic.StarKind
+import com.starwright.game.logic.Tile
+import com.starwright.game.logic.Overkill
+import com.starwright.game.logic.OverkillGrade
+import com.starwright.game.logic.WordPreview
+import com.starwright.game.logic.intent
+
+/**
+ * Hints shown when the player holds (or hovers over) something. Kept short: one idea per line, key terms
+ * highlighted (see [Markup]) and explained once in the glossary under the card. Obvious controls aren't explained.
+ */
+object InfoText {
+
+    fun starKeyword(kind: StarKind): Keyword = when (kind) {
+        StarKind.LIT -> Keyword.LIT
+        StarKind.MOON -> Keyword.MOONLIT
+        StarKind.TIDE -> Keyword.TIDAL
+        StarKind.COMET -> Keyword.COMET
+    }
+
+    fun hazardKeyword(hazard: Hazard): Keyword = when (hazard) {
+        Hazard.HOLLOWED -> Keyword.HOLLOWED
+        Hazard.ROOTED -> Keyword.ROOTED
+        Hazard.DRIFTING -> Keyword.DRIFTING
+        Hazard.SHROUDED -> Keyword.SHROUDED
+        Hazard.THORNED -> Keyword.THORNED
+    }
+
+    private fun key(k: Keyword) = "{${k.label}}"
+
+    fun tile(tile: Tile, freshlyLit: Boolean): InfoCard {
+        val hidden = tile.hazard == Hazard.SHROUDED
+        val lines = buildList {
+            if (hidden) add("{Shrouded}: select it to see the letter.")
+            else add("*${tile.power}* {Power}" + if (tile.star != null) " (*${Letters.power(tile.letter)}* + *${tile.star.bonus}*)." else ".")
+            if (tile.letter == Letters.QU && !hidden) add("Counts as *2* letters.")
+            tile.star?.let { add("${key(starKeyword(it))} {star tile}." + if (freshlyLit) " Just forged." else "") }
+            tile.hazard?.takeIf { !hidden }?.let { hz ->
+                add(key(hazardKeyword(hz)) + if (hz == Hazard.ROOTED) ": *${tile.rootTurns}* turn${if (tile.rootTurns == 1) "" else "s"} left." else ".")
+            }
+        }
+        val title = when {
+            hidden -> "Hidden tile"
+            tile.letter == Letters.QU -> "Qu"
+            else -> tile.letter.toString()
+        }
+        return InfoCard(title, lines, subject = if (tile.letter == Letters.QU && !hidden) Keyword.QU else null)
+    }
+
+    private fun itemLine(item: Item): String = when (item) {
+        Item.DEWDROP -> "{Heal} *${Items.DEWDROP_HEAL}* HP."
+        Item.EMBER_VIAL -> "Your next word deals *+${Items.EMBER_BOOST_PCT}%* {damage}."
+        Item.LANTERN_OIL -> "Clears every {hazard}."
+    }
+
+    private fun itemKeyword(item: Item) = when (item) {
+        Item.DEWDROP -> Keyword.DEWDROP
+        Item.EMBER_VIAL -> Keyword.EMBER_VIAL
+        Item.LANTERN_OIL -> Keyword.LANTERN_OIL
+    }
+
+    fun item(item: Item, count: Int, state: BattleState?): InfoCard = InfoCard(
+        title = "${item.label}  ×$count",
+        lines = buildList {
+            add(itemLine(item) + " {Free}.")
+            if (state != null) BattleEngine.whyNot(state, item)?.let { add("{Can't use}: $it") }
+            if (state == null) add("Enemies drop items. Carry up to *${Items.CAP}* of each.")
+        },
+        subject = itemKeyword(item),
+    )
+
+    fun damage(preview: WordPreview): InfoCard = InfoCard(
+        title = "${preview.word}: ${preview.totalDamage} damage",
+        lines = buildList {
+            val p = preview.parts
+            add("*${p.power}* {Power} × *${String.format(java.util.Locale.US, "%.2f", p.lengthPct / 100.0).trimEnd('0').trimEnd('.')}* for *${preview.word.length}* letters.")
+            p.boosts.forEach { (label, pct) -> add("$label *+$pct%*.") }
+            p.flats.forEach { (label, n) -> add("$label *+$n*.") }
+            if (p.brace > 0) add("{Brace} *−${p.brace}*.")
+            if (preview.echoes.isNotEmpty()) add("{Comet}: strikes again for *${preview.echoes.joinToString(" + ")}*.")
+            preview.info.partsOfSpeech.takeIf { it.isNotEmpty() }?.let { types ->
+                add(types.joinToString(" · ") { "{${it.replaceFirstChar(Char::uppercase)}}" })
+            }
+            if (preview.forges.isNotEmpty()) add("Forges " + preview.forges.joinToString(" + ") { key(starKeyword(it)) } + ".")
+        },
+    )
+
+    fun cast(preview: WordPreview, enemyName: String, enemyHp: Int, enemyMaxHp: Int): InfoCard = InfoCard(
+        title = "Cast",
+        lines = buildList {
+            when {
+                preview.valid && preview.lethal -> add("Finishes $enemyName with *${preview.totalDamage}*.")
+                preview.valid -> add("Strike $enemyName for *${preview.totalDamage}*. {Ends turn}.")
+                preview.word.length >= 3 -> add("${preview.word} isn't in the word list.")
+                else -> add("Spell a word of *3*+ letters. {Ends turn}.")
+            }
+            if (preview.valid && preview.lethal) {
+                preview.grade?.let { g -> add("{${g.label}}: forges a {${g.star.label}} tile for the next battle.") }
+                val next = OverkillGrade.entries.firstOrNull { it.ordinal > (preview.grade?.ordinal ?: -1) }
+                next?.let { g ->
+                    val more = Overkill.damageFor(g, enemyHp, enemyMaxHp) - preview.totalDamage
+                    if (more > 0) add("*$more* more for {${g.label}}.")
+                }
+            }
+        },
+        subject = Keyword.CAST,
+    )
+
+    fun shuffle(): InfoCard = InfoCard("Shuffle", listOf("Rearranges the letters. {Free}."), subject = Keyword.SHUFFLE)
+
+    fun newLetters(enemyName: String): InfoCard = InfoCard(
+        "New letters",
+        listOf("Replaces every plain tile. {Star tiles} and {Rooted} tiles stay.", "{Ends turn}: $enemyName acts next."),
+        subject = Keyword.NEW_LETTERS,
+    )
+
+    fun clear(): InfoCard = InfoCard("Clear", listOf("Puts the whole word back. {Free}."))
+
+    /** A move in hint markup, e.g. "Deals *3–4* {damage}." */
+    fun move(move: EnemyMove): String {
+        fun hits(d: Int) = if (d > 0) " Deals *$d*." else ""
+        return when (move) {
+            is EnemyMove.Strike -> "Deals *${move.min}–${move.max}* {damage}."
+            is EnemyMove.Flurry -> "Hits *${move.hits}* times for *${move.min}–${move.max}* each."
+            is EnemyMove.Hollow -> "{Hollowed|Hollows} *${move.tiles}* tiles.${hits(move.damage)}"
+            is EnemyMove.Root -> "{Rooted|Roots} *${move.tiles}* tiles for *${move.turns}* turns.${hits(move.damage)}"
+            is EnemyMove.Drift -> "Sets *${move.tiles}* tiles {Drifting}.${hits(move.damage)}"
+            is EnemyMove.Shroud -> "{Shrouded|Shrouds} *${move.tiles}* tiles.${hits(move.damage)}"
+            is EnemyMove.Thorn -> "{Thorned|Thorns} *${move.tiles}* tiles.${hits(move.damage)}"
+            is EnemyMove.Brace -> "{Brace|Braces}: your next word deals *${move.amount}* less."
+            is EnemyMove.Siphon -> "Drains *${move.amount}* HP and {heals} itself."
+        }
+    }
+
+    /** A move's short name, colored when it spoils tiles or braces so upcoming threats stand out. */
+    fun moveTag(move: EnemyMove): String {
+        val keyword = when (move) {
+            is EnemyMove.Hollow -> Keyword.HOLLOWED
+            is EnemyMove.Root -> Keyword.ROOTED
+            is EnemyMove.Drift -> Keyword.DRIFTING
+            is EnemyMove.Shroud -> Keyword.SHROUDED
+            is EnemyMove.Thorn -> Keyword.THORNED
+            is EnemyMove.Brace -> Keyword.BRACE
+            else -> null
+        }
+        return keyword?.let { "{${it.label}|${move.intent()}}" } ?: move.intent()
+    }
+
+    fun intent(state: BattleState): InfoCard = InfoCard(
+        title = "Next: ${state.nextMove.intent()}",
+        lines = listOf(
+            move(state.nextMove),
+            "Then: " + state.upcomingMoves(4).drop(1).joinToString(" → ") { moveTag(it) },
+        ),
+    )
+
+    fun enemy(enemy: EnemyDef, hp: Int? = null): InfoCard = InfoCard(
+        title = enemy.name + if (enemy.boss) " · Boss" else "",
+        lines = listOf(
+            "*${hp?.let { "$it / " } ?: ""}${enemy.maxHp}* HP",
+            "Moves: " + enemy.pattern.joinToString(" → ") { moveTag(it) },
+            "Drops: " + enemy.drops.describe(),
+        ),
+    )
+
+    fun hero(hp: Int, maxHp: Int): InfoCard = InfoCard(
+        "Wren",
+        listOf("*$hp / $maxHp* HP.", "Fully {heal|healed} after every win."),
+    )
+
+    fun ward(amount: Int): InfoCard = InfoCard("Ward  $amount", listOf("Blocks the next *$amount* damage."), subject = Keyword.WARD)
+
+    fun ember(): InfoCard = InfoCard("Ember Vial", listOf("Your next word deals *+${Items.EMBER_BOOST_PCT}%* {damage}."), subject = Keyword.EMBER_VIAL)
+
+    fun braced(enemyName: String, amount: Int): InfoCard =
+        InfoCard("Braced", listOf("$enemyName {Brace|braced}: your next word deals *$amount* less."), subject = Keyword.BRACE)
+
+    fun charmEffect(charm: Charm): String = when (charm) {
+        Charm.FEATHER -> "Your first word each battle deals *+${Charms.FEATHER_PCT}%* {damage}."
+        Charm.LENS -> "{Nouns} deal *+${Charms.LENS_FLAT}* {damage}."
+        Charm.DEWCUP -> "{Dewdrops} {heal} *${Charms.DEWCUP_BONUS}* more."
+        Charm.THIMBLE -> "Enemy hits deal *1* less (never below *1*)."
+        Charm.QUILL -> "{Verbs} deal *+${Charms.QUILL_PCT}%* {damage}."
+        Charm.SKYCHART -> "Words of *6*+ letters forge an extra {Lit} tile."
+        Charm.PRISM -> "{Adjectives} {heal} Wren *${Charms.PRISM_HEAL}* HP."
+        Charm.BOOTS -> "Words of *7*+ letters deal *+${Charms.BOOTS_PCT}%* {damage}."
+        Charm.LODESTONE -> "Words with a *4*- or *5*-{Power} letter deal *+${Charms.LODESTONE_FLAT}* {damage}."
+        Charm.PEBBLE -> "Enemies drop an extra item *1* time in *${Charms.PEBBLE_CHANCE}*."
+    }
+
+    fun charm(charm: Charm): InfoCard = InfoCard(charm.label, listOf(charmEffect(charm)), subject = Keyword.CHARM)
+
+    fun locked(): InfoCard = InfoCard("Unknown", listOf("Win the battle before this one to reveal it."))
+
+    fun help(): InfoCard = InfoCard(
+        "How to play",
+        listOf(
+            "Spell a word of *3*+ letters from any tiles, then {Cast} it.",
+            "Longer words and rarer letters deal more {damage}.",
+            "Words of *6*+ letters forge {star tiles}.",
+            "The enemy's next move shows above it. Moves repeat in order.",
+            "{Shuffle} and items are {Free}. {New letters} {Ends turn|ends your turn}.",
+            "Wear {charms} from the Codex. Wren {heal|heals} fully after each win.",
+            "Hold anything for details.",
+        ),
+    )
+}

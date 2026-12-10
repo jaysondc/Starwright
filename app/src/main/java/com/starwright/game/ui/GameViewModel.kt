@@ -1,0 +1,774 @@
+package com.starwright.game.ui
+
+import android.app.Application
+import android.content.Context
+import androidx.core.content.edit
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.starwright.game.logic.Achievement
+import com.starwright.game.logic.BattleEngine
+import com.starwright.game.logic.BattleSave
+import com.starwright.game.logic.BattleState
+import com.starwright.game.logic.Board
+import com.starwright.game.logic.Campaign
+import com.starwright.game.logic.Charm
+import com.starwright.game.logic.Charms
+import com.starwright.game.logic.EnemyDef
+import com.starwright.game.logic.EnemyEvent
+import com.starwright.game.logic.EnemyMove
+import com.starwright.game.logic.Hazard
+import com.starwright.game.logic.Inventory
+import com.starwright.game.logic.Item
+import com.starwright.game.logic.Items
+import com.starwright.game.logic.Letters
+import com.starwright.game.logic.Line
+import com.starwright.game.logic.Loadout
+import com.starwright.game.logic.Luck
+import com.starwright.game.logic.Phase
+import com.starwright.game.logic.StarKind
+import com.starwright.game.logic.Stats
+import com.starwright.game.logic.Story
+import com.starwright.game.logic.StrikeEvent
+import com.starwright.game.logic.StrikeLetter
+import com.starwright.game.logic.Unlock
+import com.starwright.game.logic.WordList
+import com.starwright.game.ui.battle.fx.EnemyTiming
+import com.starwright.game.ui.battle.fx.StrikeTiming
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
+
+sealed interface Screen {
+    data object Title : Screen
+    data object Map : Screen
+    data class Battle(val index: Int) : Screen
+    data class Codex(val tab: CodexTab = CodexTab.RECORDS) : Screen
+    data object Debug : Screen
+}
+
+enum class CodexTab(val label: String) {
+    RECORDS("Records"), ACHIEVEMENTS("Achievements"), CHARMS("Charms"), ITEMS("Items"),
+    STARS("Star tiles"), HAZARDS("Hazards"), BESTIARY("Bestiary"),
+}
+
+/** FLEE is Wren running from a battle the player chose to give up. */
+enum class SceneKind { INTRO, VICTORY, DEFEAT, FLEE }
+
+/**
+ * A story scene around a battle. [index] -1 is the opening beat (title card, dissolve or collapse);
+ * 0 and up walk through [lines]; [lines].size means the scene is finished and rewards are showing.
+ */
+data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "") {
+    val inDialog: Boolean get() = index in lines.indices
+    val done: Boolean get() = index >= lines.size
+}
+
+/** A battle the player left from the map button, waiting to be resumed exactly where it stood. */
+data class PausedBattle(val index: Int, val state: BattleState)
+
+/** What a battle earned, shown on the result card. */
+data class Rewards(val charms: List<Charm> = emptyList(), val achievements: List<Unlock> = emptyList())
+
+/** Presentation state: what is animating, and whether the player can act. */
+data class Stage(
+    val busy: Boolean = false,
+    val strike: StrikeEvent? = null,
+    /** Tiles currently flying at the enemy; hidden on the board. */
+    val launched: Set<Long> = emptySet(),
+    val enemyAct: EnemyEvent? = null,
+    val scene: Scene? = null,
+    val rewards: Rewards = Rewards(),
+)
+
+/** Debug-only options. */
+data class DebugOptions(val skipScenes: Boolean = false, val panelOpen: Boolean = false)
+
+/**
+ * Holds the whole game session and sequences battles so animations play out before the next step.
+ * Lives across folding, unfolding and rotation.
+ */
+class GameViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val prefs = app.getSharedPreferences("starwright", Context.MODE_PRIVATE)
+    private val random = Random(System.nanoTime())
+    private var job: Job? = null
+
+    val chapter = Campaign.chapter1
+
+    private val _words = MutableStateFlow<WordList?>(null)
+    val words: StateFlow<WordList?> = _words.asStateFlow()
+
+    private val _screen = MutableStateFlow<Screen>(Screen.Title)
+    val screen: StateFlow<Screen> = _screen.asStateFlow()
+
+    private val _cleared = MutableStateFlow(prefs.getInt(KEY_CLEARED, 0))
+    val cleared: StateFlow<Int> = _cleared.asStateFlow()
+
+    private val _battle = MutableStateFlow<BattleState?>(null)
+    val battle: StateFlow<BattleState?> = _battle.asStateFlow()
+
+    private val _stage = MutableStateFlow(Stage())
+    val stage: StateFlow<Stage> = _stage.asStateFlow()
+
+    private val _inventory = MutableStateFlow(Inventory.decode(prefs.getString(KEY_INVENTORY, null)) ?: Inventory.STARTING)
+    val inventory: StateFlow<Inventory> = _inventory.asStateFlow()
+
+    private val _loadout = MutableStateFlow(Loadout.decode(prefs.getString(KEY_LOADOUT, null)))
+    val loadout: StateFlow<Loadout> = _loadout.asStateFlow()
+
+    private val _stats = MutableStateFlow(Stats.decode(prefs.getString(KEY_STATS, null)))
+    val stats: StateFlow<Stats> = _stats.asStateFlow()
+
+    /** Highest tier reached for each achievement (absent = none yet). */
+    private val _achievements = MutableStateFlow(Achievement.decode(prefs.getString(KEY_ACHIEVEMENTS, null)))
+    val achievements: StateFlow<Map<Achievement, Int>> = _achievements.asStateFlow()
+
+    /** Achievement tiers waiting to be announced by the banner. */
+    private val _banners = MutableStateFlow<List<Unlock>>(emptyList())
+    val banners: StateFlow<List<Unlock>> = _banners.asStateFlow()
+
+    private val _debug = MutableStateFlow(DebugOptions())
+    val debug: StateFlow<DebugOptions> = _debug.asStateFlow()
+
+    private var carriedBoard: Board? = Board.decode(prefs.getString(KEY_BOARD, null))
+
+    /** Fair-dice history for drops; it carries from battle to battle. */
+    private var luck: Luck = Luck.decode(prefs.getString(KEY_LUCK, null))
+
+    /** The battle as the rules left it, ahead of any animation still catching up. This is what gets saved. */
+    private var settled: BattleState? = null
+
+    private val _paused = MutableStateFlow<PausedBattle?>(null)
+    val paused: StateFlow<PausedBattle?> = _paused.asStateFlow()
+
+    /** True while the "Leave the battle?" dialog is open. The enemy's next turn waits for it to close. */
+    private val _leaveAsk = MutableStateFlow(false)
+    val leaveAsk: StateFlow<Boolean> = _leaveAsk.asStateFlow()
+
+    /** False while the app is in the background: battle timing waits, as if paused. */
+    private val visible = MutableStateFlow(true)
+
+    fun setAppVisible(isVisible: Boolean) {
+        visible.value = isVisible
+        if (!isVisible) saveBattle()
+    }
+
+    /** Like [delay], but the clock stops while the app is in the background. */
+    private suspend fun beat(ms: Long) {
+        var left = ms
+        while (left > 0) {
+            if (!visible.value) visible.first { it }
+            val step = minOf(left, 40L)
+            delay(step)
+            left -= step
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            _words.value = withContext(Dispatchers.IO) {
+                app.assets.open("words.txt").bufferedReader().useLines { WordList.parse(it) }
+            }
+        }
+    }
+
+    // ---- Navigation -----------------------------------------------------------------------
+
+    fun openMap() { _screen.value = Screen.Map }
+    fun openTitle() { _screen.value = Screen.Title }
+    fun openCodex(tab: CodexTab = CodexTab.RECORDS) { _screen.value = Screen.Codex(tab) }
+    fun openDebug() { _screen.value = Screen.Debug }
+
+    /** Starts a battle from the map. The paused battle's own card resumes it; any other gives it up. */
+    fun startBattle(index: Int) {
+        if (index !in chapter.battles.indices || index > _cleared.value) return
+        if (_paused.value?.index == index) { resumeBattle(); return }
+        begin(index, chapter.battles[index])
+    }
+
+    private fun begin(index: Int, enemy: EnemyDef, setup: (BattleState) -> BattleState = { it }) {
+        job?.cancel()
+        abandonPaused()
+        _leaveAsk.value = false
+        _lastUnlocked = emptyList()
+        val state = setup(BattleEngine.start(enemy, random, _inventory.value, carriedBoard, _loadout.value.equipped, luck = luck))
+        _battle.value = state
+        _screen.value = Screen.Battle(index)
+        updateStats { it.copy(seen = it.seen + enemy.id) }
+        if (_debug.value.skipScenes) {
+            _stage.value = Stage()
+            settle(state)
+            return
+        }
+        _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, Story.of(enemy).intro, -1, introTitle(index)))
+        settle(state)
+        job = viewModelScope.launch {
+            beat(INTRO_TITLE_MS)
+            _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
+        }
+    }
+
+    private fun introTitle(index: Int) = "Chapter ${chapter.number} · Battle ${index + 1}"
+
+    /** Back to the map once the battle is decided (or given up). Nothing is left to resume. */
+    fun leaveBattle() {
+        job?.cancel()
+        _leaveAsk.value = false
+        _battle.value = null
+        _stage.value = Stage()
+        _screen.value = Screen.Map
+        settled = null
+        saveBattle()
+    }
+
+    /**
+     * The map button (or Back) during a battle. After the result is in it simply leaves; mid-fight it asks
+     * whether to pause or run away; while Wren is already running it skips to the map.
+     */
+    fun askLeave() {
+        val scene = _stage.value.scene
+        when {
+            _leaveAsk.value -> _leaveAsk.value = false
+            scene?.kind == SceneKind.VICTORY || scene?.kind == SceneKind.DEFEAT -> leaveBattle()
+            scene?.kind == SceneKind.FLEE -> skipScene()
+            // The deciding word is still flying: the ending is a moment away, so let it play.
+            settled?.isOver == true -> Unit
+            settled != null -> _leaveAsk.value = true
+            else -> leaveBattle()
+        }
+    }
+
+    fun cancelLeave() { _leaveAsk.value = false }
+
+    /** Leaves for the map with the battle saved exactly as it stands; the map offers to resume it. */
+    fun pauseBattle() {
+        // Stop the held enemy turn before closing the dialog, or it would get to act on the way out.
+        job?.cancel()
+        _leaveAsk.value = false
+        val index = (_screen.value as? Screen.Battle)?.index ?: return
+        val state = settled ?: return
+        saveBattle(paused = true)
+        _paused.value = PausedBattle(index, state)
+        _battle.value = null
+        _stage.value = Stage()
+        settled = null
+        _screen.value = Screen.Map
+    }
+
+    /** Back into the paused battle, at the same board, turn and story line. */
+    fun resumeBattle() {
+        if (_paused.value == null) return
+        _paused.value = null
+        val (state, index, meta) = readSave() ?: return
+        enterSaved(state, index, meta)
+        saveBattle()
+    }
+
+    /** Gives up the paused battle without playing it: the board carries on, items used stay used. */
+    private fun abandonPaused() {
+        val p = _paused.value ?: return
+        _paused.value = null
+        saveBoard(p.state.board)
+        prefs.edit { remove(KEY_BATTLE); remove(KEY_BATTLE_STAGE) }
+    }
+
+    /**
+     * Gives up the battle: Wren turns and runs, the enemy gets the last word, and the screen fades to the map.
+     * Nothing is saved from here on, so closing the app mid-escape still ends on the map. The board carries
+     * on to the next battle; items already used stay used.
+     */
+    fun runAway() {
+        val state = settled ?: return
+        if (state.isOver) return
+        // As with pausing: cancel the held enemy turn first, so the enemy gets no parting hit.
+        job?.cancel()
+        _leaveAsk.value = false
+        saveBoard(state.board)
+        settled = null
+        saveBattle()
+        _battle.value = state.copy(selection = emptyList(), message = "Wren runs for it!")
+        val lines = Story.of(state.enemy).flee
+        _stage.value = Stage(busy = true, scene = Scene(SceneKind.FLEE, lines, -1))
+        job = viewModelScope.launch {
+            beat(FLEE_RUN_MS)
+            if (_debug.value.skipScenes || lines.isEmpty()) finishFlee()
+            else _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
+        }
+    }
+
+    /** The last line of the escape is read: fade out, then the map. */
+    private suspend fun finishFlee() {
+        _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = it.lines.size)) } ?: s }
+        beat(FLEE_FADE_MS)
+        leaveBattle()
+    }
+
+    fun retry() { (_screen.value as? Screen.Battle)?.let { startBattle(it.index) } }
+
+    // ---- Story scenes ---------------------------------------------------------------------
+
+    /** Next line of dialogue; past the last line, the scene ends (intro) or the result card shows. */
+    fun advanceScene() {
+        val scene = _stage.value.scene ?: return
+        if (scene.index < 0) return
+        if (scene.done) return
+        val next = scene.copy(index = scene.index + 1)
+        when {
+            next.done && scene.kind == SceneKind.INTRO -> _stage.value = _stage.value.copy(busy = false, scene = null)
+            next.done && scene.kind == SceneKind.FLEE -> { job?.cancel(); job = viewModelScope.launch { finishFlee() } }
+            else -> _stage.value = _stage.value.copy(scene = next)
+        }
+        saveBattle()
+    }
+
+    fun skipScene() {
+        val scene = _stage.value.scene ?: return
+        if (scene.kind == SceneKind.FLEE) {
+            if (!scene.done) { job?.cancel(); job = viewModelScope.launch { finishFlee() } }
+            return
+        }
+        if (scene.kind == SceneKind.INTRO) {
+            job?.cancel()
+            _stage.value = _stage.value.copy(busy = false, scene = null)
+        } else {
+            _stage.value = _stage.value.copy(scene = scene.copy(index = scene.lines.size))
+        }
+        saveBattle()
+    }
+
+    // ---- Battle input ---------------------------------------------------------------------
+
+    private val canAct: Boolean get() = !_stage.value.busy && !_leaveAsk.value && _battle.value?.phase == Phase.PLAYER_TURN
+
+    private fun syncInventory(state: BattleState?) {
+        val inv = state?.inventory ?: return
+        if (inv != _inventory.value) {
+            _inventory.value = inv
+            prefs.edit { putString(KEY_INVENTORY, inv.encode()) }
+            updateStats { it.noteInventory(inv) }
+        }
+    }
+
+    private fun setBattle(state: BattleState) {
+        _battle.value = state
+        syncInventory(state)
+        settle(state)
+    }
+
+    /** Records [state] as where the battle stands, and saves it. */
+    private fun settle(state: BattleState) {
+        settled = state
+        saveBattle()
+    }
+
+    fun tapTile(position: Int) { if (canAct) _battle.value?.let { setBattle(BattleEngine.toggleTile(it, position)) } }
+    fun tapWordLetter(index: Int) { if (canAct) _battle.value?.let { setBattle(BattleEngine.removeLetter(it, index)) } }
+    fun clearWord() { if (canAct) _battle.value?.let { setBattle(BattleEngine.clearSelection(it)) } }
+
+    fun shuffle() {
+        if (!canAct) return
+        _battle.value?.let { setBattle(BattleEngine.shuffle(it, random)) }
+        updateStats { it.copy(shuffles = it.shuffles + 1) }
+    }
+
+    fun useItem(item: Item) {
+        if (!canAct) return
+        val before = _battle.value ?: return
+        val after = BattleEngine.useItem(before, item)
+        if (after === before) return
+        setBattle(after)
+        updateStats { it.copy(itemsUsed = it.itemsUsed + 1) }
+    }
+
+    fun cast() {
+        if (!canAct) return
+        val words = _words.value ?: return
+        val before = _battle.value ?: return
+        val after = BattleEngine.cast(before, words, random)
+        if (after === before) return
+        val strike = after.lastStrike ?: return
+        updateStats { it.afterStrike(strike) }
+        settle(after)
+        playStrike(strike, before.copy(selection = emptyList()), after)
+    }
+
+    /** Plays a word attack: tiles fly, the hit lands at impact, then the enemy (or the ending) follows. */
+    private fun playStrike(strike: StrikeEvent, during: BattleState?, after: BattleState?) {
+        job?.cancel()
+        _stage.value = _stage.value.copy(busy = true, strike = strike, launched = strike.letters.map { it.tileId }.toSet())
+        during?.let { _battle.value = it }
+        job = viewModelScope.launch {
+            beat(StrikeTiming.impactMs(strike).toLong())
+            after?.let { setBattle(it) }
+            _stage.update { it.copy(launched = emptySet()) }
+            beat((StrikeTiming.totalMs(strike) - StrikeTiming.impactMs(strike)).toLong())
+            _stage.update { it.copy(strike = null) }
+            when (after?.phase) {
+                Phase.ENEMY_TURN -> runEnemyTurn()
+                Phase.VICTORY -> runEnding()
+                else -> _stage.update { it.copy(busy = false) }
+            }
+        }
+    }
+
+    fun newLetters() {
+        if (!canAct) return
+        val after = BattleEngine.newLetters(_battle.value ?: return, random)
+        setBattle(after)
+        updateStats { it.copy(newLetters = it.newLetters + 1) }
+        _stage.update { it.copy(busy = true) }
+        job?.cancel()
+        job = viewModelScope.launch {
+            beat(650)
+            runEnemyTurn()
+        }
+    }
+
+    private suspend fun runEnemyTurn() {
+        // The leave dialog holds the fight: the enemy doesn't act until it closes.
+        if (_leaveAsk.value) _leaveAsk.first { !it }
+        val before = _battle.value ?: return
+        if (before.phase != Phase.ENEMY_TURN) { _stage.update { it.copy(busy = false) }; return }
+        val after = BattleEngine.enemyTurn(before, random)
+        val event = after.lastEnemy ?: return
+        settle(after)
+        playEnemy(event) { setBattle(after) }
+        if (after.phase == Phase.DEFEAT) runEnding() else _stage.update { it.copy(busy = false) }
+    }
+
+    private suspend fun playEnemy(event: EnemyEvent, atImpact: () -> Unit) {
+        val timing = EnemyTiming.of(event.move)
+        beat(250)
+        _stage.update { it.copy(busy = true, enemyAct = event) }
+        beat(timing.impactMs.toLong())
+        atImpact()
+        beat((timing.totalMs - timing.impactMs).toLong())
+        _stage.update { it.copy(enemyAct = null) }
+    }
+
+    /** Victory or defeat: record it, play the opening beat, then the dialogue, then the result card. */
+    private suspend fun runEnding() {
+        val state = _battle.value ?: return
+        val won = state.phase == Phase.VICTORY
+        val rewards = recordResult(state)
+        val story = Story.of(state.enemy)
+        val scene = Scene(if (won) SceneKind.VICTORY else SceneKind.DEFEAT, if (won) story.victory else story.defeat, -1)
+        _stage.value = _stage.value.copy(busy = true, scene = scene, rewards = rewards)
+        saveBattle()
+        beat(if (won) OUTRO_DISSOLVE_MS else OUTRO_COLLAPSE_MS)
+        _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = if (_debug.value.skipScenes) it.lines.size else 0)) } ?: s }
+        saveBattle()
+    }
+
+    private fun recordResult(state: BattleState): Rewards {
+        updateStats { it.afterBattle(state) }
+        if (state.phase != Phase.VICTORY) return Rewards()
+        saveBoard(state.board)
+        luck = state.luck
+        prefs.edit { putString(KEY_LUCK, luck.encode()) }
+        val index = (_screen.value as? Screen.Battle)?.index
+        if (index != null && index + 1 > _cleared.value) {
+            _cleared.value = index + 1
+            prefs.edit { putInt(KEY_CLEARED, index + 1) }
+        }
+        val firstClear = (_stats.value.defeated[state.enemy.id] ?: 0) == 1
+        val charm = Charms.firstClearReward[state.enemy.id]?.takeIf { firstClear && it !in _loadout.value.owned }
+        charm?.let { giveCharm(it) }
+        return Rewards(charms = listOfNotNull(charm), achievements = _lastUnlocked.also { _lastUnlocked = emptyList() })
+    }
+
+    // ---- Progress -------------------------------------------------------------------------
+
+    private var _lastUnlocked: List<Unlock> = emptyList()
+
+    private fun updateStats(change: (Stats) -> Stats) {
+        val stats = change(_stats.value)
+        _stats.value = stats
+        prefs.edit { putString(KEY_STATS, stats.encode()) }
+        val fresh = Achievement.newlyReached(stats, _achievements.value)
+        if (fresh.isEmpty()) return
+        val all = _achievements.value + fresh.groupBy { it.achievement }.mapValues { (_, u) -> u.maxOf { it.tier } }
+        _achievements.value = all
+        prefs.edit { putString(KEY_ACHIEVEMENTS, Achievement.encode(all)) }
+        // When several tiers of one ladder are reached at once, announce only the highest.
+        val highest = fresh.groupBy { it.achievement }.map { (_, u) -> u.maxBy { it.tier } }
+        _banners.update { it + highest }
+        _lastUnlocked = _lastUnlocked + highest
+        fresh.mapNotNull { it.reward }.forEach { giveCharm(it) }
+    }
+
+    fun dismissBanner() { _banners.update { it.drop(1) } }
+
+    private fun giveCharm(charm: Charm) = setLoadout(_loadout.value.give(charm))
+
+    fun toggleCharm(charm: Charm) {
+        setLoadout(_loadout.value.toggle(charm))
+        updateStats { it.noteLoadout(_loadout.value) }
+    }
+
+    private fun setLoadout(loadout: Loadout) {
+        _loadout.value = loadout
+        prefs.edit { putString(KEY_LOADOUT, loadout.encode()) }
+    }
+
+    private fun saveBoard(board: Board) {
+        val carried = board.clearHazards()
+        carriedBoard = carried
+        prefs.edit { putString(KEY_BOARD, carried.encode()) }
+    }
+
+    fun resetProgress() {
+        _cleared.value = 0
+        _inventory.value = Inventory.STARTING
+        carriedBoard = null
+        settled = null
+        _paused.value = null
+        prefs.edit {
+            putInt(KEY_CLEARED, 0)
+            putString(KEY_INVENTORY, Inventory.STARTING.encode())
+            remove(KEY_BOARD)
+            remove(KEY_BATTLE)
+            remove(KEY_BATTLE_STAGE)
+        }
+    }
+
+    // ---- Debug tools ----------------------------------------------------------------------
+
+    fun debugToggleSkipScenes() = _debug.update { it.copy(skipScenes = !it.skipScenes) }
+    fun debugTogglePanel() = _debug.update { it.copy(panelOpen = !it.panelOpen) }
+
+    fun debugUnlockAllBattles() { _cleared.value = chapter.battles.size; prefs.edit { putInt(KEY_CLEARED, chapter.battles.size) } }
+
+    fun debugFillItems() {
+        val inv = Item.entries.fold(_inventory.value) { i, item -> i.add(item, Items.CAP) }
+        _inventory.value = inv
+        prefs.edit { putString(KEY_INVENTORY, inv.encode()) }
+        _battle.value?.let { setBattle(it.copy(inventory = inv)) }
+        updateStats { it.noteInventory(inv) }
+    }
+
+    fun debugGiveAllCharms() = setLoadout(Charm.entries.fold(_loadout.value) { l, c -> l.give(c) })
+
+    fun debugResetStats() {
+        _stats.value = Stats(); _achievements.value = emptyMap()
+        prefs.edit { remove(KEY_STATS); remove(KEY_ACHIEVEMENTS) }
+    }
+
+    fun debugUnlockAchievements() {
+        val all = Achievement.everything()
+        _achievements.value = all
+        prefs.edit { putString(KEY_ACHIEVEMENTS, Achievement.encode(all)) }
+        all.keys.flatMap { it.rewards.values }.forEach { giveCharm(it) }
+    }
+
+    /** Starts any enemy with custom health and an optional custom board (20 letters, Q = Qu). */
+    fun debugStartBattle(enemyIndex: Int, heroHp: Int, enemyHpPct: Int, letters: String) {
+        val enemy = chapter.battles.getOrNull(enemyIndex) ?: return
+        val custom = Board.fromLetters(letters)
+        begin(enemyIndex, enemy) { s ->
+            s.copy(
+                heroHp = heroHp.coerceIn(1, s.heroMaxHp),
+                enemyHp = (enemy.maxHp * enemyHpPct / 100).coerceIn(1, enemy.maxHp),
+                board = custom ?: s.board,
+            )
+        }
+    }
+
+    private fun debugEdit(change: (BattleState) -> BattleState) {
+        if (_stage.value.busy && _stage.value.scene == null) return
+        _battle.value?.let { setBattle(change(it)) }
+    }
+
+    fun debugHeroHp(hp: Int) = debugEdit { it.copy(heroHp = hp.coerceIn(1, it.heroMaxHp)) }
+    fun debugEnemyHp(hp: Int) = debugEdit { it.copy(enemyHp = hp.coerceIn(1, it.enemy.maxHp)) }
+    fun debugToggleInvincible() = debugEdit { it.copy(invincible = !it.invincible) }
+    fun debugForceMove(move: EnemyMove) = debugEdit { it.copy(forcedMove = move) }
+    fun debugClearHazards() = debugEdit { it.copy(board = it.board.clearHazards()) }
+
+    /** Applies a star to the selected tiles, or to a random plain tile when nothing is selected. */
+    fun debugStar(kind: StarKind?) = debugEdit { s ->
+        val targets = s.selection.ifEmpty { listOfNotNull(s.board.tiles.indices.filter { !s.board[it].lit }.randomOrNull(random)) }
+        s.copy(board = targets.fold(s.board) { b, p -> b.withStar(p, kind) }, selection = emptyList())
+    }
+
+    fun debugHazard(hazard: Hazard) = debugEdit { s ->
+        val targets = s.selection.ifEmpty { listOfNotNull(s.board.tiles.indices.filter { s.board[it].hazard == null }.randomOrNull(random)) }
+        s.copy(board = s.board.withHazard(targets, hazard, rootTurns = 2), selection = emptyList())
+    }
+
+    fun debugBoard(letters: String) = debugEdit { s -> Board.fromLetters(letters)?.let { s.copy(board = it, selection = emptyList()) } ?: s }
+
+    fun debugWin() {
+        val s = _battle.value ?: return
+        if (s.isOver || _stage.value.busy) return
+        val (drops, after) = BattleEngine.rollDrops(s, random)
+        setBattle(s.copy(enemyHp = 0, phase = Phase.VICTORY, drops = drops, luck = after, inventory = s.inventory.addAll(drops), selection = emptyList()))
+        job = viewModelScope.launch { runEnding() }
+    }
+
+    fun debugLose() {
+        val s = _battle.value ?: return
+        if (s.isOver || _stage.value.busy) return
+        setBattle(s.copy(heroHp = 0, phase = Phase.DEFEAT, selection = emptyList()))
+        job = viewModelScope.launch { runEnding() }
+    }
+
+    /** Plays an attack animation for any word and damage without changing the battle. */
+    fun debugPlayStrike(word: String, damage: Int, star: StarKind? = null) {
+        if (_stage.value.busy || _battle.value == null) return
+        val letters = word.uppercase().filter { it in 'A'..'Z' }.mapIndexed { i, c ->
+            StrikeLetter(Letters.face(c), c, Letters.power(c) + (star?.bonus ?: 0), if (i == 0) star else null, -1L - i)
+        }
+        if (letters.isEmpty()) return
+        val echoes = if (star == StarKind.COMET) listOf((damage + 1) / 2) else emptyList()
+        val fake = StrikeEvent(-System.nanoTime(), word.uppercase(), letters, damage, echoes,
+            com.starwright.game.logic.DamageParts(0, 100), com.starwright.game.logic.WordInfo(true),
+            0, 0, 0, 0, emptyList(), false, 0)
+        playStrike(fake, null, null)
+    }
+
+    /** Plays an enemy move animation without changing the battle. */
+    fun debugPlayEnemyMove(move: EnemyMove) {
+        if (_stage.value.busy || _battle.value == null) return
+        val targets = (0 until Board.SIZE).shuffled(random).take(3)
+        val event = EnemyEvent(-System.nanoTime(), move, listOf(3, 3, 3).take(if (move is EnemyMove.Flurry) move.hits else 1), 0, 0, targets, 0)
+        job?.cancel()
+        job = viewModelScope.launch {
+            playEnemy(event) {}
+            _stage.update { it.copy(busy = false) }
+        }
+    }
+
+    fun debugReplayIntro() {
+        val s = _battle.value ?: return
+        val index = (_screen.value as? Screen.Battle)?.index ?: 0
+        _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, Story.of(s.enemy).intro, -1, introTitle(index)))
+        job?.cancel()
+        job = viewModelScope.launch {
+            beat(INTRO_TITLE_MS)
+            _stage.update { st -> st.scene?.let { st.copy(scene = it.copy(index = 0)) } ?: st }
+        }
+    }
+
+    // ---- Saving a battle in progress -------------------------------------------------------
+
+    /**
+     * Saves the battle (as the rules left it) and where its story scene is, so closing the app mid-fight and
+     * reopening it continues exactly there. With no battle on screen, clears the save.
+     */
+    private fun saveBattle(paused: Boolean = false) {
+        // A paused battle's save stays put while the player is elsewhere.
+        if (_paused.value != null && _screen.value !is Screen.Battle) return
+        val state = settled
+        val index = (_screen.value as? Screen.Battle)?.index
+        if (state == null || index == null) {
+            prefs.edit { remove(KEY_BATTLE); remove(KEY_BATTLE_STAGE) }
+            return
+        }
+        val stage = _stage.value
+        val meta = buildList {
+            add("index=$index")
+            if (paused) add("paused=1")
+            stage.scene?.let { scene ->
+                when (scene.kind) {
+                    SceneKind.INTRO -> add("intro=${scene.index.coerceAtLeast(0)}")
+                    SceneKind.FLEE -> Unit
+                    SceneKind.VICTORY, SceneKind.DEFEAT -> {
+                        add("ended=${scene.kind.name}")
+                        add("charms=" + stage.rewards.charms.joinToString(",") { it.name })
+                        add("unlocks=" + stage.rewards.achievements.joinToString(",") { "${it.achievement.name}:${it.tier}" })
+                    }
+                }
+            }
+        }.joinToString(";")
+        prefs.edit {
+            putString(KEY_BATTLE, BattleSave.encode(state))
+            putString(KEY_BATTLE_STAGE, meta)
+        }
+    }
+
+    /** The battle saved by [saveBattle], its place in the chapter, and where its story scene was. */
+    private fun readSave(): Triple<BattleState, Int, Map<String, String>>? {
+        val state = BattleSave.decode(prefs.getString(KEY_BATTLE, null)) { id -> chapter.battles.firstOrNull { it.id == id } } ?: return null
+        val meta = prefs.getString(KEY_BATTLE_STAGE, null).orEmpty().split(";")
+            .mapNotNull { kv -> kv.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+        val index = meta["index"]?.toIntOrNull()?.takeIf { chapter.battles.getOrNull(it)?.id == state.enemy.id }
+            ?: chapter.battles.indexOfFirst { it.id == state.enemy.id }.takeIf { it >= 0 } ?: return null
+        return Triple(state, index, meta)
+    }
+
+    /** At launch: a battle that was on screen reopens; one paused from the map waits there to be resumed. */
+    private fun restoreBattle() {
+        val (state, index, meta) = readSave() ?: return
+        if (meta["paused"] == "1") _paused.value = PausedBattle(index, state)
+        else enterSaved(state, index, meta)
+    }
+
+    /** Puts a saved battle on screen: same board, health, turn and scene; a pending enemy turn plays out. */
+    private fun enterSaved(state: BattleState, index: Int, meta: Map<String, String>) {
+        job?.cancel()
+        settled = state
+        _battle.value = state
+        _screen.value = Screen.Battle(index)
+        syncInventory(state)
+        val story = Story.of(state.enemy)
+        val ended = meta["ended"]?.let { k -> listOf(SceneKind.VICTORY, SceneKind.DEFEAT).firstOrNull { it.name == k } }
+        when {
+            ended != null -> {
+                val lines = if (ended == SceneKind.VICTORY) story.victory else story.defeat
+                val rewards = Rewards(
+                    charms = meta["charms"].orEmpty().split(",").mapNotNull { n -> Charm.entries.firstOrNull { it.name == n } },
+                    achievements = meta["unlocks"].orEmpty().split(",").mapNotNull { u ->
+                        val (name, tier) = u.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
+                        val a = Achievement.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
+                        tier.toIntOrNull()?.let { Unlock(a, it.coerceIn(a.goals.indices)) }
+                    },
+                )
+                _stage.value = Stage(scene = Scene(ended, lines, lines.size), rewards = rewards)
+            }
+            // The deciding word landed but the result wasn't recorded yet: play the ending now.
+            state.isOver -> job = viewModelScope.launch { runEnding() }
+            meta["intro"] != null && story.intro.isNotEmpty() -> {
+                val line = (meta["intro"]?.toIntOrNull() ?: 0).coerceIn(0, story.intro.lastIndex)
+                _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, story.intro, line, introTitle(index)))
+            }
+            state.phase == Phase.ENEMY_TURN -> {
+                _stage.value = Stage(busy = true)
+                job = viewModelScope.launch { beat(RESUME_ENEMY_MS); runEnemyTurn() }
+            }
+            else -> _stage.value = Stage()
+        }
+    }
+
+    init {
+        // Last, so every field above is ready before a restored battle starts playing.
+        restoreBattle()
+    }
+
+    private companion object {
+        const val KEY_BATTLE = "battle_in_progress"
+        const val KEY_BATTLE_STAGE = "battle_in_progress_stage"
+        const val RESUME_ENEMY_MS = 600L
+        /** Wren's turn-and-run, then the fade to the map after the last line. */
+        const val FLEE_RUN_MS = 1300L
+        const val FLEE_FADE_MS = 650L
+        const val KEY_CLEARED = "chapter1_cleared"
+        const val KEY_INVENTORY = "inventory"
+        const val KEY_BOARD = "board"
+        const val KEY_LOADOUT = "loadout"
+        const val KEY_STATS = "stats"
+        const val KEY_ACHIEVEMENTS = "achievements"
+        const val KEY_LUCK = "luck"
+        const val INTRO_TITLE_MS = 2200L
+        const val OUTRO_DISSOLVE_MS = 1700L
+        const val OUTRO_COLLAPSE_MS = 1400L
+    }
+}

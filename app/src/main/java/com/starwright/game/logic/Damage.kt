@@ -1,0 +1,78 @@
+package com.starwright.game.logic
+
+/** How a word's damage adds up, so the game can explain it. */
+data class DamageParts(
+    val power: Int,
+    val lengthPct: Int,
+    /** Percentage boosts with their source, e.g. "Ember Vial" to 50. */
+    val boosts: List<Pair<String, Int>> = emptyList(),
+    /** Flat additions with their source, e.g. "Namer's Lens" to 2. */
+    val flats: List<Pair<String, Int>> = emptyList(),
+    val brace: Int = 0,
+) {
+    val boostPct: Int get() = boosts.sumOf { it.second }
+    val flat: Int get() = flats.sumOf { it.second }
+
+    val total: Int
+        get() {
+            if (power == 0 && flat == 0) return 0
+            val scaled = power.toLong() * lengthPct * (100 + boostPct)
+            val raw = ((scaled + 9_999) / 10_000).toInt() + flat
+            return if (brace > 0) maxOf(1, raw - brace) else raw
+        }
+}
+
+/** Word damage. All arithmetic is in integers (hundredths) so results never drift from rounding. */
+object Damage {
+
+    /** Length multiplier × 100. */
+    fun lengthMultiplierPct(length: Int): Int = when {
+        length <= 3 -> 100
+        length == 4 -> 125
+        length == 5 -> 150
+        length == 6 -> 185
+        length == 7 -> 225
+        length == 8 -> 270
+        else -> 270 + 50 * (length - 8)
+    }
+
+    fun wordPower(tiles: List<Tile>): Int = tiles.sumOf { it.power }
+
+    /** Plain damage with an optional percentage boost and brace (no charms). */
+    fun damage(tiles: List<Tile>, wordLength: Int, boostPct: Int = 0, brace: Int = 0): Int =
+        DamageParts(
+            power = wordPower(tiles),
+            lengthPct = lengthMultiplierPct(wordLength),
+            boosts = if (boostPct != 0) listOf("Boost" to boostPct) else emptyList(),
+            brace = brace,
+        ).total
+
+    /** Full damage breakdown for a word, including items and charms. */
+    fun parts(
+        tiles: List<Tile>,
+        wordLength: Int,
+        info: WordInfo,
+        charms: List<Charm>,
+        ember: Boolean,
+        firstWord: Boolean,
+        brace: Int,
+    ): DamageParts {
+        val boosts = buildList {
+            if (ember) add(Item.EMBER_VIAL.label to Items.EMBER_BOOST_PCT)
+            if (Charm.FEATHER in charms && firstWord) add(Charm.FEATHER.label to Charms.FEATHER_PCT)
+            if (Charm.QUILL in charms && info.verb) add(Charm.QUILL.label to Charms.QUILL_PCT)
+            if (Charm.BOOTS in charms && wordLength >= 7) add(Charm.BOOTS.label to Charms.BOOTS_PCT)
+        }
+        val flats = buildList {
+            if (Charm.LENS in charms && info.noun) add(Charm.LENS.label to Charms.LENS_FLAT)
+            if (Charm.LODESTONE in charms && tiles.any { Letters.power(it.letter) >= 4 }) add(Charm.LODESTONE.label to Charms.LODESTONE_FLAT)
+        }
+        return DamageParts(wordPower(tiles), lengthMultiplierPct(wordLength), boosts, flats, brace)
+    }
+
+    /** Star tiles forged by a word of this length, including the Sky Chart's extra. */
+    fun starsForged(wordLength: Int, charms: List<Charm>): List<StarKind> {
+        val base = Stars.forgedBy(wordLength)
+        return if (base.isNotEmpty() && Charm.SKYCHART in charms) base + StarKind.LIT else base
+    }
+}

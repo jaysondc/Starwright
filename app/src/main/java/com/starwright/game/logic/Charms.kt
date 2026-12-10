@@ -1,0 +1,65 @@
+package com.starwright.game.logic
+
+/** Equipment. Wren can wear up to [Loadout.SLOTS] charms; each changes the rules a little. */
+enum class Charm(val label: String, val effect: String, val flavor: String, val earnedBy: String) {
+    FEATHER("Starling Feather", "Your first word in each battle deals +100% damage.", "Light enough to start anything.", "Defeat the Gloomwisp for the first time."),
+    LENS("Namer's Lens", "Nouns deal +2 damage.", "Everything looks more like itself through it.", "Defeat the Murk Moth for the first time."),
+    DEWCUP("Dew Cup", "Dewdrops heal ${Charms.DEWCUP_BONUS} more.", "It never quite empties.", "Defeat the Brine Lurker for the first time."),
+    THIMBLE("Iron Thimble", "Each enemy hit deals 1 less damage (never below 1).", "Small armor for small hands.", "Defeat the Rust Owl for the first time."),
+    QUILL("Wayfarer's Quill", "Verbs deal +${Charms.QUILL_PCT}% damage.", "It writes faster than it should.", "Defeat the Cinder Jackal for the first time."),
+    SKYCHART("Sky Chart", "Words of 6+ letters forge one extra lit tile.", "A map of where the light wants to go.", "Defeat the Lampless King for the first time."),
+    PRISM("Painter's Prism", "Adjectives heal Wren ${Charms.PRISM_HEAL} HP.", "Color is a kind of medicine.", "Achievement: Wordsmith (Bronze)."),
+    BOOTS("Long-Road Boots", "Words of 7+ letters deal +${Charms.BOOTS_PCT}% damage.", "Made for the long way round.", "Achievement: Long Haul (Bronze)."),
+    LODESTONE("Lodestone", "Words that use a power-4 or power-5 letter deal +${Charms.LODESTONE_FLAT} damage.", "It pulls toward the rare and heavy.", "Achievement: Rare Air (Bronze)."),
+    PEBBLE("Lucky Pebble", "Enemies drop an extra item about one time in three.", "Smooth from a thousand thumbs.", "Achievement: Collector."),
+}
+
+object Charms {
+    const val QUILL_PCT = 30
+    const val BOOTS_PCT = 30
+    const val LENS_FLAT = 2
+    const val LODESTONE_FLAT = 3
+    const val PRISM_HEAL = 3
+    const val DEWCUP_BONUS = 8
+    const val FEATHER_PCT = 100
+    const val PEBBLE_CHANCE = 3 // one in N
+
+    /** The charm awarded the first time each chapter 1 enemy is defeated. */
+    val firstClearReward: Map<String, Charm> = mapOf(
+        "gloomwisp" to Charm.FEATHER,
+        "murk_moth" to Charm.LENS,
+        "brine_lurker" to Charm.DEWCUP,
+        "rust_owl" to Charm.THIMBLE,
+        "cinder_jackal" to Charm.QUILL,
+        "lampless_king" to Charm.SKYCHART,
+    )
+}
+
+/** Charms Wren owns and the ones she is wearing. */
+data class Loadout(val owned: Set<Charm> = emptySet(), val equipped: List<Charm> = emptyList()) {
+
+    fun has(charm: Charm) = charm in equipped
+
+    fun give(charm: Charm): Loadout = copy(owned = owned + charm)
+
+    /** Equips (if there is a free slot) or unequips a charm. */
+    fun toggle(charm: Charm): Loadout = when {
+        charm in equipped -> copy(equipped = equipped - charm)
+        charm in owned && equipped.size < SLOTS -> copy(equipped = equipped + charm)
+        else -> this
+    }
+
+    fun encode(): String = owned.joinToString(",") { it.name } + "|" + equipped.joinToString(",") { it.name }
+
+    companion object {
+        const val SLOTS = 3
+
+        fun decode(text: String?): Loadout {
+            if (text.isNullOrBlank()) return Loadout()
+            val (own, eq) = (text.split("|") + "").let { it[0] to it[1] }
+            fun parse(s: String) = s.split(",").mapNotNull { n -> Charm.entries.firstOrNull { it.name == n } }
+            val owned = parse(own).toSet()
+            return Loadout(owned, parse(eq).filter { it in owned }.distinct().take(SLOTS))
+        }
+    }
+}

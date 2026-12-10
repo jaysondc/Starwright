@@ -1,0 +1,285 @@
+package com.starwright.game.ui.battle
+
+import androidx.compose.animation.core.Animatable
+import com.starwright.game.ui.battle.fx.FxAnchors
+import com.starwright.game.ui.adaptive.SplitMode
+import com.starwright.game.logic.Line
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.starwright.game.logic.EnemyDef
+import com.starwright.game.logic.Speaker
+import com.starwright.game.ui.Scene
+import com.starwright.game.ui.SceneKind
+import com.starwright.game.ui.art.drawEnemy
+import com.starwright.game.ui.art.drawHero
+import com.starwright.game.ui.art.rememberIdlePhase
+import com.starwright.game.ui.art.starPath
+import com.starwright.game.ui.theme.Palette
+import kotlinx.coroutines.delay
+
+/** The story beats around a battle: title card, dialogue, the dark of defeat, and running away. */
+@Composable
+fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit) {
+    when {
+        scene.kind == SceneKind.INTRO && scene.index < 0 -> TitleCard(scene.title, enemy)
+        scene.kind == SceneKind.DEFEAT && scene.index < 0 -> Darken(to = 0.55f, ms = 1200)
+        // Wren dashes off (drawn by the battle scene) while the edges dim.
+        scene.kind == SceneKind.FLEE && scene.index < 0 -> Darken(to = 0.3f, ms = 1100)
+        // The escape is over: fade to the night of the map.
+        scene.kind == SceneKind.FLEE && scene.done -> {
+            val fade = remember { Animatable(0.3f) }
+            LaunchedEffect(Unit) { fade.animateTo(1f, tween(550)) }
+            Box(Modifier.fillMaxSize().background(Palette.Night.copy(alpha = fade.value)))
+        }
+        scene.inDialog -> Dialogue(scene, enemy, anchors, onAdvance, onSkip)
+    }
+}
+
+@Composable
+private fun Darken(to: Float, ms: Int) {
+    val dark = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { dark.animateTo(to, tween(ms)) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .background(Color.Black.copy(alpha = dark.value)),
+    )
+}
+
+@Composable
+private fun TitleCard(title: String, enemy: EnemyDef) {
+    val curtain = remember { Animatable(1f) }
+    val card = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        card.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+        curtain.animateTo(0.35f, tween(900))
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = curtain.value)), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer { alpha = card.value; translationY = (1 - card.value) * 40.dp.toPx() },
+        ) {
+            Text(title.uppercase(), color = Palette.Teal, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+            Spacer(Modifier.size(8.dp))
+            Text(
+                enemy.name,
+                style = MaterialTheme.typography.displaySmall,
+                color = if (enemy.boss) Palette.Gold else Color.White,
+                letterSpacing = (2 + 6 * (1 - card.value)).sp,
+            )
+            Spacer(Modifier.size(6.dp))
+            Text(enemy.blurb, color = Palette.Mist, fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+        }
+    }
+}
+
+/**
+ * A dialogue box with a speaker portrait and typewriter text. Tap to finish the line, tap again to go on.
+ * Phones show it along the bottom. Large screens put it right under the combatants, pointing at whoever
+ * is speaking, so the words aren't far from the speaker.
+ */
+@Composable
+private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit) {
+    val line = scene.lines[scene.index]
+    var shown by remember(scene.kind, scene.index) { mutableIntStateOf(0) }
+    LaunchedEffect(scene.kind, scene.index) {
+        while (shown < line.text.length) { delay(24); shown++ }
+    }
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                if (shown < line.text.length) shown = line.text.length else onAdvance()
+            },
+    ) {
+        val sceneRect = anchors.scene
+        val anchored = maxWidth >= 600.dp && maxHeight >= 600.dp && sceneRect.height > 0f
+        val speakerX = when (line.speaker) {
+            Speaker.WREN -> anchors.hero.x
+            Speaker.ENEMY -> anchors.enemy.x
+            Speaker.NARRATOR -> null
+        }?.takeIf { it > 0f }
+        when {
+            !anchored -> Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
+                DialogueBox(line, enemy, shown, onSkip, pointerX = null, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
+            }
+            anchors.sceneMode == SplitMode.STACKED || anchors.sceneMode == SplitMode.TABLETOP -> {
+                // Scene above the board: the box hangs just below the health bars.
+                val top = with(density) { (sceneRect.bottom - 10.dp.toPx()).toDp() }
+                Box(Modifier.fillMaxWidth().padding(top = top, start = 16.dp, end = 16.dp), contentAlignment = Alignment.TopCenter) {
+                    DialogueBox(line, enemy, shown, onSkip, pointerX = speakerX, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
+                }
+            }
+            else -> {
+                // Scene beside the board: the box sits at the foot of the scene, under the combatants.
+                with(density) {
+                    Box(
+                        Modifier
+                            .padding(start = sceneRect.left.toDp(), top = sceneRect.top.toDp())
+                            .size(sceneRect.width.toDp(), sceneRect.height.toDp())
+                            .padding(12.dp),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        DialogueBox(line, enemy, shown, onSkip, pointerX = speakerX, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DialogueBox(line: Line, enemy: EnemyDef, shown: Int, onSkip: () -> Unit, pointerX: Float?, modifier: Modifier) {
+    val t = rememberIdlePhase()
+    val blink by rememberInfiniteTransition(label = "more").animateFloat(0.3f, 1f, infiniteRepeatable(tween(600, easing = LinearEasing), RepeatMode.Reverse), label = "blink")
+    val nameColor = when (line.speaker) {
+        Speaker.WREN -> Palette.Teal
+        Speaker.ENEMY -> if (enemy.boss) Palette.Gold else Palette.Rose
+        Speaker.NARRATOR -> Palette.Mist
+    }
+    var left by remember { mutableFloatStateOf(0f) }
+    Row(
+        modifier
+            .heightIn(min = 120.dp)
+            .onGloballyPositioned { left = it.boundsInRoot().left }
+            .drawBehind {
+                // A small pointer on the top edge, aimed at the speaker.
+                if (pointerX != null) {
+                    val x = (pointerX - left).coerceIn(28.dp.toPx(), size.width - 28.dp.toPx())
+                    val h = 11.dp.toPx()
+                    val tip = Path().apply { moveTo(x - h, 1f); lineTo(x, -h); lineTo(x + h, 1f); close() }
+                    drawPath(tip, nameColor.copy(alpha = 0.85f))
+                }
+            }
+            .background(Palette.NightHigh.copy(alpha = 0.96f), RoundedCornerShape(20.dp))
+            .border(1.5.dp, nameColor.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(
+            Modifier
+                .size(76.dp)
+                .background(Palette.Night, RoundedCornerShape(14.dp)),
+        ) {
+            when (line.speaker) {
+                Speaker.WREN -> drawHero(t)
+                Speaker.ENEMY -> drawEnemy(enemy.look, t)
+                Speaker.NARRATOR -> {
+                    val r = size.minDimension * 0.28f
+                    drawPath(starPath(center.x, center.y, r, r * 0.35f), Palette.GoldPale.copy(alpha = 0.6f + 0.4f * blink))
+                }
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (line.speaker) { Speaker.WREN -> "Wren"; Speaker.ENEMY -> enemy.name; Speaker.NARRATOR -> "" },
+                    color = nameColor, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "Skip ▸▸",
+                    color = Palette.Mist,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .background(Palette.Dusk, RoundedCornerShape(50))
+                        .clickable(onClick = onSkip)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            Text(
+                line.text.take(shown),
+                color = if (line.speaker == Speaker.NARRATOR) Palette.Mist else Color.White,
+                fontStyle = if (line.speaker == Speaker.NARRATOR) FontStyle.Italic else FontStyle.Normal,
+                fontSize = 17.sp,
+                lineHeight = 23.sp,
+            )
+            Text(
+                if (shown < line.text.length) " " else "▾",
+                color = Palette.Gold,
+                fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.End).alpha(blink),
+            )
+        }
+    }
+}
+
+/** A pulsing red edge when Wren is close to falling. */
+@Composable
+fun LowHealthVignette(vitality: Float, active: Boolean) {
+    if (!active || vitality >= 0.3f) return
+    val beat by rememberInfiniteTransition(label = "heart").animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "beat")
+    // Two quick beats, then rest.
+    val pulse = when {
+        beat < 0.12f -> beat / 0.12f
+        beat < 0.24f -> 1f - (beat - 0.12f) / 0.12f
+        beat < 0.36f -> (beat - 0.24f) / 0.12f * 0.7f
+        beat < 0.5f -> 0.7f * (1f - (beat - 0.36f) / 0.14f)
+        else -> 0f
+    }
+    val strength = (0.3f - vitality) / 0.3f
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(
+            Brush.radialGradient(
+                0.55f to Color.Transparent,
+                1f to Palette.Rose.copy(alpha = (0.18f + 0.3f * pulse) * (0.5f + 0.5f * strength)),
+                center = center,
+                radius = size.maxDimension * 0.75f,
+            ),
+        )
+    }
+}
