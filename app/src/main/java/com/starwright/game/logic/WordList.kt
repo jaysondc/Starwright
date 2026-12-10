@@ -29,8 +29,52 @@ class WordList(private val words: Set<String>, private val flags: Map<String, In
         return WordInfo(valid = true, noun = f and NOUN != 0, verb = f and VERB != 0, adjective = f and ADJ != 0)
     }
 
+    /**
+     * Whether a board is worth playing: its selectable tiles (not rooted) can spell at least [minWords] words, one
+     * of them [longWord]+ letters long. Stops as soon as that's settled, so it's quick on ordinary boards.
+     */
+    fun isPlayable(board: Board, minWords: Int = PLAYABLE_WORDS, longWord: Int = PLAYABLE_LONG): Boolean {
+        val have = IntArray(26)
+        board.tiles.filter { it.selectable }.forEach { have[it.letter - 'A']++ }
+        val need = IntArray(26)
+        var found = 0
+        var long = false
+        for (w in words) {
+            if (!canSpell(w, have, need)) continue
+            found++
+            if (w.length >= longWord) long = true
+            if (found >= minWords && long) return true
+        }
+        return false
+    }
+
+    /** Whether tile counts [have] (Q is the Qu tile) can spell [word]; [need] is scratch space. */
+    private fun canSpell(word: String, have: IntArray, need: IntArray): Boolean {
+        need.fill(0)
+        var i = 0
+        while (i < word.length) {
+            val c = word[i]
+            val k = if (c == 'q') {
+                if (i + 1 >= word.length || word[i + 1] != 'u') return false
+                i += 2
+                'q' - 'a'
+            } else {
+                i++
+                c - 'a'
+            }
+            if (k !in 0..25) return false
+            need[k]++
+            if (need[k] > have[k]) return false
+        }
+        return true
+    }
+
     companion object {
         const val MIN_LENGTH = 3
+        /** A playable board spells at least this many words… */
+        const val PLAYABLE_WORDS = 8
+        /** …and at least one this long. */
+        const val PLAYABLE_LONG = 5
         const val NOUN = 1
         const val VERB = 2
         const val ADJ = 4

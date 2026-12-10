@@ -53,8 +53,8 @@ class RulesTest {
         val cat = listOf(tile('C', lit = true), tile('A'), tile('T', hazard = Hazard.HOLLOWED))
         // (2 + 2) + 1 + 0 = 5
         assertEquals(5, Damage.damage(cat, 3))
-        // +50% → 7.5 → 8
-        assertEquals(8, Damage.damage(cat, 3, boostPct = Items.EMBER_BOOST_PCT))
+        // +40% → 7
+        assertEquals(7, Damage.damage(cat, 3, boostPct = Items.EMBER_BOOST_PCT))
         assertEquals(1, Damage.damage(cat, 3, brace = 50))
         assertEquals(2, Damage.damage(cat, 3, brace = 3))
     }
@@ -133,11 +133,11 @@ class RulesTest {
 
     @Test
     fun rootsCountDownThenLetGo() {
-        var board = Board.generate(Random(3)).withHazard(listOf(2), Hazard.ROOTED, rootTurns = 2)
-        board = board.tickRoots()
+        var board = Board.generate(Random(3)).withHazard(listOf(2), Hazard.ROOTED, hazardTurns = 2)
+        board = board.tickHazards()
         assertEquals(Hazard.ROOTED, board[2].hazard)
-        assertEquals(1, board[2].rootTurns)
-        board = board.tickRoots()
+        assertEquals(1, board[2].hazardTurns)
+        board = board.tickHazards()
         assertEquals(null, board[2].hazard)
     }
 
@@ -198,8 +198,8 @@ class RulesTest {
         assertEquals(6, p.parts.power)
         assertEquals(150, p.parts.lengthPct)
         assertEquals(Items.EMBER_BOOST_PCT, p.parts.boostPct)
-        // 6 × 1.5 × 1.5 = 13.5 → 14, minus 2
-        assertEquals(12, p.damage)
+        // 6 × 1.5 × 1.4 = 12.6 → 13, minus 2
+        assertEquals(11, p.damage)
     }
 
     @Test
@@ -281,20 +281,23 @@ class RulesTest {
     fun itemsAreSpentAndFree() {
         val base = battleOn(boardOf("STAR")).copy(heroHp = 30)
 
+        // 30% of 50 max HP.
         val healed = BattleEngine.useItem(base, Item.DEWDROP)
-        assertEquals(30 + Items.DEWDROP_HEAL, healed.heroHp)
+        assertEquals(30 + 15, healed.heroHp)
         assertEquals(0, healed.inventory[Item.DEWDROP])
         assertEquals(Phase.PLAYER_TURN, healed.phase)
+        assertEquals(listOf(Item.DEWDROP), healed.spent)
         // None left: can't use another.
         assertNotNull(BattleEngine.whyNot(healed, Item.DEWDROP))
 
         val ember = BattleEngine.useItem(base, Item.EMBER_VIAL)
         assertTrue(ember.emberReady)
-        assertFalse(BattleEngine.canUse(ember.copy(inventory = ember.inventory.add(Item.EMBER_VIAL)), Item.EMBER_VIAL))
+        assertFalse(BattleEngine.canUse(ember.copy(inventory = ember.inventory.add(Item.EMBER_VIAL), itemUsed = false), Item.EMBER_VIAL))
 
-        // Lantern Oil only works when there is something to clear.
+        // Lantern Oil only works when there is something to clear; with three or fewer hazards it takes them all.
         assertFalse(BattleEngine.canUse(base, Item.LANTERN_OIL))
         val hazy = base.copy(board = base.board.withHazard(listOf(5, 6), Hazard.HOLLOWED))
+        assertFalse(BattleEngine.lanternNeedsPick(hazy))
         val cleared = BattleEngine.useItem(hazy, Item.LANTERN_OIL)
         assertTrue(cleared.board.tiles.none { it.hazard != null })
         assertEquals(0, cleared.board.tiles.count { it.lit })
@@ -310,12 +313,18 @@ class RulesTest {
 
     @Test
     fun victoryDropsItems() {
-        val state = spell(battleOn(boardOf("STAR"), inventory = Inventory()).copy(enemyHp = 3), 0..3)
-        val won = BattleEngine.cast(state, words, Random(1))
-        assertEquals(Phase.VICTORY, won.phase)
-        assertEquals(1, won.drops.size)
-        assertEquals(1, won.inventory[won.drops.single()])
+        // A regular enemy drops its one item some of the time.
+        val dropped = (1..40).map { seed ->
+            val state = spell(battleOn(boardOf("STAR"), inventory = Inventory()).copy(enemyHp = 3), 0..3)
+            val won = BattleEngine.cast(state, words, Random(seed))
+            assertEquals(Phase.VICTORY, won.phase)
+            assertTrue(won.drops.size <= 1)
+            won.drops.forEach { assertEquals(1, won.inventory[it]) }
+            won.drops.size
+        }
+        assertTrue(dropped.sum() in 1..39)
 
+        // A boss always drops both of its items.
         val king = Campaign.chapter1.battles.last()
         val bossWon = BattleEngine.cast(spell(battleOn(boardOf("STAR"), king, Inventory()).copy(enemyHp = 3), 0..3), words, Random(1))
         assertEquals(2, bossWon.drops.size)
@@ -324,8 +333,9 @@ class RulesTest {
     @Test
     fun inventorySavesAndCaps() {
         var inv = Inventory.STARTING
-        repeat(10) { inv = inv.add(Item.DEWDROP) }
-        assertEquals(Items.CAP, inv[Item.DEWDROP])
+        repeat(10) { inv = inv.add(Item.DEWDROP); inv = inv.add(Item.EMBER_VIAL) }
+        assertEquals(Item.DEWDROP.cap, inv[Item.DEWDROP])
+        assertEquals(4, inv[Item.EMBER_VIAL])
         assertEquals(inv, Inventory.decode(inv.encode()))
         assertNull(Inventory.decode(null))
     }

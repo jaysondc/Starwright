@@ -61,6 +61,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.starwright.game.logic.EnemyDef
 import com.starwright.game.logic.Inventory
 import com.starwright.game.logic.Item
+import com.starwright.game.logic.Levels
 import com.starwright.game.ui.art.Starfield
 import com.starwright.game.ui.art.drawEnemy
 import com.starwright.game.ui.art.drawHero
@@ -165,6 +166,7 @@ private fun MapScreen(vm: GameViewModel) {
     val inventory by vm.inventory.collectAsStateWithLifecycle()
     val loadout by vm.loadout.collectAsStateWithLifecycle()
     val paused by vm.paused.collectAsStateWithLifecycle()
+    val xp by vm.xp.collectAsStateWithLifecycle()
     val chapter = vm.chapter
     var confirmReset by remember { mutableStateOf(false) }
     // Another battle was tapped while one is paused: starting it gives the paused one up, so ask first.
@@ -192,6 +194,8 @@ private fun MapScreen(vm: GameViewModel) {
                     Text("Chapter ${chapter.number}", color = Palette.Teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(chapter.title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text(chapter.subtitle, color = Palette.Mist)
+                    Spacer(Modifier.height(8.dp))
+                    LevelStrip(xp)
                     Spacer(Modifier.height(8.dp))
                     InventoryStrip(inventory)
                     Spacer(Modifier.height(6.dp))
@@ -291,6 +295,38 @@ private fun PausedCard(p: PausedBattle, onResume: () -> Unit) {
         }
         Spacer(Modifier.width(8.dp))
         Button(onClick = onResume, shape = RoundedCornerShape(14.dp)) { Text("Resume") }
+    }
+}
+
+/** Wren's level, rank and progress to the next level; hold for what it gives. */
+@Composable
+private fun LevelStrip(xp: Int) {
+    val level = Levels.levelFor(xp)
+    val (into, step) = Levels.progress(xp)
+    Row(
+        Modifier.fillMaxWidth().holdForInfo(card = { InfoText.level(xp) }),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Lv $level",
+            color = Palette.Ink, fontWeight = FontWeight.Black, fontSize = 13.sp,
+            modifier = Modifier.background(Palette.Gold, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 2.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(Levels.rank(level), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(if (step > 0) "$into / $step XP" else "Max level", color = Palette.Mist, fontSize = 11.sp)
+            }
+            Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(5.dp).background(Palette.Dusk, RoundedCornerShape(50))) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(if (step > 0) into / step.toFloat() else 1f)
+                        .height(5.dp)
+                        .background(Palette.Gold, RoundedCornerShape(50)),
+                )
+            }
+        }
     }
 }
 

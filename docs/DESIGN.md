@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.4)
+# Starwright — design notes (v0.5)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, star tiles, achievements, dialogue, levels and numbers here are
@@ -12,7 +12,9 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 
 ## Battle
 
-- **Board:** 20 letter tiles in a 5 × 4 grid, used in any order (no adjacency rule). `Qu` is one tile.
+- **Board:** 20 letter tiles in a 5 × 4 grid, used in any order (no adjacency rule). `Qu` is one tile. Every board
+  (new, refilled or redrawn) must spell at least 8 words, one of 5+ letters, from its selectable tiles; otherwise
+  the new letters are drawn again (up to 6 draws).
 - **Words:** 3+ letters from the ENABLE list (public domain). Word types (noun, verb, adjective) come from WordNet 3.1.
 - **Turn:** Cast → the word's letters fly at the enemy → used tiles refill → the enemy takes its move.
 - **Enemy intent:** the next move is shown above the enemy; enemies repeat their moves in order.
@@ -83,21 +85,28 @@ on a finishing word shows the grade and how much more the next one needs.
 
 ### Hazards
 
-| Hazard | Effect | Ends |
-|---|---|---|
-| Hollowed | Worth 0 power | Used, replaced or Lantern Oil |
-| Rooted | Can't be selected (countdown shown) | Countdown or Lantern Oil |
-| Drifting | Letter changes each of your turns | Used, replaced or Lantern Oil |
-| Shrouded | Letter hidden until selected | Used, replaced or Lantern Oil |
-| Thorned | Using it costs Wren 2 HP (can't drop her below 1) | Used, replaced or Lantern Oil |
+Every hazard fades after a countdown of your turns, shown on the tile: 3 unless the move says otherwise (roots set
+their own). Using or replacing the tile, or Lantern Oil, ends it sooner (rooted tiles can only be cleansed).
 
-### Items (dropped by enemies, kept between battles, max 5 each, free to use)
-
-| Item | Effect |
+| Hazard | Effect |
 |---|---|
-| Dewdrop | Restores 15 HP |
-| Ember Vial | Next word +50% damage |
-| Lantern Oil | Clears every hazard |
+| Hollowed | Worth 0 power |
+| Rooted | Can't be selected |
+| Drifting | Letter changes each of your turns |
+| Shrouded | Letter hidden until selected |
+| Thorned | Using it costs Wren 2 HP (can't drop her below 1) |
+
+### Items
+
+Kept between battles. Using one doesn't end the turn, but only **one item per turn**. Defeated enemies drop items by
+role: regulars 40% of the time (one item), bosses always (two). The chance is on its own fair die. Items used in a
+battle you lose are given back.
+
+| Item | Effect | Carry |
+|---|---|---|
+| Dewdrop | Restores 30% of max HP (15 at 50) | 5 |
+| Ember Vial | Next word +40% damage | 4 |
+| Lantern Oil | Cleanses up to 3 hazard tiles you pick, rooted ones too. With 3 or fewer hazards it takes them all at once; with more, the board enters a pick mode (hazards glow, the rest dim; picking the third cleanses at once, or tap Cleanse) | 4 |
 
 ### Charms (equipment, 3 slots, managed in the Codex)
 
@@ -125,6 +134,16 @@ the drop weights. The history is saved between sessions.
 Most achievements are ladders with four tiers (Bronze, Silver, Gold, Platinum) on one measure; a few are
 one-goal milestones. Some tiers award a charm. Saves from before tiers load as the matching tier.
 
+### Levels
+
+Wins give XP: 10 + 3 per chapter after the first, × 1 for regulars, 2 elites, 4 bosses, 6 finales; replays give half.
+Level L needs 42 × (L − 1)^1.6 XP in total (40 levels, 14,760 XP). Level-ups repeat every three levels: **Vigor**
++5 max HP (4, 7, 10, …), **Focus** +4% word damage (2, 5, 8, …), and on multiples of 3 either **Guard** +1 (every
+enemy hit deals 1 less, never below 1; at 6, 12, …) or **Moonlight** +2 ward at the start of every battle (3, 9, …).
+Ranks run Errand-runner I → Sky-reader IV, Master Cartographer I–III, and Starwright at 40. The map shows level,
+rank and XP (hold for what the next level gives); the result card shows XP gained and any level-ups. Saves from
+before levels are given XP for the wins they already have.
+
 ### Between battles
 
 Wren is fully healed after every win (and on a retry). The board and items carry over.
@@ -138,7 +157,10 @@ Wren is fully healed after every win (and on a retry). The board and items carry
 | 3 | Brine Lurker | 36 | Strike 4–6 · Drift 3 (+2) · Strike 4–6 |
 | 4 | Rust Owl | 40 | Root 2 for 2 turns (+3) · Strike 5–7 · Brace 5 |
 | 5 | Cinder Jackal | 44 | Flurry 2 × 3–4 · Thorn 2 (+2) · Strike 5–6 · Flurry 3 × 2–3 |
-| 6 | **The Lampless King** | 80 | Strike 6–8 · Shroud 3 (+3) · Siphon 6 · Hollow 3 (+2) · Root 2 for 2 (+2) · Strike 7–9 |
+| 6 | **The Lampless King** (boss) | 80 | Strike 6–8 · Shroud 3 (+3) · Siphon 6 · Hollow 3 (+2) · Root 2 for 2 (+2) · Strike 7–9 |
+
+Enemies have a role (regular, elite, boss, finale) that sets their XP and drop chance. Chapters belong to an act
+(chapter 1 is in Act I, Dusk).
 
 Each battle opens with a title card and a short dialogue scene, and closes with a victory or defeat scene.
 
@@ -174,6 +196,6 @@ board, fills items, grants charms, forces enemy moves, and plays any attack or e
 
 ## Later
 
-More chapters, XP and levels, sound and music, an offensive-word filter, settings. The full plan (three acts, 135
+More chapters, sound and music, an offensive-word filter, settings. The full plan (three acts, 135
 battles, items rework, 40 charms, levels, Run mode and more characters) is in [EXPANSION.md](EXPANSION.md);
 `python3 -I tools/balance_sim.py` re-derives its damage model from the real board rules and word list.

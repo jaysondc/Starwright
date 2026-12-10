@@ -77,6 +77,7 @@ import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hit
 import com.starwright.game.logic.HitKind
 import com.starwright.game.logic.Items
+import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Phase
 import com.starwright.game.logic.WordPreview
 import com.starwright.game.ui.art.drawFear
@@ -139,6 +140,8 @@ fun BattleScreen(vm: GameViewModel) {
             onShuffle = vm::shuffle,
             onNewLetters = vm::newLetters,
             onItem = vm::useItem,
+            onConfirmCleanse = vm::confirmCleanse,
+            onCancelCleanse = vm::cancelCleanse,
         )
     }
 
@@ -366,7 +369,7 @@ private fun BattleScene(
             val hero: @Composable (Modifier) -> Unit = { m ->
                 Combatant(
                     name = "Wren", hp = state.heroHp, maxHp = state.heroMaxHp, ward = state.ward, hit = state.heroHit, hpColor = Palette.Teal,
-                    intent = null, info = { InfoText.hero(state.heroHp, state.heroMaxHp) }, modifier = m,
+                    intent = null, info = { InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct) }, modifier = m,
                     dx = poses.heroDx, dy = poses.heroDy, alpha = poses.heroAlpha, flash = poses.heroFlash, tilt = poses.heroTilt,
                     facing = poses.heroFacing, barsAlpha = poses.heroBars, dust = poses.heroDust,
                     onCenter = { c, s -> anchors.hero = c; anchors.heroSize = s },
@@ -819,6 +822,25 @@ private fun EndRewards(newCharms: List<com.starwright.game.logic.Charm>, rewards
                 Text(unlock.title, color = color, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
         }
+    }
+    if (rewards.xp > 0) {
+        SectionLabel(if (rewards.leveledUp) "Level up" else "Experience")
+        Text("+${rewards.xp} XP", color = Palette.Gold, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        if (rewards.leveledUp) {
+            Text(
+                "Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}",
+                color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            )
+            (rewards.levelFrom + 1..rewards.levelTo).mapNotNull { Levels.reward(it) }.forEach { reward ->
+                Text(Markup.render("{${reward.label}}: ${reward.describe()}."), fontSize = 13.sp, lineHeight = 17.sp)
+            }
+        }
+    }
+    if (rewards.refunded.isNotEmpty()) {
+        Text(
+            "Items used in this battle are back: " + rewards.refunded.groupingBy { it.label }.eachCount().entries.joinToString(", ") { (l, n) -> if (n > 1) "$l ×$n" else l } + ".",
+            color = Palette.Mist, fontSize = 13.sp, textAlign = TextAlign.Center,
+        )
     }
     Spacer(Modifier.size(2.dp))
     if (won) Text("Wren's health is fully restored.", color = Palette.Mist, fontSize = 13.sp)

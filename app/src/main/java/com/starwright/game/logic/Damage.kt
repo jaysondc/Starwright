@@ -25,6 +25,9 @@ data class DamageParts(
 /** Word damage. All arithmetic is in integers (hundredths) so results never drift from rounding. */
 object Damage {
 
+    /** The label of the level bonus in a damage breakdown. */
+    const val FOCUS = "Focus"
+
     /** Length multiplier × 100. */
     fun lengthMultiplierPct(length: Int): Int = when {
         length <= 3 -> 100
@@ -56,8 +59,10 @@ object Damage {
         ember: Boolean,
         firstWord: Boolean,
         brace: Int,
+        focusPct: Int = 0,
     ): DamageParts {
         val boosts = buildList {
+            if (focusPct > 0) add(FOCUS to focusPct)
             if (ember) add(Item.EMBER_VIAL.label to Items.EMBER_BOOST_PCT)
             if (Charm.FEATHER in charms && firstWord) add(Charm.FEATHER.label to Charms.FEATHER_PCT)
             if (Charm.QUILL in charms && info.verb) add(Charm.QUILL.label to Charms.QUILL_PCT)

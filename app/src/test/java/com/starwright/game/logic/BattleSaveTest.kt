@@ -16,11 +16,11 @@ class BattleSaveTest {
         val board = Board.generate(Random(4))
             .withStar(0, StarKind.COMET)
             .withStar(3, StarKind.MOON)
-            .withHazard(listOf(5), Hazard.ROOTED, rootTurns = 2)
+            .withHazard(listOf(5), Hazard.ROOTED, hazardTurns = 2)
             .withHazard(listOf(6), Hazard.SHROUDED)
             .withHazard(listOf(7), Hazard.THORNED)
         val back = BattleSave.decodeBoard(BattleSave.encodeBoard(board))!!
-        assertEquals(board.tiles.map { listOf(it.letter, it.star, it.hazard, it.rootTurns) }, back.tiles.map { listOf(it.letter, it.star, it.hazard, it.rootTurns) })
+        assertEquals(board.tiles.map { listOf(it.letter, it.star, it.hazard, it.hazardTurns) }, back.tiles.map { listOf(it.letter, it.star, it.hazard, it.hazardTurns) })
     }
 
     @Test
@@ -31,7 +31,7 @@ class BattleSaveTest {
             enemyHp = 17, heroHp = 31, moveIndex = 4, brace = 5, emberReady = true, ward = 6, turn = 5,
             selection = listOf(2, 0, 11), message = "Rust Owl braces. Your next word deals 5 less.",
             wordsCast = 4, bestWord = BestWord("LANTERN", 21), damageTaken = 19, usedNewLetters = true,
-            board = state.board.withHazard(listOf(9, 10), Hazard.ROOTED, rootTurns = 1).withStar(4, StarKind.TIDE),
+            board = state.board.withHazard(listOf(9, 10), Hazard.ROOTED, hazardTurns = 1).withStar(4, StarKind.TIDE),
             luck = Luck().pick(Luck.DROPS, listOf(Item.DEWDROP to 1, Item.EMBER_VIAL to 1), { it.name }, Random(2)).second,
             eventCounter = 42,
         )

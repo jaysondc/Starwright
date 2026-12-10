@@ -2,13 +2,16 @@ package com.starwright.game.logic
 
 import kotlin.random.Random
 
-/** Bad tile states that enemies place. All of them end when the battle ends. */
+/**
+ * Bad tile states that enemies place. Each one fades after a few of your turns (the number on the tile),
+ * and all of them end when the battle ends.
+ */
 enum class Hazard(val label: String, val effect: String, val endsWhen: String) {
-    HOLLOWED("Hollowed", "The tile is worth 0 power.", "Using or replacing the tile, or Lantern Oil."),
-    ROOTED("Rooted", "The tile can't be selected. The number shows how many of your turns are left.", "The countdown runs out, or Lantern Oil."),
-    DRIFTING("Drifting", "Its letter changes at the start of each of your turns.", "Using or replacing the tile, or Lantern Oil."),
-    SHROUDED("Shrouded", "The letter is hidden until you select the tile.", "Using or replacing the tile, or Lantern Oil."),
-    THORNED("Thorned", "Using it in a word costs Wren ${Board.THORN_DAMAGE} HP.", "Using or replacing the tile, or Lantern Oil."),
+    HOLLOWED("Hollowed", "The tile is worth 0 power.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
+    ROOTED("Rooted", "The tile can't be selected.", "Fades after its countdown, or Lantern Oil."),
+    DRIFTING("Drifting", "Its letter changes at the start of each of your turns.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
+    SHROUDED("Shrouded", "The letter is hidden until you select the tile.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
+    THORNED("Thorned", "Using it in a word costs Wren ${Board.THORN_DAMAGE} HP.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
 }
 
 data class Tile(
@@ -16,7 +19,8 @@ data class Tile(
     val letter: Char,
     val star: StarKind? = null,
     val hazard: Hazard? = null,
-    val rootTurns: Int = 0,
+    /** How many of your turns its hazard has left; it fades when this runs out. */
+    val hazardTurns: Int = 0,
 ) {
     val lit: Boolean get() = star != null
 
@@ -39,8 +43,21 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
 
     val vowelCount: Int get() = tiles.count { Letters.isVowel(it.letter) }
 
-    /** Replaces the tiles at [positions] with fresh letters; the first new tiles become the given [stars]. */
-    fun refill(positions: Collection<Int>, random: Random, stars: List<StarKind> = emptyList()): Board {
+    /**
+     * Replaces the tiles at [positions] with fresh letters; the first new tiles become the given [stars].
+     * If the result fails [playable], the new letters are drawn again (a few times at most).
+     */
+    fun refill(positions: Collection<Int>, random: Random, stars: List<StarKind> = emptyList(), playable: (Board) -> Boolean = { true }): Board {
+        var board = refillOnce(positions, random, stars)
+        var tries = 1
+        while (!playable(board) && tries < PLAYABLE_TRIES) {
+            board = refillOnce(positions, random, stars)
+            tries++
+        }
+        return board
+    }
+
+    private fun refillOnce(positions: Collection<Int>, random: Random, stars: List<StarKind>): Board {
         if (positions.isEmpty()) return this
         val replace = positions.toSet()
         val slots: MutableList<Tile?> = tiles.mapIndexed { i, t -> if (i in replace) null else t }.toMutableList()
@@ -65,17 +82,24 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
      * Swaps every plain tile for a fresh letter. Star tiles and rooted tiles stay where they are;
      * other hazard tiles that aren't stars are replaced, which also clears them.
      */
-    fun redrawPlain(random: Random): Board =
-        refill(tiles.indices.filter { !tiles[it].lit && tiles[it].hazard != Hazard.ROOTED }, random)
+    fun redrawPlain(random: Random, playable: (Board) -> Boolean = { true }): Board =
+        refill(tiles.indices.filter { !tiles[it].lit && tiles[it].hazard != Hazard.ROOTED }, random, playable = playable)
 
     fun positionOf(id: Long): Int = tiles.indexOfFirst { it.id == id }
 
-    fun withHazard(positions: Collection<Int>, hazard: Hazard, rootTurns: Int = 0): Board =
+    /** Puts [hazard] on the tiles at [positions] for [hazardTurns] of your turns. */
+    fun withHazard(positions: Collection<Int>, hazard: Hazard, hazardTurns: Int = HAZARD_TURNS): Board =
         copy(tiles = tiles.mapIndexed { i, t ->
-            if (i in positions) t.copy(hazard = hazard, rootTurns = if (hazard == Hazard.ROOTED) rootTurns else 0) else t
+            if (i in positions) t.copy(hazard = hazard, hazardTurns = hazardTurns.coerceAtLeast(1)) else t
         })
 
-    fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, rootTurns = 0) })
+    fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, hazardTurns = 0) })
+
+    /** Cleanses just the tiles at [positions]. */
+    fun clearHazards(positions: Collection<Int>): Board =
+        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = null, hazardTurns = 0) else t })
+
+    val hazardPositions: List<Int> get() = tiles.indices.filter { tiles[it].hazard != null }
 
     fun withStar(position: Int, kind: StarKind?): Board =
         copy(tiles = tiles.mapIndexed { i, t -> if (i == position) t.copy(star = kind) else t })
@@ -86,11 +110,13 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     fun withLetter(position: Int, letter: Char): Board =
         copy(tiles = tiles.mapIndexed { i, t -> if (i == position) t.copy(letter = letter) else t })
 
-    /** Counts down roots after the player's turn; a root that reaches 0 lets go of its tile. */
-    fun tickRoots(): Board = copy(tiles = tiles.map { t ->
-        if (t.hazard != Hazard.ROOTED) t
-        else if (t.rootTurns <= 1) t.copy(hazard = null, rootTurns = 0)
-        else t.copy(rootTurns = t.rootTurns - 1)
+    /** Counts every hazard down after the player's turn; one that reaches 0 fades from its tile. */
+    fun tickHazards(): Board = copy(tiles = tiles.map { t ->
+        when {
+            t.hazard == null -> t
+            t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0)
+            else -> t.copy(hazardTurns = t.hazardTurns - 1)
+        }
     })
 
     /** Gives every drifting tile a new letter of the same kind (vowel stays vowel). */
@@ -116,6 +142,10 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         const val MAX_SAME_CONSONANT = 2
         const val MAX_RARE = 2
         const val THORN_DAMAGE = 2
+        /** How many of your turns a hazard lasts unless its move says otherwise (roots set their own). */
+        const val HAZARD_TURNS = 3
+        /** How many draws a board gets to become playable before the last one is accepted anyway. */
+        const val PLAYABLE_TRIES = 6
         private val RARE = setOf('Q', 'Z', 'X', 'J')
         private val STAR_CODES = mapOf(StarKind.LIT to 'L', StarKind.MOON to 'M', StarKind.TIDE to 'T', StarKind.COMET to 'C')
 
@@ -142,9 +172,9 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
             return Board(clean.mapIndexed { i, c -> Tile(i.toLong(), c) }, SIZE.toLong())
         }
 
-        fun generate(random: Random): Board {
+        fun generate(random: Random, playable: (Board) -> Boolean = { true }): Board {
             val placeholder = Board(List(SIZE) { Tile(id = -1, letter = 'E') }, nextId = 0)
-            return placeholder.refill((0 until SIZE).toList(), random)
+            return placeholder.refill((0 until SIZE).toList(), random, playable = playable)
         }
 
         /** Draws the next letter given the tiles already on the board. */

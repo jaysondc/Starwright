@@ -17,10 +17,12 @@ import com.starwright.game.logic.EnemyDef
 import com.starwright.game.logic.EnemyEvent
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hazard
+import com.starwright.game.logic.HeroStats
 import com.starwright.game.logic.Inventory
 import com.starwright.game.logic.Item
 import com.starwright.game.logic.Items
 import com.starwright.game.logic.Letters
+import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Line
 import com.starwright.game.logic.Loadout
 import com.starwright.game.logic.Luck
@@ -74,8 +76,18 @@ data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1
 /** A battle the player left from the map button, waiting to be resumed exactly where it stood. */
 data class PausedBattle(val index: Int, val state: BattleState)
 
-/** What a battle earned, shown on the result card. */
-data class Rewards(val charms: List<Charm> = emptyList(), val achievements: List<Unlock> = emptyList())
+/** What a battle earned, shown on the result card: charms, achievements, XP and any levels gained, or items given back. */
+data class Rewards(
+    val charms: List<Charm> = emptyList(),
+    val achievements: List<Unlock> = emptyList(),
+    val xp: Int = 0,
+    val levelFrom: Int = 0,
+    val levelTo: Int = 0,
+    /** Items used in a lost battle, returned to the satchel. */
+    val refunded: List<Item> = emptyList(),
+) {
+    val leveledUp: Boolean get() = levelTo > levelFrom
+}
 
 /** Presentation state: what is animating, and whether the player can act. */
 data class Stage(
@@ -86,6 +98,8 @@ data class Stage(
     val enemyAct: EnemyEvent? = null,
     val scene: Scene? = null,
     val rewards: Rewards = Rewards(),
+    /** Lantern Oil is waiting for the player to pick the tiles to cleanse (null when not picking). */
+    val cleansing: List<Int>? = null,
 )
 
 /** Debug-only options. */
@@ -134,6 +148,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** Achievement tiers waiting to be announced by the banner. */
     private val _banners = MutableStateFlow<List<Unlock>>(emptyList())
     val banners: StateFlow<List<Unlock>> = _banners.asStateFlow()
+
+    /** Lifetime XP; Wren's level and battle stats come from it. Saves from before levels earn it for wins already won. */
+    private val _xp = MutableStateFlow(if (prefs.contains(KEY_XP)) prefs.getInt(KEY_XP, 0) else backfillXp(_stats.value).also { xp ->
+        prefs.edit { putInt(KEY_XP, xp) }
+    })
+
+    /** XP for the wins recorded before levels existed: full for each enemy's first win, half for the rest. */
+    private fun backfillXp(stats: Stats): Int = stats.defeated.entries.sumOf { (id, wins) ->
+        val enemy = chapter.battles.firstOrNull { it.id == id } ?: return@sumOf 0
+        val number = Campaign.chapterOf(enemy)?.number ?: chapter.number
+        if (wins <= 0) 0 else Levels.xpForWin(number, enemy.role, true) + (wins - 1) * Levels.xpForWin(number, enemy.role, false)
+    }
+    val xp: StateFlow<Int> = _xp.asStateFlow()
+
+    private val hero: HeroStats get() = Levels.stats(Levels.levelFor(_xp.value))
+
+    /** Boards must give the player something to spell (checked against the word list once it's loaded). */
+    private val playable: (Board) -> Boolean = { b -> _words.value?.isPlayable(b) ?: true }
 
     private val _debug = MutableStateFlow(DebugOptions())
     val debug: StateFlow<DebugOptions> = _debug.asStateFlow()
@@ -199,7 +231,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         abandonPaused()
         _leaveAsk.value = false
         _lastUnlocked = emptyList()
-        val state = setup(BattleEngine.start(enemy, random, _inventory.value, carriedBoard, _loadout.value.equipped, luck = luck))
+        val state = setup(BattleEngine.start(enemy, random, _inventory.value, carriedBoard, _loadout.value.equipped, hero = hero, luck = luck, playable = playable))
         _battle.value = state
         _screen.value = Screen.Battle(index)
         updateStats { it.copy(seen = it.seen + enemy.id) }
@@ -346,7 +378,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Battle input ---------------------------------------------------------------------
 
-    private val canAct: Boolean get() = !_stage.value.busy && !_leaveAsk.value && _battle.value?.phase == Phase.PLAYER_TURN
+    private val canAct: Boolean get() = !_stage.value.busy && !_leaveAsk.value && _stage.value.cleansing == null && _battle.value?.phase == Phase.PLAYER_TURN
+
+    /** Picking tiles for Lantern Oil: the board is otherwise paused for input. */
+    private val canPick: Boolean get() = _stage.value.cleansing != null && !_stage.value.busy && !_leaveAsk.value && _battle.value?.phase == Phase.PLAYER_TURN
 
     private fun syncInventory(state: BattleState?) {
         val inv = state?.inventory ?: return
@@ -369,7 +404,34 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         saveBattle()
     }
 
-    fun tapTile(position: Int) { if (canAct) _battle.value?.let { setBattle(BattleEngine.toggleTile(it, position)) } }
+    fun tapTile(position: Int) {
+        if (canPick) { pickForCleanse(position); return }
+        if (canAct) _battle.value?.let { setBattle(BattleEngine.toggleTile(it, position)) }
+    }
+
+    /** Toggles a hazard tile in the Lantern Oil pick; reaching the limit cleanses at once. */
+    private fun pickForCleanse(position: Int) {
+        val state = _battle.value ?: return
+        val picked = _stage.value.cleansing ?: return
+        if (state.board[position].hazard == null) return
+        val next = if (position in picked) picked - position else picked + position
+        _stage.update { it.copy(cleansing = next) }
+        if (next.size >= Items.LANTERN_TILES) confirmCleanse()
+    }
+
+    /** Cleanses the picked tiles with Lantern Oil. */
+    fun confirmCleanse() {
+        val picked = _stage.value.cleansing ?: return
+        if (picked.isEmpty()) return
+        _stage.update { it.copy(cleansing = null) }
+        val before = _battle.value ?: return
+        val after = BattleEngine.useItem(before, Item.LANTERN_OIL, picked)
+        if (after === before) return
+        setBattle(after)
+        updateStats { it.copy(itemsUsed = it.itemsUsed + 1) }
+    }
+
+    fun cancelCleanse() { _stage.update { it.copy(cleansing = null) } }
     fun tapWordLetter(index: Int) { if (canAct) _battle.value?.let { setBattle(BattleEngine.removeLetter(it, index)) } }
     fun clearWord() { if (canAct) _battle.value?.let { setBattle(BattleEngine.clearSelection(it)) } }
 
@@ -380,8 +442,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun useItem(item: Item) {
+        // Lantern Oil's button also finishes or cancels its own pick.
+        if (item == Item.LANTERN_OIL && _stage.value.cleansing != null) {
+            if (_stage.value.cleansing.isNullOrEmpty()) cancelCleanse() else confirmCleanse()
+            return
+        }
         if (!canAct) return
         val before = _battle.value ?: return
+        // More hazards than one Lantern Oil can cleanse: let the player choose which.
+        if (item == Item.LANTERN_OIL && BattleEngine.canUse(before, item) && BattleEngine.lanternNeedsPick(before)) {
+            _stage.update { it.copy(cleansing = emptyList()) }
+            return
+        }
         val after = BattleEngine.useItem(before, item)
         if (after === before) return
         setBattle(after)
@@ -392,7 +464,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (!canAct) return
         val words = _words.value ?: return
         val before = _battle.value ?: return
-        val after = BattleEngine.cast(before, words, random)
+        val after = BattleEngine.cast(before, words, random, playable)
         if (after === before) return
         val strike = after.lastStrike ?: return
         updateStats { it.afterStrike(strike) }
@@ -421,7 +493,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newLetters() {
         if (!canAct) return
-        val after = BattleEngine.newLetters(_battle.value ?: return, random)
+        val after = BattleEngine.newLetters(_battle.value ?: return, random, playable)
         setBattle(after)
         updateStats { it.copy(newLetters = it.newLetters + 1) }
         _stage.update { it.copy(busy = true) }
@@ -470,7 +542,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun recordResult(state: BattleState): Rewards {
         updateStats { it.afterBattle(state) }
-        if (state.phase != Phase.VICTORY) return Rewards()
+        if (state.phase != Phase.VICTORY) return Rewards(refunded = refund(state))
         saveBoard(state.board)
         luck = state.luck
         prefs.edit { putString(KEY_LUCK, luck.encode()) }
@@ -482,7 +554,30 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val firstClear = (_stats.value.defeated[state.enemy.id] ?: 0) == 1
         val charm = Charms.firstClearReward[state.enemy.id]?.takeIf { firstClear && it !in _loadout.value.owned }
         charm?.let { giveCharm(it) }
-        return Rewards(charms = listOfNotNull(charm), achievements = _lastUnlocked.also { _lastUnlocked = emptyList() })
+        val chapterNumber = Campaign.chapterOf(state.enemy)?.number ?: chapter.number
+        val gained = Levels.xpForWin(chapterNumber, state.enemy.role, firstClear)
+        val levelFrom = Levels.levelFor(_xp.value)
+        _xp.value += gained
+        prefs.edit { putInt(KEY_XP, _xp.value) }
+        return Rewards(
+            charms = listOfNotNull(charm),
+            achievements = _lastUnlocked.also { _lastUnlocked = emptyList() },
+            xp = gained,
+            levelFrom = levelFrom,
+            levelTo = Levels.levelFor(_xp.value),
+        )
+    }
+
+    /** A lost battle gives back the items used in it, so a hard fight can't drain the satchel. */
+    private fun refund(state: BattleState): List<Item> {
+        if (state.spent.isEmpty()) return emptyList()
+        val inv = state.spent.fold(_inventory.value) { i, item -> i.add(item) }
+        _inventory.value = inv
+        prefs.edit { putString(KEY_INVENTORY, inv.encode()) }
+        // The saved battle carries the returned items too, so reopening on the result card doesn't undo them.
+        settled = settled?.copy(inventory = inv, spent = emptyList())
+        _battle.update { it?.copy(inventory = inv, spent = emptyList()) }
+        return state.spent
     }
 
     // ---- Progress -------------------------------------------------------------------------
@@ -527,12 +622,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetProgress() {
         _cleared.value = 0
+        _xp.value = 0
         _inventory.value = Inventory.STARTING
         carriedBoard = null
         settled = null
         _paused.value = null
         prefs.edit {
             putInt(KEY_CLEARED, 0)
+            putInt(KEY_XP, 0)
             putString(KEY_INVENTORY, Inventory.STARTING.encode())
             remove(KEY_BOARD)
             remove(KEY_BATTLE)
@@ -553,6 +650,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit { putString(KEY_INVENTORY, inv.encode()) }
         _battle.value?.let { setBattle(it.copy(inventory = inv)) }
         updateStats { it.noteInventory(inv) }
+    }
+
+    fun debugAddXp(amount: Int) {
+        _xp.value = (_xp.value + amount).coerceIn(0, Levels.xpToReach(Levels.MAX))
+        prefs.edit { putInt(KEY_XP, _xp.value) }
     }
 
     fun debugGiveAllCharms() = setLoadout(Charm.entries.fold(_loadout.value) { l, c -> l.give(c) })
@@ -601,7 +703,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun debugHazard(hazard: Hazard) = debugEdit { s ->
         val targets = s.selection.ifEmpty { listOfNotNull(s.board.tiles.indices.filter { s.board[it].hazard == null }.randomOrNull(random)) }
-        s.copy(board = s.board.withHazard(targets, hazard, rootTurns = 2), selection = emptyList())
+        s.copy(board = s.board.withHazard(targets, hazard, hazardTurns = if (hazard == Hazard.ROOTED) 2 else Board.HAZARD_TURNS), selection = emptyList())
     }
 
     fun debugBoard(letters: String) = debugEdit { s -> Board.fromLetters(letters)?.let { s.copy(board = it, selection = emptyList()) } ?: s }
@@ -685,6 +787,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                         add("ended=${scene.kind.name}")
                         add("charms=" + stage.rewards.charms.joinToString(",") { it.name })
                         add("unlocks=" + stage.rewards.achievements.joinToString(",") { "${it.achievement.name}:${it.tier}" })
+                        add("xp=${stage.rewards.xp}")
+                        add("levels=${stage.rewards.levelFrom}:${stage.rewards.levelTo}")
+                        add("refunded=" + stage.rewards.refunded.joinToString(",") { it.name })
                     }
                 }
             }
@@ -731,6 +836,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                         val a = Achievement.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
                         tier.toIntOrNull()?.let { Unlock(a, it.coerceIn(a.goals.indices)) }
                     },
+                    xp = meta["xp"]?.toIntOrNull() ?: 0,
+                    levelFrom = meta["levels"]?.substringBefore(":")?.toIntOrNull() ?: 0,
+                    levelTo = meta["levels"]?.substringAfter(":")?.toIntOrNull() ?: 0,
+                    refunded = meta["refunded"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
                 )
                 _stage.value = Stage(scene = Scene(ended, lines, lines.size), rewards = rewards)
             }
@@ -767,6 +876,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_STATS = "stats"
         const val KEY_ACHIEVEMENTS = "achievements"
         const val KEY_LUCK = "luck"
+        const val KEY_XP = "xp"
         const val INTRO_TITLE_MS = 2200L
         const val OUTRO_DISSOLVE_MS = 1700L
         const val OUTRO_COLLAPSE_MS = 1400L

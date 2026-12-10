@@ -3,31 +3,39 @@ package com.starwright.game.logic
 import kotlin.random.Random
 
 /**
- * Consumable items. Enemies drop them when defeated and they are kept between battles.
- * Using one is a free action: the turn carries on.
+ * Consumable items. Enemies sometimes drop them when defeated, and they are kept between battles.
+ * Using one doesn't end the turn, but only one item can be used per turn. [cap] is how many Wren can carry.
  */
-enum class Item(val label: String, val effect: String, val flavor: String) {
+enum class Item(val label: String, val effect: String, val flavor: String, val cap: Int) {
     DEWDROP(
         label = "Dewdrop",
-        effect = "Restores ${Items.DEWDROP_HEAL} HP.",
+        effect = "Restores ${Items.DEWDROP_HEAL_PCT}% of Wren's max HP.",
         flavor = "Night air, caught where a star touched the grass.",
+        cap = 5,
     ),
     EMBER_VIAL(
         label = "Ember Vial",
         effect = "Your next word deals +${Items.EMBER_BOOST_PCT}% damage.",
         flavor = "A coal that never learned to go out.",
+        cap = 4,
     ),
     LANTERN_OIL(
         label = "Lantern Oil",
-        effect = "Clears every hazard from the board (hollowed, rooted and drifting tiles).",
+        effect = "Cleanses the hazards from up to ${Items.LANTERN_TILES} tiles you pick (rooted ones too).",
         flavor = "One drop and the shadows let go.",
+        cap = 4,
     ),
 }
 
 object Items {
-    const val DEWDROP_HEAL = 15
-    const val EMBER_BOOST_PCT = 50
-    const val CAP = 5
+    const val DEWDROP_HEAL_PCT = 30
+    const val EMBER_BOOST_PCT = 40
+    const val LANTERN_TILES = 3
+    /** The largest carry limit of any item. */
+    val CAP: Int get() = Item.entries.maxOf { it.cap }
+
+    /** What a Dewdrop restores for a hero with [maxHp] (15 at 50 HP), before charms. */
+    fun dewdropHeal(maxHp: Int): Int = maxHp * DEWDROP_HEAL_PCT / 100
 }
 
 /** How many of each item Wren is carrying. */
@@ -35,8 +43,9 @@ data class Inventory(val counts: Map<Item, Int> = emptyMap()) {
 
     operator fun get(item: Item): Int = counts[item] ?: 0
 
+    /** Adds up to the item's carry limit; never takes any away. */
     fun add(item: Item, amount: Int = 1): Inventory =
-        copy(counts = counts + (item to minOf(Items.CAP, this[item] + amount)))
+        copy(counts = counts + (item to maxOf(this[item], minOf(item.cap, this[item] + amount))))
 
     fun remove(item: Item): Inventory =
         copy(counts = counts + (item to maxOf(0, this[item] - 1)))
@@ -55,14 +64,17 @@ data class Inventory(val counts: Map<Item, Int> = emptyMap()) {
             val counts = text.split(",").mapNotNull { part ->
                 val (name, n) = part.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
                 val item = Item.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
-                item to (n.toIntOrNull() ?: 0).coerceIn(0, Items.CAP)
+                item to (n.toIntOrNull() ?: 0).coerceIn(0, item.cap)
             }.toMap()
             return Inventory(counts)
         }
     }
 }
 
-/** What an enemy leaves behind: [count] items, each picked by [weights]. */
+/**
+ * What an enemy can leave behind: [count] items, each picked by [weights]. Whether it drops anything at all
+ * depends on its role (see [Role.dropChance]).
+ */
 data class DropTable(val weights: List<Pair<Item, Int>>, val count: Int = 1) {
     fun roll(random: Random): List<Item> = List(count) {
         val total = weights.sumOf { it.second }

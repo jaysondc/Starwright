@@ -10,6 +10,7 @@ import com.starwright.game.logic.Hazard
 import com.starwright.game.logic.Item
 import com.starwright.game.logic.Items
 import com.starwright.game.logic.Letters
+import com.starwright.game.logic.Levels
 import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.Tile
 import com.starwright.game.logic.Overkill
@@ -48,7 +49,7 @@ object InfoText {
             if (tile.letter == Letters.QU && !hidden) add("Counts as *2* letters.")
             tile.star?.let { add("${key(starKeyword(it))} {star tile}." + if (freshlyLit) " Just forged." else "") }
             tile.hazard?.takeIf { !hidden }?.let { hz ->
-                add(key(hazardKeyword(hz)) + if (hz == Hazard.ROOTED) ": *${tile.rootTurns}* turn${if (tile.rootTurns == 1) "" else "s"} left." else ".")
+                add(key(hazardKeyword(hz)) + ": fades in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
             }
         }
         val title = when {
@@ -59,10 +60,11 @@ object InfoText {
         return InfoCard(title, lines, subject = if (tile.letter == Letters.QU && !hidden) Keyword.QU else null)
     }
 
-    private fun itemLine(item: Item): String = when (item) {
-        Item.DEWDROP -> "{Heal} *${Items.DEWDROP_HEAL}* HP."
+    private fun itemLine(item: Item, state: BattleState?): String = when (item) {
+        Item.DEWDROP -> state?.let { "{Heal} *${BattleEngine.dewdropHeal(it)}* HP (*${Items.DEWDROP_HEAL_PCT}%* of max)." }
+            ?: "{Heal} *${Items.DEWDROP_HEAL_PCT}%* of max HP."
         Item.EMBER_VIAL -> "Your next word deals *+${Items.EMBER_BOOST_PCT}%* {damage}."
-        Item.LANTERN_OIL -> "Clears every {hazard}."
+        Item.LANTERN_OIL -> "Cleanses up to *${Items.LANTERN_TILES}* {hazard} tiles you pick, {Rooted} ones too."
     }
 
     private fun itemKeyword(item: Item) = when (item) {
@@ -74,9 +76,10 @@ object InfoText {
     fun item(item: Item, count: Int, state: BattleState?): InfoCard = InfoCard(
         title = "${item.label}  ×$count",
         lines = buildList {
-            add(itemLine(item) + " {Free}.")
+            add(itemLine(item, state))
+            add("{Free}, but *1* item per turn.")
             if (state != null) BattleEngine.whyNot(state, item)?.let { add("{Can't use}: $it") }
-            if (state == null) add("Enemies drop items. Carry up to *${Items.CAP}* of each.")
+            if (state == null) add("Enemies sometimes drop items. Carry up to *${item.cap}*.")
         },
         subject = itemKeyword(item),
     )
@@ -171,14 +174,39 @@ object InfoText {
         lines = listOf(
             "*${hp?.let { "$it / " } ?: ""}${enemy.maxHp}* HP",
             "Moves: " + enemy.pattern.joinToString(" → ") { moveTag(it) },
-            "Drops: " + enemy.drops.describe(),
+            (if (enemy.role.dropChance >= 100) "Drops: " else "Drops on *${enemy.role.dropChance}%* of wins: ") + enemy.drops.describe(),
         ),
     )
 
-    fun hero(hp: Int, maxHp: Int): InfoCard = InfoCard(
+    fun hero(hp: Int, maxHp: Int, guard: Int = 0, focusPct: Int = 0): InfoCard = InfoCard(
         "Wren",
-        listOf("*$hp / $maxHp* HP.", "Fully {heal|healed} after every win."),
+        buildList {
+            add("*$hp / $maxHp* HP.")
+            if (focusPct > 0) add("{Focus} *+$focusPct%*.")
+            if (guard > 0) add("{Guard} *$guard*.")
+            add("Fully {heal|healed} after every win.")
+        },
     )
+
+    /** Wren's level on the map: what it gives now and what the next level adds. */
+    fun level(xp: Int): InfoCard {
+        val level = Levels.levelFor(xp)
+        val stats = Levels.stats(level)
+        return InfoCard(
+            "Level $level · ${Levels.rank(level)}",
+            buildList {
+                add("*${stats.maxHp}* max HP" + (if (stats.focusPct > 0) " · {Focus} *+${stats.focusPct}%*" else "") +
+                    (if (stats.guard > 0) " · {Guard} *${stats.guard}*" else "") +
+                    (if (stats.moonlight > 0) " · {Moonlight} *${stats.moonlight}*" else "") + ".")
+                if (level < Levels.MAX) {
+                    val (into, step) = Levels.progress(xp)
+                    val next = Levels.reward(level + 1)
+                    add("*${step - into}* {XP} to level *${level + 1}*" + (next?.let { ": {${it.label}}, ${it.describe()}." } ?: "."))
+                } else add("The highest level.")
+            },
+            subject = Keyword.LEVEL,
+        )
+    }
 
     fun ward(amount: Int): InfoCard = InfoCard("Ward  $amount", listOf("Blocks the next *$amount* damage."), subject = Keyword.WARD)
 

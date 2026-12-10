@@ -11,9 +11,9 @@ object BattleSave {
         Hazard.HOLLOWED to 'H', Hazard.ROOTED to 'R', Hazard.DRIFTING to 'D', Hazard.SHROUDED to 'S', Hazard.THORNED to 'T',
     )
 
-    /** Four characters per tile: letter, star, hazard, root countdown. */
+    /** Four characters per tile: letter, star, hazard, the hazard's countdown. */
     fun encodeBoard(board: Board): String = board.tiles.joinToString("") { t ->
-        "${t.letter}${t.star?.let { STAR_CODES[it] } ?: '-'}${t.hazard?.let { HAZARD_CODES[it] } ?: '-'}${t.rootTurns.coerceIn(0, 9)}"
+        "${t.letter}${t.star?.let { STAR_CODES[it] } ?: '-'}${t.hazard?.let { HAZARD_CODES[it] } ?: '-'}${t.hazardTurns.coerceIn(0, 9)}"
     }
 
     fun decodeBoard(text: String): Board? {
@@ -23,8 +23,9 @@ object BattleSave {
             if (letter !in 'A'..'Z') return null
             val star = STAR_CODES.entries.firstOrNull { it.value == text[i * 4 + 1] }?.key
             val hazard = HAZARD_CODES.entries.firstOrNull { it.value == text[i * 4 + 2] }?.key
-            val roots = text[i * 4 + 3].digitToIntOrNull() ?: 0
-            Tile(i.toLong(), letter, star, hazard, if (hazard == Hazard.ROOTED) roots else 0)
+            val turns = text[i * 4 + 3].digitToIntOrNull() ?: 0
+            // Saves from before hazards faded kept a countdown only for roots; the rest start a fresh one.
+            Tile(i.toLong(), letter, star, hazard, if (hazard == null) 0 else if (turns > 0) turns else Board.HAZARD_TURNS)
         }
         return Board(tiles, Board.SIZE.toLong())
     }
@@ -54,6 +55,10 @@ object BattleSave {
         add("luck=${state.luck.encode()}")
         add("events=${state.eventCounter}")
         state.finish?.let { add("finish=${it.name}") }
+        add("itemUsed=${state.itemUsed}")
+        add("spent=${state.spent.joinToString(",") { it.name }}")
+        add("guard=${state.guard}")
+        add("focus=${state.focusPct}")
     }.joinToString("\n")
 
     /** Reads a saved battle; [enemyById] finds the enemy. Returns null for anything unreadable. */
@@ -92,6 +97,10 @@ object BattleSave {
             luck = Luck.decode(m["luck"]),
             eventCounter = m["events"]?.toLongOrNull() ?: 0,
             finish = OverkillGrade.entries.firstOrNull { it.name == m["finish"] },
+            itemUsed = m["itemUsed"] == "true",
+            spent = m["spent"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
+            guard = int("guard") ?: 0,
+            focusPct = int("focus") ?: 0,
         )
     }
 }

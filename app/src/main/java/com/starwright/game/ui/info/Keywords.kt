@@ -7,6 +7,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.starwright.game.logic.Board
+import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Stars
 import com.starwright.game.ui.theme.Palette
 
@@ -51,9 +52,9 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
         "Damage past the enemy's last HP. *25%*+ of its max HP forges a {star tile} for the next battle; more forges better ones.",
         listOf("Outshine", "Eclipse", "Starfall"),
     ),
-    HAZARD("Hazard", KeyColors.Hazard, "A tile spoiled by an enemy. Ends with the battle, or with {Lantern Oil}.", listOf("hazards", "hazard")),
+    HAZARD("Hazard", KeyColors.Hazard, "A tile spoiled by an enemy. Fades when the number on it runs out (it counts your turns), or with {Lantern Oil}.", listOf("hazards", "hazard")),
     HOLLOWED("Hollowed", KeyColors.Hazard, "Worth *0* {Power}.", listOf("Hollow")),
-    ROOTED("Rooted", KeyColors.Hazard, "Can't be used until its countdown ends.", listOf("Root")),
+    ROOTED("Rooted", KeyColors.Hazard, "Can't be selected until it fades.", listOf("Root")),
     DRIFTING("Drifting", KeyColors.Hazard, "Its letter changes every turn.", listOf("Drift")),
     SHROUDED("Shrouded", KeyColors.Hazard, "Hidden until you select it.", listOf("Shroud")),
     THORNED("Thorned", KeyColors.Hazard, "Using it costs Wren *${Board.THORN_DAMAGE}* HP.", listOf("Thorn")),
@@ -74,6 +75,12 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     CHARM("Charm", KeyColors.Charm, "Equipment. Wear up to *3*, chosen in the Codex.", listOf("charms", "charm")),
     QU("Qu", KeyColors.Stat, "One tile that spells QU. Counts as *2* letters."),
     CANT_USE("Can't use", KeyColors.Hazard),
+    LEVEL("Level", KeyColors.Stat, "Each level gives {Vigor}, {Focus}, {Guard} or {Moonlight}, in a repeating cycle.", listOf("levels")),
+    XP("XP", KeyColors.Stat, "Won in battle. First wins give full XP, replays half. Enough XP raises Wren's {Level}."),
+    VIGOR("Vigor", KeyColors.Heal, "*+${Levels.VIGOR_HP}* max HP."),
+    FOCUS("Focus", KeyColors.Stat, "Every word deals this much more {damage}."),
+    GUARD("Guard", KeyColors.Guard, "Each enemy hit deals this much less, never below *1*."),
+    MOONLIGHT("Moonlight", KeyColors.Moon, "{Ward} at the start of every battle."),
     ;
 
     companion object {

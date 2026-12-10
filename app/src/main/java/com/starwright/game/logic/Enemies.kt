@@ -47,6 +47,17 @@ fun EnemyMove.explain(): String = when (this) {
 /** Which original creature drawing to use. */
 enum class EnemyLook { WISP, MOTH, LURKER, OWL, JACKAL, KING }
 
+/**
+ * An enemy's place in its chapter. It sets the XP a win is worth (× the chapter's base) and how often the enemy
+ * drops items. Regulars are the plain fights, elites guard a side reward, bosses end a chapter, and finales end an act.
+ */
+enum class Role(val label: String, val xpMultiplier: Int, val dropChance: Int) {
+    REGULAR("Regular", 1, 40),
+    ELITE("Elite", 2, 80),
+    BOSS("Boss", 4, 100),
+    FINALE("Finale", 6, 100),
+}
+
 data class EnemyDef(
     val id: String,
     val name: String,
@@ -55,10 +66,19 @@ data class EnemyDef(
     val pattern: List<EnemyMove>,
     val blurb: String,
     val drops: DropTable,
-    val boss: Boolean = false,
-)
+    val role: Role = Role.REGULAR,
+) {
+    val boss: Boolean get() = role == Role.BOSS || role == Role.FINALE
+}
 
-data class Chapter(val number: Int, val title: String, val subtitle: String, val battles: List<EnemyDef>)
+/** The three acts of the night. Chapters are numbered across all of them (Act II starts at chapter 11). */
+enum class Act(val number: Int, val title: String) {
+    DUSK(1, "Dusk"),
+    MIDNIGHT(2, "Midnight"),
+    BEFORE_DAWN(3, "Before Dawn"),
+}
+
+data class Chapter(val number: Int, val title: String, val subtitle: String, val battles: List<EnemyDef>, val act: Act = Act.DUSK)
 
 object Campaign {
 
@@ -109,10 +129,13 @@ object Campaign {
                 ),
                 blurb = "He wears a crown of snuffed-out stars.",
                 drops = DropTable(listOf(Item.DEWDROP to 40, Item.EMBER_VIAL to 40, Item.LANTERN_OIL to 20), count = 2),
-                boss = true,
+                role = Role.BOSS,
             ),
         ),
     )
 
     val chapters: List<Chapter> = listOf(chapter1)
+
+    /** The chapter an enemy belongs to (its first appearance). */
+    fun chapterOf(enemy: EnemyDef): Chapter? = chapters.firstOrNull { c -> c.battles.any { it.id == enemy.id } }
 }

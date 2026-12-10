@@ -103,6 +103,14 @@ data class BattleState(
     val eventCounter: Long = 0,
     /** How the battle was finished, for the result card: the overkill grade of the last word. */
     val finish: OverkillGrade? = null,
+    /** An item was used this turn; only one per turn. */
+    val itemUsed: Boolean = false,
+    /** Items used this battle, so a lost battle can give them back. */
+    val spent: List<Item> = emptyList(),
+    /** From Wren's level: taken off every enemy hit (never below 1). */
+    val guard: Int = 0,
+    /** From Wren's level: extra word damage, in percent. */
+    val focusPct: Int = 0,
 ) {
     val nextMove: EnemyMove get() = forcedMove ?: enemy.pattern[moveIndex % enemy.pattern.size]
     fun upcomingMoves(count: Int): List<EnemyMove> {
@@ -119,12 +127,16 @@ data class BattleState(
 /** The battle rules. Every function is pure: it takes a state and returns the next one. */
 object BattleEngine {
 
-    const val HERO_MAX_HP = 50
+    const val HERO_MAX_HP = Levels.BASE_HP
+
+    /** Accepts any board; the game passes a word-list check instead (see [WordList.isPlayable]). */
+    val ANY_BOARD: (Board) -> Boolean = { true }
 
     /**
-     * Starts a battle. Wren always begins at full health (a won battle fully heals her).
+     * Starts a battle. Wren always begins at full health (a won battle fully heals her), with her level's
+     * max HP, Focus, Guard and Moonlight ward from [hero].
      * [carriedBoard] is the board from the previous battle: its letters and star tiles carry over,
-     * and any hazards end with the battle that caused them.
+     * and any hazards end with the battle that caused them. A board that fails [playable] has its plain tiles redrawn.
      */
     fun start(
         enemy: EnemyDef,
@@ -132,19 +144,27 @@ object BattleEngine {
         inventory: Inventory = Inventory.STARTING,
         carriedBoard: Board? = null,
         charms: List<Charm> = emptyList(),
-        heroMaxHp: Int = HERO_MAX_HP,
+        hero: HeroStats = HeroStats.BASE,
         luck: Luck = Luck(),
-    ): BattleState = BattleState(
-        enemy = enemy,
-        enemyHp = enemy.maxHp,
-        heroHp = heroMaxHp,
-        heroMaxHp = heroMaxHp,
-        inventory = inventory,
-        board = carriedBoard?.clearHazards() ?: Board.generate(random),
-        charms = charms,
-        luck = luck,
-        message = "${enemy.name} emerges from the dark.",
-    )
+        playable: (Board) -> Boolean = ANY_BOARD,
+    ): BattleState {
+        val board = carriedBoard?.clearHazards()?.let { if (playable(it)) it else it.redrawPlain(random, playable) }
+            ?: Board.generate(random, playable)
+        return BattleState(
+            enemy = enemy,
+            enemyHp = enemy.maxHp,
+            heroHp = hero.maxHp,
+            heroMaxHp = hero.maxHp,
+            inventory = inventory,
+            board = board,
+            charms = charms,
+            ward = hero.moonlight,
+            guard = hero.guard,
+            focusPct = hero.focusPct,
+            luck = luck,
+            message = "${enemy.name} emerges from the dark.",
+        )
+    }
 
     // ---- Spelling -------------------------------------------------------------------------
 
@@ -166,7 +186,7 @@ object BattleEngine {
         val word = state.word
         val tiles = state.selectedTiles
         val info = words.info(word)
-        val parts = Damage.parts(tiles, word.length, info, state.charms, state.emberReady, state.wordsCast == 0, state.brace)
+        val parts = Damage.parts(tiles, word.length, info, state.charms, state.emberReady, state.wordsCast == 0, state.brace, state.focusPct)
         val main = if (word.isEmpty()) 0 else parts.total
         val echoes = List(tiles.count { it.star == StarKind.COMET }) { (main + 1) / 2 }
         val total = main + echoes.sum()
@@ -177,7 +197,7 @@ object BattleEngine {
 
     // ---- Player actions -------------------------------------------------------------------
 
-    fun cast(state: BattleState, words: WordList, random: Random): BattleState {
+    fun cast(state: BattleState, words: WordList, random: Random, playable: (Board) -> Boolean = ANY_BOARD): BattleState {
         if (state.phase != Phase.PLAYER_TURN) return state
         val preview = preview(state, words)
         if (!preview.valid) return state
@@ -204,7 +224,7 @@ object BattleEngine {
         val forged = preview.forges
         // A graded overkill forges one more star, anywhere on the board; it carries into the next battle.
         val grade = if (won) Overkill.grade(overkill, state.enemy.maxHp) else null
-        val (refilled, overkillAt) = state.board.refill(state.selection, random, forged).let { b ->
+        val (refilled, overkillAt) = state.board.refill(state.selection, random, forged, playable).let { b ->
             if (grade == null) b to null else Overkill.forge(b, grade.star, random)
         }
         val freshlyLit = (state.selection + listOfNotNull(overkillAt)).map { refilled[it] }.filter { it.lit }.map { it.id }.toSet()
@@ -212,7 +232,8 @@ object BattleEngine {
         val best = if (state.bestWord == null || total > state.bestWord.damage) BestWord(preview.word, total) else state.bestWord
 
         val notes = buildList {
-            preview.parts.boosts.forEach { (label, pct) -> add("$label +$pct%") }
+            // Focus applies to every word, so it isn't repeated in each message (the damage card lists it).
+            preview.parts.boosts.filter { it.first != Damage.FOCUS }.forEach { (label, pct) -> add("$label +$pct%") }
             preview.parts.flats.forEach { (label, n) -> add("$label +$n") }
             if (state.brace > 0) add("${state.brace} braced")
             if (preview.echoes.isNotEmpty()) add("comet ×${preview.echoes.size + 1}")
@@ -251,7 +272,7 @@ object BattleEngine {
         return state.copy(
             enemyHp = enemyHp,
             heroHp = heroHp,
-            board = refilled.tickRoots(),
+            board = refilled.tickHazards(),
             selection = emptyList(),
             moveIndex = state.moveIndex + tideSkips,
             forcedMove = if (tideSkips > 0) null else state.forcedMove,
@@ -280,7 +301,12 @@ object BattleEngine {
      * time in [Charms.PEBBLE_CHANCE] with the Lucky Pebble (on its own die).
      */
     fun rollDrops(state: BattleState, random: Random): Pair<List<Item>, Luck> {
-        var (drops, luck) = state.enemy.drops.rollFair(state.luck, random)
+        // Whether it drops at all depends on its role (regulars sometimes, bosses always), on its own fair die.
+        val (drops0, luck0) = state.luck.chance(Luck.DROP_CHANCE, state.enemy.role.dropChance, random).let { (hit, l) ->
+            if (hit) state.enemy.drops.rollFair(l, random) else emptyList<Item>() to l
+        }
+        var drops = drops0
+        var luck = luck0
         if (Charm.PEBBLE in state.charms) {
             val (extra, afterPebble) = luck.oneIn(Luck.PEBBLE, Charms.PEBBLE_CHANCE, random)
             luck = afterPebble
@@ -307,10 +333,10 @@ object BattleEngine {
     }
 
     /** Swaps every plain tile for a fresh letter; star tiles and rooted tiles stay. Costs the turn. */
-    fun newLetters(state: BattleState, random: Random): BattleState {
+    fun newLetters(state: BattleState, random: Random, playable: (Board) -> Boolean = ANY_BOARD): BattleState {
         if (state.phase != Phase.PLAYER_TURN) return state
         return state.copy(
-            board = state.board.redrawPlain(random).tickRoots(),
+            board = state.board.redrawPlain(random, playable).tickHazards(),
             selection = emptyList(),
             phase = Phase.ENEMY_TURN,
             message = "You draw new letters. Star tiles stay.",
@@ -319,13 +345,14 @@ object BattleEngine {
         )
     }
 
-    fun dewdropHeal(state: BattleState): Int = Items.DEWDROP_HEAL + if (Charm.DEWCUP in state.charms) Charms.DEWCUP_BONUS else 0
+    fun dewdropHeal(state: BattleState): Int = Items.dewdropHeal(state.heroMaxHp) + if (Charm.DEWCUP in state.charms) Charms.DEWCUP_BONUS else 0
 
     /** Why an item can't be used right now, or null if it can. */
     fun whyNot(state: BattleState, item: Item): String? = when {
-        state.inventory[item] == 0 -> "You don't have any. Defeated enemies drop items."
+        state.inventory[item] == 0 -> "You don't have any. Defeated enemies sometimes drop items."
         state.phase == Phase.ENEMY_TURN -> "Wait for your turn."
         state.phase != Phase.PLAYER_TURN -> "The battle is over."
+        state.itemUsed -> "One item per turn. You can use another next turn."
         item == Item.DEWDROP && state.heroHp >= state.heroMaxHp -> "Wren's health is already full."
         item == Item.EMBER_VIAL && state.emberReady -> "An Ember Vial is already active for your next word."
         item == Item.LANTERN_OIL && state.board.tiles.none { it.hazard != null } -> "There are no hazards on the board."
@@ -334,10 +361,24 @@ object BattleEngine {
 
     fun canUse(state: BattleState, item: Item): Boolean = whyNot(state, item) == null
 
-    /** Uses an item. A free action: the turn carries on. */
-    fun useItem(state: BattleState, item: Item): BattleState {
+    /**
+     * The tiles a Lantern Oil would cleanse: the hazard tiles in [targets] (up to [Items.LANTERN_TILES]), or when
+     * none are given, every hazard if there are few enough, else rooted tiles first.
+     */
+    fun lanternTargets(state: BattleState, targets: Collection<Int>): List<Int> {
+        val hazards = state.board.hazardPositions
+        val picked = targets.distinct().filter { it in hazards }
+        if (picked.isNotEmpty()) return picked.take(Items.LANTERN_TILES)
+        return hazards.sortedBy { if (state.board[it].hazard == Hazard.ROOTED) 0 else 1 }.take(Items.LANTERN_TILES)
+    }
+
+    /** Whether a Lantern Oil needs the player to pick tiles (there are more hazards than it can cleanse). */
+    fun lanternNeedsPick(state: BattleState): Boolean = state.board.hazardPositions.size > Items.LANTERN_TILES
+
+    /** Uses an item. It doesn't end the turn, but it's the only item this turn. [targets] are Lantern Oil's tiles. */
+    fun useItem(state: BattleState, item: Item, targets: Collection<Int> = emptyList()): BattleState {
         if (!canUse(state, item)) return state
-        val spent = state.copy(inventory = state.inventory.remove(item))
+        val spent = state.copy(inventory = state.inventory.remove(item), itemUsed = true, spent = state.spent + item)
         return when (item) {
             Item.DEWDROP -> {
                 val healed = minOf(dewdropHeal(state), state.heroMaxHp - state.heroHp)
@@ -345,7 +386,13 @@ object BattleEngine {
                 spent.copy(heroHp = state.heroHp + healed, heroHit = Hit(id, healed, HitKind.HEAL), eventCounter = id, message = "A Dewdrop restores $healed HP.")
             }
             Item.EMBER_VIAL -> spent.copy(emberReady = true, message = "Embers gather. Your next word deals +${Items.EMBER_BOOST_PCT}% damage.")
-            Item.LANTERN_OIL -> spent.copy(board = state.board.clearHazards(), message = "Lantern Oil clears the board of hazards.")
+            Item.LANTERN_OIL -> {
+                val chosen = lanternTargets(state, targets)
+                spent.copy(
+                    board = state.board.clearHazards(chosen),
+                    message = "Lantern Oil cleanses ${chosen.size} tile${if (chosen.size == 1) "" else "s"}.",
+                )
+            }
         }
     }
 
@@ -362,7 +409,7 @@ object BattleEngine {
         var targets: List<Int> = emptyList()
         val action: String
 
-        fun place(tiles: Int, hazard: Hazard, turns: Int = 0) {
+        fun place(tiles: Int, hazard: Hazard, turns: Int = Board.HAZARD_TURNS) {
             targets = pickTargets(board, tiles, random)
             board = board.withHazard(targets, hazard, turns)
         }
@@ -384,7 +431,7 @@ object BattleEngine {
         }
 
         val thimble = if (Charm.THIMBLE in state.charms) 1 else 0
-        val hits = rawHits.map { maxOf(1, it - thimble) }
+        val hits = rawHits.map { maxOf(1, it - thimble - state.guard) }
         val incoming = if (state.invincible) 0 else hits.sum()
         val absorbed = minOf(state.ward, incoming)
         val damage = incoming - absorbed
@@ -419,6 +466,7 @@ object BattleEngine {
             forcedMove = null,
             phase = if (defeated) Phase.DEFEAT else Phase.PLAYER_TURN,
             turn = if (defeated) state.turn else state.turn + 1,
+            itemUsed = false,
             message = message,
             heroHit = heroHit,
             enemyHit = enemyHit,

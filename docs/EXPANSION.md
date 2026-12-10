@@ -618,7 +618,7 @@ character. Once a character proves fun in runs, it could get a campaign side sto
 | Phase | Contents | Notes |
 |---|---|---|
 | 0 | Overkill grades, pre-cast feedback, charge and dread animations | **built** |
-| 1 | Rules groundwork: hazard fading, one item per turn, targeted items, drop chances, XP/levels/ranks, Guard, act/chapter/elite data, playable-board check | all in `logic/`; tests first |
+| 1 | Rules groundwork: hazard fading, one item per turn, targeted items, drop chances, XP/levels/ranks, Guard, act/chapter/elite data, playable-board check | **built**, plus items refunded on a loss and XP backfilled for old saves. Elite map nodes wait for the first elite (phase 3); Story difficulty is still to do |
 | 2 | Bonus-word themes | WordNet lexicographer tags in `words.txt`; theme badge in the word bar |
 | 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | the biggest cost is 23 drawings (species + bosses) |
 | 4 | Act II | Blight, Tether, Mute, Barbs, Babble; sequence and rhythm bosses |

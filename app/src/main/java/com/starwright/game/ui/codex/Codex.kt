@@ -308,7 +308,7 @@ private fun HazardCard(hazard: Hazard) {
     }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LetterTile(Tile(-1, 'R', hazard = hazard, rootTurns = 2), 56.dp, null, false, false) {}
+            LetterTile(Tile(-1, 'R', hazard = hazard, hazardTurns = 2), 56.dp, null, false, false) {}
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { Title(hazard.label, Palette.Rose); Body(hazard.effect) }
         }
@@ -335,7 +335,7 @@ private fun BestiaryCard(enemy: com.starwright.game.logic.EnemyDef, seen: Boolea
         if (seen) {
             Body("Health ${enemy.maxHp} · Defeated $defeated time${if (defeated == 1) "" else "s"}")
             Body("Moves: " + enemy.pattern.joinToString(" → ") { it.intent() })
-            Body("Drops: " + enemy.drops.describe())
+            Body((if (enemy.role.dropChance >= 100) "Drops: " else "Drops on ${enemy.role.dropChance}% of wins: ") + enemy.drops.describe())
         }
     }
 }

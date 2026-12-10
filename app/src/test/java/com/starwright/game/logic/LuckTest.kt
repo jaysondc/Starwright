@@ -1,6 +1,7 @@
 package com.starwright.game.logic
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -81,16 +82,39 @@ class LuckTest {
 
     @Test
     fun winningRollsDropsOnTheSavedDie() {
-        val wisp = Campaign.chapter1.battles.first()
-        val state = BattleEngine.start(wisp, Random(1)).copy(enemyHp = 0)
+        // A boss always drops, so its chance die isn't rolled.
+        val king = Campaign.chapter1.battles.last()
+        val state = BattleEngine.start(king, Random(1)).copy(enemyHp = 0)
         val (drops, luck) = BattleEngine.rollDrops(state, Random(2))
-        assertEquals(wisp.drops.count, drops.size)
-        assertEquals(wisp.drops.count, luck.dice.getValue(Luck.DROPS).rolls)
+        assertEquals(king.drops.count, drops.size)
+        assertEquals(king.drops.count, luck.dice.getValue(Luck.DROPS).rolls)
+        assertNull(luck.dice[Luck.DROP_CHANCE])
+        // A regular rolls its chance first, on its own die.
+        val wisp = Campaign.chapter1.battles.first()
+        val (_, after) = BattleEngine.rollDrops(BattleEngine.start(wisp, Random(1)), Random(2))
+        assertEquals(1, after.dice.getValue(Luck.DROP_CHANCE).rolls)
+    }
+
+    @Test
+    fun regularsDropAboutTheirChance() {
+        val wisp = Campaign.chapter1.battles.first()
+        var state = BattleEngine.start(wisp, Random(1))
+        val random = Random(5)
+        var hits = 0
+        val wins = 2000
+        repeat(wins) {
+            val (drops, luck) = BattleEngine.rollDrops(state, random)
+            if (drops.isNotEmpty()) hits++
+            state = state.copy(luck = luck)
+        }
+        val rate = hits / wins.toDouble()
+        assertTrue("drop rate $rate", rate in 0.35..0.45)
     }
 
     @Test
     fun luckyPebbleAddsAnItemAboutOneTimeInThree() {
-        val wisp = Campaign.chapter1.battles.first()
+        // The boss always drops its two, so anything more is the pebble's.
+        val wisp = Campaign.chapter1.battles.last()
         var state = BattleEngine.start(wisp, Random(1), charms = listOf(Charm.PEBBLE))
         val random = Random(7)
         var extras = 0

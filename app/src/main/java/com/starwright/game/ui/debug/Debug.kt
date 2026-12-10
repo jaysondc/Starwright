@@ -211,6 +211,9 @@ fun DebugScreen(vm: GameViewModel) {
             Section("Progress")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DebugButton("Unlock all battles") { vm.debugUnlockAllBattles() }
+                DebugButton("XP +100") { vm.debugAddXp(100) }
+                DebugButton("XP +1000") { vm.debugAddXp(1000) }
+                DebugButton("XP reset") { vm.debugAddXp(-1_000_000) }
                 DebugButton("Fill items") { vm.debugFillItems() }
                 DebugButton("All charms") { vm.debugGiveAllCharms() }
                 DebugButton("Unlock achievements") { vm.debugUnlockAchievements() }

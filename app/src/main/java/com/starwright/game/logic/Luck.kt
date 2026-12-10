@@ -58,6 +58,12 @@ data class Luck(val dice: Map<String, Die> = emptyMap()) {
         return picked to copy(dice = dice + (key to die.after(name(picked))))
     }
 
+    /** True about [percent]% of the time on the die named [key]. 100% or more is always true and rolls nothing. */
+    fun chance(key: String, percent: Int, random: Random): Pair<Boolean, Luck> =
+        if (percent >= 100) true to this
+        else if (percent <= 0) false to this
+        else pick(key, listOf(true to percent, false to 100 - percent), { if (it) "yes" else "no" }, random)
+
     /** True about one time in [inN], without long dry spells or long lucky streaks. */
     fun oneIn(key: String, inN: Int, random: Random): Pair<Boolean, Luck> =
         pick(key, listOf(true to 1, false to inN - 1), { if (it) "yes" else "no" }, random)
@@ -75,6 +81,8 @@ data class Luck(val dice: Map<String, Die> = emptyMap()) {
         const val MAX_LEAN = 2.5
 
         const val DROPS = "drops"
+        /** Whether a defeated enemy drops anything. */
+        const val DROP_CHANCE = "drop_chance"
         const val PEBBLE = "pebble"
 
         fun decode(text: String?): Luck {
