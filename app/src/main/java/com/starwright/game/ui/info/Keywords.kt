@@ -9,6 +9,7 @@ import androidx.compose.ui.text.withStyle
 import com.starwright.game.logic.Board
 import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Stars
+import com.starwright.game.logic.Themes
 import com.starwright.game.ui.theme.Palette
 
 /** Colors that say what kind of thing a highlighted term is, so a card can be read at a glance. */
@@ -29,6 +30,8 @@ object KeyColors {
     /** Actions that end your turn. */
     val Cost = Color(0xFFFF9B8A)
     val WordType = Color(0xFFCDB0FF)
+    /** Bonus words: the chapter's word theme. */
+    val Theme = Color(0xFFFFB8D2)
     val Charm = Palette.Teal
     /** Plain body text and emphasized numbers. */
     val Body = Color(0xFFD9DCF0)
@@ -75,6 +78,11 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     CHARM("Charm", KeyColors.Charm, "Equipment. Wear up to *3*, chosen in the Codex.", listOf("charms", "charm")),
     QU("Qu", KeyColors.Stat, "One tile that spells QU. Counts as *2* letters."),
     CANT_USE("Can't use", KeyColors.Hazard),
+    BONUS_WORDS(
+        "Bonus words", KeyColors.Theme,
+        "Words in a chapter's theme deal *+${Themes.REGION_PCT}%* to its enemies. Some enemies take *+${Themes.WEAKNESS_PCT}%* from a theme of their own.",
+        listOf("bonus word", "bonus words", "theme"),
+    ),
     LEVEL("Level", KeyColors.Stat, "Each level gives {Vigor}, {Focus}, {Guard} or {Moonlight}, in a repeating cycle.", listOf("levels")),
     XP("XP", KeyColors.Stat, "Won in battle. First wins give full XP, replays half. Enough XP raises Wren's {Level}."),
     VIGOR("Vigor", KeyColors.Heal, "*+${Levels.VIGOR_HP}* max HP."),

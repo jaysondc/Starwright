@@ -60,9 +60,11 @@ object Damage {
         firstWord: Boolean,
         brace: Int,
         focusPct: Int = 0,
+        theme: Pair<WordTheme, Int>? = null,
     ): DamageParts {
         val boosts = buildList {
             if (focusPct > 0) add(FOCUS to focusPct)
+            theme?.let { (t, pct) -> add(t.label to pct) }
             if (ember) add(Item.EMBER_VIAL.label to Items.EMBER_BOOST_PCT)
             if (Charm.FEATHER in charms && firstWord) add(Charm.FEATHER.label to Charms.FEATHER_PCT)
             if (Charm.QUILL in charms && info.verb) add(Charm.QUILL.label to Charms.QUILL_PCT)

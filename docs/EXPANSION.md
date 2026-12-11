@@ -159,16 +159,17 @@ should scale with `Dref(c)` (for example Bright at 0.5 Dref, Supernova at 3.5 Dr
 Each chapter has a word theme. Theme words deal **×1.5** to every enemy in that chapter, and a few enemies have
 a personal weakness at **×2**. Themes come from **WordNet 3.1 lexicographer files** (`noun.plant`,
 `verb.motion`, …), the same source as Starwright's word types. That means thousands of words per theme, no
-hand-made lists, and nothing borrowed. Build step: add the lexicographer tag to `words.txt` next to the n/v/a
-flags. The word bar shows a small theme badge when the word counts. (Benchmark counterpart: per-chapter ×2
-word lists.)
+hand-made lists, and nothing borrowed. **(built)** `tools/wordnet_themes.py` writes
+`assets/themes.txt` (each category's words, counting a word when one of its two most common senses is in it), and
+a pink tab on the word bar shows when the word counts. The bonus adds to other percentage boosts. (Benchmark
+counterpart: per-chapter ×2 word lists.)
 
 ### 4c. Act I — Dusk
 
 | Ch | Region | Bonus words | Introduces | Fights | Elite | Boss → reward |
 |---|---|---|---|---|---|---|
-| 1 | The Dimming Shore | — | the basics, all five hazards, charms | Gloomwisp, Murk Moth, Brine Lurker, Rust Owl, Cinder Jackal | — | **The Lampless King** → Sky Chart (built) |
-| 2 | Saltmarsh Reach | Growing things (noun.plant) | bonus words, elites, Regrowth | Reedling, Bog Lantern, Mire Toad | Old Snapjaw (Mire Toad, Thick Hide 4) | **The Marsh Mother** → Twin Bell |
+| 1 | The Dimming Shore | Sky and shore (noun.object) **(built)** | the basics, all five hazards, charms, bonus words | Gloomwisp, Murk Moth, Brine Lurker, Rust Owl, Cinder Jackal | — | **The Lampless King** → Sky Chart (built) |
+| 2 | Saltmarsh Reach | Growing things (noun.plant) | elites, Regrowth | Reedling, Bog Lantern, Mire Toad | Old Snapjaw (Mire Toad, Thick Hide 4) | **The Marsh Mother** → Twin Bell |
 | 3 | Lanternfair | Food and drink (noun.food) | Pilfer (item theft), hazards fading | Pocket Imp, Wax Wraith, Bog Lantern | The Fair's Pickpocket (Pocket Imp, Pilfer ×2) | **The Candlemonger** → Gardener's Gloves |
 | 4 | Old Mill Road | Made things (noun.artifact) | Wind Up (telegraphed big hit) | Grist Golem, Scarecrow Husk, Pocket Imp | Millrace Golem (Grist Golem, Steadfast) | **The Millstone Giant** → Moon Shell |
 | 5 | Ember Heath | Weather and fire (noun.phenomenon) | Scorch (hero ailment), Clarity Salt | Ember Hare, Scarecrow Husk, Cinder Jackal | Heath Blaze (Ember Hare, Flurry 3) | **The Cinder Matriarch** → Tinder Box |
@@ -619,7 +620,7 @@ character. Once a character proves fun in runs, it could get a campaign side sto
 |---|---|---|
 | 0 | Overkill grades, pre-cast feedback, charge and dread animations | **built** |
 | 1 | Rules groundwork: hazard fading, one item per turn, targeted items, drop chances, XP/levels/ranks, Guard, act/chapter/elite data, playable-board check | **built**, plus items refunded on a loss and XP backfilled for old saves. Elite map nodes wait for the first elite (phase 3); Story difficulty is still to do |
-| 2 | Bonus-word themes | WordNet lexicographer tags in `words.txt`; theme badge in the word bar |
+| 2 | Bonus-word themes | **built**: `assets/themes.txt` from `tools/wordnet_themes.py` (WordNet 3.1, two most common senses), 26 themes defined in `logic/Themes.kt`, chapter 1 uses Sky and shore; word-bar tab, map line, hints |
 | 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | the biggest cost is 23 drawings (species + bosses) |
 | 4 | Act II | Blight, Tether, Mute, Barbs, Babble; sequence and rhythm bosses |
 | 5 | Act III | Still, Smolder, Spellbind, Enrage; puzzle, glass-cannon, mirror and finale bosses |

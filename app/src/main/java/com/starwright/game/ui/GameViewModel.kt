@@ -207,7 +207,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             _words.value = withContext(Dispatchers.IO) {
-                app.assets.open("words.txt").bufferedReader().useLines { WordList.parse(it) }
+                app.assets.open("themes.txt").bufferedReader().useLines { themes ->
+                    app.assets.open("words.txt").bufferedReader().useLines { WordList.parse(it, themes) }
+                }
             }
         }
     }

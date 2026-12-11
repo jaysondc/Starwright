@@ -3,6 +3,7 @@ package com.starwright.game.ui.info
 import com.starwright.game.logic.BattleEngine
 import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.Charm
+import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.Charms
 import com.starwright.game.logic.EnemyDef
 import com.starwright.game.logic.EnemyMove
@@ -12,7 +13,9 @@ import com.starwright.game.logic.Items
 import com.starwright.game.logic.Letters
 import com.starwright.game.logic.Levels
 import com.starwright.game.logic.StarKind
+import com.starwright.game.logic.Themes
 import com.starwright.game.logic.Tile
+import com.starwright.game.logic.WordTheme
 import com.starwright.game.logic.Overkill
 import com.starwright.game.logic.OverkillGrade
 import com.starwright.game.logic.WordPreview
@@ -171,11 +174,29 @@ object InfoText {
 
     fun enemy(enemy: EnemyDef, hp: Int? = null): InfoCard = InfoCard(
         title = enemy.name + if (enemy.boss) " · Boss" else "",
+        lines = buildList {
+            add("*${hp?.let { "$it / " } ?: ""}${enemy.maxHp}* HP")
+            add("Moves: " + enemy.pattern.joinToString(" → ") { moveTag(it) })
+            enemy.weakness?.let { add("Weak to ${themeTag(it)} words: *+${Themes.WEAKNESS_PCT}%*.") }
+            Campaign.chapterOf(enemy)?.theme?.takeIf { it != enemy.weakness }?.let {
+                add("{Bonus words}: ${themeTag(it)}, *+${Themes.REGION_PCT}%*.")
+            }
+            add((if (enemy.role.dropChance >= 100) "Drops: " else "Drops on *${enemy.role.dropChance}%* of wins: ") + enemy.drops.describe())
+        },
+    )
+
+    /** A theme's name in bonus-word color. */
+    private fun themeTag(theme: WordTheme) = "{Bonus words|${theme.label.lowercase()}}"
+
+    /** A chapter's bonus words, for the map and the word bar. */
+    fun theme(theme: WordTheme, pct: Int = Themes.REGION_PCT): InfoCard = InfoCard(
+        title = "Bonus words: ${theme.label}",
         lines = listOf(
-            "*${hp?.let { "$it / " } ?: ""}${enemy.maxHp}* HP",
-            "Moves: " + enemy.pattern.joinToString(" → ") { moveTag(it) },
-            (if (enemy.role.dropChance >= 100) "Drops: " else "Drops on *${enemy.role.dropChance}%* of wins: ") + enemy.drops.describe(),
+            "Words about ${themeTag(theme)} deal *+$pct%* {damage} here.",
+            "For example: " + theme.examples.joinToString(", ") { "*$it*" } + ".",
+            "A tab on the word bar lights up when a word counts.",
         ),
+        subject = Keyword.BONUS_WORDS,
     )
 
     fun hero(hp: Int, maxHp: Int, guard: Int = 0, focusPct: Int = 0): InfoCard = InfoCard(
@@ -238,6 +259,7 @@ object InfoText {
             "Spell a word of *3*+ letters from any tiles, then {Cast} it.",
             "Longer words and rarer letters deal more {damage}.",
             "Words of *6*+ letters forge {star tiles}.",
+            "Each chapter's {bonus words} deal more. The map shows its theme.",
             "The enemy's next move shows above it. Moves repeat in order.",
             "{Shuffle} and items are {Free}. {New letters} {Ends turn|ends your turn}.",
             "Wear {charms} from the Codex. Wren {heal|heals} fully after each win.",

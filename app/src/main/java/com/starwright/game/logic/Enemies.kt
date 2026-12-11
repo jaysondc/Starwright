@@ -67,6 +67,8 @@ data class EnemyDef(
     val blurb: String,
     val drops: DropTable,
     val role: Role = Role.REGULAR,
+    /** Words of this theme deal double to it (more than its chapter's theme). */
+    val weakness: WordTheme? = null,
 ) {
     val boss: Boolean get() = role == Role.BOSS || role == Role.FINALE
 }
@@ -78,7 +80,15 @@ enum class Act(val number: Int, val title: String) {
     BEFORE_DAWN(3, "Before Dawn"),
 }
 
-data class Chapter(val number: Int, val title: String, val subtitle: String, val battles: List<EnemyDef>, val act: Act = Act.DUSK)
+/** A region with one constellation to relight. Words of its [theme] deal more to every enemy in it. */
+data class Chapter(
+    val number: Int,
+    val title: String,
+    val subtitle: String,
+    val battles: List<EnemyDef>,
+    val act: Act = Act.DUSK,
+    val theme: WordTheme? = null,
+)
 
 object Campaign {
 
@@ -86,6 +96,7 @@ object Campaign {
         number = 1,
         title = "The Dimming Shore",
         subtitle = "Where the first stars went out",
+        theme = WordTheme.SKY_AND_SHORE,
         battles = listOf(
             EnemyDef(
                 id = "gloomwisp", name = "Gloomwisp", maxHp = 24, look = EnemyLook.WISP,

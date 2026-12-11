@@ -3,7 +3,8 @@ Starwright third-party notices
 
 Word list: ENABLE (Enhanced North American Benchmark Lexicon), public domain.
 
-Part-of-speech tags: derived from WordNet 3.1.
+Part-of-speech tags and bonus-word themes (app/src/main/assets/themes.txt):
+derived from WordNet 3.1 (tools/wordnet_themes.py builds the themes).
 
 This software and database is being provided to you, the LICENSEE, by
 Princeton University under the following license.  By obtaining, using

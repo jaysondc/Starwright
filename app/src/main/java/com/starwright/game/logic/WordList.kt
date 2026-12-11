@@ -6,6 +6,8 @@ data class WordInfo(
     val noun: Boolean = false,
     val verb: Boolean = false,
     val adjective: Boolean = false,
+    /** The bonus-word themes the word belongs to (see [WordTheme]). */
+    val themes: Set<WordTheme> = emptySet(),
 ) {
     val partsOfSpeech: List<String>
         get() = buildList {
@@ -15,8 +17,15 @@ data class WordInfo(
         }
 }
 
-/** The accepted words (lowercase), with part-of-speech flags for the ones WordNet knows. */
-class WordList(private val words: Set<String>, private val flags: Map<String, Int> = emptyMap()) {
+/**
+ * The accepted words (lowercase), with part-of-speech flags for the ones WordNet knows and, from `themes.txt`,
+ * a bitmask of the [WordTheme]s each belongs to.
+ */
+class WordList(
+    private val words: Set<String>,
+    private val flags: Map<String, Int> = emptyMap(),
+    private val themes: Map<String, Long> = emptyMap(),
+) {
 
     val size: Int get() = words.size
 
@@ -26,7 +35,10 @@ class WordList(private val words: Set<String>, private val flags: Map<String, In
         val w = word.lowercase()
         if (word.length < MIN_LENGTH || w !in words) return WordInfo(valid = false)
         val f = flags[w] ?: 0
-        return WordInfo(valid = true, noun = f and NOUN != 0, verb = f and VERB != 0, adjective = f and ADJ != 0)
+        return WordInfo(
+            valid = true, noun = f and NOUN != 0, verb = f and VERB != 0, adjective = f and ADJ != 0,
+            themes = Themes.fromMask(themes[w] ?: 0L),
+        )
     }
 
     /**
@@ -79,8 +91,8 @@ class WordList(private val words: Set<String>, private val flags: Map<String, In
         const val VERB = 2
         const val ADJ = 4
 
-        /** Lines are `word` or `word:nva` (any of n, v, a). */
-        fun parse(lines: Sequence<String>): WordList {
+        /** Lines are `word` or `word:nva` (any of n, v, a). [themeLines] is `themes.txt`, if loaded. */
+        fun parse(lines: Sequence<String>, themeLines: Sequence<String> = emptySequence()): WordList {
             val set = HashSet<String>(200_000)
             val flags = HashMap<String, Int>(120_000)
             for (raw in lines) {
@@ -97,7 +109,7 @@ class WordList(private val words: Set<String>, private val flags: Map<String, In
                     if (f != 0) flags[w] = f
                 }
             }
-            return WordList(set, flags)
+            return WordList(set, flags, Themes.parse(themeLines))
         }
     }
 }

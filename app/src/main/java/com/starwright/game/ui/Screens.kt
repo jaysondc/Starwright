@@ -77,6 +77,7 @@ import com.starwright.game.ui.battle.drawItemIcon
 import com.starwright.game.ui.info.InfoController
 import com.starwright.game.ui.info.InfoOverlay
 import com.starwright.game.ui.info.InfoText
+import com.starwright.game.ui.info.KeyColors
 import com.starwright.game.ui.info.LocalInfo
 import com.starwright.game.ui.info.holdForInfo
 import com.starwright.game.ui.theme.Palette
@@ -194,6 +195,23 @@ private fun MapScreen(vm: GameViewModel) {
                     Text("Chapter ${chapter.number}", color = Palette.Teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(chapter.title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text(chapter.subtitle, color = Palette.Mist)
+                    chapter.theme?.let { theme ->
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            Modifier.holdForInfo(card = { InfoText.theme(theme) }),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "✦ Bonus words",
+                                color = Palette.Ink, fontSize = 12.sp, fontWeight = FontWeight.Black,
+                                modifier = Modifier.background(KeyColors.Theme, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 2.dp),
+                            )
+                            Text(
+                                "  ${theme.label}: " + theme.examples.take(3).joinToString(", ") + "…",
+                                color = KeyColors.Theme, fontSize = 13.sp, maxLines = 1,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     LevelStrip(xp)
                     Spacer(Modifier.height(8.dp))

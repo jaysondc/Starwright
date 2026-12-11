@@ -26,6 +26,8 @@ data class WordPreview(
     val lethal: Boolean = false,
     /** The overkill grade the finishing word would reach, if any. */
     val grade: OverkillGrade? = null,
+    /** The bonus-word theme the word hits, if any. */
+    val theme: WordTheme? = null,
 ) {
     val totalDamage: Int get() = damage + echoes.sum()
 }
@@ -51,6 +53,8 @@ data class StrikeEvent(
     val overkill: Int,
     /** The overkill grade, when the finishing word went far enough past the enemy's last HP. */
     val grade: OverkillGrade? = null,
+    /** The bonus-word theme the word hit, if any. */
+    val theme: WordTheme? = null,
 ) {
     val totalDamage: Int get() = damage + echoes.sum()
 }
@@ -186,13 +190,14 @@ object BattleEngine {
         val word = state.word
         val tiles = state.selectedTiles
         val info = words.info(word)
-        val parts = Damage.parts(tiles, word.length, info, state.charms, state.emberReady, state.wordsCast == 0, state.brace, state.focusPct)
+        val themed = Themes.boost(state.enemy, info)
+        val parts = Damage.parts(tiles, word.length, info, state.charms, state.emberReady, state.wordsCast == 0, state.brace, state.focusPct, themed)
         val main = if (word.isEmpty()) 0 else parts.total
         val echoes = List(tiles.count { it.star == StarKind.COMET }) { (main + 1) / 2 }
         val total = main + echoes.sum()
         val lethal = info.valid && total >= state.enemyHp
         val grade = if (lethal) Overkill.grade(total - state.enemyHp, state.enemy.maxHp) else null
-        return WordPreview(word, info.valid, main, parts, info, echoes, Damage.starsForged(word.length, state.charms), lethal, grade)
+        return WordPreview(word, info.valid, main, parts, info, echoes, Damage.starsForged(word.length, state.charms), lethal, grade, themed?.first)
     }
 
     // ---- Player actions -------------------------------------------------------------------
@@ -261,6 +266,7 @@ object BattleEngine {
             killed = won,
             overkill = overkill,
             grade = grade,
+            theme = preview.theme,
         )
         val enemyHit = Hit(++counter, total, HitKind.DAMAGE)
         val heroHit = when {

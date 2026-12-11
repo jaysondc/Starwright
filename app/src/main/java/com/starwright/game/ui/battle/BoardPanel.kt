@@ -82,6 +82,8 @@ import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.Board
 import com.starwright.game.logic.Hazard
 import com.starwright.game.logic.Item
+import com.starwright.game.logic.Themes
+import com.starwright.game.logic.WordTheme
 import com.starwright.game.logic.Items
 import com.starwright.game.logic.Letters
 import com.starwright.game.logic.Phase
@@ -487,87 +489,114 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, s
         val b by rememberInfiniteTransition(label = "bar").animateFloat(0f, 1f, infiniteRepeatable(tween(maxOf(280, 900 - tier * 120)), RepeatMode.Reverse), label = "bb")
         b
     } else 0f
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .drawBehind {
-                if (tier >= 1) {
-                    val spread = (2 + tier).dp.toPx() * (0.6f + 0.4f * beat)
-                    drawRoundRect(
-                        glowColor.copy(alpha = (0.12f + 0.07f * tier) * (0.6f + 0.4f * beat)),
-                        topLeft = Offset(-spread, -spread),
-                        size = Size(size.width + spread * 2, size.height + spread * 2),
-                        cornerRadius = CornerRadius(14.dp.toPx() + spread),
-                    )
+    // The bonus-word tab sits on the bar's top edge, so it never takes room from the letters.
+    Box(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .drawBehind {
+                    if (tier >= 1) {
+                        val spread = (2 + tier).dp.toPx() * (0.6f + 0.4f * beat)
+                        drawRoundRect(
+                            glowColor.copy(alpha = (0.12f + 0.07f * tier) * (0.6f + 0.4f * beat)),
+                            topLeft = Offset(-spread, -spread),
+                            size = Size(size.width + spread * 2, size.height + spread * 2),
+                            cornerRadius = CornerRadius(14.dp.toPx() + spread),
+                        )
+                    }
                 }
-            }
-            .background(Palette.Dusk.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-            .then(if (tier >= 1) Modifier.border(1.5.dp, glowColor.copy(alpha = 0.35f + 0.1f * tier * beat), RoundedCornerShape(14.dp)) else Modifier)
-            .padding(start = 8.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Letters shrink to fit long words; past the smallest size the bar scrolls to keep the newest letter in view.
-        BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            val count = state.selection.size
-            val gap = when {
-                count > 10 -> 2.dp
-                count > 8 -> 3.dp
-                else -> 4.dp
-            }
-            val letterBox = if (count == 0) WORD_LETTER_MAX else ((maxWidth - gap * (count - 1)) / count).coerceIn(WORD_LETTER_MIN, WORD_LETTER_MAX)
-            val scroll = rememberScrollState()
-            LaunchedEffect(count, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
-            Row(
-                Modifier.horizontalScroll(scroll),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (count == 0 && showPrompt && canAct) {
-                    Text(
-                        text = "Tap letters to spell. Hold anything for info.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                .background(Palette.Dusk.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                .then(if (tier >= 1) Modifier.border(1.5.dp, glowColor.copy(alpha = 0.35f + 0.1f * tier * beat), RoundedCornerShape(14.dp)) else Modifier)
+                .padding(start = 8.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Letters shrink to fit long words; past the smallest size the bar scrolls to keep the newest letter in view.
+            BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                val count = state.selection.size
+                val gap = when {
+                    count > 10 -> 2.dp
+                    count > 8 -> 3.dp
+                    else -> 4.dp
                 }
-                state.selection.forEachIndexed { i, position ->
-                    val tile = state.board[position]
-                    key(tile.id) {
-                        // Each letter pops into the bar with a little overshoot.
-                        val pop = remember { Animatable(0.2f) }
-                        LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium)) }
-                        Box(
-                            Modifier
-                                .size(letterBox)
-                                .graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = (1f - pop.value) * 25f }
-                                .background(tile.star?.let { starFace(it) } ?: Brush.verticalGradient(listOf(Palette.TileFace, Palette.TileFace)), RoundedCornerShape(letterBox * 0.2f))
-                                .onGloballyPositioned { anchors.wordLetters[i] = it.boundsInRoot().center }
-                                .holdForInfo(card = { InfoText.tile(tile, false) }, onTap = { actions.onWordLetter(i) }, tapLabel = "Remove"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val density = LocalDensity.current
-                            Text(
-                                Letters.face(tile.letter),
-                                color = Palette.Ink,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Serif,
-                                fontSize = with(density) { (letterBox * if (tile.letter == Letters.QU) 0.42f else 0.52f).toSp() },
-                            )
+                val letterBox = if (count == 0) WORD_LETTER_MAX else ((maxWidth - gap * (count - 1)) / count).coerceIn(WORD_LETTER_MIN, WORD_LETTER_MAX)
+                val scroll = rememberScrollState()
+                LaunchedEffect(count, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
+                Row(
+                    Modifier.horizontalScroll(scroll),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (count == 0 && showPrompt && canAct) {
+                        Text(
+                            text = "Tap letters to spell. Hold anything for info.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    state.selection.forEachIndexed { i, position ->
+                        val tile = state.board[position]
+                        key(tile.id) {
+                            // Each letter pops into the bar with a little overshoot.
+                            val pop = remember { Animatable(0.2f) }
+                            LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium)) }
+                            Box(
+                                Modifier
+                                    .size(letterBox)
+                                    .graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = (1f - pop.value) * 25f }
+                                    .background(tile.star?.let { starFace(it) } ?: Brush.verticalGradient(listOf(Palette.TileFace, Palette.TileFace)), RoundedCornerShape(letterBox * 0.2f))
+                                    .onGloballyPositioned { anchors.wordLetters[i] = it.boundsInRoot().center }
+                                    .holdForInfo(card = { InfoText.tile(tile, false) }, onTap = { actions.onWordLetter(i) }, tapLabel = "Remove"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val density = LocalDensity.current
+                                Text(
+                                    Letters.face(tile.letter),
+                                    color = Palette.Ink,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Serif,
+                                    fontSize = with(density) { (letterBox * if (tile.letter == Letters.QU) 0.42f else 0.52f).toSp() },
+                                )
+                            }
                         }
                     }
                 }
             }
+            Spacer(Modifier.width(6.dp))
+            when {
+                preview.word.length < 3 -> Unit
+                preview.valid -> DamageBadge(preview)
+                else -> Text("not a word", color = Palette.Rose, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            }
+            if (state.selection.isNotEmpty()) ClearButton(canAct, actions.onClear)
         }
-        Spacer(Modifier.width(6.dp))
-        when {
-            preview.word.length < 3 -> Unit
-            preview.valid -> DamageBadge(preview)
-            else -> Text("not a word", color = Palette.Rose, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        if (preview.valid && preview.theme != null) {
+            val pct = preview.parts.boosts.firstOrNull { it.first == preview.theme.label }?.second ?: Themes.REGION_PCT
+            ThemeTab(preview.theme, pct, Modifier.align(Alignment.TopStart).offset(x = 12.dp, y = (-9).dp))
         }
-        if (state.selection.isNotEmpty()) ClearButton(canAct, actions.onClear)
     }
+}
+
+/** "Sky and shore +50%": the word being spelled is one of the chapter's bonus words. */
+@Composable
+private fun ThemeTab(theme: WordTheme, pct: Int, modifier: Modifier) {
+    val pop = remember(theme) { Animatable(0.5f) }
+    LaunchedEffect(theme) { pop.animateTo(1f, spring(dampingRatio = 0.45f)) }
+    Text(
+        "✦ ${theme.label} +$pct%",
+        color = Palette.Ink,
+        fontSize = 10.sp,
+        lineHeight = 10.sp,
+        fontWeight = FontWeight.Black,
+        maxLines = 1,
+        modifier = modifier
+            .graphicsLayer { scaleX = pop.value; scaleY = pop.value }
+            .background(KeyColors.Theme, RoundedCornerShape(50))
+            .holdForInfo(card = { InfoText.theme(theme, pct) })
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    )
 }
 
 /** Shown in place of the word while picking Lantern Oil's tiles. */

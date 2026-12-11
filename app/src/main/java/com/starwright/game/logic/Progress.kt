@@ -26,6 +26,8 @@ data class Stats(
     /** Finishing words that reached an overkill grade, and the best grade reached (-1 = none yet). */
     val overkills: Int = 0,
     val bestOverkillGrade: Int = -1,
+    /** Words that hit a bonus-word theme. */
+    val themeWords: Int = 0,
     val maxItemHeld: Int = 0,
     val maxCharmsEquipped: Int = 0,
     val longestWords: List<WordRecord> = emptyList(),
@@ -49,6 +51,7 @@ data class Stats(
             bestDamage = maxOf(bestDamage, e.totalDamage),
             maxOverkill = maxOf(maxOverkill, e.overkill),
             overkills = overkills + if (e.grade != null) 1 else 0,
+            themeWords = themeWords + if (e.theme != null) 1 else 0,
             bestOverkillGrade = maxOf(bestOverkillGrade, e.grade?.ordinal ?: -1),
             longestWords = top(longestWords + record, compareByDescending<WordRecord> { it.word.length }.thenByDescending { it.damage }),
             strongestWords = top(strongestWords + record, compareByDescending<WordRecord> { it.damage }.thenByDescending { it.word.length }),
@@ -78,7 +81,7 @@ data class Stats(
         add("iu=$itemsUsed"); add("sf=$starsForged"); add("cf=$cometsForged"); add("sh=$shuffles"); add("nl=$newLetters")
         add("vc=$verbsCast"); add("nc=$nounsCast"); add("ac=$adjectivesCast"); add("rw=$rareWords")
         add("fw=$flawlessWins"); add("cw=$closeCallWins"); add("qw=$quickWins"); add("sw=$steadyWins")
-        add("bd=$bestDamage"); add("mo=$maxOverkill"); add("ok=$overkills"); add("og=$bestOverkillGrade"); add("mi=$maxItemHeld"); add("mc=$maxCharmsEquipped")
+        add("bd=$bestDamage"); add("mo=$maxOverkill"); add("ok=$overkills"); add("og=$bestOverkillGrade"); add("tw=$themeWords"); add("mi=$maxItemHeld"); add("mc=$maxCharmsEquipped")
         add("lw=" + longestWords.joinToString("|") { "${it.word}:${it.damage}" })
         add("st=" + strongestWords.joinToString("|") { "${it.word}:${it.damage}" })
         add("df=" + defeated.entries.joinToString("|") { "${it.key}:${it.value}" })
@@ -103,7 +106,7 @@ data class Stats(
                 itemsUsed = i("iu"), starsForged = i("sf"), cometsForged = i("cf"), shuffles = i("sh"), newLetters = i("nl"),
                 verbsCast = i("vc"), nounsCast = i("nc"), adjectivesCast = i("ac"), rareWords = i("rw"),
                 flawlessWins = i("fw"), closeCallWins = i("cw"), quickWins = i("qw"), steadyWins = i("sw"),
-                bestDamage = i("bd"), maxOverkill = i("mo"), overkills = i("ok"),
+                bestDamage = i("bd"), maxOverkill = i("mo"), overkills = i("ok"), themeWords = i("tw"),
                 bestOverkillGrade = (m["og"]?.toIntOrNull() ?: -1).coerceIn(-1, OverkillGrade.entries.lastIndex), maxItemHeld = i("mi"), maxCharmsEquipped = i("mc"),
                 longestWords = records("lw"), strongestWords = records("st"),
                 defeated = m["df"].orEmpty().split("|").mapNotNull { e -> e.split(":").takeIf { it.size == 2 }?.let { (k, v) -> v.toIntOrNull()?.let { k to it } } }.toMap(),
