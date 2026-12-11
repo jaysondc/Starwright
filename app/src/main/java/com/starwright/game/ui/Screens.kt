@@ -58,7 +58,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.EnemyDef
+import com.starwright.game.logic.Role
 import com.starwright.game.logic.Inventory
 import com.starwright.game.logic.Item
 import com.starwright.game.logic.Levels
@@ -114,7 +116,7 @@ fun StarwrightApp(vm: GameViewModel = viewModel()) {
 @Composable
 private fun TitleScreen(vm: GameViewModel) {
     val words by vm.words.collectAsStateWithLifecycle()
-    val cleared by vm.cleared.collectAsStateWithLifecycle()
+    val beaten by vm.beaten.collectAsStateWithLifecycle()
     val t = rememberIdlePhase(3000)
 
     Box(Modifier.fillMaxSize()) {
@@ -139,7 +141,7 @@ private fun TitleScreen(vm: GameViewModel) {
                     Text(
                         when {
                             words == null -> "Gathering words…"
-                            cleared > 0 -> "Continue"
+                            beaten.isNotEmpty() -> "Continue"
                             else -> "Begin"
                         },
                         fontSize = 17.sp,
@@ -163,12 +165,13 @@ private fun TitleScreen(vm: GameViewModel) {
 
 @Composable
 private fun MapScreen(vm: GameViewModel) {
-    val cleared by vm.cleared.collectAsStateWithLifecycle()
+    val beaten by vm.beaten.collectAsStateWithLifecycle()
+    val mapChapter by vm.mapChapter.collectAsStateWithLifecycle()
     val inventory by vm.inventory.collectAsStateWithLifecycle()
     val loadout by vm.loadout.collectAsStateWithLifecycle()
     val paused by vm.paused.collectAsStateWithLifecycle()
     val xp by vm.xp.collectAsStateWithLifecycle()
-    val chapter = vm.chapter
+    val chapter = Campaign.chapter(mapChapter) ?: Campaign.chapter1
     var confirmReset by remember { mutableStateOf(false) }
     // Another battle was tapped while one is paused: starting it gives the paused one up, so ask first.
     var confirmAbandon by remember { mutableStateOf<Int?>(null) }
@@ -192,7 +195,11 @@ private fun MapScreen(vm: GameViewModel) {
                         TextButton(onClick = { vm.openCodex() }) { Text("Codex", color = Palette.Teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                         TextButton(onClick = { confirmReset = true }) { Text("Reset progress", color = Palette.Mist, fontSize = 12.sp) }
                     }
-                    Text("Chapter ${chapter.number}", color = Palette.Teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    if (Campaign.chapters.size > 1) {
+                        ChapterTabs(chapter.number, beaten, vm::showChapter)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Text("Act ${"I".repeat(chapter.act.number)} · ${chapter.act.title} · Chapter ${chapter.number}", color = Palette.Teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(chapter.title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text(chapter.subtitle, color = Palette.Mist)
                     chapter.theme?.let { theme ->
@@ -219,9 +226,14 @@ private fun MapScreen(vm: GameViewModel) {
                     Spacer(Modifier.height(6.dp))
                     CharmStrip(loadout) { vm.openCodex(CodexTab.CHARMS) }
                     Spacer(Modifier.height(6.dp))
+                    val required = Campaign.required(chapter)
+                    val relit = required.count { it.id in beaten }
                     Text(
-                        if (cleared >= chapter.battles.size) "Every star on this shore is lit again. More of the sky is coming soon."
-                        else "Stars relit: $cleared / ${chapter.battles.size}",
+                        when {
+                            relit < required.size -> "Stars relit: $relit / ${required.size}"
+                            chapter == Campaign.chapters.last() -> "Every star here is lit again. More of the sky is coming soon."
+                            else -> "Every star here is lit again."
+                        },
                         color = Palette.GoldPale,
                         fontSize = 14.sp,
                     )
@@ -231,12 +243,13 @@ private fun MapScreen(vm: GameViewModel) {
                     }
                 }
             }
-            itemsIndexed(chapter.battles) { index, enemy ->
+            itemsIndexed(chapter.battles) { place, enemy ->
+                val index = Campaign.indexOf(enemy)
                 BattleCard(
-                    index = index,
+                    index = place,
                     enemy = enemy,
-                    cleared = index < cleared,
-                    open = index <= cleared,
+                    cleared = enemy.id in beaten,
+                    open = Campaign.isOpen(index, beaten),
                     paused = paused?.index == index,
                     onClick = {
                         val p = paused
@@ -253,7 +266,7 @@ private fun MapScreen(vm: GameViewModel) {
             title = { Text("Reset progress?") },
             text = {
                 Text(
-                    "Every battle in this chapter will be locked again except the first, and Wren's items go back to one of each." +
+                    "Every battle will be locked again except the first, Wren goes back to level 1, and her items go back to one of each." +
                         if (paused != null) " The paused battle is given up." else "",
                 )
             },
@@ -270,7 +283,7 @@ private fun MapScreen(vm: GameViewModel) {
             title = { Text("Give up the paused battle?") },
             text = {
                 Text(
-                    "Your fight with ${pausedNow.state.enemy.name} is paused. Starting ${chapter.battles[abandonFor].name} gives it up " +
+                    "Your fight with ${pausedNow.state.enemy.name} is paused. Starting ${Campaign.battles[abandonFor].name} gives it up " +
                         "for good. Items you used in it stay used.",
                 )
             },
@@ -296,7 +309,7 @@ private fun PausedCard(p: PausedBattle, onResume: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(52.dp)) { drawEnemy(p.state.enemy.look, t) }
+        Canvas(Modifier.size(52.dp)) { drawEnemy(p.state.enemy.look, t, p.state.enemy.role == com.starwright.game.logic.Role.ELITE) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("BATTLE PAUSED", color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -313,6 +326,33 @@ private fun PausedCard(p: PausedBattle, onResume: () -> Unit) {
         }
         Spacer(Modifier.width(8.dp))
         Button(onClick = onResume, shape = RoundedCornerShape(14.dp)) { Text("Resume") }
+    }
+}
+
+/** One dot per chapter: relit ones carry a star, locked ones are dim. Tap an open one to show it. */
+@Composable
+private fun ChapterTabs(current: Int, beaten: Set<String>, onPick: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Campaign.chapters.forEach { c ->
+            val open = Campaign.isChapterOpen(c, beaten)
+            val relit = Campaign.isRelit(c, beaten)
+            val selected = c.number == current
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .background(if (selected) Palette.Teal else Palette.NightHigh.copy(alpha = 0.9f), RoundedCornerShape(50))
+                    .border(1.5.dp, if (relit) Palette.Gold else if (open) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk, RoundedCornerShape(50))
+                    .alpha(if (open) 1f else 0.45f)
+                    .clickable(enabled = open) { onPick(c.number) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (relit && !selected) "✦" else c.number.toString(),
+                    color = if (selected) Palette.Ink else if (relit) Palette.Gold else Color.White,
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }
 
@@ -442,7 +482,7 @@ private fun BattleCard(index: Int, enemy: EnemyDef, cleared: Boolean, open: Bool
             .fillMaxWidth()
             .alpha(if (open) 1f else 0.45f)
             .background(Palette.NightHigh.copy(alpha = 0.88f), shape)
-            .border(BorderStroke(1.5.dp, if (enemy.boss || paused) Palette.Gold else if (cleared) Palette.Teal else Palette.Dusk), shape)
+            .border(BorderStroke(1.5.dp, if (enemy.boss || paused) Palette.Gold else if (enemy.role == Role.ELITE) Palette.Rose.copy(alpha = 0.8f) else if (cleared) Palette.Teal else Palette.Dusk), shape)
             .holdForInfo(
                 card = { if (open) InfoText.enemy(enemy) else InfoText.locked() },
                 onTap = onClick,
@@ -453,7 +493,7 @@ private fun BattleCard(index: Int, enemy: EnemyDef, cleared: Boolean, open: Bool
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(84.dp)) {
-            if (open) Canvas(Modifier.fillMaxSize()) { drawEnemy(enemy.look, t) }
+            if (open) Canvas(Modifier.fillMaxSize()) { drawEnemy(enemy.look, t, enemy.role == Role.ELITE) }
             else Text("?", color = Palette.Mist, fontSize = 36.sp, modifier = Modifier.align(Alignment.Center))
         }
         Spacer(Modifier.width(12.dp))
@@ -468,6 +508,7 @@ private fun BattleCard(index: Int, enemy: EnemyDef, cleared: Boolean, open: Bool
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (open) Text("${enemy.maxHp} HP", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 if (enemy.boss) Text("Boss", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (enemy.role == Role.ELITE) Text("Elite · optional", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (cleared) Text("✦ Relit", color = Palette.Teal, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (paused) Text("Paused", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }

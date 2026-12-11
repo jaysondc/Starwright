@@ -83,6 +83,61 @@ object Story {
             defeat = listOf(e("Another lamp, snuffed.")),
             flee = listOf(e("Go. The dark will still be here."), w("So will I. Count on it.")),
         ),
+        "reedling" to EnemyStory(
+            intro = listOf(
+                n("Reeds as tall as lampposts lean over the path, whispering to each other."),
+                e("Mine. Mine. All the shallows are mine."),
+                w("I'm only passing through. Probably."),
+            ),
+            victory = listOf(e("Snapped... at the stem..."), w("Grow back a little friendlier.")),
+            defeat = listOf(e("Root and rest, little scribe.")),
+            flee = listOf(e("Run! The reeds will remember you."), w("I'd honestly rather they didn't!")),
+        ),
+        "bog_lantern" to EnemyStory(
+            intro = listOf(
+                n("A pale light bobs over the black water, always just out of reach."),
+                w("Is that someone with a lamp?"),
+                e("This way! Follow me! It's perfectly safe!"),
+            ),
+            victory = listOf(e("Oh... out goes the light..."), w("Better a dark path than a wrong one.")),
+            defeat = listOf(e("See? I told you it was this way.")),
+            flee = listOf(e("Leaving so soon? It's this way!"), w("Every way is that way with you.")),
+        ),
+        "mire_toad" to EnemyStory(
+            intro = listOf(
+                n("The mud bubbles. Something large is breathing underneath it."),
+                e("Grrrk. Words sink here. Yours will too."),
+                w("Not if I keep them light on their feet."),
+            ),
+            victory = listOf(e("Grrrk... sinking..."), w("The mud can have you back.")),
+            defeat = listOf(e("Grrrk. Glub.")),
+            flee = listOf(e("Grrrk!"), w("Same to you!")),
+        ),
+        "old_snapjaw" to EnemyStory(
+            intro = listOf(
+                n("A toad the size of a cart opens one ancient eye."),
+                e("Little words. Little bites. I don't feel little bites."),
+                w("Then I'll bring big ones."),
+            ),
+            victory = listOf(e("A big word... at last..."), w("Sorry it took me so long.")),
+            defeat = listOf(e("Too small. Always too small.")),
+            flee = listOf(e("Hmph. Come back with longer words."), w("I'll bring the whole dictionary!")),
+        ),
+        "marsh_mother" to EnemyStory(
+            intro = listOf(
+                n("Where the reach meets the sea, the reeds part for a figure robed in moss."),
+                e("Hush now, child. The marsh keeps whatever it catches."),
+                w("It's not keeping the stars."),
+                e("Then you will be its newest root."),
+            ),
+            victory = listOf(
+                e("The tide... turns..."),
+                n("A ribbon of stars rises out of the reeds."),
+                w("Saltmarsh Reach is lit. On to the next stretch of sky."),
+            ),
+            defeat = listOf(e("Sleep in the reeds, little light.")),
+            flee = listOf(e("Go, then. The marsh can wait."), w("So can I. I'll be back.")),
+        ),
     )
 
     fun of(enemy: EnemyDef): EnemyStory = stories[enemy.id] ?: EnemyStory(

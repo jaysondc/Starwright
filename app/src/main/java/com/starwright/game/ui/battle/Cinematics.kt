@@ -216,7 +216,7 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, shown: Int, onSkip: () -> U
         ) {
             when (line.speaker) {
                 Speaker.WREN -> drawHero(t)
-                Speaker.ENEMY -> drawEnemy(enemy.look, t)
+                Speaker.ENEMY -> drawEnemy(enemy.look, t, enemy.role == com.starwright.game.logic.Role.ELITE)
                 Speaker.NARRATOR -> {
                     val r = size.minDimension * 0.28f
                     drawPath(starPath(center.x, center.y, r, r * 0.35f), Palette.GoldPale.copy(alpha = 0.6f + 0.4f * blink))

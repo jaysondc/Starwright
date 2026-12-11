@@ -12,6 +12,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     BOOTS("Long-Road Boots", "Words of 7+ letters deal +${Charms.BOOTS_PCT}% damage.", "Made for the long way round.", "Achievement: Long Haul (Bronze)."),
     LODESTONE("Lodestone", "Words that use a power-4 or power-5 letter deal +${Charms.LODESTONE_FLAT} damage.", "It pulls toward the rare and heavy.", "Achievement: Rare Air (Bronze)."),
     PEBBLE("Lucky Pebble", "Enemies drop an extra item about one time in three.", "Smooth from a thousand thumbs.", "Achievement: Collector."),
+    TWIN_BELL("Twin Bell", "Words with a double letter (like LL or EE) deal +${Charms.TWIN_BELL_PCT}% damage.", "Two notes, one ring.", "Defeat the Marsh Mother for the first time."),
 }
 
 object Charms {
@@ -23,6 +24,10 @@ object Charms {
     const val DEWCUP_BONUS = 8
     const val FEATHER_PCT = 100
     const val PEBBLE_CHANCE = 3 // one in N
+    const val TWIN_BELL_PCT = 25
+
+    /** A word with the same letter twice in a row (BELL, MOON). */
+    fun hasDoubleLetter(word: String): Boolean = word.zipWithNext().any { (a, b) -> a == b }
 
     /** The charm awarded the first time each chapter 1 enemy is defeated. */
     val firstClearReward: Map<String, Charm> = mapOf(
@@ -32,6 +37,7 @@ object Charms {
         "rust_owl" to Charm.THIMBLE,
         "cinder_jackal" to Charm.QUILL,
         "lampless_king" to Charm.SKYCHART,
+        "marsh_mother" to Charm.TWIN_BELL,
     )
 }
 

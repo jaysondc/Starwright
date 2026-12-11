@@ -58,6 +58,7 @@ private val PRESET_BOARDS = listOf(
 private val SAMPLE_MOVES = listOf(
     EnemyMove.Strike(4, 6), EnemyMove.Flurry(3, 2, 3), EnemyMove.Hollow(3, 2), EnemyMove.Root(2, 2, 2),
     EnemyMove.Drift(3, 1), EnemyMove.Shroud(3, 1), EnemyMove.Thorn(2, 1), EnemyMove.Brace(5), EnemyMove.Siphon(5),
+    EnemyMove.WindUp, EnemyMove.Scorch(6), EnemyMove.Daze(3), EnemyMove.Mend(8), EnemyMove.Harden(2), EnemyMove.Pilfer(),
 )
 
 /** Animation lab samples: (word, damage, star on the first letter). */
@@ -192,7 +193,7 @@ fun DebugScreen(vm: GameViewModel) {
             Section("Battle lab")
             Text("Enemy", color = Color.White)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                vm.chapter.battles.forEachIndexed { i, e -> DebugButton(e.name, if (i == enemy) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { enemy = i } }
+                com.starwright.game.logic.Campaign.battles.forEachIndexed { i, e -> DebugButton(e.name, if (i == enemy) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { enemy = i } }
             }
             Text("Wren's health: ${heroHp.toInt()}", color = Color.White, modifier = Modifier.padding(top = 8.dp))
             Slider(heroHp, { heroHp = it }, valueRange = 1f..50f)

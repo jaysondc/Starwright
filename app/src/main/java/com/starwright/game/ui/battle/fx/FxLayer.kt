@@ -372,6 +372,10 @@ private fun lookColor(look: EnemyLook): Color = when (look) {
     EnemyLook.OWL -> Color(0xFFFF8A3D)
     EnemyLook.JACKAL -> Color(0xFFFF7A3D)
     EnemyLook.KING -> Color(0xFFB48CFF)
+    EnemyLook.REEDLING -> Color(0xFF7CB866)
+    EnemyLook.BOG_LANTERN -> Color(0xFFB8FF9A)
+    EnemyLook.MIRE_TOAD -> Color(0xFFC8C27A)
+    EnemyLook.MARSH_MOTHER -> Color(0xFF8DB86A)
 }
 
 private fun hazardColor(move: EnemyMove): Color = when (move) {
@@ -380,6 +384,8 @@ private fun hazardColor(move: EnemyMove): Color = when (move) {
     is EnemyMove.Drift -> Palette.Drift
     is EnemyMove.Shroud -> Color(0xFFB0B4C8)
     is EnemyMove.Thorn -> Color(0xFFC0563B)
+    is EnemyMove.Scorch -> Color(0xFFFF8A4D)
+    is EnemyMove.Daze -> Color(0xFFCDB0FF)
     else -> Color.White
 }
 

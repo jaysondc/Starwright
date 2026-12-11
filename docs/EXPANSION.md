@@ -244,7 +244,7 @@ Existing: Strike, Flurry, Hollow, Root, Drift, Shroud, Thorn, Brace, Siphon. New
 | Steadfast | can't be made to skip a move; skip effects weaken its next hit by 50% instead |
 | Enrage N | from turn N its hits deal +50% |
 | Echo | after each word, its next attack adds 25% of that word's damage |
-| Tidal-resistant | Tidal tiles delay its move by one turn instead of washing it away |
+| Tide-proof | Tidal tiles do nothing to it (simpler and clearer than a delay) |
 
 ### 5c. Boss formats
 
@@ -621,7 +621,7 @@ character. Once a character proves fun in runs, it could get a campaign side sto
 | 0 | Overkill grades, pre-cast feedback, charge and dread animations | **built** |
 | 1 | Rules groundwork: hazard fading, one item per turn, targeted items, drop chances, XP/levels/ranks, Guard, act/chapter/elite data, playable-board check | **built**, plus items refunded on a loss and XP backfilled for old saves. Elite map nodes wait for the first elite (phase 3); Story difficulty is still to do |
 | 2 | Bonus-word themes | **built**: `assets/themes.txt` from `tools/wordnet_themes.py` (WordNet 3.1, two most common senses), 26 themes defined in `logic/Themes.kt`, chapter 1 uses Sky and shore; word-bar tab, map line, hints |
-| 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | the biggest cost is 23 drawings (species + bosses) |
+| 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | **in progress.** Built: multi-chapter campaign (progress, map tabs, optional elites), every Act I move and trait, Scorch and Daze, Clarity Salt, Starseed, the 40% hit cap, and chapter 2 complete (4 drawings, stories, Twin Bell). Next: chapters 3–6, then familiars and the ch7 trial, then 8–10 and the two-phase finale |
 | 4 | Act II | Blight, Tether, Mute, Barbs, Babble; sequence and rhythm bosses |
 | 5 | Act III | Still, Smolder, Spellbind, Enrage; puzzle, glass-cannon, mirror and finale bosses |
 | 6 | Run mode MVP: one act, map, persistent HP, letter bag, rewards | `LetterSource` refactor first |

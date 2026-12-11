@@ -27,6 +27,7 @@ import com.starwright.game.logic.Line
 import com.starwright.game.logic.Loadout
 import com.starwright.game.logic.Luck
 import com.starwright.game.logic.Phase
+import com.starwright.game.logic.Role
 import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.Stats
 import com.starwright.game.logic.Story
@@ -98,9 +99,12 @@ data class Stage(
     val enemyAct: EnemyEvent? = null,
     val scene: Scene? = null,
     val rewards: Rewards = Rewards(),
-    /** Lantern Oil is waiting for the player to pick the tiles to cleanse (null when not picking). */
-    val cleansing: List<Int>? = null,
+    /** An item waiting for the player to pick its tiles (Lantern Oil, Starseed); null when not picking. */
+    val pick: ItemPick? = null,
 )
+
+/** The tiles picked so far for [item]. */
+data class ItemPick(val item: Item, val picked: List<Int> = emptyList())
 
 /** Debug-only options. */
 data class DebugOptions(val skipScenes: Boolean = false, val panelOpen: Boolean = false)
@@ -115,7 +119,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val random = Random(System.nanoTime())
     private var job: Job? = null
 
-    val chapter = Campaign.chapter1
 
     private val _words = MutableStateFlow<WordList?>(null)
     val words: StateFlow<WordList?> = _words.asStateFlow()
@@ -123,8 +126,29 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val _screen = MutableStateFlow<Screen>(Screen.Title)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
-    private val _cleared = MutableStateFlow(prefs.getInt(KEY_CLEARED, 0))
-    val cleared: StateFlow<Int> = _cleared.asStateFlow()
+    /** Ids of every battle won at least once. Saves from before chapters counted chapter 1's cleared battles. */
+    private val _beaten = MutableStateFlow(
+        prefs.getString(KEY_BEATEN, null)?.split(",")?.filter { it.isNotBlank() }?.toSet()
+            ?: Campaign.beatenFromCount(prefs.getInt(KEY_CLEARED, 0)),
+    )
+    val beaten: StateFlow<Set<String>> = _beaten.asStateFlow()
+
+    private fun setBeaten(ids: Set<String>) {
+        _beaten.value = ids
+        prefs.edit { putString(KEY_BEATEN, ids.joinToString(",")) }
+    }
+
+    /** The chapter the map is showing; it starts at the furthest one open. */
+    private val _mapChapter = MutableStateFlow(Campaign.latestOpen(_beaten.value).number)
+    val mapChapter: StateFlow<Int> = _mapChapter.asStateFlow()
+
+    fun showChapter(number: Int) {
+        val chapter = Campaign.chapter(number) ?: return
+        if (Campaign.isChapterOpen(chapter, _beaten.value)) _mapChapter.value = number
+    }
+
+    /** After a win at [index], whether the next battle in the campaign is open. */
+    fun hasNextBattle(index: Int): Boolean = Campaign.isOpen(index + 1, _beaten.value)
 
     private val _battle = MutableStateFlow<BattleState?>(null)
     val battle: StateFlow<BattleState?> = _battle.asStateFlow()
@@ -156,8 +180,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** XP for the wins recorded before levels existed: full for each enemy's first win, half for the rest. */
     private fun backfillXp(stats: Stats): Int = stats.defeated.entries.sumOf { (id, wins) ->
-        val enemy = chapter.battles.firstOrNull { it.id == id } ?: return@sumOf 0
-        val number = Campaign.chapterOf(enemy)?.number ?: chapter.number
+        val enemy = Campaign.byId(id) ?: return@sumOf 0
+        val number = Campaign.chapterOf(enemy)?.number ?: 1
         if (wins <= 0) 0 else Levels.xpForWin(number, enemy.role, true) + (wins - 1) * Levels.xpForWin(number, enemy.role, false)
     }
     val xp: StateFlow<Int> = _xp.asStateFlow()
@@ -223,9 +247,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Starts a battle from the map. The paused battle's own card resumes it; any other gives it up. */
     fun startBattle(index: Int) {
-        if (index !in chapter.battles.indices || index > _cleared.value) return
+        if (!Campaign.isOpen(index, _beaten.value)) return
         if (_paused.value?.index == index) { resumeBattle(); return }
-        begin(index, chapter.battles[index])
+        begin(index, Campaign.battles[index])
     }
 
     private fun begin(index: Int, enemy: EnemyDef, setup: (BattleState) -> BattleState = { it }) {
@@ -250,7 +274,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun introTitle(index: Int) = "Chapter ${chapter.number} · Battle ${index + 1}"
+    /** "Chapter 2 · Battle 3", "Chapter 2 · Elite" or "Chapter 2 · Boss". */
+    private fun introTitle(index: Int): String {
+        val enemy = Campaign.battles.getOrNull(index) ?: return ""
+        val chapter = Campaign.chapterOf(enemy) ?: return ""
+        val place = when (enemy.role) {
+            Role.ELITE -> "Elite"
+            Role.BOSS, Role.FINALE -> "Boss"
+            Role.REGULAR -> "Battle ${chapter.battles.filter { it.role == Role.REGULAR }.indexOfFirst { it.id == enemy.id } + 1}"
+        }
+        return "Chapter ${chapter.number} · $place"
+    }
 
     /** Back to the map once the battle is decided (or given up). Nothing is left to resume. */
     fun leaveBattle() {
@@ -326,6 +360,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         _leaveAsk.value = false
         saveBoard(state.board)
+        // Anything the enemy stole comes back with her.
+        if (state.stolen.isNotEmpty()) {
+            val inv = state.stolen.fold(_inventory.value) { i, item -> i.add(item) }
+            _inventory.value = inv
+            prefs.edit { putString(KEY_INVENTORY, inv.encode()) }
+        }
         settled = null
         saveBattle()
         _battle.value = state.copy(selection = emptyList(), message = "Wren runs for it!")
@@ -380,10 +420,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Battle input ---------------------------------------------------------------------
 
-    private val canAct: Boolean get() = !_stage.value.busy && !_leaveAsk.value && _stage.value.cleansing == null && _battle.value?.phase == Phase.PLAYER_TURN
+    private val canAct: Boolean get() = !_stage.value.busy && !_leaveAsk.value && _stage.value.pick == null && _battle.value?.phase == Phase.PLAYER_TURN
 
-    /** Picking tiles for Lantern Oil: the board is otherwise paused for input. */
-    private val canPick: Boolean get() = _stage.value.cleansing != null && !_stage.value.busy && !_leaveAsk.value && _battle.value?.phase == Phase.PLAYER_TURN
+    /** Picking tiles for an item: the board is otherwise paused for input. */
+    private val canPick: Boolean get() = _stage.value.pick != null && !_stage.value.busy && !_leaveAsk.value && _battle.value?.phase == Phase.PLAYER_TURN
 
     private fun syncInventory(state: BattleState?) {
         val inv = state?.inventory ?: return
@@ -407,33 +447,33 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun tapTile(position: Int) {
-        if (canPick) { pickForCleanse(position); return }
+        if (canPick) { pickTile(position); return }
         if (canAct) _battle.value?.let { setBattle(BattleEngine.toggleTile(it, position)) }
     }
 
-    /** Toggles a hazard tile in the Lantern Oil pick; reaching the limit cleanses at once. */
-    private fun pickForCleanse(position: Int) {
+    /** Toggles a tile in the item's pick; reaching the item's limit uses it at once. */
+    private fun pickTile(position: Int) {
         val state = _battle.value ?: return
-        val picked = _stage.value.cleansing ?: return
-        if (state.board[position].hazard == null) return
-        val next = if (position in picked) picked - position else picked + position
-        _stage.update { it.copy(cleansing = next) }
-        if (next.size >= Items.LANTERN_TILES) confirmCleanse()
+        val pick = _stage.value.pick ?: return
+        if (position !in pick.picked && !BattleEngine.canPick(state, pick.item, position)) return
+        val next = if (position in pick.picked) pick.picked - position else pick.picked + position
+        _stage.update { it.copy(pick = pick.copy(picked = next)) }
+        if (next.size >= BattleEngine.pickLimit(pick.item)) confirmPick()
     }
 
-    /** Cleanses the picked tiles with Lantern Oil. */
-    fun confirmCleanse() {
-        val picked = _stage.value.cleansing ?: return
-        if (picked.isEmpty()) return
-        _stage.update { it.copy(cleansing = null) }
+    /** Uses the picking item on the tiles picked so far. */
+    fun confirmPick() {
+        val pick = _stage.value.pick ?: return
+        if (pick.picked.isEmpty()) return
+        _stage.update { it.copy(pick = null) }
         val before = _battle.value ?: return
-        val after = BattleEngine.useItem(before, Item.LANTERN_OIL, picked)
+        val after = BattleEngine.useItem(before, pick.item, pick.picked)
         if (after === before) return
         setBattle(after)
         updateStats { it.copy(itemsUsed = it.itemsUsed + 1) }
     }
 
-    fun cancelCleanse() { _stage.update { it.copy(cleansing = null) } }
+    fun cancelPick() { _stage.update { it.copy(pick = null) } }
     fun tapWordLetter(index: Int) { if (canAct) _battle.value?.let { setBattle(BattleEngine.removeLetter(it, index)) } }
     fun clearWord() { if (canAct) _battle.value?.let { setBattle(BattleEngine.clearSelection(it)) } }
 
@@ -444,16 +484,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun useItem(item: Item) {
-        // Lantern Oil's button also finishes or cancels its own pick.
-        if (item == Item.LANTERN_OIL && _stage.value.cleansing != null) {
-            if (_stage.value.cleansing.isNullOrEmpty()) cancelCleanse() else confirmCleanse()
+        // A picking item's own button finishes (or cancels) the pick.
+        _stage.value.pick?.let { pick ->
+            if (pick.item == item) { if (pick.picked.isEmpty()) cancelPick() else confirmPick() }
             return
         }
         if (!canAct) return
         val before = _battle.value ?: return
-        // More hazards than one Lantern Oil can cleanse: let the player choose which.
-        if (item == Item.LANTERN_OIL && BattleEngine.canUse(before, item) && BattleEngine.lanternNeedsPick(before)) {
-            _stage.update { it.copy(cleansing = emptyList()) }
+        // Items that need tiles (Starseed, or Lantern Oil with more hazards than it can cleanse) wait for a pick.
+        if (BattleEngine.canUse(before, item) && BattleEngine.needsPick(before, item)) {
+            _stage.update { it.copy(pick = ItemPick(item)) }
             return
         }
         val after = BattleEngine.useItem(before, item)
@@ -548,15 +588,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         saveBoard(state.board)
         luck = state.luck
         prefs.edit { putString(KEY_LUCK, luck.encode()) }
-        val index = (_screen.value as? Screen.Battle)?.index
-        if (index != null && index + 1 > _cleared.value) {
-            _cleared.value = index + 1
-            prefs.edit { putInt(KEY_CLEARED, index + 1) }
+        if (state.enemy.id !in _beaten.value) {
+            setBeaten(_beaten.value + state.enemy.id)
+            Campaign.chapterOf(state.enemy)?.let { c -> if (Campaign.isRelit(c, _beaten.value)) _mapChapter.value = Campaign.latestOpen(_beaten.value).number }
         }
         val firstClear = (_stats.value.defeated[state.enemy.id] ?: 0) == 1
         val charm = Charms.firstClearReward[state.enemy.id]?.takeIf { firstClear && it !in _loadout.value.owned }
         charm?.let { giveCharm(it) }
-        val chapterNumber = Campaign.chapterOf(state.enemy)?.number ?: chapter.number
+        val chapterNumber = Campaign.chapterOf(state.enemy)?.number ?: 1
         val gained = Levels.xpForWin(chapterNumber, state.enemy.role, firstClear)
         val levelFrom = Levels.levelFor(_xp.value)
         _xp.value += gained
@@ -572,14 +611,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A lost battle gives back the items used in it, so a hard fight can't drain the satchel. */
     private fun refund(state: BattleState): List<Item> {
-        if (state.spent.isEmpty()) return emptyList()
-        val inv = state.spent.fold(_inventory.value) { i, item -> i.add(item) }
+        val back = state.spent + state.stolen
+        if (back.isEmpty()) return emptyList()
+        val inv = back.fold(_inventory.value) { i, item -> i.add(item) }
         _inventory.value = inv
         prefs.edit { putString(KEY_INVENTORY, inv.encode()) }
         // The saved battle carries the returned items too, so reopening on the result card doesn't undo them.
-        settled = settled?.copy(inventory = inv, spent = emptyList())
-        _battle.update { it?.copy(inventory = inv, spent = emptyList()) }
-        return state.spent
+        settled = settled?.copy(inventory = inv, spent = emptyList(), stolen = emptyList())
+        _battle.update { it?.copy(inventory = inv, spent = emptyList(), stolen = emptyList()) }
+        return back
     }
 
     // ---- Progress -------------------------------------------------------------------------
@@ -623,14 +663,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetProgress() {
-        _cleared.value = 0
+        setBeaten(emptySet())
+        _mapChapter.value = 1
         _xp.value = 0
         _inventory.value = Inventory.STARTING
         carriedBoard = null
         settled = null
         _paused.value = null
         prefs.edit {
-            putInt(KEY_CLEARED, 0)
+            remove(KEY_CLEARED)
             putInt(KEY_XP, 0)
             putString(KEY_INVENTORY, Inventory.STARTING.encode())
             remove(KEY_BOARD)
@@ -644,7 +685,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun debugToggleSkipScenes() = _debug.update { it.copy(skipScenes = !it.skipScenes) }
     fun debugTogglePanel() = _debug.update { it.copy(panelOpen = !it.panelOpen) }
 
-    fun debugUnlockAllBattles() { _cleared.value = chapter.battles.size; prefs.edit { putInt(KEY_CLEARED, chapter.battles.size) } }
+    fun debugUnlockAllBattles() = setBeaten(Campaign.battles.map { it.id }.toSet())
 
     fun debugFillItems() {
         val inv = Item.entries.fold(_inventory.value) { i, item -> i.add(item, Items.CAP) }
@@ -675,7 +716,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Starts any enemy with custom health and an optional custom board (20 letters, Q = Qu). */
     fun debugStartBattle(enemyIndex: Int, heroHp: Int, enemyHpPct: Int, letters: String) {
-        val enemy = chapter.battles.getOrNull(enemyIndex) ?: return
+        val enemy = Campaign.battles.getOrNull(enemyIndex) ?: return
         val custom = Board.fromLetters(letters)
         begin(enemyIndex, enemy) { s ->
             s.copy(
@@ -804,11 +845,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The battle saved by [saveBattle], its place in the chapter, and where its story scene was. */
     private fun readSave(): Triple<BattleState, Int, Map<String, String>>? {
-        val state = BattleSave.decode(prefs.getString(KEY_BATTLE, null)) { id -> chapter.battles.firstOrNull { it.id == id } } ?: return null
+        val state = BattleSave.decode(prefs.getString(KEY_BATTLE, null)) { id -> Campaign.byId(id) } ?: return null
         val meta = prefs.getString(KEY_BATTLE_STAGE, null).orEmpty().split(";")
             .mapNotNull { kv -> kv.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
-        val index = meta["index"]?.toIntOrNull()?.takeIf { chapter.battles.getOrNull(it)?.id == state.enemy.id }
-            ?: chapter.battles.indexOfFirst { it.id == state.enemy.id }.takeIf { it >= 0 } ?: return null
+        val index = meta["index"]?.toIntOrNull()?.takeIf { Campaign.battles.getOrNull(it)?.id == state.enemy.id }
+            ?: Campaign.indexOf(state.enemy).takeIf { it >= 0 } ?: return null
         return Triple(state, index, meta)
     }
 
@@ -871,7 +912,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         /** Wren's turn-and-run, then the fade to the map after the last line. */
         const val FLEE_RUN_MS = 1300L
         const val FLEE_FADE_MS = 650L
+        /** Old saves: how many chapter 1 battles were cleared (read once, then replaced by [KEY_BEATEN]). */
         const val KEY_CLEARED = "chapter1_cleared"
+        const val KEY_BEATEN = "beaten"
         const val KEY_INVENTORY = "inventory"
         const val KEY_BOARD = "board"
         const val KEY_LOADOUT = "loadout"

@@ -109,7 +109,7 @@ fun CodexScreen(vm: GameViewModel, tab: CodexTab) {
                     CodexTab.ITEMS -> items(Item.entries) { i -> ItemCard(i, inventory[i]) }
                     CodexTab.STARS -> items(StarKind.entries) { k -> StarCard(k) }
                     CodexTab.HAZARDS -> items(Hazard.entries) { h -> HazardCard(h) }
-                    CodexTab.BESTIARY -> items(Campaign.chapter1.battles) { e ->
+                    CodexTab.BESTIARY -> items(Campaign.battles) { e ->
                         BestiaryCard(e, e.id in stats.seen, stats.defeated[e.id] ?: 0)
                     }
                 }
@@ -274,7 +274,7 @@ private fun ItemCard(item: Item, count: Int) {
             Text("×$count", color = Palette.Gold, fontWeight = FontWeight.Bold)
         }
         Body("Free to use: it doesn't end your turn.")
-        val droppers = Campaign.chapter1.battles.filter { e -> e.drops.weights.any { it.first == item } }.sortedByDescending { e -> e.drops.weights.first { it.first == item }.second }
+        val droppers = Campaign.battles.filter { e -> e.drops.weights.any { it.first == item } }.sortedByDescending { e -> e.drops.weights.first { it.first == item }.second }
         Body("Dropped most by: " + droppers.take(3).joinToString(", ") { it.name })
         Text(item.flavor, color = Palette.Mist, fontStyle = FontStyle.Italic, fontSize = 13.sp)
     }
@@ -295,7 +295,7 @@ private fun StarCard(kind: StarKind) {
 
 @Composable
 private fun HazardCard(hazard: Hazard) {
-    val users = Campaign.chapter1.battles.filter { e ->
+    val users = Campaign.battles.filter { e ->
         e.pattern.any { m ->
             when (hazard) {
                 Hazard.HOLLOWED -> m is EnemyMove.Hollow
@@ -323,7 +323,7 @@ private fun BestiaryCard(enemy: com.starwright.game.logic.EnemyDef, seen: Boolea
     Card(highlight = if (defeated > 0) Palette.Teal else Palette.Dusk) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(72.dp)) {
-                if (seen) Canvas(Modifier.fillMaxSize()) { drawEnemy(enemy.look, t) }
+                if (seen) Canvas(Modifier.fillMaxSize()) { drawEnemy(enemy.look, t, enemy.role == com.starwright.game.logic.Role.ELITE) }
                 else Text("?", color = Palette.Mist, fontSize = 32.sp, modifier = Modifier.align(Alignment.Center))
             }
             Spacer(Modifier.width(10.dp))

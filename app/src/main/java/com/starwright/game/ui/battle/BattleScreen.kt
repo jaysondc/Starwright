@@ -140,8 +140,8 @@ fun BattleScreen(vm: GameViewModel) {
             onShuffle = vm::shuffle,
             onNewLetters = vm::newLetters,
             onItem = vm::useItem,
-            onConfirmCleanse = vm::confirmCleanse,
-            onCancelCleanse = vm::cancelCleanse,
+            onConfirmPick = vm::confirmPick,
+            onCancelPick = vm::cancelPick,
         )
     }
 
@@ -194,7 +194,7 @@ fun BattleScreen(vm: GameViewModel) {
                 EndOverlay(
                     state = battle,
                     rewards = stage.rewards,
-                    hasNext = battle.phase == Phase.VICTORY && index + 1 < vm.chapter.battles.size,
+                    hasNext = battle.phase == Phase.VICTORY && vm.hasNextBattle(index),
                     onRetry = vm::retry,
                     onMap = vm::leaveBattle,
                     onNext = { vm.startBattle(index + 1) },
@@ -378,7 +378,8 @@ private fun BattleScene(
             val enemy: @Composable (Modifier) -> Unit = { m ->
                 Combatant(
                     name = state.enemy.name, hp = state.enemyHp, maxHp = state.enemy.maxHp, ward = 0, hit = state.enemyHit, hpColor = Palette.Rose,
-                    intent = if (state.isOver || stage.scene?.kind == SceneKind.INTRO || stage.scene?.kind == SceneKind.FLEE) null else state.nextMove.intent(),
+                    intent = if (state.isOver || stage.scene?.kind == SceneKind.INTRO || stage.scene?.kind == SceneKind.FLEE) null
+                        else state.nextMove.intent() + if (state.windUp) " ×2" else "",
                     intentInfo = { InfoText.intent(state) }, info = { InfoText.enemy(state.enemy, state.enemyHp) }, modifier = m,
                     dx = poses.enemyDx, dy = poses.enemyDy, alpha = poses.enemyAlpha, flash = poses.enemyFlash,
                     scale = 1f - 0.07f * tell.dread,
@@ -388,7 +389,7 @@ private fun BattleScene(
                     tagColor = aim?.grade?.let { starColor(it.star) } ?: Palette.Rose,
                     onCenter = { c, s -> anchors.enemy = c; anchors.enemySize = s },
                 ) { t ->
-                    drawEnemy(state.enemy.look, t)
+                    drawEnemy(state.enemy.look, t, state.enemy.role == com.starwright.game.logic.Role.ELITE)
                     drawWounds(state.enemyVitality, t)
                     drawFear(tell.dread, t)
                 }
@@ -431,6 +432,11 @@ private fun TopBar(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit) 
         if (state.ward > 0) Chip("Ward ${state.ward}", KeyColors.Guard, InfoText.ward(state.ward))
         if (state.emberReady) Chip("Ember +${Items.EMBER_BOOST_PCT}%", Palette.Gold, InfoText.ember())
         if (state.brace > 0) Chip("Braced −${state.brace}", Palette.Rose, InfoText.braced(state.enemy.name, state.brace))
+        if (state.scorch > 0) Chip("Scorch ${state.scorch}", KeyColors.Hazard, InfoText.scorched(state.scorch))
+        if (state.dazed) Chip("Dazed", KeyColors.Hazard, InfoText.dazed())
+        if (state.thickHide > 0) Chip("Hide ${state.thickHide}", KeyColors.Guard, InfoText.hide(state))
+        if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state.enemy.name, state.echo))
+        if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
         Text("Turn ${state.turn}", color = Palette.Mist, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
         RoundButton("?", Palette.Teal) { info.show(InfoText.help(), anchorY = 0f, sticky = true) }
         if (BuildConfig.DEBUG) RoundButton("🐞", Palette.Dusk, onDebug)
@@ -781,6 +787,9 @@ private fun EndSummary(state: BattleState, won: Boolean) {
                 color = starColor(grade.star), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = TextAlign.Center,
             )
         }
+    }
+    if (won && state.stolen.isNotEmpty()) {
+        Text("Recovered: " + state.stolen.joinToString(", ") { it.label }, color = Palette.GoldPale, fontWeight = FontWeight.SemiBold)
     }
     if (won && state.drops.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

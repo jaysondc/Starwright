@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.5)
+# Starwright — design notes (v0.6)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, star tiles, achievements, dialogue, levels and numbers here are
@@ -118,6 +118,11 @@ battle you lose are given back.
 | Dewdrop | Restores 30% of max HP (15 at 50) | 5 |
 | Ember Vial | Next word +40% damage | 4 |
 | Lantern Oil | Cleanses up to 3 hazard tiles you pick, rooted ones too. With 3 or fewer hazards it takes them all at once; with more, the board enters a pick mode (hazards glow, the rest dim; picking the third cleanses at once, or tap Cleanse) | 4 |
+| Starseed | Forges a lit star on a tile you pick (pick mode; star tiles can't be picked) | 3 |
+| Clarity Salt | Cures Scorched and Dazed; the enemy can't give Wren new ailments until her next turn. Usable only when there's something to cure or one is coming | 3 |
+
+Starseed and Clarity Salt aren't dropped yet (chapters 4 and 5 will). The item row shows the first three always and
+later items once Wren has some; with more than three it shows icons and counts only.
 
 ### Charms (equipment, 3 slots, managed in the Codex)
 
@@ -170,8 +175,52 @@ Wren is fully healed after every win (and on a retry). The board and items carry
 | 5 | Cinder Jackal | 44 | Flurry 2 × 3–4 · Thorn 2 (+2) · Strike 5–6 · Flurry 3 × 2–3 |
 | 6 | **The Lampless King** (boss) | 80 | Strike 6–8 · Shroud 3 (+3) · Siphon 6 · Hollow 3 (+2) · Root 2 for 2 (+2) · Strike 7–9 |
 
-Enemies have a role (regular, elite, boss, finale) that sets their XP and drop chance. Chapters belong to an act
-(chapter 1 is in Act I, Dusk).
+## Chapter 2: Saltmarsh Reach (bonus words: Growing things)
+
+| # | Enemy | HP | Pattern (repeats) | Traits |
+|---|---|---|---|---|
+| 1 | Reedling | 36 | Strike 4–6 · Root 2 for 2 (+3) · Strike 5–7 | |
+| 2 | Bog Lantern | 42 | Shroud 3 (+3) · Siphon 6 · Strike 5–7 | |
+| 3 | Mire Toad | 50 | Strike 5–7 · Hollow 2 (+3) · Strike 6–8 · Brace 5 | |
+| 4 | *Old Snapjaw* (elite, optional) | 70 | Strike 6–8 · Hollow 3 (+3) · Wind Up · Strike 6–7 | Thick Hide 4 |
+| 5 | **The Marsh Mother** (boss) | 96 | Root 3 for 2 (+3) · Strike 6–8 · Shroud 3 (+3) · Strike 7–9 · Drift 3 (+3) | Regrowth 4 |
+
+First win against the Marsh Mother gives **Twin Bell** (words with a double letter +25%).
+
+## The campaign
+
+- **Acts and chapters:** chapters are numbered across three acts (Act I, Dusk, holds chapters 1–10). Battles have one
+  index across the whole campaign; chapter 1 keeps 0–5, so old saves still point at the right battle.
+- **Roles:** regular, elite, boss or finale. A role sets XP and drop chance. A chapter is relit by its regulars and its
+  boss; the **elite** is optional, opens with the boss, and always leaves a moonlit tile when beaten.
+- **Unlocking:** a battle opens once every non-elite battle before it in its chapter is beaten; a chapter opens once the
+  previous one is relit. Progress is the set of battles won (older saves' "battles cleared" count is read once).
+- **Map:** one chapter at a time, with numbered tabs (a ✦ on relit chapters, dim when locked), the act and chapter,
+  its bonus words, and "Stars relit". Elite cards have a rose border and say "Elite · optional".
+
+## Enemy moves and traits
+
+| Move | Effect |
+|---|---|
+| Wind Up | Nothing now; its next attack deals double (the intent shows "×2") |
+| Scorch N (+dmg) | Wren is Scorched: N at the start of her turn, then it halves. Ward soaks it; it can't knock her out |
+| Daze · dmg | Hits, and Wren's next word deals 40% less |
+| Mend N | Heals itself N |
+| Harden N | Thick Hide 5 for N of Wren's turns |
+| Pilfer (+dmg) | Takes Wren's most plentiful item; she gets it back when the battle ends, won, lost or fled |
+
+| Trait | Effect |
+|---|---|
+| Thick Hide N | Words shorter than N letters deal half |
+| Regrowth N | Heals N after each of its turns |
+| Steadfast | Tidal tiles can't wash away its move; they halve its next hit instead |
+| Enrage N | From turn N, its hits deal +50% |
+| Echo N% | Its next attack adds N% of Wren's last word's damage |
+| Tide-proof | Tidal tiles do nothing to it |
+
+No single enemy hit can take more than 40% of Wren's max HP (after Guard). Hits are shaped in this order: wind-up ×2,
+enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble and Guard, then the cap. Wren's
+ailments, the enemy's Thick Hide, its Echo and anything it has stolen show as chips in the top bar.
 
 Each battle opens with a title card and a short dialogue scene, and closes with a victory or defeat scene.
 

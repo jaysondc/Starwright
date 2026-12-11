@@ -68,12 +68,16 @@ object InfoText {
             ?: "{Heal} *${Items.DEWDROP_HEAL_PCT}%* of max HP."
         Item.EMBER_VIAL -> "Your next word deals *+${Items.EMBER_BOOST_PCT}%* {damage}."
         Item.LANTERN_OIL -> "Cleanses up to *${Items.LANTERN_TILES}* {hazard} tiles you pick, {Rooted} ones too."
+        Item.STARSEED -> "Forges a {Lit} {star tile} on a tile you pick."
+        Item.CLARITY_SALT -> "Cures {Scorched} and {Dazed}. No new ailments until your next turn."
     }
 
     private fun itemKeyword(item: Item) = when (item) {
         Item.DEWDROP -> Keyword.DEWDROP
         Item.EMBER_VIAL -> Keyword.EMBER_VIAL
         Item.LANTERN_OIL -> Keyword.LANTERN_OIL
+        Item.STARSEED -> Keyword.STARSEED
+        Item.CLARITY_SALT -> Keyword.CLARITY_SALT
     }
 
     fun item(item: Item, count: Int, state: BattleState?): InfoCard = InfoCard(
@@ -147,6 +151,12 @@ object InfoText {
             is EnemyMove.Thorn -> "{Thorned|Thorns} *${move.tiles}* tiles.${hits(move.damage)}"
             is EnemyMove.Brace -> "{Brace|Braces}: your next word deals *${move.amount}* less."
             is EnemyMove.Siphon -> "Drains *${move.amount}* HP and {heals} itself."
+            EnemyMove.WindUp -> "{Wind Up|Winds up}: its next attack deals *double*."
+            is EnemyMove.Scorch -> "{Scorched|Scorches} Wren for *${move.amount}*, halving each turn.${hits(move.damage)}"
+            is EnemyMove.Daze -> "Deals *${move.damage}* and {Dazed|dazes} Wren: her next word *−${com.starwright.game.logic.Enemies.DAZE_PCT}%*."
+            is EnemyMove.Mend -> "{Heal|Heals} itself *${move.amount}*."
+            is EnemyMove.Harden -> "{Thick Hide|Hardens}: words under *${com.starwright.game.logic.Enemies.HARDEN_HIDE}* letters deal half for *${move.turns}* turns."
+            is EnemyMove.Pilfer -> "{Pilfer|Steals} Wren's most plentiful item.${hits(move.damage)}"
         }
     }
 
@@ -159,6 +169,11 @@ object InfoText {
             is EnemyMove.Shroud -> Keyword.SHROUDED
             is EnemyMove.Thorn -> Keyword.THORNED
             is EnemyMove.Brace -> Keyword.BRACE
+            EnemyMove.WindUp -> Keyword.WIND_UP
+            is EnemyMove.Scorch -> Keyword.SCORCHED
+            is EnemyMove.Daze -> Keyword.DAZED
+            is EnemyMove.Harden -> Keyword.THICK_HIDE
+            is EnemyMove.Pilfer -> Keyword.PILFER
             else -> null
         }
         return keyword?.let { "{${it.label}|${move.intent()}}" } ?: move.intent()
@@ -177,6 +192,7 @@ object InfoText {
         lines = buildList {
             add("*${hp?.let { "$it / " } ?: ""}${enemy.maxHp}* HP")
             add("Moves: " + enemy.pattern.joinToString(" → ") { moveTag(it) })
+            addAll(enemy.traits.describe())
             enemy.weakness?.let { add("Weak to ${themeTag(it)} words: *+${Themes.WEAKNESS_PCT}%*.") }
             Campaign.chapterOf(enemy)?.theme?.takeIf { it != enemy.weakness }?.let {
                 add("{Bonus words}: ${themeTag(it)}, *+${Themes.REGION_PCT}%*.")
@@ -229,6 +245,30 @@ object InfoText {
         )
     }
 
+    fun scorched(amount: Int): InfoCard =
+        InfoCard("Scorched  $amount", listOf("Wren takes *$amount* at the start of her next turn, then it halves.", "{Clarity Salt} cures it."), subject = Keyword.SCORCHED)
+
+    fun dazed(): InfoCard =
+        InfoCard("Dazed", listOf("Wren's next word deals *−${com.starwright.game.logic.Enemies.DAZE_PCT}%*.", "{Clarity Salt} cures it."), subject = Keyword.DAZED)
+
+    fun hide(state: BattleState): InfoCard = InfoCard(
+        "Thick Hide  ${state.thickHide}",
+        buildList {
+            add("Words under *${state.thickHide}* letters deal half to ${state.enemy.name}.")
+            if (state.hardened > 0 && state.enemy.traits.thickHide < state.thickHide) add("From {Thick Hide|Harden}: *${state.hardened}* turn${if (state.hardened == 1) "" else "s"} left.")
+        },
+        subject = Keyword.THICK_HIDE,
+    )
+
+    fun echo(enemyName: String, amount: Int): InfoCard =
+        InfoCard("Echo  +$amount", listOf("$enemyName's next attack adds *$amount* {damage}."), subject = Keyword.ECHO)
+
+    fun stolen(enemyName: String, items: List<Item>): InfoCard = InfoCard(
+        "Stolen",
+        listOf("$enemyName has: " + items.joinToString(", ") { it.label } + ".", "You get them back when the battle ends."),
+        subject = Keyword.PILFER,
+    )
+
     fun ward(amount: Int): InfoCard = InfoCard("Ward  $amount", listOf("Blocks the next *$amount* damage."), subject = Keyword.WARD)
 
     fun ember(): InfoCard = InfoCard("Ember Vial", listOf("Your next word deals *+${Items.EMBER_BOOST_PCT}%* {damage}."), subject = Keyword.EMBER_VIAL)
@@ -247,6 +287,7 @@ object InfoText {
         Charm.BOOTS -> "Words of *7*+ letters deal *+${Charms.BOOTS_PCT}%* {damage}."
         Charm.LODESTONE -> "Words with a *4*- or *5*-{Power} letter deal *+${Charms.LODESTONE_FLAT}* {damage}."
         Charm.PEBBLE -> "Enemies drop an extra item *1* time in *${Charms.PEBBLE_CHANCE}*."
+        Charm.TWIN_BELL -> "Words with a double letter (*LL*, *EE*) deal *+${Charms.TWIN_BELL_PCT}%* {damage}."
     }
 
     fun charm(charm: Charm): InfoCard = InfoCard(charm.label, listOf(charmEffect(charm)), subject = Keyword.CHARM)

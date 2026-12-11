@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -225,8 +226,14 @@ fun DrawScope.drawWounds(vitality: Float, t: Float) {
 
 // ---- Enemies -------------------------------------------------------------------------------
 
-fun DrawScope.drawEnemy(look: EnemyLook, t: Float) {
+/** Draws an enemy. [elite] adds a rose aura (and darker colors for creatures with an elite look). */
+fun DrawScope.drawEnemy(look: EnemyLook, t: Float, elite: Boolean = false) {
     drawOval(Color.Black.copy(alpha = 0.35f), topLeft = Offset(size.width * 0.18f, size.height * 0.9f), size = Size(size.width * 0.64f, size.height * 0.07f))
+    if (elite) {
+        val c = Offset(size.width * 0.5f, size.height * 0.5f)
+        val pulse = 0.85f + 0.15f * sin(t * TAU * 2)
+        drawCircle(Brush.radialGradient(listOf(Palette.Rose.copy(alpha = 0.38f * pulse), Color.Transparent), center = c, radius = size.minDimension * 0.55f), radius = size.minDimension * 0.55f, center = c)
+    }
     when (look) {
         EnemyLook.WISP -> drawWisp(t)
         EnemyLook.MOTH -> drawMoth(t)
@@ -234,6 +241,172 @@ fun DrawScope.drawEnemy(look: EnemyLook, t: Float) {
         EnemyLook.OWL -> drawOwl(t)
         EnemyLook.JACKAL -> drawJackal(t)
         EnemyLook.KING -> drawKing(t)
+        EnemyLook.REEDLING -> drawReedling(t)
+        EnemyLook.BOG_LANTERN -> drawBogLantern(t)
+        EnemyLook.MIRE_TOAD -> drawMireToad(t, elite)
+        EnemyLook.MARSH_MOTHER -> drawMarshMother(t)
+    }
+}
+
+// ---- Chapter 2: Saltmarsh Reach ----------------------------------------------------------------
+
+/** A cattail sprite on a reed stalk, swaying, with leaf arms and root feet. */
+private fun DrawScope.drawReedling(t: Float) {
+    val w = size.width; val h = size.height
+    val base = Offset(w * 0.5f, h * 0.88f)
+    rotate(sin(t * TAU) * 5f, pivot = base) {
+        // root feet
+        for (k in -1..1) {
+            val root = Path().apply { moveTo(w * 0.5f, h * 0.84f); quadraticTo(w * (0.5f + k * 0.08f), h * 0.9f, w * (0.5f + k * 0.16f), h * 0.9f) }
+            drawPath(root, Color(0xFF5A3E22), style = Stroke(width = w * 0.025f, cap = StrokeCap.Round))
+        }
+        // stalk
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF7CB866), Color(0xFF3F6E3A)), startY = h * 0.42f, endY = h * 0.86f),
+            topLeft = Offset(w * 0.46f, h * 0.42f), size = Size(w * 0.08f, h * 0.44f), cornerRadius = CornerRadius(w * 0.04f))
+        // leaf arms, waving
+        for (side in listOf(-1f, 1f)) {
+            val wave = sin(t * TAU * 2 + side) * h * 0.03f
+            val leaf = Path().apply {
+                moveTo(w * 0.5f, h * 0.62f)
+                quadraticTo(w * (0.5f + side * 0.2f), h * 0.6f + wave, w * (0.5f + side * 0.34f), h * 0.4f + wave)
+                quadraticTo(w * (0.5f + side * 0.22f), h * 0.56f + wave, w * 0.5f, h * 0.68f)
+                close()
+            }
+            drawPath(leaf, Color(0xFF5FA35A))
+        }
+        // cattail head
+        drawOval(Brush.verticalGradient(listOf(Color(0xFF9A6634), Color(0xFF5A3A1C)), startY = h * 0.1f, endY = h * 0.48f),
+            topLeft = Offset(w * 0.35f, h * 0.1f), size = Size(w * 0.3f, h * 0.4f))
+        drawLine(Color(0xFF7CB866), Offset(w * 0.5f, h * 0.1f), Offset(w * 0.52f, h * 0.02f), strokeWidth = w * 0.02f, cap = StrokeCap.Round)
+        for (k in 0..4) drawLine(Color(0xFF7A4E26), Offset(w * 0.38f, h * (0.18f + k * 0.065f)), Offset(w * 0.62f, h * (0.18f + k * 0.065f)), strokeWidth = w * 0.006f)
+        eyes(w * 0.5f, h * 0.3f, w * 0.06f, w * 0.042f, look = 0.2f)
+        drawLine(Palette.Ink, Offset(w * 0.46f, h * 0.38f), Offset(w * 0.54f, h * 0.37f), strokeWidth = w * 0.014f, cap = StrokeCap.Round)
+    }
+}
+
+/** A marsh light in a cage of twisted roots, bobbing, with wisps trailing below. */
+private fun DrawScope.drawBogLantern(t: Float) {
+    val w = size.width; val h = size.height
+    val bob = sin(t * TAU) * h * 0.04f
+    translate(top = bob) {
+        val c = Offset(w * 0.5f, h * 0.45f)
+        val flicker = 0.8f + 0.2f * sin(t * TAU * 5)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFB8FF9A).copy(alpha = 0.55f * flicker), Color.Transparent), center = c, radius = w * 0.46f), radius = w * 0.46f, center = c)
+        // wisps
+        for (k in 0..2) {
+            val x = w * (0.42f + k * 0.08f)
+            val tail = Path().apply {
+                moveTo(x, h * 0.62f)
+                quadraticTo(x + sin(t * TAU * 2 + k) * w * 0.06f, h * 0.72f, x - w * 0.02f, h * (0.84f - k * 0.03f))
+            }
+            drawPath(tail, Color(0xFFB8FF9A).copy(alpha = 0.45f), style = Stroke(width = w * 0.02f, cap = StrokeCap.Round))
+        }
+        // root cage: the inner bars pass behind the light, the outer ones in front, so the face stays clear
+        fun bar(k: Int, alpha: Float) {
+            val path = Path().apply {
+                moveTo(c.x + k * w * 0.02f, c.y - h * 0.24f)
+                quadraticTo(c.x + k * w * 0.13f, c.y, c.x + k * w * 0.03f, c.y + h * 0.22f)
+            }
+            drawPath(path, Color(0xFF4A3420).copy(alpha = alpha), style = Stroke(width = w * 0.02f, cap = StrokeCap.Round))
+        }
+        bar(-1, 0.8f); bar(1, 0.8f)
+        // the light
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFF2FFD8), Color(0xFF8FE07A)), center = c, radius = w * 0.17f), radius = w * 0.17f, center = c)
+        eyes(c.x, c.y, w * 0.06f, w * 0.03f, white = Color(0xFF1E3A1E), pupil = Color(0xFFE8FF9A), look = 0f)
+        val grin = Path().apply { moveTo(c.x - w * 0.06f, c.y + h * 0.06f); quadraticTo(c.x, c.y + h * 0.1f, c.x + w * 0.06f, c.y + h * 0.06f) }
+        drawPath(grin, Color(0xFF1E3A1E), style = Stroke(width = w * 0.014f, cap = StrokeCap.Round))
+        bar(-2, 1f); bar(2, 1f)
+        // hook
+        val hook = Path().apply { moveTo(c.x, c.y - h * 0.24f); cubicTo(c.x, c.y - h * 0.34f, c.x + w * 0.1f, c.y - h * 0.34f, c.x + w * 0.08f, c.y - h * 0.28f) }
+        drawPath(hook, Color(0xFF4A3420), style = Stroke(width = w * 0.022f, cap = StrokeCap.Round))
+    }
+}
+
+/** A squat, wide toad with a pulsing throat. The elite (Old Snapjaw) is darker, with a toothy jaw. */
+private fun DrawScope.drawMireToad(t: Float, elite: Boolean) {
+    val w = size.width; val h = size.height
+    val breathe = 0.5f + 0.5f * sin(t * TAU * 1.5f)
+    val skin = if (elite) listOf(Color(0xFF55603A), Color(0xFF262C18)) else listOf(Color(0xFF7D8C44), Color(0xFF3E4A22))
+    // back legs
+    for (side in listOf(-1f, 1f)) drawOval(skin[1], topLeft = Offset(w * 0.5f + (if (side < 0) -w * 0.44f else w * 0.2f), h * 0.66f), size = Size(w * 0.24f, h * 0.2f))
+    // body
+    drawOval(Brush.verticalGradient(skin, startY = h * 0.38f, endY = h * 0.9f), topLeft = Offset(w * 0.16f, h * 0.38f), size = Size(w * 0.68f, h * 0.5f))
+    // throat sac
+    drawOval(Color(0xFFC8C27A).copy(alpha = 0.85f), topLeft = Offset(w * (0.36f - 0.02f * breathe), h * (0.62f - 0.01f * breathe)), size = Size(w * (0.28f + 0.04f * breathe), h * (0.16f + 0.04f * breathe)))
+    // mud spots
+    listOf(0.28f to 0.52f, 0.7f to 0.5f, 0.24f to 0.66f, 0.76f to 0.68f, 0.6f to 0.44f).forEach { (x, y) ->
+        drawCircle(Color(0xFF3A2E1C).copy(alpha = 0.55f), radius = w * 0.025f, center = Offset(w * x, h * y))
+    }
+    // eyes on top, with sideways pupils
+    for (side in listOf(-1f, 1f)) {
+        val e = Offset(w * 0.5f + side * w * 0.17f, h * 0.4f)
+        drawCircle(skin[0], radius = w * 0.1f, center = e)
+        drawCircle(if (elite) Color(0xFFFF8A5C) else Color(0xFFE8D25A), radius = w * 0.068f, center = e)
+        drawOval(Palette.Ink, topLeft = Offset(e.x - w * 0.05f, e.y - w * 0.016f), size = Size(w * 0.1f, w * 0.032f))
+    }
+    // wide mouth
+    val mouth = Path().apply { moveTo(w * 0.28f, h * 0.56f); quadraticTo(w * 0.5f, h * 0.62f, w * 0.72f, h * 0.56f) }
+    drawPath(mouth, Palette.Ink, style = Stroke(width = w * 0.018f, cap = StrokeCap.Round))
+    if (elite) for (k in 0..5) {
+        val x = w * (0.33f + k * 0.07f)
+        val y = h * 0.56f + (1 - abs((k - 2.5f) / 2.5f)) * h * 0.04f
+        drawPath(Path().apply { moveTo(x - w * 0.018f, y); lineTo(x, y + h * 0.035f); lineTo(x + w * 0.018f, y); close() }, Color(0xFFF2EBD0))
+    }
+    // front feet
+    for (side in listOf(-1f, 1f)) drawOval(skin[0], topLeft = Offset(w * 0.5f + side * w * 0.2f - w * 0.07f, h * 0.82f), size = Size(w * 0.14f, h * 0.07f))
+}
+
+/** A tall figure of reeds and moss with willow hair, glowing eyes and a cattail staff; fireflies circle her. */
+private fun DrawScope.drawMarshMother(t: Float) {
+    val w = size.width; val h = size.height
+    val sway = sin(t * TAU) * 2.5f
+    rotate(sway, pivot = Offset(w * 0.5f, h * 0.9f)) {
+        // staff
+        drawLine(Color(0xFF6E4A26), Offset(w * 0.76f, h * 0.16f), Offset(w * 0.72f, h * 0.9f), strokeWidth = w * 0.025f, cap = StrokeCap.Round)
+        drawOval(Color(0xFF7A4E26), topLeft = Offset(w * 0.72f, h * 0.06f), size = Size(w * 0.08f, h * 0.16f))
+        // robe of reeds
+        val robe = Path().apply {
+            moveTo(w * 0.5f, h * 0.26f)
+            cubicTo(w * 0.3f, h * 0.34f, w * 0.22f, h * 0.7f, w * 0.16f, h * 0.9f)
+            lineTo(w * 0.84f, h * 0.9f)
+            cubicTo(w * 0.78f, h * 0.7f, w * 0.7f, h * 0.34f, w * 0.5f, h * 0.26f)
+            close()
+        }
+        drawPath(robe, Brush.verticalGradient(listOf(Color(0xFF4F7A46), Color(0xFF233A22)), startY = h * 0.26f, endY = h * 0.9f))
+        for (k in 0..6) {
+            val x = w * (0.24f + k * 0.087f)
+            drawLine(Color(0xFF6E9A5E).copy(alpha = 0.5f), Offset(x, h * 0.88f), Offset(w * 0.5f + (x - w * 0.5f) * 0.5f, h * 0.42f), strokeWidth = w * 0.01f)
+        }
+        // moss collar
+        drawOval(Color(0xFF7FA35A), topLeft = Offset(w * 0.36f, h * 0.3f), size = Size(w * 0.28f, h * 0.08f))
+        // willow hair: strands part at the crown and sweep out past the shoulders, leaving the face clear
+        for (k in 0..9) {
+            val side = if (k < 5) -1f else 1f
+            val spread = (k % 5) / 4f
+            val x0 = w * (0.5f + side * (0.02f + spread * 0.08f))
+            val drift = sin(t * TAU + k * 0.7f) * w * 0.02f
+            val strand = Path().apply {
+                moveTo(x0, h * 0.11f)
+                quadraticTo(w * (0.5f + side * (0.16f + spread * 0.1f)), h * 0.14f, w * (0.5f + side * (0.2f + spread * 0.14f)) + drift, h * (0.42f + spread * 0.1f))
+            }
+            drawPath(strand, Color(0xFF8DB86A), style = Stroke(width = w * 0.012f, cap = StrokeCap.Round))
+        }
+        // a cap of moss over the crown
+        drawArc(Color(0xFF5E8A4A), startAngle = 180f, sweepAngle = 180f, useCenter = true, topLeft = Offset(w * 0.39f, h * 0.08f), size = Size(w * 0.22f, h * 0.1f))
+        // face
+        drawOval(Color(0xFF1A2A1C), topLeft = Offset(w * 0.41f, h * 0.13f), size = Size(w * 0.18f, h * 0.2f))
+        val glow = 0.7f + 0.3f * sin(t * TAU * 2)
+        for (side in listOf(-1f, 1f)) {
+            val e = Offset(w * 0.5f + side * w * 0.045f, h * 0.22f)
+            drawCircle(Color(0xFFB8FF9A).copy(alpha = 0.5f * glow), radius = w * 0.035f, center = e)
+            drawCircle(Color(0xFFE8FFD0), radius = w * 0.016f, center = e)
+        }
+    }
+    // fireflies
+    for (k in 0..4) {
+        val a = t * TAU + k * TAU / 5
+        val p = Offset(w * 0.5f + cos(a) * w * 0.38f, h * 0.45f + sin(a * 1.3f) * h * 0.25f)
+        drawCircle(Color(0xFFFFF4A0).copy(alpha = 0.5f + 0.5f * sin(t * TAU * 3 + k)), radius = w * 0.012f, center = p)
     }
 }
 

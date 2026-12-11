@@ -90,6 +90,7 @@ import com.starwright.game.logic.Phase
 import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.Tile
 import com.starwright.game.logic.WordPreview
+import com.starwright.game.ui.ItemPick
 import com.starwright.game.ui.Stage
 import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.battle.fx.FxAnchors
@@ -111,8 +112,8 @@ class BoardActions(
     val onShuffle: () -> Unit,
     val onNewLetters: () -> Unit,
     val onItem: (Item) -> Unit,
-    val onConfirmCleanse: () -> Unit = {},
-    val onCancelCleanse: () -> Unit = {},
+    val onConfirmPick: () -> Unit = {},
+    val onCancelPick: () -> Unit = {},
 )
 
 /**
@@ -132,7 +133,7 @@ fun BoardPanel(
 ) {
     val canAct = state.phase == Phase.PLAYER_TURN && !stage.busy
     // While Lantern Oil waits for its tiles, only the pick, its own button and cancel respond.
-    val picking = stage.cleansing != null
+    val picking = stage.pick != null
     val free = canAct && !picking
     BoxWithConstraints(
         modifier
@@ -147,14 +148,14 @@ fun BoardPanel(
         val wide = maxWidth > maxHeight * 1.3f
         if (wide) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WordBar(state, preview, free, showPrompt, anchors, actions, stage.cleansing)
+                WordBar(state, preview, free, showPrompt, anchors, actions, stage.pick)
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TileGrid(state, stage, canAct, anchors, actions.onTile, Modifier.weight(1f).fillMaxHeight())
                     Column(
                         Modifier.width(if (panelWidth > 700.dp) 320.dp else 250.dp).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                     ) {
-                        ItemRow(state, canAct, actions.onItem, compact = true, picking = picking)
+                        ItemRow(state, canAct, actions.onItem, compact = true, picking = picking, pickedItem = stage.pick?.item)
                         CastButton(state, preview, free, actions, Modifier.fillMaxWidth(), picking)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ShuffleButton(free, actions)
@@ -165,9 +166,9 @@ fun BoardPanel(
             }
         } else {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WordBar(state, preview, free, showPrompt, anchors, actions, stage.cleansing)
+                WordBar(state, preview, free, showPrompt, anchors, actions, stage.pick)
                 TileGrid(state, stage, canAct, anchors, actions.onTile, Modifier.fillMaxWidth().weight(1f))
-                ItemRow(state, canAct, actions.onItem, picking = picking)
+                ItemRow(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ShuffleButton(free, actions)
                     NewLettersButton(state, free, actions, Modifier.weight(1f))
@@ -207,7 +208,8 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         .onGloballyPositioned { anchors.slots[pos] = it.boundsInRoot().center },
                 )
             }
-            val picks = stage.cleansing
+            val pickState = stage.pick
+            val picks = pickState?.picked
             state.board.tiles.forEachIndexed { pos, tile ->
                 key(tile.id) {
                     val order = state.selection.indexOf(pos)
@@ -215,7 +217,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                     val pick = when {
                         picks == null -> PickMark.NONE
                         pos in picks -> PickMark.PICKED
-                        tile.hazard != null -> PickMark.CHOICE
+                        BattleEngine.canPick(state, pickState.item, pos) -> PickMark.CHOICE
                         else -> PickMark.DIMMED
                     }
                     AnimatedTile(
@@ -227,7 +229,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         selectedOrder = if (order >= 0) order + 1 else null,
                         fresh = tile.id in state.freshlyLit,
                         launched = tile.id in stage.launched,
-                        enabled = enabled && if (picks != null) tile.hazard != null else (tile.selectable || order >= 0),
+                        enabled = enabled && if (pickState != null) (pos in pickState.picked || BattleEngine.canPick(state, pickState.item, pos)) else (tile.selectable || order >= 0),
                         pick = pick,
                         anchors = anchors,
                         onClick = { onTile(pos) },
@@ -474,8 +476,8 @@ internal fun tierColor(tier: Int): Color = when (tier) {
 }
 
 @Composable
-private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, showPrompt: Boolean, anchors: FxAnchors, actions: BoardActions, cleansing: List<Int>? = null) {
-    if (cleansing != null) { CleanseBar(cleansing.size, actions); return }
+private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, showPrompt: Boolean, anchors: FxAnchors, actions: BoardActions, pick: ItemPick? = null) {
+    if (pick != null) { PickBar(pick, actions); return }
     // A real word lights the bar in its damage tier's color, brighter and quicker the stronger it is.
     val tier = if (preview.valid) StrikeTiming.tier(preview.totalDamage) else -1
     val haptics = LocalHapticFeedback.current
@@ -599,9 +601,11 @@ private fun ThemeTab(theme: WordTheme, pct: Int, modifier: Modifier) {
     )
 }
 
-/** Shown in place of the word while picking Lantern Oil's tiles. */
+/** Shown in place of the word while picking an item's tiles. */
 @Composable
-private fun CleanseBar(picked: Int, actions: BoardActions) {
+private fun PickBar(pick: ItemPick, actions: BoardActions) {
+    val picked = pick.picked.size
+    val single = BattleEngine.pickLimit(pick.item) == 1
     Row(
         Modifier
             .fillMaxWidth()
@@ -611,13 +615,13 @@ private fun CleanseBar(picked: Int, actions: BoardActions) {
             .padding(start = 12.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(22.dp)) { drawItemIcon(Item.LANTERN_OIL) }
+        Canvas(Modifier.size(22.dp)) { drawItemIcon(pick.item) }
         Spacer(Modifier.width(8.dp))
         Text(
-            "Pick up to ${Items.LANTERN_TILES} hazards to cleanse",
+            if (pick.item == Item.STARSEED) "Pick a tile to light" else "Pick up to ${Items.LANTERN_TILES} hazards to cleanse",
             color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2, modifier = Modifier.weight(1f),
         )
-        Text(
+        if (!single) Text(
             if (picked > 0) "Cleanse $picked" else "Cleanse",
             color = if (picked > 0) Palette.Ink else Palette.Mist.copy(alpha = 0.6f),
             fontWeight = FontWeight.Bold,
@@ -625,10 +629,10 @@ private fun CleanseBar(picked: Int, actions: BoardActions) {
             modifier = Modifier
                 .padding(start = 6.dp)
                 .background(if (picked > 0) KeyColors.Lit else Palette.Dusk, RoundedCornerShape(50))
-                .clickable(enabled = picked > 0, onClick = actions.onConfirmCleanse)
+                .clickable(enabled = picked > 0, onClick = actions.onConfirmPick)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )
-        ClearButton(true, actions.onCancelCleanse)
+        ClearButton(true, actions.onCancelPick)
     }
 }
 
@@ -760,19 +764,22 @@ fun StarGlyph(color: Color, size: Dp, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ItemRow(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, compact: Boolean = false, picking: Boolean = false) {
+private fun ItemRow(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, compact: Boolean = false, picking: Boolean = false, pickedItem: Item? = null) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Item.entries.forEach { item -> ItemButton(item, state, canAct, onItem, compact, picking) }
+        // The first three items always show; later ones appear once Wren has some. Crowded rows go compact.
+        val shown = Item.entries.filter { it.ordinal < 3 || state.inventory[it] > 0 }
+        shown.forEach { item -> ItemButton(item, state, canAct, onItem, compact || shown.size > 3, picking, pickedItem) }
     }
 }
 
 @Composable
-private fun RowScope.ItemButton(item: Item, state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, compact: Boolean, picking: Boolean = false) {
+private fun RowScope.ItemButton(item: Item, state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, compact: Boolean, picking: Boolean = false, pickedItem: Item? = null) {
     val haptics = LocalHapticFeedback.current
     val count = state.inventory[item]
     // While picking, Lantern Oil's own button finishes (or cancels) the pick; the others wait.
-    val usable = canAct && if (picking) item == Item.LANTERN_OIL else BattleEngine.canUse(state, item)
-    val active = (item == Item.EMBER_VIAL && state.emberReady) || (picking && item == Item.LANTERN_OIL)
+    val pickingThis = picking && pickedItem == item
+    val usable = canAct && if (picking) pickingThis else BattleEngine.canUse(state, item)
+    val active = (item == Item.EMBER_VIAL && state.emberReady) || pickingThis
     val shape = RoundedCornerShape(12.dp)
     val bump = remember { Animatable(1f) }
     LaunchedEffect(count) { bump.snapTo(1.12f); bump.animateTo(1f, spring(dampingRatio = 0.4f)) }
@@ -799,7 +806,7 @@ private fun RowScope.ItemButton(item: Item, state: BattleState, canAct: Boolean,
         // Narrow columns show icon and count only; holding the button names the item.
         if (compact) countText() else Column {
             Text(
-                if (picking && item == Item.LANTERN_OIL) "Picking" else if (active) "Ready" else item.label,
+                if (pickingThis) "Picking" else if (active) "Ready" else item.label,
                 fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (usable || active) Color.White else Palette.Mist.copy(alpha = 0.55f),
             )
@@ -842,6 +849,21 @@ fun DrawScope.drawItemIcon(item: Item) {
             drawLine(Color(0xFF8A6A45), Offset(w * 0.32f, h * 0.18f), Offset(w * 0.68f, h * 0.18f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
             drawRoundRect(Color(0xFF8A6A45), topLeft = Offset(w * 0.26f, h * 0.24f), size = Size(w * 0.48f, h * 0.66f), cornerRadius = CornerRadius(w * 0.08f))
             drawRoundRect(Palette.GoldPale, topLeft = Offset(w * 0.34f, h * 0.32f), size = Size(w * 0.32f, h * 0.5f), cornerRadius = CornerRadius(w * 0.06f))
+        }
+        Item.STARSEED -> {
+            // A seed with a star sprouting from it.
+            drawOval(Brush.verticalGradient(listOf(Color(0xFFB07A44), Color(0xFF6E4520))), topLeft = Offset(w * 0.24f, h * 0.5f), size = Size(w * 0.52f, h * 0.44f))
+            drawLine(Color(0xFF7CB866), Offset(w * 0.5f, h * 0.52f), Offset(w * 0.5f, h * 0.34f), strokeWidth = w * 0.07f, cap = StrokeCap.Round)
+            drawCircle(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.6f), Color.Transparent), center = Offset(w * 0.5f, h * 0.24f), radius = w * 0.3f), radius = w * 0.3f, center = Offset(w * 0.5f, h * 0.24f))
+            drawPath(starPath(w * 0.5f, h * 0.24f, w * 0.2f, w * 0.08f), Palette.GoldPale)
+        }
+        Item.CLARITY_SALT -> {
+            // A small jar of white crystals.
+            drawRoundRect(Color(0xFF9FB0D8), topLeft = Offset(w * 0.3f, h * 0.06f), size = Size(w * 0.4f, h * 0.14f), cornerRadius = CornerRadius(w * 0.04f))
+            drawRoundRect(Color(0xFFD5DCF2).copy(alpha = 0.35f), topLeft = Offset(w * 0.2f, h * 0.2f), size = Size(w * 0.6f, h * 0.76f), cornerRadius = CornerRadius(w * 0.14f))
+            listOf(0.33f to 0.78f, 0.52f to 0.8f, 0.68f to 0.76f, 0.42f to 0.62f, 0.6f to 0.6f, 0.5f to 0.46f).forEach { (x, y) ->
+                drawRect(Color.White, topLeft = Offset(w * x - w * 0.07f, h * y - w * 0.07f), size = Size(w * 0.14f, w * 0.14f))
+            }
         }
     }
 }

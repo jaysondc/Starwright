@@ -59,6 +59,14 @@ object BattleSave {
         add("spent=${state.spent.joinToString(",") { it.name }}")
         add("guard=${state.guard}")
         add("focus=${state.focusPct}")
+        add("scorch=${state.scorch}")
+        add("dazed=${state.dazed}")
+        add("salted=${state.salted}")
+        add("windUp=${state.windUp}")
+        add("hardened=${state.hardened}")
+        add("echo=${state.echo}")
+        add("weakened=${state.weakened}")
+        add("stolen=${state.stolen.joinToString(",") { it.name }}")
     }.joinToString("\n")
 
     /** Reads a saved battle; [enemyById] finds the enemy. Returns null for anything unreadable. */
@@ -101,6 +109,14 @@ object BattleSave {
             spent = m["spent"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
             guard = int("guard") ?: 0,
             focusPct = int("focus") ?: 0,
+            scorch = int("scorch") ?: 0,
+            dazed = m["dazed"] == "true",
+            salted = m["salted"] == "true",
+            windUp = m["windUp"] == "true",
+            hardened = int("hardened") ?: 0,
+            echo = int("echo") ?: 0,
+            weakened = m["weakened"] == "true",
+            stolen = m["stolen"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
         )
     }
 }

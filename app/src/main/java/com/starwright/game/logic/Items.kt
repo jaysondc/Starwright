@@ -25,6 +25,18 @@ enum class Item(val label: String, val effect: String, val flavor: String, val c
         flavor = "One drop and the shadows let go.",
         cap = 4,
     ),
+    STARSEED(
+        label = "Starseed",
+        effect = "Forges a lit star on a tile you pick.",
+        flavor = "Plant it in a letter and it remembers the sky.",
+        cap = 3,
+    ),
+    CLARITY_SALT(
+        label = "Clarity Salt",
+        effect = "Cures Wren's ailments (scorch, daze), and the enemy can't give her new ones this turn.",
+        flavor = "Sharp enough to clear any head.",
+        cap = 3,
+    ),
 }
 
 object Items {
@@ -43,6 +55,11 @@ data class Inventory(val counts: Map<Item, Int> = emptyMap()) {
 
     operator fun get(item: Item): Int = counts[item] ?: 0
 
+    /** Two inventories are equal when they hold the same number of each item (missing counts as none). */
+    override fun equals(other: Any?): Boolean = other is Inventory && Item.entries.all { this[it] == other[it] }
+
+    override fun hashCode(): Int = Item.entries.map { this[it] }.hashCode()
+
     /** Adds up to the item's carry limit; never takes any away. */
     fun add(item: Item, amount: Int = 1): Inventory =
         copy(counts = counts + (item to maxOf(this[item], minOf(item.cap, this[item] + amount))))
@@ -56,8 +73,8 @@ data class Inventory(val counts: Map<Item, Int> = emptyMap()) {
     fun encode(): String = Item.entries.joinToString(",") { "${it.name}:${this[it]}" }
 
     companion object {
-        /** A new game starts with one of each so every item can be tried early. */
-        val STARTING = Inventory(Item.entries.associateWith { 1 })
+        /** A new game starts with one of each of the first three items so they can be tried early. */
+        val STARTING = Inventory(listOf(Item.DEWDROP, Item.EMBER_VIAL, Item.LANTERN_OIL).associateWith { 1 })
 
         fun decode(text: String?): Inventory? {
             if (text.isNullOrBlank()) return null
