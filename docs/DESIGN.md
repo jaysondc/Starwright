@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.6)
+# Starwright — design notes (v0.7)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, star tiles, achievements, dialogue, levels and numbers here are
@@ -138,6 +138,14 @@ later items once Wren has some; with more than three it shows icons and counts o
 | Long-Road Boots | 7+ letter words +30% | Achievement: Long Haul |
 | Lodestone | Words using a power-4/5 letter +3 damage | Achievement: Rare Air |
 | Lucky Pebble | One time in three, enemies drop an extra item | Achievement: Collector |
+| Twin Bell | Words with a double letter +25% | First win vs the Marsh Mother |
+| Gardener's Gloves | Thorned tiles don't hurt | First win vs the Candlemonger |
+| Moon Shell | Start each battle with ward = 10% of max HP | First win vs the Millstone Giant |
+| Tinder Box | About one word in four sets the enemy burning for 30% of the word's damage (fair dice) | First win vs the Cinder Matriarch |
+| Hourglass | Hazards on Wren's board last one turn less (never under one) | First win vs the Barrowwight |
+
+A **burning** enemy (Tinder Box) takes its burn before its next move, then the burn halves; burning out wins the
+battle. It shows as a "Burning" chip in the top bar.
 
 ### Fair dice
 
@@ -186,6 +194,22 @@ Wren is fully healed after every win (and on a retry). The board and items carry
 | 5 | **The Marsh Mother** (boss) | 96 | Root 3 for 2 (+3) · Strike 6–8 · Shroud 3 (+3) · Strike 7–9 · Drift 3 (+3) | Regrowth 4 |
 
 First win against the Marsh Mother gives **Twin Bell** (words with a double letter +25%).
+
+## Chapters 3–6
+
+Every chapter after the first is three fights, an optional elite and a boss, with stats from the balance curve in
+[EXPANSION.md](EXPANSION.md) §3b (a test keeps every enemy inside its band). Each boss's first win gives a charm.
+
+| Ch | Region (bonus words) | Fights | Elite | Boss → charm |
+|---|---|---|---|---|
+| 3 | Lanternfair (Food and drink) | Pocket Imp 44 (Flurry · Pilfer), Wax Wraith 54 (weak to Weather and fire), Fair Lantern 54 | The Fair's Pickpocket 89 (Pilfer twice) | **The Candlemonger** 139 (Pilfer, Mend 10, Thorn; weak to Weather and fire) → Gardener's Gloves |
+| 4 | Old Mill Road (Made things) | Grist Golem 71 (Wind Up), Scarecrow Husk 50 (weak to Weather and fire), Mill Wisp 47 | Millrace Golem 96 (Steadfast, Wind Up) | **The Millstone Giant** 150 (two Wind Ups, Root, Brace, Hollow) → Moon Shell |
+| 5 | Ember Heath (Weather and fire) | Ember Hare 51 (Scorch 4), Smoldering Husk 54 (Scorch 3), Heath Jackal 51 (Scorch 3) | Heath Blaze 104 (Scorch 4, flurries) | **The Cinder Matriarch** 161 (Scorch 5 and 4, flurries, Thorn) → Tinder Box |
+| 6 | Barrow Downs (The body) | Barrow Shade 68 (Daze 5, Siphon), Tomb Beetle 81 (Harden 2), Thornback Badger 81 (Thorn) | The Barrow Brock 111 (Enrage 6, Daze) | **The Barrowwight** 172 (Daze, Harden, Siphon 8, Thorn, Shroud) → Hourglass |
+
+Starseed drops from chapter 4 on and Clarity Salt from chapter 5. Re-ranked creatures reuse a drawing (Fair Lantern,
+Heath Jackal, elites); the Mill Wisp and Smoldering Husk have their own floury and burning variants. 26 enemy drawings
+in all.
 
 ## The campaign
 

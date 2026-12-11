@@ -13,6 +13,10 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     LODESTONE("Lodestone", "Words that use a power-4 or power-5 letter deal +${Charms.LODESTONE_FLAT} damage.", "It pulls toward the rare and heavy.", "Achievement: Rare Air (Bronze)."),
     PEBBLE("Lucky Pebble", "Enemies drop an extra item about one time in three.", "Smooth from a thousand thumbs.", "Achievement: Collector."),
     TWIN_BELL("Twin Bell", "Words with a double letter (like LL or EE) deal +${Charms.TWIN_BELL_PCT}% damage.", "Two notes, one ring.", "Defeat the Marsh Mother for the first time."),
+    GLOVES("Gardener's Gloves", "Thorned tiles don't hurt Wren.", "Thick enough for any briar.", "Defeat the Candlemonger for the first time."),
+    MOON_SHELL("Moon Shell", "Wren starts each battle warded for ${Charms.MOON_SHELL_PCT}% of her max HP.", "It hums the sea's lullaby.", "Defeat the Millstone Giant for the first time."),
+    TINDER_BOX("Tinder Box", "About one word in ${Charms.TINDER_CHANCE} sets the enemy alight: it's Scorched for ${Charms.TINDER_PCT}% of the word's damage.", "A spark for every occasion.", "Defeat the Cinder Matriarch for the first time."),
+    HOURGLASS("Hourglass", "Hazards on Wren's board last one turn less (never less than one).", "Turn it over and the dark runs out sooner.", "Defeat the Barrowwight for the first time."),
 }
 
 object Charms {
@@ -25,6 +29,9 @@ object Charms {
     const val FEATHER_PCT = 100
     const val PEBBLE_CHANCE = 3 // one in N
     const val TWIN_BELL_PCT = 25
+    const val MOON_SHELL_PCT = 10
+    const val TINDER_PCT = 30
+    const val TINDER_CHANCE = 4 // one in N
 
     /** A word with the same letter twice in a row (BELL, MOON). */
     fun hasDoubleLetter(word: String): Boolean = word.zipWithNext().any { (a, b) -> a == b }
@@ -38,6 +45,10 @@ object Charms {
         "cinder_jackal" to Charm.QUILL,
         "lampless_king" to Charm.SKYCHART,
         "marsh_mother" to Charm.TWIN_BELL,
+        "candlemonger" to Charm.GLOVES,
+        "millstone_giant" to Charm.MOON_SHELL,
+        "cinder_matriarch" to Charm.TINDER_BOX,
+        "barrowwight" to Charm.HOURGLASS,
     )
 }
 

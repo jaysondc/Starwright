@@ -312,8 +312,11 @@ private fun PausedCard(p: PausedBattle, onResume: () -> Unit) {
         Canvas(Modifier.size(52.dp)) { drawEnemy(p.state.enemy.look, t, p.state.enemy.role == com.starwright.game.logic.Role.ELITE) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("BATTLE PAUSED", color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("${p.index + 1}. ${p.state.enemy.name} · Turn ${p.state.turn}", color = Color.White, fontWeight = FontWeight.SemiBold)
+            // Where it is: the chapter, and its place within the chapter.
+            val chapter = Campaign.chapterOf(p.state.enemy)
+            val place = chapter?.battles?.indexOfFirst { it.id == p.state.enemy.id }?.plus(1) ?: (p.index + 1)
+            Text("BATTLE PAUSED" + (chapter?.let { " · CHAPTER ${it.number}" } ?: ""), color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("$place. ${p.state.enemy.name} · Turn ${p.state.turn}", color = Color.White, fontWeight = FontWeight.SemiBold)
             Text(
                 buildAnnotatedString {
                     append("Wren ")

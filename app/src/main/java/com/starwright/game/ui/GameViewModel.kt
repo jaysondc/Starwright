@@ -552,6 +552,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val before = _battle.value ?: return
         if (before.phase != Phase.ENEMY_TURN) { _stage.update { it.copy(busy = false) }; return }
         val after = BattleEngine.enemyTurn(before, random)
+        // It burned out before it could move: the win plays without an attack.
+        if (after.phase == Phase.VICTORY) {
+            settle(after)
+            setBattle(after)
+            beat(500)
+            runEnding()
+            return
+        }
         val event = after.lastEnemy ?: return
         settle(after)
         playEnemy(event) { setBattle(after) }

@@ -33,7 +33,7 @@ class ActOneTest {
 
     @Test
     fun chapterOneKeepsItsPlaceInTheCampaign() {
-        assertEquals(listOf(1, 2), Campaign.chapters.map { it.number })
+        assertEquals(listOf(1, 2), Campaign.chapters.take(2).map { it.number })
         assertEquals(Campaign.chapter1.battles, Campaign.battles.take(6))
         assertEquals(6, Campaign.indexOf(ch2.battles.first()))
         assertEquals(Campaign.battles.size, Campaign.battles.map { it.id }.toSet().size)

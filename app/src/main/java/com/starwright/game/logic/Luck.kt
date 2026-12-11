@@ -84,6 +84,7 @@ data class Luck(val dice: Map<String, Die> = emptyMap()) {
         /** Whether a defeated enemy drops anything. */
         const val DROP_CHANCE = "drop_chance"
         const val PEBBLE = "pebble"
+        const val TINDER = "tinder"
 
         fun decode(text: String?): Luck {
             if (text.isNullOrBlank()) return Luck()

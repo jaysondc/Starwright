@@ -245,6 +245,20 @@ fun DrawScope.drawEnemy(look: EnemyLook, t: Float, elite: Boolean = false) {
         EnemyLook.BOG_LANTERN -> drawBogLantern(t)
         EnemyLook.MIRE_TOAD -> drawMireToad(t, elite)
         EnemyLook.MARSH_MOTHER -> drawMarshMother(t)
+        EnemyLook.POCKET_IMP -> drawPocketImp(t, elite)
+        EnemyLook.WAX_WRAITH -> drawWaxWraith(t)
+        EnemyLook.CANDLEMONGER -> drawCandlemonger(t)
+        EnemyLook.GRIST_GOLEM -> drawGristGolem(t, elite)
+        EnemyLook.SCARECROW -> drawScarecrow(t, burning = false)
+        EnemyLook.SMOLDERING_HUSK -> drawScarecrow(t, burning = true)
+        EnemyLook.MILLSTONE_GIANT -> drawMillstoneGiant(t)
+        EnemyLook.MILL_WISP -> drawWisp(t, floury = true)
+        EnemyLook.EMBER_HARE -> drawEmberHare(t, elite)
+        EnemyLook.CINDER_MATRIARCH -> drawCinderMatriarch(t)
+        EnemyLook.BARROW_SHADE -> drawBarrowShade(t)
+        EnemyLook.TOMB_BEETLE -> drawTombBeetle(t)
+        EnemyLook.THORNBACK -> drawThornback(t, elite)
+        EnemyLook.BARROWWIGHT -> drawBarrowwight(t)
     }
 }
 
@@ -418,12 +432,14 @@ private fun DrawScope.eyes(cx: Float, cy: Float, gap: Float, r: Float, white: Co
     }
 }
 
-private fun DrawScope.drawWisp(t: Float) {
+/** The wisp; [floury] is the Mill Wisp, pale with flour. */
+private fun DrawScope.drawWisp(t: Float, floury: Boolean = false) {
     val w = size.width; val h = size.height
     val bob = sin(t * TAU) * h * 0.03f
     translate(top = bob) {
         val c = Offset(w * 0.5f, h * 0.45f)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF8E6BFF).copy(alpha = 0.45f), Color.Transparent), center = c, radius = w * 0.45f), radius = w * 0.45f, center = c)
+        val glow = if (floury) Color(0xFFEDE6D2) else Color(0xFF8E6BFF)
+        drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.45f), Color.Transparent), center = c, radius = w * 0.45f), radius = w * 0.45f, center = c)
         val body = Path().apply {
             moveTo(w * 0.24f, h * 0.45f)
             cubicTo(w * 0.24f, h * 0.18f, w * 0.76f, h * 0.18f, w * 0.76f, h * 0.45f)
@@ -433,7 +449,12 @@ private fun DrawScope.drawWisp(t: Float) {
             cubicTo(w * 0.32f, h * 0.68f, w * 0.24f, h * 0.6f, w * 0.24f, h * 0.45f)
             close()
         }
-        drawPath(body, Brush.verticalGradient(listOf(Color(0xFF4B3A8F), Color(0xFF1C1640)), startY = h * 0.2f, endY = h * 0.86f))
+        val shades = if (floury) listOf(Color(0xFFD9D1BE), Color(0xFF7E7664)) else listOf(Color(0xFF4B3A8F), Color(0xFF1C1640))
+        drawPath(body, Brush.verticalGradient(shades, startY = h * 0.2f, endY = h * 0.86f))
+        if (floury) for (k in 0..5) {
+            val q = (t * 2f + k / 6f) % 1f
+            drawCircle(Color.White.copy(alpha = 0.6f * (1 - q)), radius = w * 0.012f, center = Offset(w * (0.3f + k * 0.08f), h * (0.7f + q * 0.2f)))
+        }
         eyes(w * 0.5f, h * 0.4f, w * 0.09f, w * 0.055f)
         val mouth = Path().apply {
             moveTo(w * 0.42f, h * 0.53f); lineTo(w * 0.46f, h * 0.5f); lineTo(w * 0.5f, h * 0.535f); lineTo(w * 0.54f, h * 0.5f); lineTo(w * 0.58f, h * 0.53f)
@@ -633,5 +654,400 @@ private fun DrawScope.drawKing(t: Float) {
         drawLine(Color(0xFF4B4566), Offset(x, h * 0.14f), Offset(x, y), strokeWidth = w * 0.012f)
         val lit = i == ((t * 5).toInt() % 5)
         drawPath(starPath(x, y, w * 0.03f, w * 0.011f), if (lit) Palette.Gold.copy(alpha = 0.5f) else Color(0xFF6E6888))
+    }
+}
+
+
+// ---- Chapter 3: Lanternfair ---------------------------------------------------------------------
+
+/** A small grinning imp with big ears, a tail and a bulging sack. The elite (the Pickpocket) wears a top hat and carries more loot. */
+private fun DrawScope.drawPocketImp(t: Float, elite: Boolean) {
+    val w = size.width; val h = size.height
+    val hop = abs(sin(t * TAU * 1.5f)) * h * 0.05f
+    translate(top = -hop) {
+        // tail
+        val tail = Path().apply { moveTo(w * 0.62f, h * 0.74f); cubicTo(w * 0.84f, h * 0.8f, w * 0.86f, h * 0.56f, w * 0.76f, h * 0.54f) }
+        drawPath(tail, Color(0xFF7A2E4A), style = Stroke(width = w * 0.03f, cap = StrokeCap.Round))
+        drawPath(Path().apply { moveTo(w * 0.76f, h * 0.5f); lineTo(w * 0.72f, h * 0.57f); lineTo(w * 0.8f, h * 0.57f); close() }, Color(0xFF7A2E4A))
+        // loot sack(s)
+        val sacks = if (elite) listOf(0.18f to 0.66f, 0.26f to 0.76f) else listOf(0.22f to 0.72f)
+        sacks.forEach { (x, y) ->
+            drawCircle(Color(0xFF9C7A4A), radius = w * 0.11f, center = Offset(w * x, h * y))
+            drawLine(Color(0xFF6E5230), Offset(w * x - w * 0.04f, h * y - h * 0.1f), Offset(w * x + w * 0.04f, h * y - h * 0.1f), strokeWidth = w * 0.02f)
+            drawCircle(Palette.Gold, radius = w * 0.022f, center = Offset(w * x + w * 0.03f, h * y - h * 0.11f))
+        }
+        // body and feet
+        drawOval(Brush.verticalGradient(listOf(Color(0xFFB0476E), Color(0xFF6E2240)), startY = h * 0.46f, endY = h * 0.86f), topLeft = Offset(w * 0.36f, h * 0.48f), size = Size(w * 0.3f, h * 0.36f))
+        for (side in listOf(-1f, 1f)) drawOval(Color(0xFF6E2240), topLeft = Offset(w * 0.51f + side * w * 0.09f - w * 0.05f, h * 0.82f), size = Size(w * 0.1f, h * 0.06f))
+        // head with long ears
+        for (side in listOf(-1f, 1f)) {
+            val ear = Path().apply { moveTo(w * 0.5f + side * w * 0.08f, h * 0.36f); lineTo(w * 0.5f + side * w * 0.3f, h * 0.24f); lineTo(w * 0.5f + side * w * 0.13f, h * 0.44f); close() }
+            drawPath(ear, Color(0xFFB0476E))
+        }
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFD06A90), Color(0xFF8E3458)), center = Offset(w * 0.5f, h * 0.38f), radius = w * 0.16f), radius = w * 0.15f, center = Offset(w * 0.51f, h * 0.4f))
+        eyes(w * 0.51f, h * 0.37f, w * 0.055f, w * 0.035f, white = Color(0xFFFFE9A0), look = 0.3f)
+        val grin = Path().apply { moveTo(w * 0.43f, h * 0.44f); quadraticTo(w * 0.51f, h * 0.52f, w * 0.59f, h * 0.44f) }
+        drawPath(grin, Palette.Ink, style = Stroke(width = w * 0.016f, cap = StrokeCap.Round))
+        if (elite) {
+            drawRect(Color(0xFF2A2236), topLeft = Offset(w * 0.42f, h * 0.12f), size = Size(w * 0.18f, h * 0.14f))
+            drawRect(Color(0xFF2A2236), topLeft = Offset(w * 0.36f, h * 0.25f), size = Size(w * 0.3f, h * 0.03f))
+            drawRect(Palette.Gold, topLeft = Offset(w * 0.42f, h * 0.22f), size = Size(w * 0.18f, h * 0.02f))
+        }
+    }
+}
+
+/** A tall melted candle with hollow eyes and a pale, flickering wick flame; wax drips run down it. */
+private fun DrawScope.drawWaxWraith(t: Float) {
+    val w = size.width; val h = size.height
+    val sway = sin(t * TAU) * w * 0.02f
+    val flicker = 0.85f + 0.15f * sin(t * TAU * 6)
+    val fc = Offset(w * 0.5f + sway, h * 0.12f)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFBFD8FF).copy(alpha = 0.5f), Color.Transparent), center = fc, radius = w * 0.2f), radius = w * 0.2f, center = fc)
+    drawPath(Path().apply { moveTo(fc.x, fc.y - h * 0.09f * flicker); quadraticTo(fc.x + w * 0.05f, fc.y, fc.x, fc.y + h * 0.04f); quadraticTo(fc.x - w * 0.05f, fc.y, fc.x, fc.y - h * 0.09f * flicker) }, Color(0xFFDDEBFF))
+    drawLine(Palette.Ink, Offset(w * 0.5f + sway * 0.5f, h * 0.2f), Offset(w * 0.5f, h * 0.24f), strokeWidth = w * 0.012f)
+    val body = Path().apply {
+        moveTo(w * 0.36f, h * 0.24f)
+        quadraticTo(w * 0.5f, h * 0.2f, w * 0.64f, h * 0.24f)
+        cubicTo(w * 0.68f, h * 0.5f, w * 0.74f, h * 0.76f, w * 0.78f, h * 0.88f)
+        lineTo(w * 0.22f, h * 0.88f)
+        cubicTo(w * 0.26f, h * 0.76f, w * 0.32f, h * 0.5f, w * 0.36f, h * 0.24f)
+        close()
+    }
+    drawPath(body, Brush.verticalGradient(listOf(Color(0xFFF4EBD8), Color(0xFFC9B894)), startY = h * 0.22f, endY = h * 0.88f))
+    listOf(0.38f to 0.36f, 0.6f to 0.4f, 0.44f to 0.5f).forEach { (x, len) ->
+        drawLine(Color(0xFFFFF8E8), Offset(w * x, h * 0.25f), Offset(w * x, h * len), strokeWidth = w * 0.03f, cap = StrokeCap.Round)
+    }
+    val q = (t * 1.5f) % 1f
+    drawCircle(Color(0xFFFFF8E8).copy(alpha = 1 - q), radius = w * 0.018f, center = Offset(w * 0.6f, h * (0.42f + q * 0.4f)))
+    for (side in listOf(-1f, 1f)) drawOval(Color(0xFF3A3040), topLeft = Offset(w * 0.5f + side * w * 0.07f - w * 0.035f, h * 0.36f), size = Size(w * 0.07f, h * 0.09f))
+    drawOval(Color(0xFF3A3040), topLeft = Offset(w * 0.46f, h * 0.5f), size = Size(w * 0.08f, h * 0.06f))
+}
+
+/** A tall shopkeeper made of candles: a long coat, a candle-stub head and an unlit lantern held out for sale. */
+private fun DrawScope.drawCandlemonger(t: Float) {
+    val w = size.width; val h = size.height
+    val bob = sin(t * TAU) * h * 0.01f
+    translate(top = bob) {
+        rotate(sin(t * TAU) * 8f, pivot = Offset(w * 0.82f, h * 0.36f)) {
+            drawLine(Color(0xFF6E4A26), Offset(w * 0.82f, h * 0.36f), Offset(w * 0.82f, h * 0.48f), strokeWidth = w * 0.012f)
+            drawRoundRect(Color(0xFF8A6A45), topLeft = Offset(w * 0.76f, h * 0.48f), size = Size(w * 0.12f, h * 0.15f), cornerRadius = CornerRadius(w * 0.02f))
+            drawRoundRect(Color(0xFF3A3040), topLeft = Offset(w * 0.785f, h * 0.505f), size = Size(w * 0.07f, h * 0.1f), cornerRadius = CornerRadius(w * 0.015f))
+        }
+        drawLine(Color(0xFF4A3224), Offset(w * 0.6f, h * 0.42f), Offset(w * 0.8f, h * 0.36f), strokeWidth = w * 0.06f, cap = StrokeCap.Round)
+        val coat = Path().apply {
+            moveTo(w * 0.5f, h * 0.3f)
+            cubicTo(w * 0.34f, h * 0.36f, w * 0.28f, h * 0.7f, w * 0.24f, h * 0.9f)
+            lineTo(w * 0.76f, h * 0.9f)
+            cubicTo(w * 0.72f, h * 0.7f, w * 0.66f, h * 0.36f, w * 0.5f, h * 0.3f)
+            close()
+        }
+        drawPath(coat, Brush.verticalGradient(listOf(Color(0xFF6A4630), Color(0xFF2E1E16)), startY = h * 0.3f, endY = h * 0.9f))
+        for (k in 0..3) drawCircle(Palette.Gold.copy(alpha = 0.8f), radius = w * 0.012f, center = Offset(w * 0.5f, h * (0.46f + k * 0.1f)))
+        listOf(0.36f to 0.3f, 0.64f to 0.28f, 0.32f to 0.36f).forEach { (x, y) ->
+            drawRoundRect(Color(0xFFF2E6CC), topLeft = Offset(w * x - w * 0.025f, h * y - h * 0.1f), size = Size(w * 0.05f, h * 0.1f), cornerRadius = CornerRadius(w * 0.01f))
+            drawLine(Palette.Ink, Offset(w * x, h * y - h * 0.1f), Offset(w * x, h * y - h * 0.12f), strokeWidth = w * 0.008f)
+        }
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFF4DC), Color(0xFFD9C8A0))), topLeft = Offset(w * 0.42f, h * 0.12f), size = Size(w * 0.16f, h * 0.2f), cornerRadius = CornerRadius(w * 0.03f))
+        val fc = Offset(w * 0.5f, h * 0.08f)
+        drawCircle(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.6f), Color.Transparent), center = fc, radius = w * 0.12f), radius = w * 0.12f, center = fc)
+        drawPath(Path().apply { moveTo(fc.x, fc.y - h * 0.06f); quadraticTo(fc.x + w * 0.04f, fc.y, fc.x, fc.y + h * 0.03f); quadraticTo(fc.x - w * 0.04f, fc.y, fc.x, fc.y - h * 0.06f) }, Color(0xFFFFE08A))
+        eyes(w * 0.5f, h * 0.2f, w * 0.035f, w * 0.022f, look = 0.4f)
+        drawLine(Palette.Ink, Offset(w * 0.46f, h * 0.26f), Offset(w * 0.54f, h * 0.255f), strokeWidth = w * 0.012f, cap = StrokeCap.Round)
+    }
+}
+
+// ---- Chapter 4: Old Mill Road -------------------------------------------------------------------
+
+private fun DrawScope.millstone(c: Offset, r: Float, face: Color, edge: Color, spin: Float) {
+    drawCircle(edge, radius = r, center = c)
+    drawCircle(face, radius = r * 0.9f, center = c)
+    rotate(spin, pivot = c) {
+        for (k in 0 until 6) {
+            val a = k * TAU / 6
+            drawLine(edge.copy(alpha = 0.6f), c + Offset(cos(a), sin(a)) * (r * 0.3f), c + Offset(cos(a + 0.4f), sin(a + 0.4f)) * (r * 0.85f), strokeWidth = r * 0.06f)
+        }
+    }
+    drawCircle(Color(0xFF2A2430), radius = r * 0.18f, center = c)
+}
+
+/** Two millstones stacked into a body, with stone arms and amber eyes in the top stone. The elite is mossier. */
+private fun DrawScope.drawGristGolem(t: Float, elite: Boolean) {
+    val w = size.width; val h = size.height
+    val face = if (elite) Color(0xFF7E8A78) else Color(0xFF9A9284)
+    val edge = if (elite) Color(0xFF4A5446) else Color(0xFF5E584E)
+    for (side in listOf(-1f, 1f)) {
+        drawLine(edge, Offset(w * 0.5f + side * w * 0.2f, h * 0.5f), Offset(w * 0.5f + side * w * 0.36f, h * 0.72f), strokeWidth = w * 0.09f, cap = StrokeCap.Round)
+        drawCircle(face, radius = w * 0.07f, center = Offset(w * 0.5f + side * w * 0.37f, h * 0.76f))
+    }
+    millstone(Offset(w * 0.5f, h * 0.66f), w * 0.26f, face, edge, t * 360f)
+    millstone(Offset(w * 0.5f, h * 0.32f), w * 0.19f, face, edge, -t * 360f)
+    for (side in listOf(-1f, 1f)) {
+        drawCircle(Color(0xFFFFB347).copy(alpha = 0.4f), radius = w * 0.05f, center = Offset(w * 0.5f + side * w * 0.08f, h * 0.28f))
+        drawCircle(Color(0xFFFFD27A), radius = w * 0.025f, center = Offset(w * 0.5f + side * w * 0.08f, h * 0.28f))
+    }
+    if (elite) listOf(0.3f to 0.6f, 0.66f to 0.72f, 0.42f to 0.8f).forEach { (x, y) -> drawCircle(Color(0xFF6E9A5E), radius = w * 0.03f, center = Offset(w * x, h * y)) }
+}
+
+/** A scarecrow on its pole: sackcloth head, button eyes, a stitched grin, a straw hat. [burning] glows and smokes. */
+private fun DrawScope.drawScarecrow(t: Float, burning: Boolean) {
+    val w = size.width; val h = size.height
+    val tilt = sin(t * TAU) * 3f
+    rotate(tilt, pivot = Offset(w * 0.5f, h * 0.9f)) {
+        drawLine(Color(0xFF6E4A26), Offset(w * 0.5f, h * 0.3f), Offset(w * 0.5f, h * 0.9f), strokeWidth = w * 0.04f)
+        drawLine(Color(0xFF6E4A26), Offset(w * 0.18f, h * 0.44f), Offset(w * 0.82f, h * 0.44f), strokeWidth = w * 0.035f)
+        val shirt = Path().apply { moveTo(w * 0.26f, h * 0.4f); lineTo(w * 0.74f, h * 0.4f); lineTo(w * 0.66f, h * 0.72f); lineTo(w * 0.34f, h * 0.72f); close() }
+        drawPath(shirt, if (burning) Color(0xFF5A3A2A) else Color(0xFF7A5A8A))
+        drawRect(if (burning) Color(0xFF3A2418) else Color(0xFFC79A4A), topLeft = Offset(w * 0.4f, h * 0.5f), size = Size(w * 0.1f, h * 0.1f))
+        for (k in 0..4) {
+            drawLine(Color(0xFFE0C46A), Offset(w * 0.2f, h * 0.44f), Offset(w * (0.12f + k * 0.01f), h * (0.4f + k * 0.03f)), strokeWidth = w * 0.01f)
+            drawLine(Color(0xFFE0C46A), Offset(w * 0.8f, h * 0.44f), Offset(w * (0.88f - k * 0.01f), h * (0.4f + k * 0.03f)), strokeWidth = w * 0.01f)
+            drawLine(Color(0xFFE0C46A), Offset(w * (0.38f + k * 0.06f), h * 0.72f), Offset(w * (0.37f + k * 0.065f), h * 0.79f), strokeWidth = w * 0.01f)
+        }
+        drawCircle(if (burning) Color(0xFFB08A60) else Color(0xFFD9BE8A), radius = w * 0.13f, center = Offset(w * 0.5f, h * 0.27f))
+        drawOval(Color(0xFFC9A04A), topLeft = Offset(w * 0.28f, h * 0.15f), size = Size(w * 0.44f, h * 0.06f))
+        drawRoundRect(Color(0xFFC9A04A), topLeft = Offset(w * 0.4f, h * 0.06f), size = Size(w * 0.2f, h * 0.12f), cornerRadius = CornerRadius(w * 0.03f))
+        for (side in listOf(-1f, 1f)) {
+            drawCircle(Palette.Ink, radius = w * 0.025f, center = Offset(w * 0.5f + side * w * 0.05f, h * 0.26f))
+            drawLine(Color(0xFFE8E0C8), Offset(w * 0.5f + side * w * 0.05f - w * 0.012f, h * 0.26f), Offset(w * 0.5f + side * w * 0.05f + w * 0.012f, h * 0.26f), strokeWidth = w * 0.006f)
+        }
+        val grin = Path().apply { moveTo(w * 0.43f, h * 0.31f); quadraticTo(w * 0.5f, h * 0.35f, w * 0.57f, h * 0.31f) }
+        drawPath(grin, Palette.Ink, style = Stroke(width = w * 0.01f))
+        for (k in 0..4) drawLine(Palette.Ink, Offset(w * (0.445f + k * 0.028f), h * 0.315f), Offset(w * (0.445f + k * 0.028f), h * 0.335f), strokeWidth = w * 0.006f)
+        if (burning) {
+            listOf(0.3f to 0.66f, 0.68f to 0.58f, 0.42f to 0.2f, 0.62f to 0.4f).forEach { (x, y) ->
+                drawCircle(Color(0xFFFF8A4D).copy(alpha = 0.6f + 0.4f * sin(t * TAU * 4 + x * 10)), radius = w * 0.022f, center = Offset(w * x, h * y))
+            }
+            for (k in 0..2) {
+                val q = (t + k / 3f) % 1f
+                drawCircle(Color(0xFF6A6A78).copy(alpha = 0.4f * (1 - q)), radius = w * (0.04f + 0.05f * q), center = Offset(w * (0.5f + sin(q * 6f) * 0.06f), h * (0.08f - q * 0.1f)))
+            }
+        }
+    }
+}
+
+/** A giant of stacked stone blocks with a millstone face and mill sails turning slowly on its back. */
+private fun DrawScope.drawMillstoneGiant(t: Float) {
+    val w = size.width; val h = size.height
+    val hub = Offset(w * 0.5f, h * 0.3f)
+    rotate(t * 90f, pivot = hub) {
+        for (k in 0 until 4) {
+            rotate(k * 90f, pivot = hub) {
+                drawLine(Color(0xFF6E4A26), hub, hub + Offset(0f, -h * 0.3f), strokeWidth = w * 0.02f)
+                drawRect(Color(0xFFE8DCC0).copy(alpha = 0.85f), topLeft = Offset(hub.x, hub.y - h * 0.3f), size = Size(w * 0.08f, h * 0.22f))
+            }
+        }
+    }
+    val stone = listOf(Color(0xFF8E8676), Color(0xFF7A7264), Color(0xFF9A9282))
+    listOf(Triple(0.3f, 0.5f, 0.4f), Triple(0.24f, 0.62f, 0.52f), Triple(0.28f, 0.74f, 0.44f)).forEachIndexed { i, (x, y, wd) ->
+        drawRoundRect(stone[i], topLeft = Offset(w * x, h * y), size = Size(w * wd, h * 0.13f), cornerRadius = CornerRadius(w * 0.02f))
+    }
+    for (side in listOf(-1f, 1f)) {
+        drawRoundRect(stone[1], topLeft = Offset(w * 0.5f + side * w * 0.3f - w * 0.07f, h * 0.5f), size = Size(w * 0.14f, h * 0.3f), cornerRadius = CornerRadius(w * 0.03f))
+        drawRoundRect(stone[2], topLeft = Offset(w * 0.5f + side * w * 0.14f - w * 0.07f, h * 0.86f), size = Size(w * 0.14f, h * 0.06f), cornerRadius = CornerRadius(w * 0.02f))
+    }
+    millstone(Offset(w * 0.5f, h * 0.34f), w * 0.17f, Color(0xFFA49C8C), Color(0xFF5E584E), 0f)
+    for (side in listOf(-1f, 1f)) {
+        drawCircle(Color(0xFFFFB347).copy(alpha = 0.45f), radius = w * 0.04f, center = Offset(w * 0.5f + side * w * 0.07f, h * 0.31f))
+        drawCircle(Color(0xFFFFE0A0), radius = w * 0.02f, center = Offset(w * 0.5f + side * w * 0.07f, h * 0.31f))
+    }
+}
+
+// ---- Chapter 5: Ember Heath ---------------------------------------------------------------------
+
+/** A hare of embers mid-leap, ears glowing, sparks trailing. The elite (Heath Blaze) burns brighter with flames on its back. */
+private fun DrawScope.drawEmberHare(t: Float, elite: Boolean) {
+    val w = size.width; val h = size.height
+    val leap = abs(sin(t * TAU * 1.5f)) * h * 0.06f
+    for (k in 0..5) {
+        val q = (t * 2f + k / 6f) % 1f
+        drawCircle(Color(0xFFFFC27A).copy(alpha = 0.8f * (1 - q)), radius = w * 0.012f, center = Offset(w * (0.2f - q * 0.1f + k * 0.03f), h * (0.7f - q * 0.2f)))
+    }
+    translate(top = -leap) {
+        val fur = if (elite) listOf(Color(0xFFFFB347), Color(0xFFC0401E)) else listOf(Color(0xFFFF8A4D), Color(0xFF8A2E1A))
+        drawOval(fur[1], topLeft = Offset(w * 0.22f, h * 0.66f), size = Size(w * 0.3f, h * 0.14f))
+        drawOval(Brush.verticalGradient(fur, startY = h * 0.44f, endY = h * 0.82f), topLeft = Offset(w * 0.26f, h * 0.46f), size = Size(w * 0.44f, h * 0.32f))
+        drawCircle(Brush.radialGradient(fur, center = Offset(w * 0.68f, h * 0.42f), radius = w * 0.16f), radius = w * 0.13f, center = Offset(w * 0.7f, h * 0.44f))
+        for (k in 0..1) {
+            val ear = Path().apply {
+                moveTo(w * (0.64f + k * 0.06f), h * 0.36f)
+                quadraticTo(w * (0.58f + k * 0.08f), h * 0.12f, w * (0.62f + k * 0.08f), h * 0.08f)
+                quadraticTo(w * (0.7f + k * 0.06f), h * 0.18f, w * (0.7f + k * 0.06f), h * 0.36f)
+                close()
+            }
+            drawPath(ear, fur[0])
+            drawCircle(Color(0xFFFFE6A0).copy(alpha = 0.7f + 0.3f * sin(t * TAU * 4 + k)), radius = w * 0.025f, center = Offset(w * (0.625f + k * 0.08f), h * 0.1f))
+        }
+        drawCircle(Color(0xFF2A1410), radius = w * 0.025f, center = Offset(w * 0.74f, h * 0.42f))
+        drawCircle(Color(0xFFFFE6A0), radius = w * 0.01f, center = Offset(w * 0.745f, h * 0.415f))
+        listOf(0.36f to 0.56f, 0.5f to 0.6f, 0.44f to 0.68f).forEach { (x, y) ->
+            drawLine(Color(0xFFFFE08A).copy(alpha = 0.7f), Offset(w * x, h * y), Offset(w * (x + 0.05f), h * (y + 0.03f)), strokeWidth = w * 0.01f, cap = StrokeCap.Round)
+        }
+        drawOval(fur[1], topLeft = Offset(w * 0.6f, h * 0.74f), size = Size(w * 0.14f, h * 0.07f))
+        if (elite) for (k in 0..2) {
+            val fx = w * (0.36f + k * 0.1f)
+            val flame = Path().apply { moveTo(fx - w * 0.04f, h * 0.48f); quadraticTo(fx, h * (0.34f - 0.04f * sin(t * TAU * 5 + k)), fx + w * 0.04f, h * 0.48f); close() }
+            drawPath(flame, Color(0xFFFFD27A))
+        }
+    }
+}
+
+/** A great fox of coals: a long, low charcoal body with glowing cracks, a bushy flame-tipped tail, ember eyes. */
+private fun DrawScope.drawCinderMatriarch(t: Float) {
+    val w = size.width; val h = size.height
+    val breathe = sin(t * TAU) * h * 0.01f
+    val glow = 0.6f + 0.4f * sin(t * TAU * 2)
+    // coals glowing beneath her
+    drawOval(Brush.radialGradient(listOf(Color(0xFFFF6A2E).copy(alpha = 0.5f * glow), Color.Transparent), center = Offset(w * 0.5f, h * 0.86f), radius = w * 0.42f),
+        topLeft = Offset(w * 0.08f, h * 0.76f), size = Size(w * 0.84f, h * 0.2f))
+    // bushy tail sweeping up behind her
+    val tail = Path().apply {
+        moveTo(w * 0.3f, h * 0.7f)
+        cubicTo(w * 0.02f, h * 0.7f, w * 0.0f, h * 0.38f, w * 0.15f, h * 0.28f)
+        cubicTo(w * 0.16f, h * 0.44f, w * 0.22f, h * 0.58f, w * 0.36f, h * 0.6f)
+        close()
+    }
+    drawPath(tail, Brush.verticalGradient(listOf(Color(0xFF5A463A), Color(0xFF221A16)), startY = h * 0.28f, endY = h * 0.72f))
+    val tip = Offset(w * 0.15f, h * 0.27f)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD27A), Color(0xFFFF6A2E).copy(alpha = 0f)), center = tip, radius = w * 0.13f), radius = w * 0.13f, center = tip)
+    drawPath(Path().apply { moveTo(tip.x - w * 0.04f, tip.y + h * 0.03f); quadraticTo(tip.x, tip.y - h * (0.09f + 0.02f * glow), tip.x + w * 0.04f, tip.y + h * 0.03f); close() }, Color(0xFFFFE08A))
+    translate(top = breathe) {
+        // legs, then a long low body
+        listOf(0.3f, 0.4f, 0.6f, 0.7f).forEach { x ->
+            drawRoundRect(Color(0xFF241C18), topLeft = Offset(w * x - w * 0.03f, h * 0.7f), size = Size(w * 0.06f, h * 0.18f), cornerRadius = CornerRadius(w * 0.025f))
+        }
+        drawOval(Brush.verticalGradient(listOf(Color(0xFF46382F), Color(0xFF1C1512)), startY = h * 0.48f, endY = h * 0.8f), topLeft = Offset(w * 0.2f, h * 0.5f), size = Size(w * 0.58f, h * 0.28f))
+        // chest ruff
+        drawOval(Color(0xFF5E4A3E), topLeft = Offset(w * 0.6f, h * 0.48f), size = Size(w * 0.16f, h * 0.2f))
+        // glowing cracks
+        listOf(listOf(0.3f to 0.58f, 0.38f to 0.62f, 0.36f to 0.7f), listOf(0.5f to 0.54f, 0.56f to 0.62f, 0.64f to 0.63f), listOf(0.44f to 0.68f, 0.5f to 0.74f)).forEach { pts ->
+            val crack = Path().apply { moveTo(w * pts[0].first, h * pts[0].second); pts.drop(1).forEach { (x, y) -> lineTo(w * x, h * y) } }
+            drawPath(crack, Color(0xFFFFA04D).copy(alpha = glow), style = Stroke(width = w * 0.016f, cap = StrokeCap.Round))
+        }
+        // head: tall ears lit from inside, then a long muzzle
+        val head = Offset(w * 0.72f, h * 0.38f)
+        for (k in listOf(-1f, 1f)) {
+            val base = head.x + k * w * 0.06f
+            drawPath(Path().apply { moveTo(base - w * 0.05f, head.y - h * 0.05f); lineTo(base + k * w * 0.02f, head.y - h * 0.24f); lineTo(base + w * 0.05f, head.y - h * 0.04f); close() }, Color(0xFF46382F))
+            drawPath(Path().apply { moveTo(base - w * 0.025f, head.y - h * 0.06f); lineTo(base + k * w * 0.015f, head.y - h * 0.19f); lineTo(base + w * 0.025f, head.y - h * 0.05f); close() }, Color(0xFFFF8A3D).copy(alpha = 0.55f * glow))
+        }
+        drawOval(Color(0xFF46382F), topLeft = Offset(head.x - w * 0.12f, head.y - h * 0.09f), size = Size(w * 0.22f, h * 0.18f))
+        val muzzle = Path().apply {
+            moveTo(head.x + w * 0.04f, head.y - h * 0.03f)
+            lineTo(head.x + w * 0.23f, head.y + h * 0.04f)
+            quadraticTo(head.x + w * 0.2f, head.y + h * 0.09f, head.x + w * 0.02f, head.y + h * 0.08f)
+            close()
+        }
+        drawPath(muzzle, Color(0xFF5A463A))
+        drawCircle(Color(0xFF120E0C), radius = w * 0.022f, center = Offset(head.x + w * 0.225f, head.y + h * 0.045f))
+        for (side in listOf(-1f, 1f)) {
+            val e = Offset(head.x - w * 0.01f + side * w * 0.045f, head.y - h * 0.015f)
+            drawOval(Color(0xFFFFB347).copy(alpha = 0.5f), topLeft = Offset(e.x - w * 0.035f, e.y - h * 0.022f), size = Size(w * 0.07f, h * 0.044f))
+            drawOval(Color(0xFFFFE6A0), topLeft = Offset(e.x - w * 0.02f, e.y - h * 0.01f), size = Size(w * 0.04f, h * 0.02f))
+        }
+    }
+}
+
+// ---- Chapter 6: Barrow Downs --------------------------------------------------------------------
+
+/** A pale chill in the shape of a person, long-armed, fading out below the waist. */
+private fun DrawScope.drawBarrowShade(t: Float) {
+    val w = size.width; val h = size.height
+    val drift = sin(t * TAU) * h * 0.03f
+    translate(top = drift) {
+        val c = Offset(w * 0.5f, h * 0.4f)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFB8D0E8).copy(alpha = 0.35f), Color.Transparent), center = c, radius = w * 0.45f), radius = w * 0.45f, center = c)
+        val sway = sin(t * TAU * 2) * w * 0.03f
+        val body = Path().apply {
+            moveTo(w * 0.5f, h * 0.14f)
+            cubicTo(w * 0.7f, h * 0.14f, w * 0.72f, h * 0.4f, w * 0.68f, h * 0.56f)
+            cubicTo(w * 0.64f, h * 0.7f, w * 0.58f + sway, h * 0.82f, w * 0.5f, h * 0.86f)
+            cubicTo(w * 0.42f - sway, h * 0.82f, w * 0.36f, h * 0.7f, w * 0.32f, h * 0.56f)
+            cubicTo(w * 0.28f, h * 0.4f, w * 0.3f, h * 0.14f, w * 0.5f, h * 0.14f)
+            close()
+        }
+        drawPath(body, Brush.verticalGradient(listOf(Color(0xFFDDE8F2).copy(alpha = 0.9f), Color(0xFF8AA0BA).copy(alpha = 0f)), startY = h * 0.14f, endY = h * 0.86f))
+        for (side in listOf(-1f, 1f)) {
+            val reach = sin(t * TAU + side) * h * 0.03f
+            val arm = Path().apply { moveTo(w * 0.5f + side * w * 0.16f, h * 0.38f); quadraticTo(w * 0.5f + side * w * 0.34f, h * 0.44f, w * 0.5f + side * w * 0.38f, h * 0.6f + reach) }
+            drawPath(arm, Color(0xFFCBD8E8).copy(alpha = 0.7f), style = Stroke(width = w * 0.035f, cap = StrokeCap.Round))
+        }
+        for (side in listOf(-1f, 1f)) drawOval(Color(0xFF2A3446), topLeft = Offset(w * 0.5f + side * w * 0.07f - w * 0.04f, h * 0.27f), size = Size(w * 0.08f, h * 0.1f))
+        drawOval(Color(0xFF2A3446), topLeft = Offset(w * 0.47f, h * 0.41f), size = Size(w * 0.06f, h * 0.06f))
+    }
+}
+
+/** A shield-sized beetle: a domed, glossy shell split down the middle, six legs and small mandibles. */
+private fun DrawScope.drawTombBeetle(t: Float) {
+    val w = size.width; val h = size.height
+    val step = sin(t * TAU * 2) * w * 0.015f
+    for (k in 0..2) for (side in listOf(-1f, 1f)) {
+        val y = h * (0.56f + k * 0.1f)
+        val leg = Path().apply { moveTo(w * 0.5f + side * w * 0.2f, y); lineTo(w * 0.5f + side * w * 0.34f, y - h * 0.04f + (if (k % 2 == 0) step else -step)); lineTo(w * 0.5f + side * w * 0.42f, y + h * 0.06f) }
+        drawPath(leg, Color(0xFF1E2A22), style = Stroke(width = w * 0.022f, cap = StrokeCap.Round))
+    }
+    drawOval(Color(0xFF223028), topLeft = Offset(w * 0.4f, h * 0.24f), size = Size(w * 0.2f, h * 0.16f))
+    for (side in listOf(-1f, 1f)) {
+        val jaw = Path().apply { moveTo(w * 0.5f + side * w * 0.05f, h * 0.26f); quadraticTo(w * 0.5f + side * w * 0.12f, h * 0.16f, w * 0.5f + side * w * 0.03f, h * 0.14f) }
+        drawPath(jaw, Color(0xFF1A221C), style = Stroke(width = w * 0.025f, cap = StrokeCap.Round))
+        drawCircle(Color(0xFFB8E0A0), radius = w * 0.018f, center = Offset(w * 0.5f + side * w * 0.05f, h * 0.31f))
+    }
+    drawOval(Brush.radialGradient(listOf(Color(0xFF3E6A52), Color(0xFF12241A)), center = Offset(w * 0.44f, h * 0.5f), radius = w * 0.36f), topLeft = Offset(w * 0.24f, h * 0.36f), size = Size(w * 0.52f, h * 0.5f))
+    drawLine(Color(0xFF0A140E), Offset(w * 0.5f, h * 0.37f), Offset(w * 0.5f, h * 0.85f), strokeWidth = w * 0.012f)
+    val sheen = t % 1f
+    drawOval(Color.White.copy(alpha = 0.18f), topLeft = Offset(w * (0.3f + sheen * 0.3f), h * 0.42f), size = Size(w * 0.08f, h * 0.2f))
+}
+
+/** A badger with a striped face and a back bristling with thorns. The elite (the Barrow Brock) is darker, with red eyes. */
+private fun DrawScope.drawThornback(t: Float, elite: Boolean) {
+    val w = size.width; val h = size.height
+    val sniff = sin(t * TAU * 2) * w * 0.01f
+    val coat = if (elite) listOf(Color(0xFF5E5A66), Color(0xFF2A2830)) else listOf(Color(0xFF8E8A96), Color(0xFF4A4652))
+    drawOval(Brush.verticalGradient(coat, startY = h * 0.44f, endY = h * 0.86f), topLeft = Offset(w * 0.14f, h * 0.46f), size = Size(w * 0.6f, h * 0.36f))
+    for (k in 0..3) drawRoundRect(coat[1], topLeft = Offset(w * (0.2f + k * 0.14f), h * 0.76f), size = Size(w * 0.08f, h * 0.12f), cornerRadius = CornerRadius(w * 0.03f))
+    for (k in 0..7) {
+        val x = w * (0.2f + k * 0.065f)
+        val top = h * (0.34f - (1 - abs(k - 3.5f) / 3.5f) * 0.06f)
+        drawPath(Path().apply { moveTo(x - w * 0.025f, h * 0.5f); lineTo(x, top); lineTo(x + w * 0.025f, h * 0.5f); close() }, if (elite) Color(0xFF8A3A3A) else Color(0xFF6E4A3A))
+    }
+    val head = Offset(w * 0.76f + sniff, h * 0.58f)
+    drawOval(Color(0xFFE8E4EC), topLeft = Offset(head.x - w * 0.12f, head.y - h * 0.1f), size = Size(w * 0.24f, h * 0.18f))
+    for (side in listOf(-1f, 1f)) drawOval(Color(0xFF1E1C22), topLeft = Offset(head.x - w * 0.12f, head.y - h * 0.1f + side * h * 0.035f + h * 0.035f), size = Size(w * 0.16f, h * 0.045f))
+    drawCircle(Color(0xFF1E1C22), radius = w * 0.025f, center = Offset(head.x + w * 0.11f, head.y))
+    drawCircle(if (elite) Color(0xFFFF8A5C) else Palette.Ink, radius = w * 0.016f, center = Offset(head.x + w * 0.02f, head.y - h * 0.025f))
+}
+
+/** A crowned king risen from his barrow: a dark cloak, a frost-pale face with glowing eyes, a sword held point-down. */
+private fun DrawScope.drawBarrowwight(t: Float) {
+    val w = size.width; val h = size.height
+    val hover = sin(t * TAU) * h * 0.015f
+    for (k in 0..6) {
+        val q = (t + k / 7f) % 1f
+        drawCircle(Color(0xFFDDEEFF).copy(alpha = 0.7f * (1 - q)), radius = w * 0.01f, center = Offset(w * (0.2f + k * 0.1f), h * (0.86f - q * 0.5f)))
+    }
+    translate(top = hover) {
+        drawLine(Color(0xFFB8C8D8), Offset(w * 0.74f, h * 0.44f), Offset(w * 0.74f, h * 0.88f), strokeWidth = w * 0.03f, cap = StrokeCap.Round)
+        drawLine(Color(0xFF6E5A3A), Offset(w * 0.68f, h * 0.46f), Offset(w * 0.8f, h * 0.46f), strokeWidth = w * 0.025f, cap = StrokeCap.Round)
+        val cloak = Path().apply {
+            moveTo(w * 0.5f, h * 0.26f)
+            cubicTo(w * 0.3f, h * 0.32f, w * 0.22f, h * 0.7f, w * 0.18f, h * 0.9f)
+            lineTo(w * 0.82f, h * 0.9f)
+            cubicTo(w * 0.78f, h * 0.7f, w * 0.7f, h * 0.32f, w * 0.5f, h * 0.26f)
+            close()
+        }
+        drawPath(cloak, Brush.verticalGradient(listOf(Color(0xFF2E3A52), Color(0xFF12161E)), startY = h * 0.26f, endY = h * 0.9f))
+        drawLine(Color(0xFF8AA0C0).copy(alpha = 0.6f), Offset(w * 0.5f, h * 0.32f), Offset(w * 0.5f, h * 0.88f), strokeWidth = w * 0.01f)
+        drawCircle(Color(0xFF5A6A82), radius = w * 0.04f, center = Offset(w * 0.74f, h * 0.5f))
+        drawOval(Brush.verticalGradient(listOf(Color(0xFFDDE8F2), Color(0xFF9AB0C8))), topLeft = Offset(w * 0.41f, h * 0.14f), size = Size(w * 0.18f, h * 0.2f))
+        val glow = 0.7f + 0.3f * sin(t * TAU * 2)
+        for (side in listOf(-1f, 1f)) {
+            val e = Offset(w * 0.5f + side * w * 0.04f, h * 0.23f)
+            drawCircle(Color(0xFF7FC4FF).copy(alpha = 0.5f * glow), radius = w * 0.03f, center = e)
+            drawCircle(Color(0xFFE8F4FF), radius = w * 0.013f, center = e)
+        }
+        val crown = Path().apply {
+            moveTo(w * 0.4f, h * 0.15f); lineTo(w * 0.42f, h * 0.06f); lineTo(w * 0.46f, h * 0.12f); lineTo(w * 0.5f, h * 0.04f)
+            lineTo(w * 0.54f, h * 0.12f); lineTo(w * 0.58f, h * 0.06f); lineTo(w * 0.6f, h * 0.15f); close()
+        }
+        drawPath(crown, Brush.verticalGradient(listOf(Color(0xFFE8F4FF), Color(0xFF9AB8D8))))
     }
 }

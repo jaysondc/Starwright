@@ -260,6 +260,9 @@ object InfoText {
         subject = Keyword.THICK_HIDE,
     )
 
+    fun burning(enemyName: String, amount: Int): InfoCard =
+        InfoCard("Burning  $amount", listOf("$enemyName takes *$amount* before its next move, then the burn halves.", "Burning out wins the battle."), subject = Keyword.SCORCHED)
+
     fun echo(enemyName: String, amount: Int): InfoCard =
         InfoCard("Echo  +$amount", listOf("$enemyName's next attack adds *$amount* {damage}."), subject = Keyword.ECHO)
 
@@ -288,6 +291,10 @@ object InfoText {
         Charm.LODESTONE -> "Words with a *4*- or *5*-{Power} letter deal *+${Charms.LODESTONE_FLAT}* {damage}."
         Charm.PEBBLE -> "Enemies drop an extra item *1* time in *${Charms.PEBBLE_CHANCE}*."
         Charm.TWIN_BELL -> "Words with a double letter (*LL*, *EE*) deal *+${Charms.TWIN_BELL_PCT}%* {damage}."
+        Charm.GLOVES -> "{Thorned} tiles don't hurt Wren."
+        Charm.MOON_SHELL -> "Start each battle with {Ward} for *${Charms.MOON_SHELL_PCT}%* of max HP."
+        Charm.TINDER_BOX -> "*1* word in *${Charms.TINDER_CHANCE}* sets the enemy {Scorched|alight}: *${Charms.TINDER_PCT}%* of the word's {damage}, halving."
+        Charm.HOURGLASS -> "{Hazards} last *1* turn less (never under *1*)."
     }
 
     fun charm(charm: Charm): InfoCard = InfoCard(charm.label, listOf(charmEffect(charm)), subject = Keyword.CHARM)

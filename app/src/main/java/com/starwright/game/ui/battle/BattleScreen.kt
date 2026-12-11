@@ -437,6 +437,7 @@ private fun TopBar(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit) 
         if (state.thickHide > 0) Chip("Hide ${state.thickHide}", KeyColors.Guard, InfoText.hide(state))
         if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state.enemy.name, state.echo))
         if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
+        if (state.enemyScorch > 0) Chip("Burning ${state.enemyScorch}", KeyColors.Comet, InfoText.burning(state.enemy.name, state.enemyScorch))
         Text("Turn ${state.turn}", color = Palette.Mist, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
         RoundButton("?", Palette.Teal) { info.show(InfoText.help(), anchorY = 0f, sticky = true) }
         if (BuildConfig.DEBUG) RoundButton("🐞", Palette.Dusk, onDebug)

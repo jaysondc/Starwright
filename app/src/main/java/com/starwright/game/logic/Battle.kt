@@ -131,6 +131,8 @@ data class BattleState(
     val weakened: Boolean = false,
     /** Items the enemy took; Wren gets them back when the battle ends. */
     val stolen: List<Item> = emptyList(),
+    /** The enemy is burning (Tinder Box): it takes this much before its next move, then it halves. */
+    val enemyScorch: Int = 0,
 ) {
     /** Words shorter than this deal half (the enemy's own hide, or 5 while hardened). */
     val thickHide: Int get() = maxOf(enemy.traits.thickHide, if (hardened > 0) Enemies.HARDEN_HIDE else 0)
@@ -182,7 +184,7 @@ object BattleEngine {
             inventory = inventory,
             board = board,
             charms = charms,
-            ward = hero.moonlight,
+            ward = hero.moonlight + if (Charm.MOON_SHELL in charms) hero.maxHp * Charms.MOON_SHELL_PCT / 100 else 0,
             guard = hero.guard,
             focusPct = hero.focusPct,
             luck = luck,
@@ -245,7 +247,7 @@ object BattleEngine {
         val weakened = state.weakened || (tideTiles > 0 && traits.steadfast && !traits.tidalProof)
         // Charm and hazard effects on Wren.
         val healed = if (Charm.PRISM in state.charms && preview.info.adjective) minOf(Charms.PRISM_HEAL, state.heroMaxHp - state.heroHp) else 0
-        val thornRaw = tiles.count { it.hazard == Hazard.THORNED } * Board.THORN_DAMAGE
+        val thornRaw = if (Charm.GLOVES in state.charms) 0 else tiles.count { it.hazard == Hazard.THORNED } * Board.THORN_DAMAGE
         var ward = state.ward + wardGained
         val thornAbsorbed = minOf(ward, thornRaw)
         ward -= thornAbsorbed
@@ -262,7 +264,10 @@ object BattleEngine {
         // A beaten elite always leaves a moonlit tile behind.
         val (refilled, eliteAt) = if (won && state.enemy.role == Role.ELITE) Overkill.forge(overkilled, StarKind.MOON, random) else overkilled to null
         val freshlyLit = (state.selection + listOfNotNull(overkillAt, eliteAt)).map { refilled[it] }.filter { it.lit }.map { it.id }.toSet()
-        val (drops, luck) = if (won) rollDrops(state, random) else emptyList<Item>() to state.luck
+        val (drops, rolled) = if (won) rollDrops(state, random) else emptyList<Item>() to state.luck
+        // Tinder Box: about one word in four sets the enemy burning, on its own fair die.
+        val (lit, luck) = if (!won && Charm.TINDER_BOX in state.charms) rolled.oneIn(Luck.TINDER, Charms.TINDER_CHANCE, random) else false to rolled
+        val alight = if (lit) maxOf(2, total * Charms.TINDER_PCT / 100) else 0
         val best = if (state.bestWord == null || total > state.bestWord.damage) BestWord(preview.word, total) else state.bestWord
 
         val notes = buildList {
@@ -276,6 +281,7 @@ object BattleEngine {
             if (tideSkips > 0) add("tide")
             if (tideTiles > 0 && tideSkips == 0) add(if (traits.tidalProof) "the tide can't move it" else "the tide weakens its next hit")
             if (healed > 0) add("+$healed HP")
+            if (alight > 0) add("sets it alight for $alight")
             if (thorn > 0) add("thorns −$thorn")
             if (forged.isNotEmpty() && !won) add("${forged.size} star tile${if (forged.size > 1) "s" else ""} forged")
         }
@@ -335,6 +341,7 @@ object BattleEngine {
             hardened = (state.hardened - 1).coerceAtLeast(0),
             echo = if (!won && traits.echoPct > 0) total * traits.echoPct / 100 else state.echo,
             weakened = weakened,
+            enemyScorch = state.enemyScorch + alight,
         )
     }
 
@@ -474,8 +481,25 @@ object BattleEngine {
 
     // ---- Enemy turn -----------------------------------------------------------------------
 
-    fun enemyTurn(state: BattleState, random: Random): BattleState {
-        if (state.phase != Phase.ENEMY_TURN) return state
+    fun enemyTurn(start: BattleState, random: Random): BattleState {
+        if (start.phase != Phase.ENEMY_TURN) return start
+        // A burning enemy takes its burn before it moves, then the burn halves. Burning out ends the battle.
+        val burn = minOf(start.enemyScorch, start.enemyHp)
+        val state = if (burn > 0) start.copy(enemyHp = start.enemyHp - burn, enemyScorch = start.enemyScorch / 2) else start
+        if (burn > 0 && state.enemyHp == 0) {
+            val (drops, luck) = rollDrops(state, random)
+            val id = state.eventCounter + 1
+            return state.copy(
+                phase = Phase.VICTORY,
+                enemyScorch = 0,
+                drops = drops,
+                luck = luck,
+                inventory = state.inventory.addAll(drops).addAll(state.stolen),
+                enemyHit = Hit(id, burn, HitKind.DAMAGE),
+                eventCounter = id,
+                message = "${state.enemy.name} burns out!",
+            )
+        }
         val name = state.enemy.name
         val traits = state.enemy.traits
         val move = state.nextMove
@@ -494,7 +518,8 @@ object BattleEngine {
 
         fun place(tiles: Int, hazard: Hazard, turns: Int = Board.HAZARD_TURNS) {
             targets = pickTargets(board, tiles, random)
-            board = board.withHazard(targets, hazard, turns)
+            // The Hourglass shortens every hazard by a turn.
+            board = board.withHazard(targets, hazard, if (Charm.HOURGLASS in state.charms) (turns - 1).coerceAtLeast(1) else turns)
         }
 
         when (move) {
@@ -572,6 +597,7 @@ object BattleEngine {
         val defeated = heroHp == 0
 
         val message = buildString {
+            if (burn > 0) append("$name burns for $burn. ")
             append("$name $action")
             if (damage > 0) append(" for $damage")
             if (absorbed > 0) append(" ($absorbed warded)")
@@ -588,7 +614,11 @@ object BattleEngine {
             absorbed > 0 -> Hit(++counter, absorbed, HitKind.WARD)
             else -> state.heroHit
         }
-        val enemyHit = if (enemyHeal > 0) Hit(++counter, enemyHeal, HitKind.HEAL) else state.enemyHit
+        val enemyHit = when {
+            enemyHeal > 0 -> Hit(++counter, enemyHeal, HitKind.HEAL)
+            burn > 0 -> Hit(++counter, burn, HitKind.DAMAGE)
+            else -> state.enemyHit
+        }
         val event = EnemyEvent(++counter, move, hits, damage, absorbed, targets, enemyHeal)
 
         return state.copy(

@@ -105,7 +105,14 @@ data class Traits(
 }
 
 /** Which original creature drawing to use. */
-enum class EnemyLook { WISP, MOTH, LURKER, OWL, JACKAL, KING, REEDLING, BOG_LANTERN, MIRE_TOAD, MARSH_MOTHER }
+enum class EnemyLook {
+    WISP, MOTH, LURKER, OWL, JACKAL, KING,
+    REEDLING, BOG_LANTERN, MIRE_TOAD, MARSH_MOTHER,
+    POCKET_IMP, WAX_WRAITH, CANDLEMONGER,
+    GRIST_GOLEM, SCARECROW, MILLSTONE_GIANT, MILL_WISP,
+    EMBER_HARE, CINDER_MATRIARCH, SMOLDERING_HUSK,
+    BARROW_SHADE, TOMB_BEETLE, THORNBACK, BARROWWIGHT,
+}
 
 /**
  * An enemy's place in its chapter. It sets the XP a win is worth (× the chapter's base) and how often the enemy

@@ -67,6 +67,7 @@ object BattleSave {
         add("echo=${state.echo}")
         add("weakened=${state.weakened}")
         add("stolen=${state.stolen.joinToString(",") { it.name }}")
+        add("enemyScorch=${state.enemyScorch}")
     }.joinToString("\n")
 
     /** Reads a saved battle; [enemyById] finds the enemy. Returns null for anything unreadable. */
@@ -117,6 +118,7 @@ object BattleSave {
             echo = int("echo") ?: 0,
             weakened = m["weakened"] == "true",
             stolen = m["stolen"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
+            enemyScorch = int("enemyScorch") ?: 0,
         )
     }
 }

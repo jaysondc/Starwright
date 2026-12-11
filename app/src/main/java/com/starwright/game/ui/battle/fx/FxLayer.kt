@@ -376,6 +376,17 @@ private fun lookColor(look: EnemyLook): Color = when (look) {
     EnemyLook.BOG_LANTERN -> Color(0xFFB8FF9A)
     EnemyLook.MIRE_TOAD -> Color(0xFFC8C27A)
     EnemyLook.MARSH_MOTHER -> Color(0xFF8DB86A)
+    EnemyLook.POCKET_IMP -> Color(0xFFD06A90)
+    EnemyLook.WAX_WRAITH -> Color(0xFFBFD8FF)
+    EnemyLook.CANDLEMONGER -> Color(0xFFFFE08A)
+    EnemyLook.GRIST_GOLEM, EnemyLook.MILLSTONE_GIANT -> Color(0xFFFFB347)
+    EnemyLook.SCARECROW -> Color(0xFFE0C46A)
+    EnemyLook.MILL_WISP -> Color(0xFFEDE6D2)
+    EnemyLook.EMBER_HARE, EnemyLook.CINDER_MATRIARCH, EnemyLook.SMOLDERING_HUSK -> Color(0xFFFF8A4D)
+    EnemyLook.BARROW_SHADE -> Color(0xFFB8D0E8)
+    EnemyLook.TOMB_BEETLE -> Color(0xFFB8E0A0)
+    EnemyLook.THORNBACK -> Color(0xFFC0563B)
+    EnemyLook.BARROWWIGHT -> Color(0xFF7FC4FF)
 }
 
 private fun hazardColor(move: EnemyMove): Color = when (move) {
