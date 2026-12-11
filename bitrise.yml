@@ -12,10 +12,14 @@ app:
   - MODULE: app
   - VARIANT: debug
 
-# Every push to any branch builds an installable APK.
+# Every push to any branch builds an installable APK, and so does every pull request (when it opens and whenever
+# its branch gets new commits), so the pull request carries its own build status and install page.
 trigger_map:
 - push_branch: "*"
   workflow: build_for_phone
+- pull_request_source_branch: "*"
+  pull_request_target_branch: "*"
+  workflow: build_for_pr
 
 workflows:
   build_for_phone:
@@ -47,3 +51,12 @@ workflows:
     - deploy-to-bitrise-io@2:
         inputs:
         - is_enable_public_page: "true"
+
+  build_for_pr:
+    summary: Test and build a pull request as a debug APK with a public install page.
+    description: |
+      Runs for every pull request. Bitrise checks out the pull request merged into its target branch, then runs
+      build_for_phone on it: the rule tests, a debug APK, and a public install page. The result shows as a status
+      on the pull request, and the install page lets you try the change on a phone before merging.
+    before_run:
+    - build_for_phone
