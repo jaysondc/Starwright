@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -309,7 +311,7 @@ private fun PausedCard(p: PausedBattle, onResume: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(52.dp)) { drawEnemy(p.state.enemy.look, t, p.state.enemy.role == com.starwright.game.logic.Role.ELITE) }
+        Canvas(Modifier.size(52.dp)) { drawEnemy(p.state.enemy.look, t, p.state.enemy.role == com.starwright.game.logic.Role.ELITE, p.state.stage) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             // Where it is: the chapter, and its place within the chapter.
@@ -335,8 +337,30 @@ private fun PausedCard(p: PausedBattle, onResume: () -> Unit) {
 /** One dot per chapter: relit ones carry a star, locked ones are dim. Tap an open one to show it. */
 @Composable
 private fun ChapterTabs(current: Int, beaten: Set<String>, onPick: (Int) -> Unit) {
+    // One act's chapters at a time; with more than one act, pills above switch between them.
+    val act = Campaign.chapter(current)?.act ?: Campaign.chapters.first().act
+    val acts = Campaign.chapters.map { it.act }.distinct()
+    if (acts.size > 1) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+            acts.forEach { a ->
+                val open = Campaign.chapters.filter { it.act == a && Campaign.isChapterOpen(it, beaten) }
+                val selected = a == act
+                Text(
+                    "Act ${"I".repeat(a.number)} · ${a.title}",
+                    color = if (selected) Palette.Ink else if (open.isNotEmpty()) Palette.Teal else Palette.Mist,
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .alpha(if (open.isNotEmpty()) 1f else 0.45f)
+                        .background(if (selected) Palette.Teal else Palette.NightHigh.copy(alpha = 0.9f), RoundedCornerShape(50))
+                        .border(1.dp, Palette.Teal.copy(alpha = if (selected) 0f else 0.5f), RoundedCornerShape(50))
+                        .clickable(enabled = open.isNotEmpty() && !selected) { onPick(open.last().number) }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Campaign.chapters.forEach { c ->
+        Campaign.chapters.filter { it.act == act }.forEach { c ->
             val open = Campaign.isChapterOpen(c, beaten)
             val relit = Campaign.isRelit(c, beaten)
             val selected = c.number == current
@@ -458,15 +482,21 @@ private fun AchievementBanner(vm: GameViewModel) {
 /** Items Wren is carrying; hold one to read what it does. */
 @Composable
 private fun InventoryStrip(inventory: Inventory) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The first three items always show; later ones once Wren has some. The row scrolls if they don't all fit.
+    val shown = Item.entries.filterIndexed { i, item -> i < 3 || inventory[item] > 0 }
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(if (shown.size > 5) 6.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text("Items", color = Palette.Mist, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Item.entries.forEach { item ->
+        shown.forEach { item ->
             Row(
                 Modifier
                     .background(Palette.NightHigh.copy(alpha = 0.85f), RoundedCornerShape(50))
                     .border(1.dp, Palette.Dusk, RoundedCornerShape(50))
                     .holdForInfo(card = { InfoText.item(item, inventory[item], null) })
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .padding(horizontal = if (shown.size > 5) 7.dp else 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Canvas(Modifier.size(18.dp)) { drawItemIcon(item) }

@@ -32,6 +32,9 @@ object InfoText {
         StarKind.MOON -> Keyword.MOONLIT
         StarKind.TIDE -> Keyword.TIDAL
         StarKind.COMET -> Keyword.COMET
+        StarKind.KINDLED -> Keyword.KINDLED
+        StarKind.FROST -> Keyword.FROSTLIT
+        StarKind.DEW -> Keyword.DEWLIT
     }
 
     fun hazardKeyword(hazard: Hazard): Keyword = when (hazard) {
@@ -40,6 +43,8 @@ object InfoText {
         Hazard.DRIFTING -> Keyword.DRIFTING
         Hazard.SHROUDED -> Keyword.SHROUDED
         Hazard.THORNED -> Keyword.THORNED
+        Hazard.BLIGHTED -> Keyword.BLIGHTED
+        Hazard.TETHERED -> Keyword.TETHERED
     }
 
     private fun key(k: Keyword) = "{${k.label}}"
@@ -53,6 +58,8 @@ object InfoText {
             tile.star?.let { add("${key(starKeyword(it))} {star tile}." + if (freshlyLit) " Just forged." else "") }
             tile.hazard?.takeIf { !hidden }?.let { hz ->
                 add(key(hazardKeyword(hz)) + ": fades in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
+                if (hz == Hazard.TETHERED) add("Use it only together with its partner (the same color).")
+                if (hz == Hazard.BLIGHTED) add("Spreads to a neighbor at the end of your turn. Use it to stop that.")
             }
         }
         val title = when {
@@ -69,7 +76,8 @@ object InfoText {
         Item.EMBER_VIAL -> "Your next word deals *+${Items.EMBER_BOOST_PCT}%* {damage}."
         Item.LANTERN_OIL -> "Cleanses up to *${Items.LANTERN_TILES}* {hazard} tiles you pick, {Rooted} ones too."
         Item.STARSEED -> "Forges a {Lit} {star tile} on a tile you pick."
-        Item.CLARITY_SALT -> "Cures {Scorched} and {Dazed}. No new ailments until your next turn."
+        Item.CLARITY_SALT -> "Cures {Scorched}, {Dazed} and {Muted}. No new ailments until your next turn."
+        Item.QUIET_BELL -> "{Hushed|Hushes} the enemy: it skips its next move ({Steadfast}: its next hit deals half)."
     }
 
     private fun itemKeyword(item: Item) = when (item) {
@@ -78,6 +86,7 @@ object InfoText {
         Item.LANTERN_OIL -> Keyword.LANTERN_OIL
         Item.STARSEED -> Keyword.STARSEED
         Item.CLARITY_SALT -> Keyword.CLARITY_SALT
+        Item.QUIET_BELL -> Keyword.QUIET_BELL
     }
 
     fun item(item: Item, count: Int, state: BattleState?): InfoCard = InfoCard(
@@ -99,6 +108,8 @@ object InfoText {
             p.boosts.forEach { (label, pct) -> add("$label *+$pct%*.") }
             p.flats.forEach { (label, n) -> add("$label *+$n*.") }
             if (p.brace > 0) add("{Brace} *−${p.brace}*.")
+            if (p.halved) add("{Thick Hide}: halved.")
+            if (p.muffled) add("{Deaf}: it can't hear this word, so it deals half.")
             if (preview.echoes.isNotEmpty()) add("{Comet}: strikes again for *${preview.echoes.joinToString(" + ")}*.")
             preview.info.partsOfSpeech.takeIf { it.isNotEmpty() }?.let { types ->
                 add(types.joinToString(" · ") { "{${it.replaceFirstChar(Char::uppercase)}}" })
@@ -113,6 +124,7 @@ object InfoText {
             when {
                 preview.valid && preview.lethal -> add("Finishes $enemyName with *${preview.totalDamage}*.")
                 preview.valid -> add("Strike $enemyName for *${preview.totalDamage}*. {Ends turn}.")
+                preview.tetherBroken -> add("A {Tethered} tile needs its partner in the word too.")
                 preview.word.length >= 3 -> add("${preview.word} isn't in the word list.")
                 else -> add("Spell a word of *3*+ letters. {Ends turn}.")
             }
@@ -157,7 +169,13 @@ object InfoText {
             is EnemyMove.Mend -> "{Heal|Heals} itself *${move.amount}*."
             is EnemyMove.Harden -> "{Thick Hide|Hardens}: words under *${com.starwright.game.logic.Enemies.HARDEN_HIDE}* letters deal half for *${move.turns}* turns."
             is EnemyMove.Pilfer -> "{Pilfer|Steals} Wren's most plentiful item.${hits(move.damage)}"
-            is EnemyMove.Snuff -> "{Snuff|Puts out} *${move.stars}* {star tiles}."
+            is EnemyMove.Snuff -> "{Snuff|Puts out} *${move.stars}* {star tiles}.${hits(move.damage)}"
+            is EnemyMove.Mute -> "{Muted|Mutes} Wren: no items for *${move.turns}* turns ({Clarity Salt} still works).${hits(move.damage)}"
+            is EnemyMove.Blight -> "{Blighted|Blights} *${move.tiles}* tiles: *0* {Power}, and it spreads.${hits(move.damage)}"
+            is EnemyMove.Tether -> "{Tethered|Tethers} *${move.pairs}* pair${if (move.pairs == 1) "" else "s"} of tiles: each needs its partner.${hits(move.damage)}"
+            is EnemyMove.Barbs -> "{Barbs}: for *${com.starwright.game.logic.Enemies.BARBS_TURNS}* turns, each word costs Wren *${move.amount}* HP.${hits(move.damage)}"
+            is EnemyMove.Babble -> "{Babble|Babbles}: *${move.tiles}* plain tiles swap vowels and consonants.${hits(move.damage)}"
+            EnemyMove.Rest -> "{Hushed}: it lets its move pass."
         }
     }
 
@@ -176,6 +194,12 @@ object InfoText {
             is EnemyMove.Harden -> Keyword.THICK_HIDE
             is EnemyMove.Pilfer -> Keyword.PILFER
             is EnemyMove.Snuff -> Keyword.SNUFF
+            is EnemyMove.Mute -> Keyword.MUTED
+            is EnemyMove.Blight -> Keyword.BLIGHTED
+            is EnemyMove.Tether -> Keyword.TETHERED
+            is EnemyMove.Barbs -> Keyword.BARBS
+            is EnemyMove.Babble -> Keyword.BABBLE
+            EnemyMove.Rest -> Keyword.HUSHED
             else -> null
         }
         return keyword?.let { "{${it.label}|${move.intent()}}" } ?: move.intent()
@@ -189,13 +213,54 @@ object InfoText {
         ),
     )
 
+    /** The enemy's current stage of a multi-stage fight, for the chip in the top bar. */
+    fun stage(state: BattleState): InfoCard = InfoCard(
+        "Stage ${state.stage + 1} of ${state.enemy.phases.size + 1}",
+        buildList {
+            add("Moves: " + state.pattern.joinToString(" → ") { moveTag(it) })
+            addAll(state.traits.describe())
+            state.enemy.phases.getOrNull(state.stage)?.let { add("At *${it.atPct}%* health it changes again.") }
+        },
+    )
+
+    fun muted(turns: Int): InfoCard =
+        InfoCard("Muted  $turns", listOf("Wren can't use items for *$turns* more turn${if (turns == 1) "" else "s"}.", "{Clarity Salt} still works, and cures it."), subject = Keyword.MUTED)
+
+    fun barbs(enemyName: String, amount: Int, turns: Int): InfoCard =
+        InfoCard("Barbs  $amount", listOf("Each word you cast costs Wren *$amount* HP, for *$turns* more turn${if (turns == 1) "" else "s"}.", "{Ward} soaks it, and it can't knock her out.", "$enemyName grew them."), subject = Keyword.BARBS)
+
+    fun hushed(enemyName: String): InfoCard =
+        InfoCard("Hushed", listOf("$enemyName will let its next move pass."), subject = Keyword.HUSHED)
+
+    fun weakened(enemyName: String): InfoCard =
+        InfoCard("Next hit ½", listOf("$enemyName's next hit deals half."), subject = Keyword.CHILLED)
+
+    fun tide(state: BattleState): InfoCard = InfoCard(
+        if (state.highTide) "High tide" else "Low tide",
+        listOf(
+            if (state.highTide) "Words under *${com.starwright.game.logic.Enemies.HIGH_TIDE_HIDE}* letters deal half." else "Words deal *+${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%*.",
+            "The tide turns after every enemy turn.",
+            "A {Tidal} tile in your word pulls the tide out first.",
+        ),
+        subject = Keyword.TIDE_RHYTHM,
+    )
+
+    fun deaf(enemyName: String, type: com.starwright.game.logic.WordType): InfoCard =
+        InfoCard("Deaf to ${type.plural}", listOf("Words that are only ${type.plural} deal half to $enemyName.", "A word that's also another type gets through."), subject = Keyword.DEAF)
+
+    fun stolenStars(enemyName: String, stars: List<StarKind>): InfoCard = InfoCard(
+        "Stolen stars",
+        listOf("$enemyName took: " + stars.joinToString(", ") { key(starKeyword(it)) } + ".", "Beat it and they're forged back onto your board."),
+        subject = Keyword.PILFER,
+    )
+
     fun enemy(enemy: EnemyDef, hp: Int? = null): InfoCard = InfoCard(
         title = enemy.name + if (enemy.boss) " · Boss" else "",
         lines = buildList {
             add("*${hp?.let { "$it / " } ?: ""}${enemy.maxHp}* HP")
             add("Moves: " + enemy.pattern.joinToString(" → ") { moveTag(it) })
             addAll(enemy.traits.describe())
-            enemy.secondPhase?.let { p ->
+            enemy.phases.forEach { p ->
                 add("At *${p.atPct}%* health: " + p.pattern.joinToString(" → ") { moveTag(it) } + ".")
                 addAll(p.traits.describe())
             }
@@ -317,6 +382,16 @@ object InfoText {
         Charm.GLASS_NEEDLE -> "Words of exactly *4* letters deal *+${Charms.GLASS_NEEDLE_FLAT}* {damage}."
         Charm.STARLING_WING -> "Your first word each battle *+${Charms.FEATHER_PCT}%*, your second *+${Charms.WING_SECOND_PCT}%* {damage}. Replaces the Starling Feather."
         Charm.WICK -> "{Familiar}: every *${Charms.FAMILIAR_TURNS}* of your turns, cleanses *${Charms.WICK_CLEANSE}* {hazard} tiles, {Rooted} first."
+        Charm.HEARTH_RING -> "{Verbs} of *6*+ letters forge a {Kindled} tile instead of a {Lit} one."
+        Charm.SILVER_THIMBLE -> "Enemy hits deal *${Charms.SILVER_THIMBLE_GUARD}* less (never below *1*). Replaces the Iron Thimble."
+        Charm.FROST_PIN -> "{Nouns} of *6*+ letters forge a {Frostlit} tile instead of a {Lit} one."
+        Charm.DEW_LOCKET -> "{Adjectives} of *6*+ letters forge a {Dewlit} tile instead of a {Lit} one."
+        Charm.PILGRIM_QUILL -> "{Verbs} deal *+${Charms.PILGRIM_QUILL_PCT}%* {damage}. Replaces the Wayfarer's Quill."
+        Charm.COMPASS -> "Each {Tidal} tile washes away *${Charms.COMPASS_SKIPS}* moves. The intent shows the move after next."
+        Charm.PIP -> "{Familiar}: every *${Charms.FAMILIAR_TURNS}* of your turns, {Hushed|hushes} the enemy: it skips its next move."
+        Charm.NAMERS_LOUPE -> "{Nouns} deal *+${Charms.LOUPE_FLAT}* {damage}. Replaces the Namer's Lens."
+        Charm.WEDDING_BELLS -> "Words with a double letter deal *+${Charms.WEDDING_BELLS_PCT}%* {damage}. Replaces the Twin Bell."
+        Charm.LAST_LIGHT -> "Once per battle, a hit that would knock Wren out leaves her at *1* HP."
     }
 
     fun charm(charm: Charm): InfoCard = InfoCard(charm.label, listOf(charmEffect(charm)), subject = Keyword.CHARM)

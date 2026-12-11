@@ -24,7 +24,8 @@ class ChaptersTest {
     @Test
     fun actOneChaptersAreInOrder() {
         assertEquals((1..Campaign.chapters.size).toList(), Campaign.chapters.map { it.number })
-        assertTrue(Campaign.chapters.all { it.act == Act.DUSK && it.theme != null })
+        assertTrue(Campaign.chapters.all { it.theme != null })
+        assertTrue(Campaign.chapters.take(10).all { it.act == Act.DUSK })
         assertEquals(Campaign.battles.size, Campaign.battles.map { it.id }.toSet().size)
     }
 

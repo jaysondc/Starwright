@@ -36,17 +36,13 @@ object StrikeTiming {
 
     fun impactMs(event: StrikeEvent): Int = event.letters.indices.maxOfOrNull { arrivalMs(event, it) } ?: 500
 
-    /** 0 = a tap, 5 = a huge hit. Drives shake, flash, particle count and the call-out. */
-    fun tier(damage: Int): Int = when {
-        damage >= 60 -> 5
-        damage >= 40 -> 4
-        damage >= 25 -> 3
-        damage >= 15 -> 2
-        damage >= 8 -> 1
-        else -> 0
-    }
+    /**
+     * 0 = a tap, 5 = a huge hit. Drives shake, flash, particle count and the call-out. Words carry their own tier
+     * ([com.starwright.game.logic.Callouts], scaled by chapter); this is the unscaled one, for debug previews.
+     */
+    fun tier(damage: Int): Int = com.starwright.game.logic.Callouts.tier(damage)
 
-    fun callout(damage: Int): String? = when (tier(damage)) {
+    fun callout(tier: Int): String? = when (tier) {
         5 -> "Supernova!"
         4 -> "Stellar!"
         3 -> "Radiant!"
@@ -60,7 +56,7 @@ object StrikeTiming {
     const val GRADE_MS = 1100
 
     fun totalMs(event: StrikeEvent): Int {
-        val base = impactMs(event) + 520 + tier(event.totalDamage) * 150 + event.echoes.size * ECHO_MS
+        val base = impactMs(event) + 520 + event.tier * 150 + event.echoes.size * ECHO_MS
         // A graded finish holds the moment long enough to read its name.
         return if (event.grade != null) maxOf(base, impactMs(event) + GRADE_DELAY_MS + GRADE_MS) else base
     }

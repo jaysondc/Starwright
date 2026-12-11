@@ -12,6 +12,8 @@ enum class Hazard(val label: String, val effect: String, val endsWhen: String) {
     DRIFTING("Drifting", "Its letter changes at the start of each of your turns.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     SHROUDED("Shrouded", "The letter is hidden until you select the tile.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     THORNED("Thorned", "Using it in a word costs Wren ${Board.THORN_DAMAGE} HP.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
+    BLIGHTED("Blighted", "Worth 0 power. At the end of your turn, the blight spreads to a plain tile next to it.", "Fades after its countdown (a spread tile fades with the one it came from), or ends when the tile is used, replaced or cleansed with Lantern Oil."),
+    TETHERED("Tethered", "Tied to a partner tile: a word can use it only if it uses the partner too.", "Fades after its countdown, or ends when either tile is used, replaced or cleansed with Lantern Oil."),
 }
 
 data class Tile(
@@ -21,11 +23,16 @@ data class Tile(
     val hazard: Hazard? = null,
     /** How many of your turns its hazard has left; it fades when this runs out. */
     val hazardTurns: Int = 0,
+    /** A tethered tile's partner (its id), or -1. */
+    val link: Long = -1,
 ) {
     val lit: Boolean get() = star != null
 
+    /** Hollowed and blighted tiles are worth nothing. */
+    val drained: Boolean get() = hazard == Hazard.HOLLOWED || hazard == Hazard.BLIGHTED
+
     val power: Int
-        get() = if (hazard == Hazard.HOLLOWED) 0 else Letters.power(letter) + (star?.bonus ?: 0)
+        get() = if (drained) 0 else Letters.power(letter) + (star?.bonus ?: 0)
 
     val selectable: Boolean get() = hazard != Hazard.ROOTED
 }
@@ -68,7 +75,14 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
             val letter = drawBalanced(slots.filterNotNull(), random)
             slots[position] = Tile(id = id++, letter = letter, star = starSlots[position])
         }
-        return Board(slots.map { it!! }, id)
+        return Board(slots.map { it!! }, id).untieOrphans()
+    }
+
+    /** A tethered tile whose partner is gone (used or replaced) is free again. */
+    fun untieOrphans(): Board {
+        val ids = tiles.map { it.id }.toSet()
+        if (tiles.none { it.hazard == Hazard.TETHERED && it.link !in ids }) return this
+        return copy(tiles = tiles.map { t -> if (t.hazard == Hazard.TETHERED && t.link !in ids) t.copy(hazard = null, hazardTurns = 0, link = -1) else t })
     }
 
     /** Moves the same tiles to new places. Nothing changes but their positions. */
@@ -87,17 +101,65 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
 
     fun positionOf(id: Long): Int = tiles.indexOfFirst { it.id == id }
 
-    /** Puts [hazard] on the tiles at [positions] for [hazardTurns] of your turns. */
-    fun withHazard(positions: Collection<Int>, hazard: Hazard, hazardTurns: Int = HAZARD_TURNS): Board =
-        copy(tiles = tiles.mapIndexed { i, t ->
-            if (i in positions) t.copy(hazard = hazard, hazardTurns = hazardTurns.coerceAtLeast(1)) else t
+    /**
+     * Puts [hazard] on the tiles at [positions] for [hazardTurns] of your turns. Tethers pair the positions in order
+     * (first with second, third with fourth); an odd one out is left alone.
+     */
+    fun withHazard(positions: Collection<Int>, hazard: Hazard, hazardTurns: Int = HAZARD_TURNS): Board {
+        if (hazard == Hazard.TETHERED) {
+            val pairs = positions.toList().chunked(2).filter { it.size == 2 }
+            val partner = pairs.flatMap { (a, b) -> listOf(a to tiles[b].id, b to tiles[a].id) }.toMap()
+            return copy(tiles = tiles.mapIndexed { i, t ->
+                partner[i]?.let { t.copy(hazard = hazard, hazardTurns = hazardTurns.coerceAtLeast(1), link = it) } ?: t
+            })
+        }
+        // A new hazard on a tethered tile breaks its tether, so free the partner too.
+        val broken = positions.mapNotNull { p -> tiles[p].takeIf { it.hazard == Hazard.TETHERED }?.link }.toSet()
+        return copy(tiles = tiles.mapIndexed { i, t ->
+            when {
+                i in positions -> t.copy(hazard = hazard, hazardTurns = hazardTurns.coerceAtLeast(1), link = -1)
+                t.id in broken -> t.copy(hazard = null, hazardTurns = 0, link = -1)
+                else -> t
+            }
         })
+    }
 
-    fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, hazardTurns = 0) })
+    fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, hazardTurns = 0, link = -1) })
 
-    /** Cleanses just the tiles at [positions]. */
-    fun clearHazards(positions: Collection<Int>): Board =
-        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = null, hazardTurns = 0) else t })
+    /** Cleanses just the tiles at [positions]; a tethered tile's partner is freed with it. */
+    fun clearHazards(positions: Collection<Int>): Board {
+        val partners = positions.mapNotNull { p -> tiles.getOrNull(p)?.takeIf { it.hazard == Hazard.TETHERED }?.link }.toSet()
+        return copy(tiles = tiles.mapIndexed { i, t -> if (i in positions || t.id in partners) t.copy(hazard = null, hazardTurns = 0, link = -1) else t })
+    }
+
+    /** The position of a tethered tile's partner, or null. */
+    fun partnerOf(position: Int): Int? = tiles[position].takeIf { it.hazard == Hazard.TETHERED }?.let { t -> positionOf(t.link).takeIf { it >= 0 } }
+
+    /** The tiles next to [position] (up, down, left, right). */
+    fun neighbors(position: Int): List<Int> {
+        val row = position / COLUMNS
+        val col = position % COLUMNS
+        return listOfNotNull(
+            (position - COLUMNS).takeIf { row > 0 },
+            (position + COLUMNS).takeIf { row < ROWS - 1 },
+            (position - 1).takeIf { col > 0 },
+            (position + 1).takeIf { col < COLUMNS - 1 },
+        )
+    }
+
+    /**
+     * The blight spreads: one blighted tile infects one plain neighbor (no hazard, no star). The new tile keeps the
+     * countdown of the one it came from, so a patch fades together. At most one new tile per turn. Returns the board
+     * and the tile infected, if any.
+     */
+    fun spreadBlight(random: Random): Pair<Board, Int?> {
+        val sources = tiles.indices.filter { tiles[it].hazard == Hazard.BLIGHTED }.shuffled(random)
+        for (s in sources) {
+            val target = neighbors(s).filter { tiles[it].hazard == null && !tiles[it].lit }.randomOrNull(random) ?: continue
+            return withHazard(listOf(target), Hazard.BLIGHTED, tiles[s].hazardTurns) to target
+        }
+        return this to null
+    }
 
     val hazardPositions: List<Int> get() = tiles.indices.filter { tiles[it].hazard != null }
 
@@ -114,10 +176,10 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     fun tickHazards(): Board = copy(tiles = tiles.map { t ->
         when {
             t.hazard == null -> t
-            t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0)
+            t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0, link = -1)
             else -> t.copy(hazardTurns = t.hazardTurns - 1)
         }
-    })
+    }).untieOrphans()
 
     /** Gives every drifting tile a new letter of the same kind (vowel stays vowel). */
     fun drift(random: Random): Board = copy(tiles = tiles.map { t ->
@@ -128,6 +190,25 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
             t.copy(letter = next)
         }
     })
+
+    /**
+     * Babble: turns up to [count] plain tiles (no star, no hazard) from vowels into consonants, or from consonants
+     * into vowels when the board has fewer than [BABBLE_VOWELS] vowels. Rare letters are never drawn.
+     * Returns the board and the tiles changed.
+     */
+    fun babble(count: Int, random: Random): Pair<Board, List<Int>> {
+        val toConsonants = vowelCount >= BABBLE_VOWELS
+        val picked = tiles.indices
+            .filter { tiles[it].star == null && tiles[it].hazard == null && Letters.isVowel(tiles[it].letter) == toConsonants }
+            .shuffled(random).take(count)
+        var board = this
+        for (p in picked) {
+            var letter = Letters.draw(random, vowel = !toConsonants)
+            repeat(8) { if (letter in RARE) letter = Letters.draw(random, vowel = !toConsonants) }
+            board = board.withLetter(p, letter)
+        }
+        return board to picked
+    }
 
     /** Saved form: two characters per tile, the letter and its star (`-` for none). Hazards aren't saved. */
     fun encode(): String = tiles.joinToString("") { t -> "${t.letter}${t.star?.let { STAR_CODES[it] } ?: '-'}" }
@@ -146,8 +227,13 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         const val HAZARD_TURNS = 3
         /** How many draws a board gets to become playable before the last one is accepted anyway. */
         const val PLAYABLE_TRIES = 6
+        /** Babble takes vowels away from a board with at least this many, and adds them to one with fewer. */
+        const val BABBLE_VOWELS = 7
         private val RARE = setOf('Q', 'Z', 'X', 'J')
-        private val STAR_CODES = mapOf(StarKind.LIT to 'L', StarKind.MOON to 'M', StarKind.TIDE to 'T', StarKind.COMET to 'C')
+        internal val STAR_CODES = mapOf(
+            StarKind.LIT to 'L', StarKind.MOON to 'M', StarKind.TIDE to 'T', StarKind.COMET to 'C',
+            StarKind.KINDLED to 'K', StarKind.FROST to 'F', StarKind.DEW to 'D',
+        )
 
         fun decode(text: String?): Board? {
             if (text == null) return null

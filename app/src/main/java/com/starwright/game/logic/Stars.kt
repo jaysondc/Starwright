@@ -33,10 +33,39 @@ enum class StarKind(val label: String, val bonus: Int, val effect: String, val f
         forgedBy = "Words of 9 or more letters.",
         flavor = "It never arrives alone.",
     ),
+    KINDLED(
+        label = "Kindled",
+        bonus = 1,
+        effect = "+1 power. Sets the enemy burning for ${Stars.KINDLED_PCT}% of the word's damage (it burns before its move, halving).",
+        forgedBy = "Verbs of 6+ letters, with the Hearth Ring.",
+        flavor = "A letter with a coal in it.",
+    ),
+    FROST(
+        label = "Frostlit",
+        bonus = 1,
+        effect = "+1 power. Chills the enemy: its next hit deals half.",
+        forgedBy = "Nouns of 6+ letters, with the Frost Pin.",
+        flavor = "Rime on the edges, and the cold gets into whatever it touches.",
+    ),
+    DEW(
+        label = "Dewlit",
+        bonus = 1,
+        effect = "+1 power. Heals Wren ${Stars.DEW_HEAL_PCT}% of her max HP.",
+        forgedBy = "Adjectives of 6+ letters, with the Dew Locket.",
+        flavor = "Cool and bright as the first drop of morning.",
+    ),
 }
 
 object Stars {
     const val MOON_WARD = 6
+    /** A Kindled tile burns the enemy for this share of the word's damage (at least [KINDLED_MIN]). */
+    const val KINDLED_PCT = 10
+    const val KINDLED_MIN = 2
+    /** A Dewlit tile heals this share of Wren's max HP. */
+    const val DEW_HEAL_PCT = 8
+
+    /** What a Dewlit tile heals for a hero with [maxHp] (at least 1). */
+    fun dewHeal(maxHp: Int): Int = maxOf(1, maxHp * DEW_HEAL_PCT / 100)
 
     /** Which star tiles a word of this length forges (before charms). */
     fun forgedBy(length: Int): List<StarKind> = when {

@@ -14,6 +14,22 @@ enum class OverkillGrade(val label: String, val minPct: Int, val star: StarKind)
     STARFALL("Starfall", 150, StarKind.COMET),
 }
 
+/**
+ * Call-out tiers for a word's damage (0 = none, 1 Bright … 5 Supernova). Act I uses fixed thresholds; from Act II
+ * they grow with the chapter's reference damage (docs/EXPANSION.md §3b), so a late-game word still has to earn
+ * its "Supernova".
+ */
+object Callouts {
+    private val THRESHOLDS = listOf(8, 15, 25, 40, 60)
+
+    /** The thresholds' scale in percent for a chapter: 100 through Act I, then reference damage ÷ chapter 10's. */
+    fun scalePct(chapter: Int): Int = if (chapter <= 10) 100 else ((15 + 1.6 * chapter) * 100 / 31).toInt()
+
+    fun scalePct(enemy: EnemyDef): Int = scalePct(Campaign.chapterOf(enemy)?.number ?: 1)
+
+    fun tier(damage: Int, scalePct: Int = 100): Int = THRESHOLDS.count { damage * 100L >= it.toLong() * scalePct }
+}
+
 object Overkill {
     /** Smaller excesses never grade, however small the enemy. */
     const val MIN_EXCESS = 5

@@ -69,7 +69,7 @@ import kotlinx.coroutines.delay
 
 /** The story beats around a battle: title card, dialogue, the dark of defeat, and running away. */
 @Composable
-fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit) {
+fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0) {
     when {
         scene.kind == SceneKind.INTRO && scene.index < 0 -> TitleCard(scene.title, enemy)
         scene.kind == SceneKind.DEFEAT && scene.index < 0 -> Darken(to = 0.55f, ms = 1200)
@@ -81,7 +81,7 @@ fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: (
             LaunchedEffect(Unit) { fade.animateTo(1f, tween(550)) }
             Box(Modifier.fillMaxSize().background(Palette.Night.copy(alpha = fade.value)))
         }
-        scene.inDialog -> Dialogue(scene, enemy, anchors, onAdvance, onSkip)
+        scene.inDialog -> Dialogue(scene, enemy, anchors, onAdvance, onSkip, stage)
     }
 }
 
@@ -130,7 +130,7 @@ private fun TitleCard(title: String, enemy: EnemyDef) {
  * is speaking, so the words aren't far from the speaker.
  */
 @Composable
-private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit) {
+private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0) {
     val line = scene.lines[scene.index]
     var shown by remember(scene.kind, scene.index) { mutableIntStateOf(0) }
     LaunchedEffect(scene.kind, scene.index) {
@@ -154,13 +154,13 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
         }?.takeIf { it > 0f }
         when {
             !anchored -> Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
-                DialogueBox(line, enemy, shown, onSkip, pointerX = null, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
+                DialogueBox(line, enemy, stage, shown, onSkip, pointerX = null, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
             }
             anchors.sceneMode == SplitMode.STACKED || anchors.sceneMode == SplitMode.TABLETOP -> {
                 // Scene above the board: the box hangs just below the health bars.
                 val top = with(density) { (sceneRect.bottom - 10.dp.toPx()).toDp() }
                 Box(Modifier.fillMaxWidth().padding(top = top, start = 16.dp, end = 16.dp), contentAlignment = Alignment.TopCenter) {
-                    DialogueBox(line, enemy, shown, onSkip, pointerX = speakerX, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
+                    DialogueBox(line, enemy, stage, shown, onSkip, pointerX = speakerX, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
                 }
             }
             else -> {
@@ -173,7 +173,7 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
                             .padding(12.dp),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
-                        DialogueBox(line, enemy, shown, onSkip, pointerX = speakerX, modifier = Modifier.fillMaxWidth())
+                        DialogueBox(line, enemy, stage, shown, onSkip, pointerX = speakerX, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -182,7 +182,7 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
 }
 
 @Composable
-private fun DialogueBox(line: Line, enemy: EnemyDef, shown: Int, onSkip: () -> Unit, pointerX: Float?, modifier: Modifier) {
+private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onSkip: () -> Unit, pointerX: Float?, modifier: Modifier) {
     val t = rememberIdlePhase()
     val blink by rememberInfiniteTransition(label = "more").animateFloat(0.3f, 1f, infiniteRepeatable(tween(600, easing = LinearEasing), RepeatMode.Reverse), label = "blink")
     val nameColor = when (line.speaker) {
@@ -216,7 +216,8 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, shown: Int, onSkip: () -> U
         ) {
             when (line.speaker) {
                 Speaker.WREN -> drawHero(t)
-                Speaker.ENEMY -> drawEnemy(enemy.look, t, enemy.role == com.starwright.game.logic.Role.ELITE)
+                // The portrait matches the battle: a finale in its second phase shows its second look.
+                Speaker.ENEMY -> drawEnemy(enemy.look, t, enemy.role == com.starwright.game.logic.Role.ELITE, stage)
                 Speaker.NARRATOR -> {
                     val r = size.minDimension * 0.28f
                     drawPath(starPath(center.x, center.y, r, r * 0.35f), Palette.GoldPale.copy(alpha = 0.6f + 0.4f * blink))

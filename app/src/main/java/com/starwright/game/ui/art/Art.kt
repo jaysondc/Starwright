@@ -226,8 +226,12 @@ fun DrawScope.drawWounds(vitality: Float, t: Float) {
 
 // ---- Enemies -------------------------------------------------------------------------------
 
-/** Draws an enemy. [elite] adds a rose aura (and darker colors for creatures with an elite look). */
-fun DrawScope.drawEnemy(look: EnemyLook, t: Float, elite: Boolean = false, awakened: Boolean = false) {
+/**
+ * Draws an enemy. [elite] adds a rose aura (and darker colors for creatures with an elite look). [stage] is how many of
+ * its later stages it has reached: a finale's second phase, or how many rooks of the Parliament have fallen.
+ */
+fun DrawScope.drawEnemy(look: EnemyLook, t: Float, elite: Boolean = false, stage: Int = 0) {
+    val awakened = stage > 0
     drawOval(Color.Black.copy(alpha = 0.35f), topLeft = Offset(size.width * 0.18f, size.height * 0.9f), size = Size(size.width * 0.64f, size.height * 0.07f))
     if (elite) {
         val c = Offset(size.width * 0.5f, size.height * 0.5f)
@@ -266,6 +270,30 @@ fun DrawScope.drawEnemy(look: EnemyLook, t: Float, elite: Boolean = false, awake
         EnemyLook.GORGE_CHOIR -> drawGorgeChoir(t)
         EnemyLook.GATE_SENTINEL -> drawGateSentinel(t, elite)
         EnemyLook.DUSK_WARDEN -> drawDuskWarden(t, awakened)
+        EnemyLook.HUSH_BAT -> drawHushBat(t, elite)
+        EnemyLook.NIGHT_HERON -> drawNightHeron(t)
+        EnemyLook.BRAMBLE_KNIGHT -> drawBrambleKnight(t, elite)
+        EnemyLook.ANTLERED_HUSH -> drawAntleredHush(t)
+        EnemyLook.GLOWCAP -> drawGlowcap(t, elite)
+        EnemyLook.MINE_WIGHT -> drawMineWight(t, elite)
+        EnemyLook.MYCELIAL_CROWN -> drawMycelialCrown(t)
+        EnemyLook.FROST_LYNX -> drawFrostLynx(t, elite)
+        EnemyLook.RIMELING -> drawRimeling(t)
+        EnemyLook.RIME_WIDOW -> drawRimeWidow(t)
+        EnemyLook.BELLRINGER -> drawBellringer(t, elite)
+        EnemyLook.EEL -> drawEel(t)
+        EnemyLook.BELL_BELOW -> drawBellBelow(t)
+        EnemyLook.THORN_SOW -> drawThornSow(t)
+        EnemyLook.BRIAR_DUKE -> drawBriarDuke(t)
+        EnemyLook.MOTH_ACOLYTE -> drawMothAcolyte(t, elite)
+        EnemyLook.SPIRE_GARGOYLE -> drawSpireGargoyle(t, elite)
+        EnemyLook.MOTH_ABBESS -> drawMothAbbess(t)
+        EnemyLook.ROOK -> drawRook(t)
+        EnemyLook.ROOK_PARLIAMENT -> drawRookParliament(t, stage)
+        EnemyLook.FOREMAN -> drawForeman(t)
+        EnemyLook.STILL_WATER -> drawStillWater(t, elite)
+        EnemyLook.STARLESS_LAKE -> drawStarlessLake(t)
+        EnemyLook.NIGHT_MOTHER -> drawNightMother(t, awakened)
     }
 }
 

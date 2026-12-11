@@ -534,7 +534,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             when (after?.phase) {
                 Phase.ENEMY_TURN -> {
                     // A finale that just passed into its second phase says its line before it acts.
-                    if (strike.phaseShift) after.enemy.secondPhase?.let { phase ->
+                    if (strike.phaseShift) after.currentPhase?.let { phase ->
                         _stage.update { it.copy(scene = Scene(SceneKind.PHASE, listOf(Line(Speaker.ENEMY, phase.line)), 0)) }
                         _stage.first { it.scene == null }
                     }
@@ -766,7 +766,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun debugHazard(hazard: Hazard) = debugEdit { s ->
-        val targets = s.selection.ifEmpty { listOfNotNull(s.board.tiles.indices.filter { s.board[it].hazard == null }.randomOrNull(random)) }
+        // A tether needs a pair: with fewer than two tiles selected, two free tiles are picked.
+        val wanted = if (hazard == Hazard.TETHERED) 2 else 1
+        val targets = s.selection.takeIf { it.size >= wanted } ?: s.board.tiles.indices.filter { s.board[it].hazard == null }.shuffled(random).take(wanted)
         s.copy(board = s.board.withHazard(targets, hazard, hazardTurns = if (hazard == Hazard.ROOTED) 2 else Board.HAZARD_TURNS), selection = emptyList())
     }
 
@@ -797,7 +799,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val echoes = if (star == StarKind.COMET) listOf((damage + 1) / 2) else emptyList()
         val fake = StrikeEvent(-System.nanoTime(), word.uppercase(), letters, damage, echoes,
             com.starwright.game.logic.DamageParts(0, 100), com.starwright.game.logic.WordInfo(true),
-            0, 0, 0, 0, emptyList(), false, 0)
+            0, 0, 0, 0, emptyList(), false, 0, tier = StrikeTiming.tier(damage))
         playStrike(fake, null, null)
     }
 

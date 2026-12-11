@@ -125,9 +125,9 @@ lose a lot to Guard, so later flurries get fewer, bigger hits.
 about 65% HP, which is survivable. Bosses are out of reach without replays (XP), items or Story difficulty.
 That matches the benchmark's design, where levels carry weaker spellers.
 
-**Strike call-out tiers** (Bright → Supernova) are absolute today (8/15/25/40/60 damage). From Act II they
-should scale with `Dref(c)` (for example Bright at 0.5 Dref, Supernova at 3.5 Dref), or every late word reads
-"Supernova".
+**Strike call-out tiers** (Bright → Supernova) are absolute through Act I (8/15/25/40/60 damage). From Act II they
+scale with `Dref(c)`, or every late word would read "Supernova". **(built)** `logic/Callouts` multiplies the
+thresholds by `Dref(c) / Dref(10)` from chapter 11 (×1.05 there, ×1.51 at chapter 20).
 
 ### 3c. Difficulty settings
 
@@ -179,7 +179,13 @@ counterpart: per-chapter ×2 word lists.)
 | 9 | Whispering Gorge | Speaking words (verb.communication) | Echo (hits back a share of your word) | Gorge Echo, Barrow Shade, Gate Sentinel | The Long Echo (Gorge Echo, Regrowth) | **The Gorge Choir** → Glass Needle |
 | 10 | The Dusk Gate | Time (noun.time) | two-phase finale | Gate Sentinel, Wax Wraith, Tomb Beetle | Gatekeeper (Gate Sentinel, Thick Hide 5) | **The Dusk Warden** (2 phases) → Starling Wing ↑ |
 
-### 4d. Act II — Midnight
+### 4d. Act II — Midnight **(built)**
+
+Built as planned, with these differences: the chapter 12 fights are a Spore Bat (a re-ranked Hush Bat) and the Mine
+Wight; re-ranked creatures take new names (Fen Heron, Silt Rimeling, Briar Knight, Belfry Bat, Deep Wight, Mine Rook,
+Pit Eel, Lake Eel, Lake Heron, Tower Gargoyle, Spire Acolyte, Spire Knight); the Rookery uses Speaking words; and
+Sir Thistle and the Spire Warden take the "Barbs 4" and "Harden + Regrowth" kits. Stats and patterns are in
+[DESIGN.md](DESIGN.md) and `logic/ActTwo.kt`.
 
 | Ch | Region | Bonus words | Introduces | Fights | Elite | Boss → reward |
 |---|---|---|---|---|---|---|
@@ -252,9 +258,9 @@ Existing: Strike, Flurry, Hollow, Root, Drift, Shroud, Thorn, Brace, Siphon. New
 |---|---|---|
 | Big bar | most bosses | patterns of 5–7 moves, 1–2 traits |
 | Companion trial | Wick (ch7) | Wick never hurts Wren. It snuffs star tiles and lays hazards, and escapes after 8 turns. Win the race to recruit it |
-| Tide rhythm | The Bell Below (ch14) | High and low tide alternate each turn. At high tide it has Thick Hide 6; at low tide it's exposed (+25%). Tidal tiles flip the tide |
-| Sequence | The Rook Parliament (ch17) | five 0.8× regulars back to back with no heal. Each is Deaf to a different word type; the last speaks for all and has two traits |
-| Phases | ch10, ch20 | at 50% HP the boss changes pattern and gains a trait (shown with a short scene) |
+| Tide rhythm **(built)** | The Bell Below (ch14) | High and low tide alternate each turn, starting high. At high tide it has Thick Hide 6; at low tide it's exposed (+25%). A Tidal tile cast at high tide pulls the tide out for that word (it only ebbs, never floods, so it never punishes) |
+| Sequence **(built)** | The Rook Parliament (ch17) | five rooks back to back with no heal. Built as one health bar in five equal parts (400 HP, about ten reference turns, softer hits than regulars): damage past a rook carries on to the next, which can skip a rook. Each is Deaf to a different word type; with only three types, the fourth has Thick Hide 5, and the last (the Speaker) is deaf to nouns with Regrowth 3 |
+| Phases **(built)** | ch10, ch20 | at 50% HP the boss changes pattern and gains a trait (shown with a short scene). Generalized to any number of stages, which the Parliament uses |
 | Puzzle | The Astronomer Engine (ch22) | each turn it names a letter; only words containing it hurt. A drawn constellation shows which letters are coming |
 | Glass cannon | The Falling Star (ch25) | 24 HP, Thick Hide 6, hits for 35% HP each turn. A race to land one long word |
 | Mirror | The Hollow Wren (ch27) | wears copies of Wren's charms. Each turn it casts the word Wren cast last turn back at her (at 50%). Short words are safe and long ones are punished, so alternate |
@@ -283,7 +289,7 @@ the benchmark re-ranks its creatures. Each new species needs a drawing in `ui/ar
 | I | Thornback Badger (bruiser) | Thorn 2 · Strike · Strike |
 | I | Gorge Echo (caster) | Strike · Daze · Strike; Echo |
 | I | Gate Sentinel (bruiser) | Harden · Wind Up · Strike |
-| II | Hush Bat, Night Heron, Bramble Knight, Glowcap Shambler, Mine Wight, Frost Lynx, Rimeling, Drowned Bellringer, Lamp-eater Eel, Thorn Sow, Moth Acolyte, Rook, Still Water, Spire Gargoyle | built from Act II's moves: Mute, Blight, Tether, Barbs, Babble, Pilfer (stars) and the Deaf-to and Steadfast traits |
+| II | Hush Bat, Night Heron, Bramble Knight, Glowcap Shambler, Mine Wight, Frost Lynx, Rimeling, Drowned Bellringer, Lamp-eater Eel, Thorn Sow, Moth Acolyte, Rook, Still Water, Spire Gargoyle | built from Act II's moves: Mute, Blight, Tether, Barbs, Babble, Pilfer (stars) and the Deaf-to and Steadfast traits **(built: 14 species and 10 bosses, 24 drawings)** |
 | III | Stormkite, Starling Swarm, Brass Seraph, Gearmite, Page Golem, Ash Dryad, Cinder Owl, Comet Hound, Ink Phantom, Void Moth, Eclipse Serpent, Dawnless Herald | Act III's moves: Still, Smolder, Spellbind, Enrage, plus re-ranked earlier kits |
 
 Acts II and III get full pattern tables when each act is built. Writing them now would fix numbers before
@@ -306,8 +312,8 @@ down. (Benchmark counterpart: every hostile tile state expires after N rounds.)
 | Drifting | letter changes each turn | I | use it, fade, Lantern Oil |
 | Shrouded | letter hidden until selected | I | select it, Owl's Eye Monocle, Lantern Oil |
 | Thorned | using it costs 2 / 4 / 6 HP (by act) | I | Gardener's Gloves, ward, Lantern Oil |
-| **Blighted** | 0 power, and spreads to one plain neighbor at the end of your turn unless used | II | use it (stops the spread), Lantern Oil |
-| **Tethered** | two tiles that must be used together or not at all | II | use both, Lantern Oil on either |
+| **Blighted** **(built)** | 0 power, and spreads to one plain neighbor at the end of your turn unless used. Built as at most one new tile a turn, which takes the countdown of the tile it spread from (so a patch fades together) | II | use it (stops the spread), Lantern Oil, Gardener's Gloves |
+| **Tethered** **(built)** | two tiles that must be used together or not at all; each pair has its own color | II | use both, Lantern Oil on either, replace either |
 | **Smoldering** | placed on a top-row tile; each enemy turn it hollows the tile below and moves down. At the bottom it Scorches Wren | III | spell it (puts it out), Lantern Oil |
 
 One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** (star tile → plain) and
@@ -319,7 +325,7 @@ One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** 
 |---|---|---|
 | Scorched N | at the start of your turn, take N, then N halves (stops below 1) | runs out, Clarity Salt |
 | Dazed | your next word deals −40% | the next word, Clarity Salt |
-| Muted N | no items for N turns | count, Clarity Salt (usable while Muted) |
+| Muted N **(built)** | no items for N turns | count, Clarity Salt (usable while Muted) |
 | Stilled N | charms and familiars do nothing for N turns | count, Clarity Salt |
 | Spellbound | your next turn is skipped | the skipped turn; prevented by Salt or a Quiet Bell before it lands |
 
@@ -328,9 +334,9 @@ One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** 
 | Status | From | Effect |
 |---|---|---|
 | Scorched N | Kindled tiles, Tinder Box, Ember Fox Kit | N at the end of its turn, halving |
-| Chilled | Frostlit tiles | its next hit −50% |
+| Chilled **(built)** | Frostlit tiles | its next hit −50% |
 | Washed | Tidal tiles (built) | its upcoming move is skipped |
-| Hushed | Quiet Bell, Pip | it skips its next move (Steadfast: −50% instead) |
+| Hushed **(built)** | Quiet Bell, Pip | it skips its next move (Steadfast: −50% instead) |
 
 ---
 
@@ -344,14 +350,16 @@ One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** 
 | Moonlit | +1 | wards Wren for 12% of max HP (6 at 50 HP; built as a flat 6) | 7 letters (built) |
 | Tidal | +1 | washes away the enemy's upcoming move | 8 letters (built) |
 | Comet | +2 | strikes again for half | 9+ letters (built) |
-| **Kindled** | +1 | Scorches the enemy for 10% of the word's damage, halving | verbs of 6+ with Hearth Ring; Tinder Box procs |
-| **Frostlit** | +1 | Chills the enemy | nouns of 6+ with Frost Pin |
-| **Dewlit** | +1 | heals Wren 8% of max HP | adjectives of 6+ with Dew Locket |
+| **Kindled** **(built)** | +1 | Scorches the enemy for 10% of the word's damage (at least 2), halving | verbs of 6+ with Hearth Ring |
+| **Frostlit** **(built)** | +1 | Chills the enemy | nouns of 6+ with Frost Pin |
+| **Dewlit** **(built)** | +1 | heals Wren 8% of max HP | adjectives of 6+ with Dew Locket |
 | **Aurora** | 0 | wildcard: choose its letter when you select it | a word using 3 different star kinds; Blank Page |
 | **Nova** | +4 | the word +50%, and cleanses 2 hazards and Wren's ailments | Starfall overkill (once built); Star Sprite upgrades; bosses |
 
 The three element stars come from charms that **redirect** a word type's forging. That gives builds an
-identity ("the verb deck") without adding forging rules to learn.
+identity ("the verb deck") without adding forging rules to learn. **(built)** Each element charm that applies turns
+the next Lit the word forges into its star; a 7-letter word forges a Moonlit and no Lit, so it gets the element star
+as well. (Tinder Box procs don't forge Kindled tiles; they burn directly, as before.)
 
 ### 7b. Overkill **(built)**
 
@@ -406,7 +414,7 @@ route and adds a light per-turn rule:
 | Lantern Oil | cleanses up to 3 tiles you pick | 4 | ch1 |
 | **Starseed** | forges a Lit star on a tile you pick | 3 | ch4 |
 | **Clarity Salt** | cures Wren's ailments; no new ones this turn | 3 | ch5 |
-| **Quiet Bell** | the enemy skips its next move (Steadfast: next hit −50%) | 2 | ch13 |
+| **Quiet Bell** **(built)** | the enemy skips its next move (Steadfast: next hit −50%) | 2 | ch13 |
 | **Blank Page** | a tile you pick becomes an Aurora (wildcard) | 2 | ch21 |
 
 Targeted items use a pick mode: the board dims, valid tiles glow, the player taps them, and Done (or a tap on
@@ -442,11 +450,11 @@ the next action.
 | Hourglass | hazards fade a turn sooner; roots let go a turn sooner | ch6 |
 | Echo Shell | a word starting with the last letter of your previous word +30% | ch8 |
 | Glass Needle | words of exactly 4 letters +5 (+3 per act) | ch9 |
-| Hearth Ring | verbs of 6+ letters forge Kindled instead of Lit | ch11 |
-| Frost Pin | nouns of 6+ letters forge Frostlit instead of Lit | ch13 |
-| Dew Locket | adjectives of 6+ letters forge Dewlit instead of Lit | ch14 |
-| Navigator's Compass | intent shows 3 moves; Tidal tiles wash away 2 | ch16 |
-| Last Light | once per battle, a hit that would drop Wren to 0 leaves her at 1 | ch20 |
+| Hearth Ring **(built)** | verbs of 6+ letters forge Kindled instead of Lit | ch11 |
+| Frost Pin **(built)** | nouns of 6+ letters forge Frostlit instead of Lit | ch13 |
+| Dew Locket **(built)** | adjectives of 6+ letters forge Dewlit instead of Lit | ch14 |
+| Navigator's Compass **(built)** | intent shows 3 moves; Tidal tiles wash away 2. Built as: the intent badge adds the move after next (the intent's hint already lists what follows) | ch16 |
+| Last Light **(built)** | once per battle, a hit that would drop Wren to 0 leaves her at 1 | ch20 |
 | Owl's Eye Monocle | shrouded tiles stay visible; drifting tiles show their next letter | ch22 |
 
 **Upgrades (13)**, each replacing its base:
@@ -454,10 +462,10 @@ the next action.
 | Upgrade | Replaces | Effect | Earned |
 |---|---|---|---|
 | Starling Wing | Starling Feather | first word +100%, second +50% | ch10 |
-| Silver Thimble | Iron Thimble | enemy hits −2 (min 1) | ch12 |
-| Pilgrim's Quill | Wayfarer's Quill | verbs +50% | ch15 |
-| Namer's Loupe | Namer's Lens | nouns +6 | ch18 |
-| Wedding Bells | Twin Bell | double letters +50% | ch19 |
+| Silver Thimble **(built)** | Iron Thimble | enemy hits −2 (min 1) | ch12 |
+| Pilgrim's Quill **(built)** | Wayfarer's Quill | verbs +50% | ch15 |
+| Namer's Loupe **(built)** | Namer's Lens | nouns +6 | ch18 |
+| Wedding Bells **(built)** | Twin Bell | double letters +50% | ch19 |
 | Seven-League Boots | Long-Road Boots | 7+ letters +50% | ch21 |
 | Fire Lantern | Tinder Box | one word in two Scorches | ch23 |
 | Lodestar | Lodestone | rare-letter words +9 | ch24 |
@@ -472,7 +480,7 @@ the next action.
 | Familiar | Every 4 turns | Earned |
 |---|---|---|
 | Wick, the Lamplighter Moth | cleanses 2 hazards (rooted first) | ch7 trial |
-| Pip, the Clockwork Owlet | Hushes the enemy (Steadfast: −50% next hit) | ch17 |
+| Pip, the Clockwork Owlet **(built)** | Hushes the enemy (Steadfast: −50% next hit) | ch17 |
 | Ember Fox Kit | Scorches the enemy for 10% of its max HP (every 3 turns) | Slow Burn (Gold) |
 | Star Sprite | upgrades the best star tile one step (Lit → Moonlit → Tidal → Comet → Nova); a plain tile becomes Lit if there's none | ch27 |
 
@@ -622,7 +630,7 @@ character. Once a character proves fun in runs, it could get a campaign side sto
 | 1 | Rules groundwork: hazard fading, one item per turn, targeted items, drop chances, XP/levels/ranks, Guard, act/chapter/elite data, playable-board check | **built**, plus items refunded on a loss and XP backfilled for old saves. Elite map nodes wait for the first elite (phase 3); Story difficulty is still to do |
 | 2 | Bonus-word themes | **built**: `assets/themes.txt` from `tools/wordnet_themes.py` (WordNet 3.1, two most common senses), 26 themes defined in `logic/Themes.kt`, chapter 1 uses Sky and shore; word-bar tab, map line, hints |
 | 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | **built: Act I is complete (10 chapters, 47 battles, 31 enemy looks).** Chapters 8–10 add tide-proof owls, Echo enemies, the two-phase Dusk Warden, Echo Shell, Glass Needle and the first upgrade (Starling Wing). Earlier notes: Built: multi-chapter campaign (progress, map tabs, optional elites), every Act I move and trait, Scorch and Daze, Clarity Salt, Starseed, the 40% hit cap, and chapters 2–6 complete (16 drawings, stories, Twin Bell, Gardener's Gloves, Moon Shell, Tinder Box with enemy burns, Hourglass). The ch6 elite is the Barrow Brock (badger art) rather than a hound. Chapter 7 built too: Wick's companion trial (Snuff, an 8-turn escape timer, recruit-not-dissolve), the familiar system and Wick. Next: chapters 8–10 and the two-phase finale |
-| 4 | Act II | Blight, Tether, Mute, Barbs, Babble; sequence and rhythm bosses |
+| 4 | Act II | **built: Act II is complete (10 chapters, 46 battles, 24 new drawings).** Mute, Blight, Tether, Barbs, Babble, star theft, Deaf-to; the tide-rhythm Bell Below, the Rook Parliament sequence (stages generalized from phases), the two-phase Night Mother; Kindled/Frostlit/Dewlit stars, the Quiet Bell, Pip, 6 base charms and 4 upgrades; call-outs scaled by chapter; per-act map tabs; the stage-aware dialogue portrait |
 | 5 | Act III | Still, Smolder, Spellbind, Enrage; puzzle, glass-cannon, mirror and finale bosses |
 | 6 | Run mode MVP: one act, map, persistent HP, letter bag, rewards | `LetterSource` refactor first |
 | 7 | Characters in Run mode; Eclipse levels; Daily Run | |

@@ -23,10 +23,10 @@ class FinaleTest {
 
     @Test
     fun actOneEndsWithTheFinale() {
-        assertEquals(10, Campaign.chapters.size)
+        assertEquals(10, Campaign.chapters.count { it.act == Act.DUSK })
         assertEquals(Role.FINALE, warden.role)
         assertNotNull(warden.secondPhase)
-        assertTrue(Campaign.chapters.takeLast(3).all { Campaign.required(it).size == 4 })
+        assertTrue(listOf(Chapters.owleryWood, Chapters.whisperingGorge, Chapters.duskGate).all { Campaign.required(it).size == 4 })
         assertTrue(Chapters.owleryWood.battles.first().traits.tidalProof)
         assertTrue(Chapters.whisperingGorge.battles.first().traits.echoPct > 0)
     }

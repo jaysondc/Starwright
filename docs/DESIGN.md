@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.9)
+# Starwright — design notes (v0.10)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, star tiles, achievements, dialogue, levels and numbers here are
@@ -78,6 +78,12 @@ Enemy hazards target plain tiles first.
 | Moonlit | 7 letters | +1 power; wards Wren against the next 6 damage |
 | Tidal | 8 letters | +1 power; the enemy's upcoming move is washed away (it uses the next one) |
 | Comet | 9+ letters | +2 power; the word strikes again for half its damage |
+| Kindled | 6+ letter verbs, with the Hearth Ring | +1 power; sets the enemy burning for 10% of the word's damage (at least 2) |
+| Frostlit | 6+ letter nouns, with the Frost Pin | +1 power; chills the enemy: its next hit deals half |
+| Dewlit | 6+ letter adjectives, with the Dew Locket | +1 power; heals Wren 8% of her max HP |
+
+The three element charms **redirect** a word type's forging: each one that applies turns the next Lit the word would
+forge into its star, or adds its star to a 7-letter word (which forges a Moonlit and no Lit).
 
 ### Overkill
 
@@ -106,6 +112,8 @@ their own). Using or replacing the tile, or Lantern Oil, ends it sooner (rooted 
 | Drifting | Letter changes each of your turns |
 | Shrouded | Letter hidden until selected |
 | Thorned | Using it costs Wren 2 HP (can't drop her below 1) |
+| Blighted | Worth 0 power. At the end of Wren's turn, if any blighted tile is left unused, the blight spreads to one plain neighbor (up, down, left or right), which takes the countdown of the tile it came from, so a patch fades together. At most one new tile a turn; the Gardener's Gloves stop it |
+| Tethered | Two tiles tied together (each pair has its own color): a word can use one only if it uses the other too. Lantern Oil on either, or replacing either, frees both |
 
 ### Items
 
@@ -119,10 +127,12 @@ battle you lose are given back.
 | Ember Vial | Next word +40% damage | 4 |
 | Lantern Oil | Cleanses up to 3 hazard tiles you pick, rooted ones too. With 3 or fewer hazards it takes them all at once; with more, the board enters a pick mode (hazards glow, the rest dim; picking the third cleanses at once, or tap Cleanse) | 4 |
 | Starseed | Forges a lit star on a tile you pick (pick mode; star tiles can't be picked) | 3 |
-| Clarity Salt | Cures Scorched and Dazed; the enemy can't give Wren new ailments until her next turn. Usable only when there's something to cure or one is coming | 3 |
+| Clarity Salt | Cures Scorched, Dazed and Muted; the enemy can't give Wren new ailments until her next turn. Usable only when there's something to cure or one is coming, and even while Muted | 3 |
+| Quiet Bell | Hushes the enemy: it lets its next move pass. A Steadfast enemy's next hit deals half instead | 2 |
 
-Starseed and Clarity Salt aren't dropped yet (chapters 4 and 5 will). The item row shows the first three always and
-later items once Wren has some; with more than three it shows icons and counts only.
+Starseed drops from chapter 4, Clarity Salt from chapter 5 and the Quiet Bell from chapter 13. The item row (and the
+map's item strip) shows the first three always and later items once Wren has some; with more than three it shows icons
+and counts only.
 
 ### Charms (equipment, 3 slots, managed in the Codex)
 
@@ -147,6 +157,16 @@ later items once Wren has some; with more than three it shows icons and counts o
 | Echo Shell | A word starting with the last letter of your previous word +30% | First win vs Moonhorn |
 | Glass Needle | Words of exactly 4 letters +5 | First win vs the Gorge Choir |
 | Starling Wing (upgrade) | Replaces the Starling Feather: first word +100%, second +50% | First win vs the Dusk Warden |
+| Hearth Ring | 6+ letter verbs forge Kindled instead of Lit | First win vs the Antlered Hush |
+| Silver Thimble (upgrade) | Replaces the Iron Thimble: each enemy hit −2 (min 1) | First win vs the Mycelial Crown |
+| Frost Pin | 6+ letter nouns forge Frostlit instead of Lit | First win vs the Rime Widow |
+| Dew Locket | 6+ letter adjectives forge Dewlit instead of Lit | First win vs the Bell Below |
+| Pilgrim's Quill (upgrade) | Replaces the Wayfarer's Quill: verbs +50% | First win vs the Briar Duke |
+| Navigator's Compass | Each Tidal tile washes away 2 of the enemy's moves; the intent shows the move after next too | First win vs the Moth Abbess |
+| Pip (familiar) | Every 4 of Wren's turns, hushes the enemy (a Steadfast one's next hit deals half) | Win the Rookery |
+| Namer's Loupe (upgrade) | Replaces the Namer's Lens: nouns +6 | First win vs the Foreman of Rust |
+| Wedding Bells (upgrade) | Replaces the Twin Bell: words with a double letter +50% | First win vs the Lake That Drinks Stars |
+| Last Light | Once per battle, a hit that would knock Wren out leaves her at 1 HP | First win vs the Night Mother |
 
 A **burning** enemy (Tinder Box) takes its burn before its next move, then the burn halves; burning out wins the
 battle. It shows as a "Burning" chip in the top bar.
@@ -241,20 +261,73 @@ glowing blue), and it says a line before its next move. The hint lists both phas
 A familiar is worn like a charm (it takes a charm slot). It charges one step for each of Wren's turns (a word or New
 letters) and acts at the start of her turn once it has charged **4**, if it has something to do; otherwise it waits,
 full. Its chip in the top bar shows a ring filling a quarter per turn and pulses when full. **Wick** cleanses 2 hazard
-tiles, rooted ones first.
+tiles, rooted ones first. **Pip** hushes the enemy, so it lets its next move pass.
 
 Starseed drops from chapter 4 on and Clarity Salt from chapter 5. Re-ranked creatures reuse a drawing (Fair Lantern,
 Heath Jackal, elites); the Mill Wisp and Smoldering Husk have their own floury and burning variants.
 
+## Act II: Midnight (chapters 11–20)
+
+Act II opens once the Dusk Warden falls. Same shape as Act I: three fights, an optional elite and a boss per chapter,
+a set piece at chapter 17 and a two-phase finale at chapter 20, with stats on the EXPANSION.md §3b curve (the test
+holds every enemy to it). Hits run a little softer than the curve, as in Act I, because the new moves carry the threat.
+
+| Ch | Region (bonus words) | Introduces | Fights | Elite | Boss → charm |
+|---|---|---|---|---|---|
+| 11 | The Deepwood (Moving words) | Mute | Hush Bat 72, Night Heron 90, Bramble Knight 108 | The Hush Matron 147 (Mute 3) | **The Antlered Hush** 228 → Hearth Ring |
+| 12 | Glowcap Hollows (Matter) | Blight | Glowcap Shambler 80, Spore Bat 75, Mine Wight 94 | The Glowcap Herald 154 (Blight 3, Mend) | **The Mycelial Crown** 232 (Regrowth 4) → Silver Thimble |
+| 13 | The Frost Fen (Change words) | Tether, Quiet Bell | Frost Lynx 79, Rimeling 84, Fen Heron 98 | Hoarfang 161 (Steadfast) | **The Rime Widow** 251 → Frost Pin |
+| 14 | Sunken Bellhall (Sense words) | tide rhythm | Drowned Bellringer 103, Lamp-eater Eel 82 (Snuff), Silt Rimeling 87 | The Deep Ringer 168 (Mute 3, Brace) | **The Bell Below** 240 (tide rhythm) → Dew Locket |
+| 15 | Thicket of Thorns (Touch words) | Barbs | Briar Knight 129, Thorn Sow 125, Briar Shambler 91 | Sir Thistle 176 (Barbs 4) | **The Briar Duke** 273 → Pilgrim's Quill |
+| 16 | Moth Cathedral (Feelings) | Deaf | Moth Acolyte 112 (deaf to verbs), Belfry Bat 89, Spire Gargoyle 134 (deaf to nouns) | The Censer Moth 183 (deaf to verbs, Mend) | **The Moth Abbess** 284 (deaf to verbs) → Navigator's Compass |
+| 17 | The Rookery (Speaking words) | sequence boss | — | — | **The Rook Parliament** 400 → Pip |
+| 18 | The Weeping Mines (Making words) | star theft | Deep Wight 120, Mine Rook 96, Pit Eel 98 | The Ore Wight 197 (Thick Hide 5, steals 2 stars) | **The Foreman of Rust** 307 → Namer's Loupe |
+| 19 | The Starless Lake (Places) | Babble | Still Water 125, Lake Eel 100, Lake Heron 125 | The Undertow 204 (two Siphons) | **The Lake That Drinks Stars** 318 → Wedding Bells |
+| 20 | Midnight Spire (Shapes) | deafness that changes by phase | Tower Gargoyle 155, Spire Acolyte 129, Spire Knight 155 | The Spire Warden 212 (Regrowth 4) | **The Night Mother** 423, the act's **finale** → Last Light |
+
+**New moves.**
+
+| Move | Effect |
+|---|---|
+| Mute N (+dmg) | Wren can't use items for N of her turns. Clarity Salt still works and cures it |
+| Blight N (+dmg) | Blights N tiles (see Hazards) |
+| Tether N (+dmg) | Tethers N pairs of tiles (see Hazards) |
+| Barbs N (+dmg) | For 2 of Wren's turns, every word she casts costs her N HP. Ward soaks it; it can't knock her out |
+| Babble N (+dmg) | N plain tiles swap vowels for consonants (when the board has 7+ vowels), or consonants for vowels (fewer). Never draws a rare letter |
+| Pilfer N stars (+dmg) | Takes the N best star tiles (they become plain); with none on the board it takes an item. Beating it forges the stars back onto the board |
+| Snuff N (+dmg) | As before, now with an optional hit (the eels) |
+
+**New traits.** **Deaf to nouns / verbs / adjectives**: words that are *only* that type deal half (a word that is
+also another type, or has no type, gets through). The word bar shows "Deaf to nouns: ½" when it applies. **Tide
+rhythm** (the Bell Below): the fight starts at high tide, when words under 6 letters deal half; the tide turns after
+every enemy turn, and at low tide words deal +25%. A Tidal tile in a word cast at high tide pulls the tide out first
+(the word lands at low tide, and the tile washes no move away).
+
+**Sequence boss.** The Rook Parliament is five rooks sharing one health bar in five equal parts (notches on the bar,
+"Stage 1/5" in the top bar). Each rook that takes the floor has its own short pattern and rule: deaf to nouns, then
+verbs, then adjectives, then Thick Hide 5, and last the Speaker, deaf to nouns with Regrowth 3. Damage past one rook
+carries on to the next, so a big word can skip a rook. Each new rook says a line, and the drawing loses a rook. Winning
+frees **Pip**, the clockwork owlet they use as a gavel.
+
+**Stages.** Bosses can now have several later stages (the Dusk Warden and the Night Mother have one, the Parliament
+four). A word that takes the enemy to a stage's threshold moves it on, only forward. The dialogue portrait now matches
+the battle drawing in later stages. **The Night Mother** is deaf to verbs; at half health she stops hearing nouns
+instead and fights with Babble, Barbs, star theft and Daze.
+
+**Call-outs** (Bright → Supernova) keep Act I's thresholds (8/15/25/40/60) through chapter 10, then scale with the
+chapter's reference damage (×1.05 at chapter 11, ×1.51 at chapter 20), so a late word still has to earn "Supernova".
+
+**Map.** Chapter tabs show one act at a time, with act pills above to switch.
+
 ## The campaign
 
-- **Acts and chapters:** chapters are numbered across three acts (Act I, Dusk, holds chapters 1–10). Battles have one
+- **Acts and chapters:** chapters are numbered across three acts (Act I, Dusk, holds chapters 1–10; Act II, Midnight, 11–20). Battles have one
   index across the whole campaign; chapter 1 keeps 0–5, so old saves still point at the right battle.
 - **Roles:** regular, elite, boss or finale. A role sets XP and drop chance. A chapter is relit by its regulars and its
   boss; the **elite** is optional, opens with the boss, and always leaves a moonlit tile when beaten.
 - **Unlocking:** a battle opens once every non-elite battle before it in its chapter is beaten; a chapter opens once the
   previous one is relit. Progress is the set of battles won (older saves' "battles cleared" count is read once).
-- **Map:** one chapter at a time, with numbered tabs (a ✦ on relit chapters, dim when locked), the act and chapter,
+- **Map:** one chapter at a time, with numbered tabs for the current act (a ✦ on relit chapters, dim when locked), act pills to switch acts, the act and chapter,
   its bonus words, and "Stars relit". Elite cards have a rose border and say "Elite · optional".
 
 ## Enemy moves and traits
@@ -281,7 +354,8 @@ Heath Jackal, elites); the Mill Wisp and Smoldering Husk have their own floury a
 
 No single enemy hit can take more than 40% of Wren's max HP (after Guard). Hits are shaped in this order: wind-up ×2,
 enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble and Guard, then the cap. Wren's
-ailments, the enemy's Thick Hide, its Echo and anything it has stolen show as chips in the top bar.
+ailments (Scorch, Daze, Mute), Barbs, the enemy's stage, tide, deafness, Thick Hide, Echo, a hush or chill on its
+next move, and anything it has stolen show as chips in the top bar, which scrolls sideways when they don't all fit.
 
 Each battle opens with a title card and a short dialogue scene, and closes with a victory or defeat scene.
 
@@ -317,6 +391,6 @@ board, fills items, grants charms, forces enemy moves, and plays any attack or e
 
 ## Later
 
-More chapters, sound and music, an offensive-word filter, settings. The full plan (three acts, 135
+Act III, sound and music, an offensive-word filter, settings. The full plan (three acts, 135
 battles, items rework, 40 charms, levels, Run mode and more characters) is in [EXPANSION.md](EXPANSION.md);
 `python3 -I tools/balance_sim.py` re-derives its damage model from the real board rules and word list.

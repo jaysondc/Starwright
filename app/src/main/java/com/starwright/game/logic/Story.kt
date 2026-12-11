@@ -7,7 +7,7 @@ data class Line(val speaker: Speaker, val text: String)
 /** What is said before and after a battle, and when Wren runs from it. */
 data class EnemyStory(val intro: List<Line>, val victory: List<Line>, val defeat: List<Line>, val flee: List<Line>)
 
-/** Starwright's own dialogue for chapter 1. */
+/** Starwright's own dialogue for Act I (Act II's is in [StoryActTwo]). */
 object Story {
 
     private fun n(t: String) = Line(Speaker.NARRATOR, t)
@@ -365,7 +365,7 @@ object Story {
         ),
     )
 
-    fun of(enemy: EnemyDef): EnemyStory = stories[enemy.id] ?: EnemyStory(
+    fun of(enemy: EnemyDef): EnemyStory = stories[enemy.id] ?: StoryActTwo.stories[enemy.id] ?: EnemyStory(
         intro = listOf(n("${enemy.name} blocks the way."), w("Let's get this over with.")),
         victory = listOf(w("That's one more star.")),
         defeat = listOf(e("Not today, scribe.")),

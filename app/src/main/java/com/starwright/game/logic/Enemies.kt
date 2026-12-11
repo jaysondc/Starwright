@@ -20,10 +20,25 @@ sealed interface EnemyMove {
     data class Mend(val amount: Int) : EnemyMove
     /** Thick Hide 5 for [turns] of Wren's turns. */
     data class Harden(val turns: Int) : EnemyMove
-    /** Takes Wren's most plentiful item (she gets it back when the battle ends). */
-    data class Pilfer(val damage: Int = 0) : EnemyMove
+    /**
+     * Takes Wren's most plentiful item (she gets it back when the battle ends). With [stars] > 0 it takes that many
+     * star tiles instead (the best first; they become plain and come back when it's beaten), or an item if there are none.
+     */
+    data class Pilfer(val damage: Int = 0, val stars: Int = 0) : EnemyMove
     /** Puts out up to [stars] star tiles: they become plain letters. */
-    data class Snuff(val stars: Int) : EnemyMove
+    data class Snuff(val stars: Int, val damage: Int = 0) : EnemyMove
+    /** Wren can't use items for [turns] of her turns (Clarity Salt still works, and cures it). */
+    data class Mute(val turns: Int, val damage: Int = 0) : EnemyMove
+    /** Blights [tiles] tiles: worth 0 power, and the blight spreads to a neighbor at the end of Wren's turn. */
+    data class Blight(val tiles: Int, val damage: Int = 0) : EnemyMove
+    /** Tethers [pairs] pairs of tiles: each tile can only be used in a word together with its partner. */
+    data class Tether(val pairs: Int, val damage: Int = 0) : EnemyMove
+    /** For [Enemies.BARBS_TURNS] of Wren's turns, every word she casts costs her [amount] HP. */
+    data class Barbs(val amount: Int, val damage: Int = 0) : EnemyMove
+    /** Turns [tiles] plain vowels into consonants, or consonants into vowels when vowels are few. */
+    data class Babble(val tiles: Int, val damage: Int = 0) : EnemyMove
+    /** Does nothing: what a hushed enemy does instead of its move. Never in a pattern. */
+    data object Rest : EnemyMove
 }
 
 /** Short text for the intent badge shown above the enemy. */
@@ -42,8 +57,14 @@ fun EnemyMove.intent(): String = when (this) {
     is EnemyMove.Daze -> "Daze · $damage"
     is EnemyMove.Mend -> "Mend $amount"
     is EnemyMove.Harden -> "Harden $turns"
-    is EnemyMove.Pilfer -> "Pilfer" + if (damage > 0) " · $damage" else ""
-    is EnemyMove.Snuff -> "Snuff $stars star${if (stars == 1) "" else "s"}"
+    is EnemyMove.Pilfer -> (if (stars > 0) "Pilfer $stars star${if (stars == 1) "" else "s"}" else "Pilfer") + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Snuff -> "Snuff $stars star${if (stars == 1) "" else "s"}" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Mute -> "Mute $turns" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Blight -> "Blight $tiles tiles" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Tether -> "Tether $pairs pair${if (pairs == 1) "" else "s"}" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Barbs -> "Barbs $amount" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Babble -> "Babble $tiles" + if (damage > 0) " · $damage" else ""
+    EnemyMove.Rest -> "Hushed"
 }
 
 /** A full sentence explaining the move, for the hold-for-info card. */
@@ -70,8 +91,40 @@ fun EnemyMove.explain(): String = when (this) {
     is EnemyMove.Harden -> "Hardens for $turns of your turns: words under ${Enemies.HARDEN_HIDE} letters deal half."
     is EnemyMove.Pilfer -> "Steals Wren's most plentiful item; she gets it back when the battle ends" +
         if (damage > 0) ", and hits her for $damage." else "."
-    is EnemyMove.Snuff -> "Puts out $stars star tile${if (stars == 1) "" else "s"}: they become plain letters."
+    is EnemyMove.Snuff -> "Puts out $stars star tile${if (stars == 1) "" else "s"}: they become plain letters" +
+        if (damage > 0) ", and hits Wren for $damage." else "."
+    is EnemyMove.Mute -> "Mutes Wren: she can't use items for $turns of her turns (Clarity Salt still works)" +
+        if (damage > 0) ", and hits her for $damage." else "."
+    is EnemyMove.Blight -> "Blights $tiles tiles: they're worth 0 power, and the blight spreads at the end of your turn unless used" +
+        if (damage > 0) ", and hits Wren for $damage." else "."
+    is EnemyMove.Tether -> "Tethers $pairs pair${if (pairs == 1) "" else "s"} of tiles: a tethered tile can only be used with its partner" +
+        if (damage > 0) ", and hits Wren for $damage." else "."
+    is EnemyMove.Barbs -> "Grows barbs: for ${Enemies.BARBS_TURNS} turns, every word you cast costs Wren $amount HP" +
+        if (damage > 0) ", and hits her for $damage." else "."
+    is EnemyMove.Babble -> "Babbles: $tiles plain tiles swap vowels for consonants (or the reverse when vowels are few)" +
+        if (damage > 0) ", and hits Wren for $damage." else "."
+    EnemyMove.Rest -> "Hushed: it lets its move pass."
 }
+
+/** The hits a move deals before they're shaped (wind-up, enrage and so on), for moves with a fixed hit. */
+val EnemyMove.fixedDamage: Int
+    get() = when (this) {
+        is EnemyMove.Hollow -> damage
+        is EnemyMove.Root -> damage
+        is EnemyMove.Drift -> damage
+        is EnemyMove.Shroud -> damage
+        is EnemyMove.Thorn -> damage
+        is EnemyMove.Scorch -> damage
+        is EnemyMove.Daze -> damage
+        is EnemyMove.Pilfer -> damage
+        is EnemyMove.Snuff -> damage
+        is EnemyMove.Mute -> damage
+        is EnemyMove.Blight -> damage
+        is EnemyMove.Tether -> damage
+        is EnemyMove.Barbs -> damage
+        is EnemyMove.Babble -> damage
+        else -> 0
+    }
 
 /** Shared numbers for enemy moves and traits. */
 object Enemies {
@@ -80,6 +133,12 @@ object Enemies {
     const val ENRAGE_PCT = 50
     /** No single enemy hit can take more than this share of Wren's max HP. */
     const val HIT_CAP_PCT = 40
+    /** How many of Wren's turns Barbs last. */
+    const val BARBS_TURNS = 2
+    /** Thick Hide at high tide (tide rhythm). */
+    const val HIGH_TIDE_HIDE = 6
+    /** Extra word damage at low tide (tide rhythm). */
+    const val LOW_TIDE_PCT = 25
 }
 
 /** Passive rules an enemy fights with. All of them are listed on its hint. */
@@ -98,6 +157,10 @@ data class Traits(
     val tidalProof: Boolean = false,
     /** It flies off after this many of its turns (0 = never); escaping loses the battle. */
     val escapeTurn: Int = 0,
+    /** Words that are only this type deal half (a word that is also another type gets through). */
+    val deafTo: WordType? = null,
+    /** High and low tide alternate each turn: Thick Hide at high tide, exposed at low tide. Tidal tiles pull the tide out. */
+    val tideRhythm: Boolean = false,
 ) {
     /** Short lines for the hint, in hint markup. */
     fun describe(): List<String> = buildList {
@@ -108,6 +171,8 @@ data class Traits(
         if (echoPct > 0) add("{Echo}: its next attack adds *$echoPct%* of your last word's damage.")
         if (tidalProof) add("{Tidal} tiles don't wash away its moves.")
         if (escapeTurn > 0) add("{Escape}: flies off after *$escapeTurn* turns. Win before then.")
+        deafTo?.let { add("{Deaf} to ${it.plural}: words that are only ${it.plural} deal half.") }
+        if (tideRhythm) add("{Tide rhythm}: at high tide, words under *${Enemies.HIGH_TIDE_HIDE}* letters deal half; at low tide, words deal *+${Enemies.LOW_TIDE_PCT}%*. The tide turns every turn, and a {Tidal} tile pulls it out.")
     }
 }
 
@@ -121,6 +186,16 @@ enum class EnemyLook {
     BARROW_SHADE, TOMB_BEETLE, THORNBACK, BARROWWIGHT,
     WICK,
     NIGHT_OWLET, MOONHORN, GORGE_ECHO, GORGE_CHOIR, GATE_SENTINEL, DUSK_WARDEN,
+    HUSH_BAT, NIGHT_HERON, BRAMBLE_KNIGHT, ANTLERED_HUSH,
+    GLOWCAP, MINE_WIGHT, MYCELIAL_CROWN,
+    FROST_LYNX, RIMELING, RIME_WIDOW,
+    BELLRINGER, EEL, BELL_BELOW,
+    THORN_SOW, BRIAR_DUKE,
+    MOTH_ACOLYTE, SPIRE_GARGOYLE, MOTH_ABBESS,
+    ROOK, ROOK_PARLIAMENT,
+    FOREMAN,
+    STILL_WATER, STARLESS_LAKE,
+    NIGHT_MOTHER,
 }
 
 /**
@@ -148,13 +223,20 @@ data class EnemyDef(
     val traits: Traits = Traits(),
     /** A creature you win over rather than defeat: beating it recruits it (it doesn't dissolve). */
     val companion: Boolean = false,
-    /** A finale's second phase: below a share of its health it fights differently. */
-    val secondPhase: EnemyPhase? = null,
+    /**
+     * Later stages, in order: as its health falls to each one's share it fights differently (a finale's second phase,
+     * or the next rook of a parliament stepping up).
+     */
+    val phases: List<EnemyPhase> = emptyList(),
 ) {
     val boss: Boolean get() = role == Role.BOSS || role == Role.FINALE
+    val secondPhase: EnemyPhase? get() = phases.firstOrNull()
+
+    /** The stage an enemy at [hp] has reached: how many phase thresholds its health is at or below. */
+    fun stageAt(hp: Int): Int = phases.count { hp * 100 <= it.atPct * maxHp }
 }
 
-/** A boss's second phase: at or below [atPct]% of max HP it switches to [pattern] and [traits], saying [line]. */
+/** A later stage: at or below [atPct]% of max HP it switches to [pattern] and [traits], saying [line]. */
 data class EnemyPhase(val atPct: Int, val pattern: List<EnemyMove>, val traits: Traits, val line: String)
 
 /** The three acts of the night. Chapters are numbered across all of them (Act II starts at chapter 11). */
@@ -231,7 +313,7 @@ object Campaign {
         ),
     )
 
-    val chapters: List<Chapter> by lazy { listOf(chapter1) + Chapters.actOne }
+    val chapters: List<Chapter> by lazy { listOf(chapter1) + Chapters.actOne + ActTwo.chapters }
 
     /** Every battle in campaign order. A battle's index in this list is how the game refers to it. */
     val battles: List<EnemyDef> by lazy { chapters.flatMap { it.battles } }

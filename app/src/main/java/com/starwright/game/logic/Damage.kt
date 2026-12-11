@@ -11,6 +11,8 @@ data class DamageParts(
     val brace: Int = 0,
     /** The enemy's Thick Hide halves this word (it's too short). */
     val halved: Boolean = false,
+    /** The enemy is deaf to this word's only type: it deals half. */
+    val muffled: Boolean = false,
 ) {
     val boostPct: Int get() = boosts.sumOf { it.second }
     val flat: Int get() = flats.sumOf { it.second }
@@ -20,7 +22,8 @@ data class DamageParts(
             if (power == 0 && flat == 0) return 0
             val scaled = power.toLong() * lengthPct * (100 + boostPct)
             val full = maxOf(0, ((scaled + 9_999) / 10_000).toInt()) + flat
-            val raw = if (halved) (full + 1) / 2 else full
+            val hidden = if (halved) (full + 1) / 2 else full
+            val raw = if (muffled) (hidden + 1) / 2 else hidden
             return if (brace > 0) maxOf(1, raw - brace) else raw
         }
 }
@@ -31,6 +34,7 @@ object Damage {
     /** The label of the level bonus in a damage breakdown. */
     const val FOCUS = "Focus"
     const val DAZED = "Dazed"
+    const val LOW_TIDE = "Low tide"
 
     /** Length multiplier × 100. */
     fun lengthMultiplierPct(length: Int): Int = when {
@@ -69,11 +73,14 @@ object Damage {
         halved: Boolean = false,
         secondWord: Boolean = false,
         previousWord: String = "",
+        muffled: Boolean = false,
+        lowTide: Boolean = false,
     ): DamageParts {
         val spelled = tiles.joinToString("") { Letters.spelling(it.letter) }
         val boosts = buildList {
             if (focusPct > 0) add(FOCUS to focusPct)
             if (dazed) add(DAZED to -Enemies.DAZE_PCT)
+            if (lowTide) add(LOW_TIDE to Enemies.LOW_TIDE_PCT)
             theme?.let { (t, pct) -> add(t.label to pct) }
             if (ember) add(Item.EMBER_VIAL.label to Items.EMBER_BOOST_PCT)
             if (Charm.FEATHER in charms && firstWord) add(Charm.FEATHER.label to Charms.FEATHER_PCT)
@@ -81,20 +88,38 @@ object Damage {
             if (Charm.STARLING_WING in charms && secondWord) add(Charm.STARLING_WING.label to Charms.WING_SECOND_PCT)
             if (Charm.ECHO_SHELL in charms && previousWord.isNotEmpty() && spelled.firstOrNull() == previousWord.last()) add(Charm.ECHO_SHELL.label to Charms.ECHO_SHELL_PCT)
             if (Charm.QUILL in charms && info.verb) add(Charm.QUILL.label to Charms.QUILL_PCT)
+            if (Charm.PILGRIM_QUILL in charms && info.verb) add(Charm.PILGRIM_QUILL.label to Charms.PILGRIM_QUILL_PCT)
             if (Charm.BOOTS in charms && wordLength >= 7) add(Charm.BOOTS.label to Charms.BOOTS_PCT)
             if (Charm.TWIN_BELL in charms && Charms.hasDoubleLetter(spelled)) add(Charm.TWIN_BELL.label to Charms.TWIN_BELL_PCT)
+            if (Charm.WEDDING_BELLS in charms && Charms.hasDoubleLetter(spelled)) add(Charm.WEDDING_BELLS.label to Charms.WEDDING_BELLS_PCT)
         }
         val flats = buildList {
             if (Charm.LENS in charms && info.noun) add(Charm.LENS.label to Charms.LENS_FLAT)
+            if (Charm.NAMERS_LOUPE in charms && info.noun) add(Charm.NAMERS_LOUPE.label to Charms.LOUPE_FLAT)
             if (Charm.LODESTONE in charms && tiles.any { Letters.power(it.letter) >= 4 }) add(Charm.LODESTONE.label to Charms.LODESTONE_FLAT)
             if (Charm.GLASS_NEEDLE in charms && wordLength == 4) add(Charm.GLASS_NEEDLE.label to Charms.GLASS_NEEDLE_FLAT)
         }
-        return DamageParts(wordPower(tiles), lengthMultiplierPct(wordLength), boosts, flats, brace, halved)
+        return DamageParts(wordPower(tiles), lengthMultiplierPct(wordLength), boosts, flats, brace, halved, muffled)
     }
 
-    /** Star tiles forged by a word of this length, including the Sky Chart's extra. */
-    fun starsForged(wordLength: Int, charms: List<Charm>): List<StarKind> {
+    /**
+     * Star tiles forged by a word of this length, including the Sky Chart's extra. The element charms redirect a
+     * word type's forging: each one that applies turns the next Lit into its star, or adds its star when the word
+     * forges no Lit (7 letters).
+     */
+    fun starsForged(wordLength: Int, charms: List<Charm>, info: WordInfo = WordInfo(false)): List<StarKind> {
         val base = Stars.forgedBy(wordLength)
-        return if (base.isNotEmpty() && Charm.SKYCHART in charms) base + StarKind.LIT else base
+        var stars = if (base.isNotEmpty() && Charm.SKYCHART in charms) base + StarKind.LIT else base
+        if (stars.isEmpty() || !info.valid) return stars
+        val elements = listOfNotNull(
+            StarKind.KINDLED.takeIf { Charm.HEARTH_RING in charms && info.verb },
+            StarKind.FROST.takeIf { Charm.FROST_PIN in charms && info.noun },
+            StarKind.DEW.takeIf { Charm.DEW_LOCKET in charms && info.adjective },
+        )
+        for (element in elements) {
+            val at = stars.indexOf(StarKind.LIT)
+            stars = if (at >= 0) stars.toMutableList().also { it[at] = element } else stars + element
+        }
+        return stars
     }
 }

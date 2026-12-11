@@ -1,5 +1,12 @@
 package com.starwright.game.logic
 
+/** The three word types WordNet tags (and enemies can be deaf to). */
+enum class WordType(val label: String, val plural: String) {
+    NOUN("Noun", "nouns"),
+    VERB("Verb", "verbs"),
+    ADJECTIVE("Adjective", "adjectives"),
+}
+
 /** What the word list knows about a word. Parts of speech come from WordNet tags. */
 data class WordInfo(
     val valid: Boolean,
@@ -15,6 +22,16 @@ data class WordInfo(
             if (verb) add("verb")
             if (adjective) add("adjective")
         }
+
+    val types: Set<WordType>
+        get() = buildSet {
+            if (noun) add(WordType.NOUN)
+            if (verb) add(WordType.VERB)
+            if (adjective) add(WordType.ADJECTIVE)
+        }
+
+    /** The word is [type] and nothing else (an enemy deaf to [type] can't hear it). */
+    fun onlyType(type: WordType): Boolean = types == setOf(type)
 }
 
 /**

@@ -3,9 +3,9 @@
 An original word-battle RPG for Android phones and foldables. You play Wren, an apprentice star-cartographer:
 spell words from a letter grid to strike the shadow creatures that have put out the stars.
 
-Act I (Dusk) is playable: ten chapters and 47 battles, from the Dimming Shore to the Dusk Gate, with elites, a
-companion trial, a two-phase finale, 31 enemy looks drawn in code, star tiles, hazards, items, charms and a familiar, levels,
-bonus words and achievements. Layouts cover phones, landscape, unfolded foldables, and half-open tabletop and book
+Acts I (Dusk) and II (Midnight) are playable: twenty chapters and 93 battles, from the Dimming Shore to the Midnight
+Spire, with elites, a companion trial, a five-rook sequence boss, a tide-rhythm boss, two-phase finales, 55 enemy looks
+drawn in code, star tiles, hazards, items, charms and familiars, levels, bonus words and achievements. Layouts cover phones, landscape, unfolded foldables, and half-open tabletop and book
 postures. See [docs/DESIGN.md](docs/DESIGN.md) for what's built and [docs/EXPANSION.md](docs/EXPANSION.md) for the plan.
 
 ## Build and run
@@ -24,9 +24,12 @@ Gradle JDK at a JDK 21.
 
 ## Phone builds (Bitrise)
 
-`bitrise.yml` defines the `build_for_phone` workflow: every push runs the rule tests, builds a debug APK and publishes
-it on Bitrise with a public install page. Open a build's install page on an Android phone (or scan its QR code) to
-install it. Bitrise signs debug builds with its own debug key, so uninstall a copy installed from Android Studio first.
+`bitrise.yml` defines two workflows. `build_for_phone` runs on every push: it runs the rule tests, builds a debug APK
+and publishes it on Bitrise with a public install page. `build_for_pr` runs on every pull request (when it opens and
+on each new commit): it builds the pull request merged into its target the same way, and its status shows on the pull
+request. Open a build's install page on an Android phone (or scan its QR code) to install it. Debug builds, local and
+on Bitrise, are signed with the project's debug key (`app/debug.keystore`), so each one installs over the last. A copy
+signed with another key (an older build) has to be uninstalled once first.
 
 ## Layout
 

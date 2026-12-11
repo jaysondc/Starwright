@@ -33,9 +33,15 @@ enum class Item(val label: String, val effect: String, val flavor: String, val c
     ),
     CLARITY_SALT(
         label = "Clarity Salt",
-        effect = "Cures Wren's ailments (scorch, daze), and the enemy can't give her new ones this turn.",
+        effect = "Cures Wren's ailments (scorch, daze, mute), and the enemy can't give her new ones this turn.",
         flavor = "Sharp enough to clear any head.",
         cap = 3,
+    ),
+    QUIET_BELL(
+        label = "Quiet Bell",
+        effect = "The enemy skips its next move (a Steadfast enemy's next hit deals half instead).",
+        flavor = "One soft ring, and everything listens.",
+        cap = 2,
     ),
 }
 

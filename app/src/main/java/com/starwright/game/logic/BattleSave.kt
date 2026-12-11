@@ -6,10 +6,25 @@ package com.starwright.game.logic
  */
 object BattleSave {
 
-    private val STAR_CODES = mapOf(StarKind.LIT to 'L', StarKind.MOON to 'M', StarKind.TIDE to 'T', StarKind.COMET to 'C')
+    private val STAR_CODES = Board.STAR_CODES
     private val HAZARD_CODES = mapOf(
         Hazard.HOLLOWED to 'H', Hazard.ROOTED to 'R', Hazard.DRIFTING to 'D', Hazard.SHROUDED to 'S', Hazard.THORNED to 'T',
+        Hazard.BLIGHTED to 'B', Hazard.TETHERED to 'K',
     )
+
+    /** Tethered pairs as `position:position`, comma-separated. */
+    private fun encodeTethers(board: Board): String = board.tiles.indices
+        .mapNotNull { p -> board.partnerOf(p)?.takeIf { it > p }?.let { "$p:$it" } }
+        .joinToString(",")
+
+    private fun decodeTethers(board: Board, text: String?): Board {
+        val pairs = text.orEmpty().split(",").mapNotNull { pair ->
+            pair.split(":").takeIf { it.size == 2 }?.let { (a, b) -> a.toIntOrNull()?.let { x -> b.toIntOrNull()?.let { y -> x to y } } }
+        }.filter { (a, b) -> a in 0 until Board.SIZE && b in 0 until Board.SIZE && a != b }
+        val link = pairs.flatMap { (a, b) -> listOf(a to board[b].id, b to board[a].id) }.toMap()
+        // Tethered tiles keep their partner; any without one (an older or damaged save) are free.
+        return board.copy(tiles = board.tiles.mapIndexed { i, t -> link[i]?.let { t.copy(link = it) } ?: t }).untieOrphans()
+    }
 
     /** Four characters per tile: letter, star, hazard, the hazard's countdown. */
     fun encodeBoard(board: Board): String = board.tiles.joinToString("") { t ->
@@ -37,6 +52,7 @@ object BattleSave {
         add("heroMaxHp=${state.heroMaxHp}")
         add("inventory=${state.inventory.encode()}")
         add("board=${encodeBoard(state.board)}")
+        add("tethers=${encodeTethers(state.board)}")
         add("charms=${state.charms.joinToString(",") { it.name }}")
         add("selection=${state.selection.joinToString(",")}")
         add("moveIndex=${state.moveIndex}")
@@ -71,7 +87,14 @@ object BattleSave {
         add("familiar=${state.familiarCharge}")
         add("escaped=${state.escaped}")
         add("stage2=${state.stage2}")
+        add("stage=${state.stage}")
         add("lastWord=${state.lastWord}")
+        add("muted=${state.muted}")
+        add("barbs=${state.barbs}:${state.barbTurns}")
+        add("hushed=${state.hushed}")
+        add("highTide=${state.highTide}")
+        add("lastLight=${state.lastLightUsed}")
+        add("stolenStars=${state.stolenStars.joinToString(",") { it.name }}")
     }.joinToString("\n")
 
     /** Reads a saved battle; [enemyById] finds the enemy. Returns null for anything unreadable. */
@@ -80,7 +103,7 @@ object BattleSave {
         val m = text.lines().mapNotNull { line -> line.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
         fun int(k: String) = m[k]?.toIntOrNull()
         val enemy = m["enemy"]?.let(enemyById) ?: return null
-        val board = m["board"]?.let(::decodeBoard) ?: return null
+        val board = m["board"]?.let(::decodeBoard)?.let { decodeTethers(it, m["tethers"]) } ?: return null
         val heroMaxHp = int("heroMaxHp") ?: return null
         val phase = Phase.entries.firstOrNull { it.name == m["phase"] } ?: return null
         val selection = m["selection"].orEmpty().split(",").mapNotNull { it.toIntOrNull() }
@@ -125,8 +148,16 @@ object BattleSave {
             enemyScorch = int("enemyScorch") ?: 0,
             familiarCharge = int("familiar") ?: 0,
             escaped = m["escaped"] == "true",
-            stage2 = m["stage2"] == "true",
+            // Saves from before stages only knew whether a finale was in its second phase.
+            stage = (int("stage") ?: if (m["stage2"] == "true") 1 else 0).coerceIn(0, enemy.phases.size),
             lastWord = m["lastWord"].orEmpty().filter { it in 'A'..'Z' },
+            muted = int("muted") ?: 0,
+            barbs = m["barbs"]?.substringBefore(":")?.toIntOrNull() ?: 0,
+            barbTurns = m["barbs"]?.substringAfter(":", "")?.toIntOrNull() ?: 0,
+            hushed = m["hushed"] == "true",
+            highTide = m["highTide"]?.let { it == "true" } ?: enemy.traits.tideRhythm,
+            lastLightUsed = m["lastLight"] == "true",
+            stolenStars = m["stolenStars"].orEmpty().split(",").mapNotNull { n -> StarKind.entries.firstOrNull { it.name == n } },
         )
     }
 }

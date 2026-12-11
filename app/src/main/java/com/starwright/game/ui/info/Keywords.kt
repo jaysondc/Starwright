@@ -20,6 +20,9 @@ object KeyColors {
     val Moon = Color(0xFFDDE6FF)
     val Tide = Color(0xFF7FC4FF)
     val Comet = Color(0xFFFF9A5C)
+    val Kindled = Color(0xFFFF7A4A)
+    val Frost = Color(0xFFBDF4FF)
+    val Dew = Color(0xFF9CF0C8)
     /** Anything bad an enemy does to the board. */
     val Hazard = Palette.Rose
     /** Ward and brace: damage held back. */
@@ -50,6 +53,9 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     MOONLIT("Moonlit", KeyColors.Moon, "*+1* {Power}. Gain *${Stars.MOON_WARD}* {Ward}."),
     TIDAL("Tidal", KeyColors.Tide, "*+1* {Power}. Washes away the enemy's next move."),
     COMET("Comet", KeyColors.Comet, "*+2* {Power}. The word strikes again for half."),
+    KINDLED("Kindled", KeyColors.Kindled, "*+1* {Power}. Sets the enemy burning for *${Stars.KINDLED_PCT}%* of the word's {damage}."),
+    FROSTLIT("Frostlit", KeyColors.Frost, "*+1* {Power}. {Chilled|Chills} the enemy: its next hit deals half."),
+    DEWLIT("Dewlit", KeyColors.Dew, "*+1* {Power}. {Heal|Heals} Wren *${Stars.DEW_HEAL_PCT}%* of her max HP."),
     OVERKILL(
         "Overkill", KeyColors.Stat,
         "Damage past the enemy's last HP. *25%*+ of its max HP forges a {star tile} for the next battle; more forges better ones.",
@@ -61,6 +67,8 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     DRIFTING("Drifting", KeyColors.Hazard, "Its letter changes every turn.", listOf("Drift")),
     SHROUDED("Shrouded", KeyColors.Hazard, "Hidden until you select it.", listOf("Shroud")),
     THORNED("Thorned", KeyColors.Hazard, "Using it costs Wren *${Board.THORN_DAMAGE}* HP.", listOf("Thorn")),
+    BLIGHTED("Blighted", KeyColors.Hazard, "Worth *0* {Power}. Spreads to a neighbor at the end of your turn unless used.", listOf("Blight")),
+    TETHERED("Tethered", KeyColors.Hazard, "Tied to a partner: a word can use it only with its partner.", listOf("Tether")),
     WARD("Ward", KeyColors.Guard, "Blocks damage Wren would take, then fades."),
     BRACE("Brace", KeyColors.Guard, "Your next word deals less {damage}.", listOf("Braced")),
     HEAL("Heal", KeyColors.Heal, aliases = listOf("heal", "heals", "HP")),
@@ -77,8 +85,16 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     LANTERN_OIL("Lantern Oil", KeyColors.Lit),
     STARSEED("Starseed", KeyColors.Lit),
     CLARITY_SALT("Clarity Salt", KeyColors.Heal),
+    QUIET_BELL("Quiet Bell", KeyColors.Guard),
     SCORCHED("Scorched", KeyColors.Hazard, "Wren takes this much at the start of her turn, then it halves. It can't knock her out.", listOf("Scorch")),
     DAZED("Dazed", KeyColors.Hazard, "Wren's next word deals *40%* less.", listOf("Daze")),
+    MUTED("Muted", KeyColors.Hazard, "Wren can't use items for a few turns. {Clarity Salt} still works.", listOf("Mute")),
+    BARBS("Barbs", KeyColors.Hazard, "Each word Wren casts costs her some HP for a couple of turns. It can't knock her out."),
+    BABBLE("Babble", KeyColors.Hazard, "Plain tiles swap vowels for consonants, or the reverse when vowels are few."),
+    HUSHED("Hushed", KeyColors.Guard, "The enemy skips its next move.", listOf("Hush")),
+    CHILLED("Chilled", KeyColors.Frost, "The enemy's next hit deals half.", listOf("Chill")),
+    DEAF("Deaf", KeyColors.Guard, "Words that are only that type (noun, verb or adjective) deal half."),
+    TIDE_RHYTHM("Tide rhythm", KeyColors.Tide, "High tide: words under *6* letters deal half. Low tide: words *+25%*. It turns every turn; a {Tidal} tile pulls it out."),
     WIND_UP("Wind Up", KeyColors.Cost, "The enemy's next attack deals double."),
     THICK_HIDE("Thick Hide", KeyColors.Guard, "Words shorter than its number deal half.", listOf("Harden", "Hardened")),
     REGROWTH("Regrowth", KeyColors.Heal, "The enemy heals this much after each of its turns."),

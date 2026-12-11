@@ -305,6 +305,8 @@ private fun HazardCard(hazard: Hazard) {
                 Hazard.DRIFTING -> m is EnemyMove.Drift
                 Hazard.SHROUDED -> m is EnemyMove.Shroud
                 Hazard.THORNED -> m is EnemyMove.Thorn
+                Hazard.BLIGHTED -> m is EnemyMove.Blight
+                Hazard.TETHERED -> m is EnemyMove.Tether
             }
         }
     }

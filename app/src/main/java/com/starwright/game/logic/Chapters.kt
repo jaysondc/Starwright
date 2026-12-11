@@ -389,11 +389,13 @@ object Chapters {
                 blurb = "Keeper of the gate between evening and night. At half its strength, it shows its true face.",
                 drops = drops(Item.DEWDROP to 35, Item.CLARITY_SALT to 35, Item.STARSEED to 30, count = 2),
                 role = Role.FINALE,
-                secondPhase = EnemyPhase(
-                    atPct = 50,
-                    pattern = listOf(Daze(6), Flurry(3, 4, 5), Harden(2), Strike(11, 13), Scorch(5), Root(3, 2, 4)),
-                    traits = Traits(thickHide = 4),
-                    line = "The sun is gone, little scribe. Now you face the night itself.",
+                phases = listOf(
+                    EnemyPhase(
+                        atPct = 50,
+                        pattern = listOf(Daze(6), Flurry(3, 4, 5), Harden(2), Strike(11, 13), Scorch(5), Root(3, 2, 4)),
+                        traits = Traits(thickHide = 4),
+                        line = "The sun is gone, little scribe. Now you face the night itself.",
+                    ),
                 ),
             ),
         ),
