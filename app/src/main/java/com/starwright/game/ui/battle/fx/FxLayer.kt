@@ -388,6 +388,10 @@ private fun lookColor(look: EnemyLook): Color = when (look) {
     EnemyLook.THORNBACK -> Color(0xFFC0563B)
     EnemyLook.BARROWWIGHT -> Color(0xFF7FC4FF)
     EnemyLook.WICK -> Color(0xFFFFD27A)
+    EnemyLook.NIGHT_OWLET, EnemyLook.MOONHORN -> Color(0xFFDDE6FF)
+    EnemyLook.GORGE_ECHO, EnemyLook.GORGE_CHOIR -> Color(0xFFCDB0FF)
+    EnemyLook.GATE_SENTINEL -> Color(0xFFFFB347)
+    EnemyLook.DUSK_WARDEN -> Color(0xFFE8804A)
 }
 
 private fun hazardColor(move: EnemyMove): Color = when (move) {

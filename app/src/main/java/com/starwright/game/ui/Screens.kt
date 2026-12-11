@@ -315,7 +315,7 @@ private fun PausedCard(p: PausedBattle, onResume: () -> Unit) {
             // Where it is: the chapter, and its place within the chapter.
             val chapter = Campaign.chapterOf(p.state.enemy)
             val place = chapter?.battles?.indexOfFirst { it.id == p.state.enemy.id }?.plus(1) ?: (p.index + 1)
-            Text("BATTLE PAUSED" + (chapter?.let { " · CHAPTER ${it.number}" } ?: ""), color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("PAUSED" + (chapter?.let { " · CHAPTER ${it.number}" } ?: ""), maxLines = 1, color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Text("$place. ${p.state.enemy.name} · Turn ${p.state.turn}", color = Color.White, fontWeight = FontWeight.SemiBold)
             Text(
                 buildAnnotatedString {
@@ -510,7 +510,14 @@ private fun BattleCard(index: Int, enemy: EnemyDef, cleared: Boolean, open: Bool
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (open) Text("${enemy.maxHp} HP", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                if (enemy.boss) Text(if (Campaign.chapterOf(enemy)?.setPiece == true) "Trial" else "Boss", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (enemy.boss) Text(
+                    when {
+                        Campaign.chapterOf(enemy)?.setPiece == true -> "Trial"
+                        enemy.role == Role.FINALE -> "Finale"
+                        else -> "Boss"
+                    },
+                    color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                )
                 if (enemy.role == Role.ELITE) Text("Elite · optional", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (cleared) Text("✦ Relit", color = Palette.Teal, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (paused) Text("Paused", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)

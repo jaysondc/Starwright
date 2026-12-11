@@ -227,7 +227,7 @@ fun DrawScope.drawWounds(vitality: Float, t: Float) {
 // ---- Enemies -------------------------------------------------------------------------------
 
 /** Draws an enemy. [elite] adds a rose aura (and darker colors for creatures with an elite look). */
-fun DrawScope.drawEnemy(look: EnemyLook, t: Float, elite: Boolean = false) {
+fun DrawScope.drawEnemy(look: EnemyLook, t: Float, elite: Boolean = false, awakened: Boolean = false) {
     drawOval(Color.Black.copy(alpha = 0.35f), topLeft = Offset(size.width * 0.18f, size.height * 0.9f), size = Size(size.width * 0.64f, size.height * 0.07f))
     if (elite) {
         val c = Offset(size.width * 0.5f, size.height * 0.5f)
@@ -260,6 +260,12 @@ fun DrawScope.drawEnemy(look: EnemyLook, t: Float, elite: Boolean = false) {
         EnemyLook.THORNBACK -> drawThornback(t, elite)
         EnemyLook.BARROWWIGHT -> drawBarrowwight(t)
         EnemyLook.WICK -> drawWick(t)
+        EnemyLook.NIGHT_OWLET -> drawNightOwlet(t, elite)
+        EnemyLook.MOONHORN -> drawMoonhorn(t)
+        EnemyLook.GORGE_ECHO -> drawGorgeEcho(t, elite)
+        EnemyLook.GORGE_CHOIR -> drawGorgeChoir(t)
+        EnemyLook.GATE_SENTINEL -> drawGateSentinel(t, elite)
+        EnemyLook.DUSK_WARDEN -> drawDuskWarden(t, awakened)
     }
 }
 
@@ -1102,5 +1108,203 @@ fun DrawScope.drawWick(t: Float) {
         val flame = Offset(body.x + w * 0.31f, body.y + h * 0.36f)
         drawCircle(Color(0xFFFFD27A).copy(alpha = 0.5f), radius = w * 0.04f, center = flame)
         drawCircle(Color(0xFFFFF2C4), radius = w * 0.015f, center = flame)
+    }
+}
+
+
+// ---- Chapter 8: Owlery Wood ---------------------------------------------------------------------
+
+/** A small round owl of deep blue feathers with huge golden eyes. The elite (Old Hoot) has gone silver with age. */
+private fun DrawScope.drawNightOwlet(t: Float, elite: Boolean) {
+    val w = size.width; val h = size.height
+    val tilt = sin(t * TAU * 0.5f) * 8f
+    val blink = if ((t * 3f) % 1f > 0.93f) 0.15f else 1f
+    val plume = if (elite) listOf(Color(0xFFC8CCD8), Color(0xFF6E7488)) else listOf(Color(0xFF3E4E8A), Color(0xFF1C2244))
+    // branch
+    drawLine(Color(0xFF5A3E22), Offset(w * 0.12f, h * 0.84f), Offset(w * 0.88f, h * 0.8f), strokeWidth = w * 0.05f, cap = StrokeCap.Round)
+    rotate(tilt, pivot = Offset(w * 0.5f, h * 0.78f)) {
+        drawOval(Brush.verticalGradient(plume, startY = h * 0.28f, endY = h * 0.84f), topLeft = Offset(w * 0.28f, h * 0.3f), size = Size(w * 0.44f, h * 0.52f))
+        drawOval(plume[1].copy(alpha = 0.7f), topLeft = Offset(w * 0.24f, h * 0.46f), size = Size(w * 0.12f, h * 0.3f))
+        drawOval(plume[1].copy(alpha = 0.7f), topLeft = Offset(w * 0.64f, h * 0.46f), size = Size(w * 0.12f, h * 0.3f))
+        // ear tufts
+        for (side in listOf(-1f, 1f)) drawPath(Path().apply { moveTo(w * 0.5f + side * w * 0.1f, h * 0.34f); lineTo(w * 0.5f + side * w * 0.2f, h * 0.22f); lineTo(w * 0.5f + side * w * 0.2f, h * 0.36f); close() }, plume[0])
+        // chest speckles
+        listOf(0.44f to 0.62f, 0.56f to 0.62f, 0.5f to 0.7f, 0.42f to 0.72f, 0.58f to 0.72f).forEach { (x, y) -> drawCircle(Color.White.copy(alpha = 0.35f), radius = w * 0.012f, center = Offset(w * x, h * y)) }
+        // big eyes
+        for (side in listOf(-1f, 1f)) {
+            val e = Offset(w * 0.5f + side * w * 0.09f, h * 0.44f)
+            drawCircle(Color(0xFFFFE08A), radius = w * 0.085f, center = e)
+            drawOval(Palette.Ink, topLeft = Offset(e.x - w * 0.04f, e.y - w * 0.04f * blink), size = Size(w * 0.08f, w * 0.08f * blink))
+        }
+        drawPath(Path().apply { moveTo(w * 0.47f, h * 0.5f); lineTo(w * 0.53f, h * 0.5f); lineTo(w * 0.5f, h * 0.55f); close() }, Color(0xFFE8B04A))
+        // talons on the branch
+        for (side in listOf(-1f, 1f)) drawLine(Color(0xFFE8B04A), Offset(w * 0.5f + side * w * 0.07f, h * 0.8f), Offset(w * 0.5f + side * w * 0.07f, h * 0.84f), strokeWidth = w * 0.02f, cap = StrokeCap.Round)
+    }
+}
+
+/** A great horned owl in silver and night-blue, with two crescent moons rising from its brow and wings half spread. */
+private fun DrawScope.drawMoonhorn(t: Float) {
+    val w = size.width; val h = size.height
+    val spread = 0.85f + 0.15f * sin(t * TAU)
+    val c = Offset(w * 0.5f, h * 0.52f)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFDDE6FF).copy(alpha = 0.25f), Color.Transparent), center = c, radius = w * 0.5f), radius = w * 0.5f, center = c)
+    // wings
+    for (side in listOf(-1f, 1f)) {
+        val wing = Path().apply {
+            moveTo(c.x + side * w * 0.12f, c.y - h * 0.12f)
+            quadraticTo(c.x + side * w * 0.46f * spread, c.y - h * 0.16f, c.x + side * w * 0.46f * spread, c.y + h * 0.2f)
+            quadraticTo(c.x + side * w * 0.3f, c.y + h * 0.12f, c.x + side * w * 0.14f, c.y + h * 0.24f)
+            close()
+        }
+        drawPath(wing, Brush.verticalGradient(listOf(Color(0xFF4A5A8A), Color(0xFF1A2040)), startY = c.y - h * 0.16f, endY = c.y + h * 0.24f))
+        for (k in 0..3) drawLine(Color(0xFF8A98C8).copy(alpha = 0.5f), Offset(c.x + side * w * (0.18f + k * 0.07f), c.y - h * 0.08f), Offset(c.x + side * w * (0.2f + k * 0.07f), c.y + h * 0.14f), strokeWidth = w * 0.008f)
+    }
+    // body
+    drawOval(Brush.verticalGradient(listOf(Color(0xFF9AA8D0), Color(0xFF3E4A72)), startY = h * 0.26f, endY = h * 0.88f), topLeft = Offset(w * 0.3f, h * 0.28f), size = Size(w * 0.4f, h * 0.58f))
+    drawOval(Color(0xFFC8D0E8).copy(alpha = 0.6f), topLeft = Offset(w * 0.38f, h * 0.52f), size = Size(w * 0.24f, h * 0.3f))
+    // crescent-moon horns
+    for (side in listOf(-1f, 1f)) {
+        val moonC = Offset(c.x + side * w * 0.14f, h * 0.18f)
+        drawCircle(Color(0xFFF2F4FF), radius = w * 0.08f, center = moonC)
+        drawCircle(Color(0xFF0E1226), radius = w * 0.068f, center = moonC + Offset(side * w * 0.035f, -h * 0.012f))
+    }
+    // face disk and eyes
+    drawOval(Color(0xFFB8C4E4), topLeft = Offset(w * 0.36f, h * 0.3f), size = Size(w * 0.28f, h * 0.2f))
+    val glow = 0.7f + 0.3f * sin(t * TAU * 2)
+    for (side in listOf(-1f, 1f)) {
+        val e = Offset(c.x + side * w * 0.065f, h * 0.39f)
+        drawCircle(Color(0xFFFFE08A).copy(alpha = 0.4f * glow), radius = w * 0.06f, center = e)
+        drawCircle(Color(0xFFFFE08A), radius = w * 0.045f, center = e)
+        drawCircle(Palette.Ink, radius = w * 0.022f, center = e)
+    }
+    drawPath(Path().apply { moveTo(w * 0.47f, h * 0.44f); lineTo(w * 0.53f, h * 0.44f); lineTo(w * 0.5f, h * 0.5f); close() }, Color(0xFFE8B04A))
+}
+
+// ---- Chapter 9: Whispering Gorge ----------------------------------------------------------------
+
+private fun DrawScope.stoneFace(c: Offset, r: Float, t: Float, open: Float, tint: Color) {
+    drawOval(Brush.verticalGradient(listOf(tint, Color(0xFF4A4458)), startY = c.y - r, endY = c.y + r), topLeft = Offset(c.x - r * 0.8f, c.y - r), size = Size(r * 1.6f, r * 2f))
+    // cracks
+    drawLine(Color(0xFF2E2A38).copy(alpha = 0.5f), Offset(c.x - r * 0.5f, c.y - r * 0.7f), Offset(c.x - r * 0.3f, c.y - r * 0.3f), strokeWidth = r * 0.05f)
+    // hollow eyes with a faint light
+    for (side in listOf(-1f, 1f)) {
+        drawOval(Color(0xFF1A1622), topLeft = Offset(c.x + side * r * 0.32f - r * 0.18f, c.y - r * 0.32f), size = Size(r * 0.36f, r * 0.24f))
+        drawCircle(Color(0xFFCDB0FF).copy(alpha = 0.6f + 0.4f * sin(t * TAU * 2 + side)), radius = r * 0.06f, center = Offset(c.x + side * r * 0.32f, c.y - r * 0.2f))
+    }
+    // singing mouth
+    drawOval(Color(0xFF1A1622), topLeft = Offset(c.x - r * 0.22f, c.y + r * 0.2f), size = Size(r * 0.44f, r * (0.2f + 0.3f * open)))
+}
+
+/** A stone face from the cliff wall, mouth open, rings of sound spreading out from it. */
+private fun DrawScope.drawGorgeEcho(t: Float, elite: Boolean) {
+    val w = size.width; val h = size.height
+    val c = Offset(w * 0.5f, h * 0.46f)
+    val open = 0.5f + 0.5f * sin(t * TAU * 2)
+    for (k in 0..2) {
+        val q = (t * 1.5f + k / 3f) % 1f
+        drawArc(Color(0xFFCDB0FF).copy(alpha = 0.5f * (1 - q)), startAngle = -50f, sweepAngle = 100f, useCenter = false,
+            topLeft = Offset(c.x - w * (0.2f + q * 0.3f), c.y - h * (0.2f + q * 0.3f)), size = Size(w * (0.4f + q * 0.6f), h * (0.4f + q * 0.6f)),
+            style = Stroke(width = w * 0.015f))
+        drawArc(Color(0xFFCDB0FF).copy(alpha = 0.5f * (1 - q)), startAngle = 130f, sweepAngle = 100f, useCenter = false,
+            topLeft = Offset(c.x - w * (0.2f + q * 0.3f), c.y - h * (0.2f + q * 0.3f)), size = Size(w * (0.4f + q * 0.6f), h * (0.4f + q * 0.6f)),
+            style = Stroke(width = w * 0.015f))
+    }
+    stoneFace(c, w * 0.26f, t, open, if (elite) Color(0xFFB8A8C8) else Color(0xFF8A8298))
+    if (elite) for (k in 0..2) drawLine(Color(0xFF6E9A5E), Offset(c.x - w * 0.18f + k * w * 0.1f, c.y - h * 0.26f), Offset(c.x - w * 0.2f + k * w * 0.1f, c.y - h * 0.1f), strokeWidth = w * 0.02f, cap = StrokeCap.Round)
+}
+
+/** Three stone faces carved into one cliff, singing together, with notes of sound rising between them. */
+private fun DrawScope.drawGorgeChoir(t: Float) {
+    val w = size.width; val h = size.height
+    // the cliff
+    drawPath(Path().apply { moveTo(w * 0.12f, h * 0.9f); lineTo(w * 0.2f, h * 0.12f); lineTo(w * 0.8f, h * 0.1f); lineTo(w * 0.88f, h * 0.9f); close() }, Brush.verticalGradient(listOf(Color(0xFF5E566E), Color(0xFF2A2634))))
+    listOf(Triple(0.5f, 0.3f, 0.16f), Triple(0.32f, 0.62f, 0.13f), Triple(0.68f, 0.62f, 0.13f)).forEachIndexed { i, (x, y, r) ->
+        stoneFace(Offset(w * x, h * y), w * r, t, 0.5f + 0.5f * sin(t * TAU * 2 + i * 2.1f), Color(0xFF9A92A8))
+    }
+    for (k in 0..3) {
+        val q = (t + k / 4f) % 1f
+        val x = w * (0.3f + k * 0.13f)
+        drawCircle(Color(0xFFCDB0FF).copy(alpha = 0.7f * (1 - q)), radius = w * 0.018f, center = Offset(x, h * (0.5f - q * 0.45f)))
+        drawLine(Color(0xFFCDB0FF).copy(alpha = 0.7f * (1 - q)), Offset(x + w * 0.016f, h * (0.5f - q * 0.45f)), Offset(x + w * 0.016f, h * (0.43f - q * 0.45f)), strokeWidth = w * 0.008f)
+    }
+}
+
+// ---- Chapter 10: The Dusk Gate ------------------------------------------------------------------
+
+/** A stone guard with a halberd and a plain helm; glowing slits for eyes. The elite (the Gatekeeper) is bronzed and crested. */
+private fun DrawScope.drawGateSentinel(t: Float, elite: Boolean) {
+    val w = size.width; val h = size.height
+    val stone = if (elite) listOf(Color(0xFFB08A5A), Color(0xFF5A4226)) else listOf(Color(0xFF9A9AA8), Color(0xFF4A4A58))
+    val shift = sin(t * TAU) * h * 0.008f
+    translate(top = shift) {
+        // halberd
+        drawLine(Color(0xFF6E5A3A), Offset(w * 0.76f, h * 0.1f), Offset(w * 0.76f, h * 0.9f), strokeWidth = w * 0.025f, cap = StrokeCap.Round)
+        drawPath(Path().apply { moveTo(w * 0.76f, h * 0.12f); quadraticTo(w * 0.9f, h * 0.18f, w * 0.86f, h * 0.3f); lineTo(w * 0.76f, h * 0.26f); close() }, Color(0xFFC8CCD8))
+        // legs, body, shoulders
+        for (side in listOf(-1f, 1f)) drawRoundRect(stone[1], topLeft = Offset(w * 0.5f + side * w * 0.09f - w * 0.06f, h * 0.68f), size = Size(w * 0.12f, h * 0.22f), cornerRadius = CornerRadius(w * 0.02f))
+        drawRoundRect(Brush.verticalGradient(stone, startY = h * 0.3f, endY = h * 0.72f), topLeft = Offset(w * 0.32f, h * 0.32f), size = Size(w * 0.36f, h * 0.4f), cornerRadius = CornerRadius(w * 0.05f))
+        for (side in listOf(-1f, 1f)) drawCircle(stone[0], radius = w * 0.08f, center = Offset(w * 0.5f + side * w * 0.2f, h * 0.36f))
+        drawLine(stone[1], Offset(w * 0.68f, h * 0.4f), Offset(w * 0.76f, h * 0.5f), strokeWidth = w * 0.07f, cap = StrokeCap.Round)
+        // helm with eye slit
+        drawRoundRect(Brush.verticalGradient(stone), topLeft = Offset(w * 0.39f, h * 0.12f), size = Size(w * 0.22f, h * 0.22f), cornerRadius = CornerRadius(w * 0.08f))
+        drawRect(Color(0xFF1A1622), topLeft = Offset(w * 0.42f, h * 0.2f), size = Size(w * 0.16f, h * 0.035f))
+        drawRect(Color(0xFFFFB347).copy(alpha = 0.6f + 0.4f * sin(t * TAU * 2)), topLeft = Offset(w * 0.44f, h * 0.208f), size = Size(w * 0.12f, h * 0.02f))
+        if (elite) drawPath(Path().apply { moveTo(w * 0.44f, h * 0.13f); quadraticTo(w * 0.5f, h * 0.0f, w * 0.6f, h * 0.06f); quadraticTo(w * 0.54f, h * 0.08f, w * 0.56f, h * 0.13f); close() }, Palette.Rose)
+    }
+}
+
+/** The warden of the gate: a tall armored figure in a sunset cloak with a shield bearing a setting sun. [awakened] (its second phase) turns to night: dark cloak, cracked armor glowing blue, eyes ablaze. */
+private fun DrawScope.drawDuskWarden(t: Float, awakened: Boolean) {
+    val w = size.width; val h = size.height
+    val breathe = sin(t * TAU) * h * 0.008f
+    val cloakColors = if (awakened) listOf(Color(0xFF2A2A5A), Color(0xFF0E0E22)) else listOf(Color(0xFFE8804A), Color(0xFF6A2A4A))
+    val armor = if (awakened) listOf(Color(0xFF4A4E66), Color(0xFF1E2030)) else listOf(Color(0xFFB8A890), Color(0xFF5E5040))
+    if (awakened) {
+        val c = Offset(w * 0.5f, h * 0.45f)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF7FC4FF).copy(alpha = 0.3f), Color.Transparent), center = c, radius = w * 0.5f), radius = w * 0.5f, center = c)
+    }
+    translate(top = breathe) {
+        // cloak
+        val cloak = Path().apply {
+            moveTo(w * 0.5f, h * 0.24f)
+            cubicTo(w * 0.26f, h * 0.3f, w * 0.14f, h * 0.7f, w * 0.1f, h * 0.92f)
+            lineTo(w * 0.9f, h * 0.92f)
+            cubicTo(w * 0.86f, h * 0.7f, w * 0.74f, h * 0.3f, w * 0.5f, h * 0.24f)
+            close()
+        }
+        drawPath(cloak, Brush.verticalGradient(cloakColors, startY = h * 0.24f, endY = h * 0.92f))
+        // breastplate and pauldrons
+        drawRoundRect(Brush.verticalGradient(armor, startY = h * 0.3f, endY = h * 0.7f), topLeft = Offset(w * 0.36f, h * 0.3f), size = Size(w * 0.28f, h * 0.38f), cornerRadius = CornerRadius(w * 0.06f))
+        for (side in listOf(-1f, 1f)) drawOval(armor[0], topLeft = Offset(w * 0.5f + side * w * 0.17f - w * 0.09f, h * 0.27f), size = Size(w * 0.18f, h * 0.1f))
+        if (awakened) {
+            listOf(listOf(0.42f to 0.36f, 0.47f to 0.46f, 0.44f to 0.56f), listOf(0.58f to 0.4f, 0.54f to 0.52f, 0.58f to 0.62f)).forEach { pts ->
+                val crack = Path().apply { moveTo(w * pts[0].first, h * pts[0].second); pts.drop(1).forEach { (x, y) -> lineTo(w * x, h * y) } }
+                drawPath(crack, Color(0xFF9FD4FF).copy(alpha = 0.7f + 0.3f * sin(t * TAU * 3)), style = Stroke(width = w * 0.014f, cap = StrokeCap.Round))
+            }
+        }
+        // shield with a setting sun (or a moon, once awakened)
+        val sc = Offset(w * 0.26f, h * 0.56f)
+        drawCircle(armor[1], radius = w * 0.15f, center = sc)
+        drawCircle(armor[0], radius = w * 0.13f, center = sc)
+        if (awakened) {
+            drawCircle(Color(0xFFDDE6FF), radius = w * 0.06f, center = sc)
+            drawCircle(armor[0], radius = w * 0.05f, center = sc + Offset(w * 0.025f, -h * 0.01f))
+        } else {
+            drawArc(Color(0xFFFFB347), startAngle = 180f, sweepAngle = 180f, useCenter = true, topLeft = Offset(sc.x - w * 0.07f, sc.y - h * 0.05f), size = Size(w * 0.14f, h * 0.1f))
+            drawLine(Color(0xFFFFB347), Offset(sc.x - w * 0.1f, sc.y + h * 0.005f), Offset(sc.x + w * 0.1f, sc.y + h * 0.005f), strokeWidth = w * 0.012f)
+        }
+        // sword held point-down
+        drawLine(Color(0xFFD8DCE8), Offset(w * 0.74f, h * 0.44f), Offset(w * 0.74f, h * 0.88f), strokeWidth = w * 0.03f, cap = StrokeCap.Round)
+        drawLine(armor[1], Offset(w * 0.68f, h * 0.46f), Offset(w * 0.8f, h * 0.46f), strokeWidth = w * 0.025f, cap = StrokeCap.Round)
+        // helm
+        drawRoundRect(Brush.verticalGradient(armor), topLeft = Offset(w * 0.4f, h * 0.08f), size = Size(w * 0.2f, h * 0.2f), cornerRadius = CornerRadius(w * 0.07f))
+        drawPath(Path().apply { moveTo(w * 0.44f, h * 0.09f); quadraticTo(w * 0.5f, h * -0.02f, w * 0.62f, h * 0.04f); quadraticTo(w * 0.56f, h * 0.06f, w * 0.56f, h * 0.09f); close() }, if (awakened) Color(0xFF5A5AA8) else Color(0xFFE8804A))
+        val eyeColor = if (awakened) Color(0xFF9FD4FF) else Color(0xFFFFD27A)
+        val glow = 0.7f + 0.3f * sin(t * TAU * 2)
+        for (side in listOf(-1f, 1f)) {
+            val e = Offset(w * 0.5f + side * w * 0.04f, h * 0.17f)
+            drawCircle(eyeColor.copy(alpha = (if (awakened) 0.6f else 0.35f) * glow), radius = w * (if (awakened) 0.04f else 0.025f), center = e)
+            drawCircle(Color.White, radius = w * 0.01f, center = e)
+        }
     }
 }

@@ -67,20 +67,27 @@ object Damage {
         theme: Pair<WordTheme, Int>? = null,
         dazed: Boolean = false,
         halved: Boolean = false,
+        secondWord: Boolean = false,
+        previousWord: String = "",
     ): DamageParts {
+        val spelled = tiles.joinToString("") { Letters.spelling(it.letter) }
         val boosts = buildList {
             if (focusPct > 0) add(FOCUS to focusPct)
             if (dazed) add(DAZED to -Enemies.DAZE_PCT)
             theme?.let { (t, pct) -> add(t.label to pct) }
             if (ember) add(Item.EMBER_VIAL.label to Items.EMBER_BOOST_PCT)
             if (Charm.FEATHER in charms && firstWord) add(Charm.FEATHER.label to Charms.FEATHER_PCT)
+            if (Charm.STARLING_WING in charms && firstWord) add(Charm.STARLING_WING.label to Charms.FEATHER_PCT)
+            if (Charm.STARLING_WING in charms && secondWord) add(Charm.STARLING_WING.label to Charms.WING_SECOND_PCT)
+            if (Charm.ECHO_SHELL in charms && previousWord.isNotEmpty() && spelled.firstOrNull() == previousWord.last()) add(Charm.ECHO_SHELL.label to Charms.ECHO_SHELL_PCT)
             if (Charm.QUILL in charms && info.verb) add(Charm.QUILL.label to Charms.QUILL_PCT)
             if (Charm.BOOTS in charms && wordLength >= 7) add(Charm.BOOTS.label to Charms.BOOTS_PCT)
-            if (Charm.TWIN_BELL in charms && Charms.hasDoubleLetter(tiles.joinToString("") { Letters.spelling(it.letter) })) add(Charm.TWIN_BELL.label to Charms.TWIN_BELL_PCT)
+            if (Charm.TWIN_BELL in charms && Charms.hasDoubleLetter(spelled)) add(Charm.TWIN_BELL.label to Charms.TWIN_BELL_PCT)
         }
         val flats = buildList {
             if (Charm.LENS in charms && info.noun) add(Charm.LENS.label to Charms.LENS_FLAT)
             if (Charm.LODESTONE in charms && tiles.any { Letters.power(it.letter) >= 4 }) add(Charm.LODESTONE.label to Charms.LODESTONE_FLAT)
+            if (Charm.GLASS_NEEDLE in charms && wordLength == 4) add(Charm.GLASS_NEEDLE.label to Charms.GLASS_NEEDLE_FLAT)
         }
         return DamageParts(wordPower(tiles), lengthMultiplierPct(wordLength), boosts, flats, brace, halved)
     }

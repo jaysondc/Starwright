@@ -273,6 +273,96 @@ object Story {
             defeat = listOf(e("Too slow! Come back and try again, star-scribe!")),
             flee = listOf(e("Leaving already? I was having fun!"), w("I'll be back to catch you.")),
         ),
+        "night_owlet" to EnemyStory(
+            intro = listOf(n("Round eyes blink open on every branch at once."), e("Who? Who? Who goes there?"), w("Wren. I keep telling everyone.")),
+            victory = listOf(e("Who... was that..."), w("Still Wren.")),
+            defeat = listOf(e("Whooo.")),
+            flee = listOf(e("Who runs? Who runs?"), w("Me! I run!")),
+        ),
+        "hedgerow_badger" to EnemyStory(
+            intro = listOf(n("The hedgerow rustles, and a badger the size of a bramble bush pushes through."), e("Hrmph. More visitors. Always more visitors."), w("Just the one, and I'll be quick.")),
+            victory = listOf(e("Hrmph. Fine. Be quick, then."), w("Thank you.")),
+            defeat = listOf(e("Hrmph. Back to bed.")),
+            flee = listOf(e("Hrmph!"), w("Sorry for the bother!")),
+        ),
+        "mossling" to EnemyStory(
+            intro = listOf(n("A reed sprite stands in the leaf litter, covered head to foot in moss."), e("Shh. The wood is sleeping. Words wake it."), w("Then it's time it woke up.")),
+            victory = listOf(e("Awake... at last..."), w("Good morning, little moss.")),
+            defeat = listOf(e("Shh. Sleep.")),
+            flee = listOf(e("Shh! Shh! Go!"), w("Going quietly!")),
+        ),
+        "old_hoot" to EnemyStory(
+            intro = listOf(n("On the highest branch sits an owlet so old its feathers have gone silver."), e("I have heard every word ever spoken in this wood."), w("Then here's one more.")),
+            victory = listOf(e("That one... was new..."), w("I've got plenty more where it came from.")),
+            defeat = listOf(e("Heard it before.")),
+            flee = listOf(e("Run along. I'll remember you."), w("I'll be back with something you haven't heard.")),
+        ),
+        "moonhorn" to EnemyStory(
+            intro = listOf(n("In the heart of Owlery Wood, a great owl spreads its wings, two crescent moons rising from its brow."), e("The night belongs to the owls. The stars are ours to hide."), w("You can share the night. Not the stars."), e("Then let us see whose sight is sharper.")),
+            victory = listOf(e("My moons... dimming..."), n("Between the branches, a constellation opens like an eye."), w("Owlery Wood is lit. Sleep well, every one of you.")),
+            defeat = listOf(e("Hide, little light. We see you.")),
+            flee = listOf(e("Fly, little light. We'll be watching."), w("Watch for my return, then.")),
+        ),
+        "gorge_echo" to EnemyStory(
+            intro = listOf(n("A face carved in the cliff wall opens its stone mouth."), e("Who goes there? Who goes there? Who goes there?"), w("Not this again.")),
+            victory = listOf(e("Quiet... quiet... quiet..."), w("That's better.")),
+            defeat = listOf(e("Gone... gone... gone...")),
+            flee = listOf(e("Running... running... running..."), w("Yes, yes, yes.")),
+        ),
+        "gorge_shade" to EnemyStory(
+            intro = listOf(n("A pale shape drifts down the river, cold as the barrows it came from."), e("So far from the hills... so cold here too..."), w("Then let me light the way back.")),
+            victory = listOf(e("Home... at last..."), w("Rest easy.")),
+            defeat = listOf(e("Stay... and be cold with me...")),
+            flee = listOf(e("Go... the river remembers..."), w("So do I.")),
+        ),
+        "gate_sentinel" to EnemyStory(
+            intro = listOf(n("A stone guard stands across the road, its halberd raised."), e("HALT. THE GATE IS CLOSED."), w("Then I'll knock.")),
+            victory = listOf(e("THE GATE... IS... OPEN..."), w("Thank you kindly.")),
+            defeat = listOf(e("HALTED.")),
+            flee = listOf(e("RETREAT ACKNOWLEDGED."), w("I'll be back to knock again.")),
+        ),
+        "long_echo" to EnemyStory(
+            intro = listOf(n("Deep in the gorge, a voice speaks from every stone at once."), e("Every word you say, I say back. Every word. Every word."), w("Then I'd better make them good.")),
+            victory = listOf(e("Good words... good words... good..."), w("Glad you liked them.")),
+            defeat = listOf(e("Said it. Said it. Said it.")),
+            flee = listOf(e("Come back... come back... come back..."), w("I will, I will, I will.")),
+        ),
+        "gorge_choir" to EnemyStory(
+            intro = listOf(n("Where the gorge narrows, three faces in the cliff begin to sing."), e("Sing with us, scribe. Sing until the stars forget their names."), w("I'd rather they remembered."), e("Then out-sing us, if you can.")),
+            victory = listOf(e("Our song... ends..."), n("The gorge falls silent, and a chord of stars rings out above it."), w("Whispering Gorge is lit. Now, the Dusk Gate.")),
+            defeat = listOf(e("Hush, little voice. Hush.")),
+            flee = listOf(e("Run, and we'll sing you home."), w("Save me a verse.")),
+        ),
+        "gate_warder" to EnemyStory(
+            intro = listOf(n("Sentinels line the last mile of road, each taller than the one before."), e("NONE PASS THE DUSK GATE."), w("Somebody has to.")),
+            victory = listOf(e("PASSAGE... GRANTED..."), w("Thank you.")),
+            defeat = listOf(e("NONE PASS.")),
+            flee = listOf(e("RETREAT LOGGED."), w("Log my return, too.")),
+        ),
+        "dusk_wraith" to EnemyStory(
+            intro = listOf(n("At the roadside, the last candle of the evening flickers in the wind."), e("So late... the light is almost gone..."), w("Not if I can help it.")),
+            victory = listOf(e("The last flame... warm..."), w("Burn gently.")),
+            defeat = listOf(e("Gone out... like me...")),
+            flee = listOf(e("Leave me... the dark is coming..."), w("And I'll be back before it.")),
+        ),
+        "iron_beetle" to EnemyStory(
+            intro = listOf(n("A beetle with a shell of black iron clanks across the gate road."), e("Clank. Clank. Small words, no dent."), w("Long words, then.")),
+            victory = listOf(e("Dented... clank..."), w("Long words win again.")),
+            defeat = listOf(e("Clank.")),
+            flee = listOf(e("Clank clank!"), w("Clank to you too!")),
+        ),
+        "gatekeeper" to EnemyStory(
+            intro = listOf(n("Before the gate stands the last sentinel, its armor older than the road."), e("SHORT WORDS DO NOT PASS. ONLY THE WORTHY."), w("Then I'll be worthy.")),
+            victory = listOf(e("WORTHY... PASS..."), w("Thank you, old guard.")),
+            defeat = listOf(e("UNWORTHY.")),
+            flee = listOf(e("RETURN WHEN WORTHY."), w("I will.")),
+        ),
+        "dusk_warden" to EnemyStory(
+            intro = listOf(n("The Dusk Gate stands at the edge of the world, and before it waits a warden cloaked in sunset."), e("Evening ends here, little scribe. Beyond this gate there is only night."), w("Then the night will need its stars."), e("Come and take them, if you can.")),
+            victory = listOf(e("The gate... is yours..."), n("The gate swings open, and the whole evening sky lights up behind it, star by star."), w("The dusk is lit. Now the midnight.")),
+            defeat = listOf(e("The evening ends. So do you.")),
+            flee = listOf(e("Go back to the evening, little light."), w("Only to come back stronger.")),
+        ),
     )
 
     fun of(enemy: EnemyDef): EnemyStory = stories[enemy.id] ?: EnemyStory(

@@ -55,6 +55,8 @@ data class StrikeEvent(
     val grade: OverkillGrade? = null,
     /** The bonus-word theme the word hit, if any. */
     val theme: WordTheme? = null,
+    /** The word pushed a finale into its second phase. */
+    val phaseShift: Boolean = false,
 ) {
     val totalDamage: Int get() = damage + echoes.sum()
 }
@@ -137,20 +139,28 @@ data class BattleState(
     val familiarCharge: Int = 0,
     /** The battle was lost because the enemy escaped (it has an escape timer). */
     val escaped: Boolean = false,
+    /** A finale has passed into its second phase. */
+    val stage2: Boolean = false,
+    /** The last word Wren cast (for the Echo Shell). */
+    val lastWord: String = "",
 ) {
+    /** The enemy's rules and moves right now: its second phase's, once it has passed into it. */
+    val traits: Traits get() = if (stage2) enemy.secondPhase?.traits ?: enemy.traits else enemy.traits
+    val pattern: List<EnemyMove> get() = if (stage2) enemy.secondPhase?.pattern ?: enemy.pattern else enemy.pattern
+
     /** The familiar Wren brought, if any (the first one worn). */
     val familiar: Charm? get() = charms.firstOrNull { it.familiar }
 
     /** How many more of Wren's turns before an escaping enemy flies off, or null if it never does. */
-    val turnsToEscape: Int? get() = enemy.traits.escapeTurn.takeIf { it > 0 }?.let { (it - turn + 1).coerceAtLeast(0) }
+    val turnsToEscape: Int? get() = traits.escapeTurn.takeIf { it > 0 }?.let { (it - turn + 1).coerceAtLeast(0) }
 
     /** Words shorter than this deal half (the enemy's own hide, or 5 while hardened). */
-    val thickHide: Int get() = maxOf(enemy.traits.thickHide, if (hardened > 0) Enemies.HARDEN_HIDE else 0)
-    val enraged: Boolean get() = enemy.traits.enrageTurn in 1..turn
+    val thickHide: Int get() = maxOf(traits.thickHide, if (hardened > 0) Enemies.HARDEN_HIDE else 0)
+    val enraged: Boolean get() = traits.enrageTurn in 1..turn
     val hasAilments: Boolean get() = scorch > 0 || dazed
-    val nextMove: EnemyMove get() = forcedMove ?: enemy.pattern[moveIndex % enemy.pattern.size]
+    val nextMove: EnemyMove get() = forcedMove ?: pattern[moveIndex % pattern.size]
     fun upcomingMoves(count: Int): List<EnemyMove> {
-        val fromPattern = List(count) { enemy.pattern[(moveIndex + it) % enemy.pattern.size] }
+        val fromPattern = List(count) { pattern[(moveIndex + it) % pattern.size] }
         return if (forcedMove != null) (listOf(forcedMove) + fromPattern).take(count) else fromPattern
     }
     val word: String get() = board.spell(selection)
@@ -226,6 +236,7 @@ object BattleEngine {
         val parts = Damage.parts(
             tiles, word.length, info, state.charms, state.emberReady, state.wordsCast == 0, state.brace, state.focusPct, themed,
             dazed = state.dazed, halved = word.length in 1 until state.thickHide,
+            secondWord = state.wordsCast == 1, previousWord = state.lastWord,
         )
         val main = if (word.isEmpty()) 0 else parts.total
         val echoes = List(tiles.count { it.star == StarKind.COMET }) { (main + 1) / 2 }
@@ -252,7 +263,7 @@ object BattleEngine {
         val wardGained = tiles.count { it.star == StarKind.MOON } * Stars.MOON_WARD
         val tideTiles = tiles.count { it.star == StarKind.TIDE }
         // Tidal tiles wash away the enemy's upcoming move, unless it's tide-proof; a steadfast enemy only weakens.
-        val traits = state.enemy.traits
+        val traits = state.traits
         val tideSkips = if (traits.tidalProof || traits.steadfast) 0 else tideTiles
         val weakened = state.weakened || (tideTiles > 0 && traits.steadfast && !traits.tidalProof)
         // Charm and hazard effects on Wren.
@@ -295,6 +306,8 @@ object BattleEngine {
             if (thorn > 0) add("thorns −$thorn")
             if (forged.isNotEmpty() && !won) add("${forged.size} star tile${if (forged.size > 1) "s" else ""} forged")
         }
+        // A finale passes into its second phase when a word takes it to the threshold.
+        val phaseShift = !won && !state.stage2 && state.enemy.secondPhase?.let { enemyHp * 100 <= it.atPct * state.enemy.maxHp } == true
         val finishNote = grade?.let { g -> " ${g.label}! A ${g.star.label.lowercase()} tile is forged for the next battle." }.orEmpty()
         var counter = state.eventCounter
         val strike = StrikeEvent(
@@ -314,6 +327,7 @@ object BattleEngine {
             overkill = overkill,
             grade = grade,
             theme = preview.theme,
+            phaseShift = phaseShift,
         )
         val enemyHit = Hit(++counter, total, HitKind.DAMAGE)
         val heroHit = when {
@@ -327,8 +341,10 @@ object BattleEngine {
             heroHp = heroHp,
             board = refilled.tickHazards(),
             selection = emptyList(),
-            moveIndex = state.moveIndex + tideSkips,
-            forcedMove = if (tideSkips > 0) null else state.forcedMove,
+            moveIndex = if (phaseShift) 0 else state.moveIndex + tideSkips,
+            forcedMove = if (tideSkips > 0 || phaseShift) null else state.forcedMove,
+            stage2 = state.stage2 || phaseShift,
+            lastWord = preview.word,
             brace = 0,
             emberReady = false,
             ward = ward,
@@ -517,7 +533,7 @@ object BattleEngine {
             )
         }
         val name = state.enemy.name
-        val traits = state.enemy.traits
+        val traits = state.traits
         val move = state.nextMove
         var board = state.board
         var rawHits: List<Int> = emptyList()

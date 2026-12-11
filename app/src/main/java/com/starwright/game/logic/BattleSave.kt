@@ -70,6 +70,8 @@ object BattleSave {
         add("enemyScorch=${state.enemyScorch}")
         add("familiar=${state.familiarCharge}")
         add("escaped=${state.escaped}")
+        add("stage2=${state.stage2}")
+        add("lastWord=${state.lastWord}")
     }.joinToString("\n")
 
     /** Reads a saved battle; [enemyById] finds the enemy. Returns null for anything unreadable. */
@@ -123,6 +125,8 @@ object BattleSave {
             enemyScorch = int("enemyScorch") ?: 0,
             familiarCharge = int("familiar") ?: 0,
             escaped = m["escaped"] == "true",
+            stage2 = m["stage2"] == "true",
+            lastWord = m["lastWord"].orEmpty().filter { it in 'A'..'Z' },
         )
     }
 }

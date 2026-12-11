@@ -104,7 +104,9 @@ fun CodexScreen(vm: GameViewModel, tab: CodexTab) {
                     CodexTab.ACHIEVEMENTS -> items(Achievement.entries) { a -> AchievementCard(a, unlocked[a] ?: -1, stats) }
                     CodexTab.CHARMS -> {
                         header("Wear up to ${Loadout.SLOTS} charms. Tap one you own to put it on or take it off. (${loadout.equipped.size}/${Loadout.SLOTS} worn)")
-                        items(Charm.entries) { c -> CharmCard(c, c in loadout.owned, c in loadout.equipped) { vm.toggleCharm(c) } }
+                        // A charm that has been upgraded is listed as its upgrade only.
+                        val shown = Charm.entries.filter { c -> com.starwright.game.logic.Charms.upgrades[c]?.let { it !in loadout.owned } ?: true }
+                        items(shown) { c -> CharmCard(c, c in loadout.owned, c in loadout.equipped) { vm.toggleCharm(c) } }
                     }
                     CodexTab.ITEMS -> items(Item.entries) { i -> ItemCard(i, inventory[i]) }
                     CodexTab.STARS -> items(StarKind.entries) { k -> StarCard(k) }

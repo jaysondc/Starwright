@@ -120,6 +120,7 @@ enum class EnemyLook {
     EMBER_HARE, CINDER_MATRIARCH, SMOLDERING_HUSK,
     BARROW_SHADE, TOMB_BEETLE, THORNBACK, BARROWWIGHT,
     WICK,
+    NIGHT_OWLET, MOONHORN, GORGE_ECHO, GORGE_CHOIR, GATE_SENTINEL, DUSK_WARDEN,
 }
 
 /**
@@ -147,9 +148,14 @@ data class EnemyDef(
     val traits: Traits = Traits(),
     /** A creature you win over rather than defeat: beating it recruits it (it doesn't dissolve). */
     val companion: Boolean = false,
+    /** A finale's second phase: below a share of its health it fights differently. */
+    val secondPhase: EnemyPhase? = null,
 ) {
     val boss: Boolean get() = role == Role.BOSS || role == Role.FINALE
 }
+
+/** A boss's second phase: at or below [atPct]% of max HP it switches to [pattern] and [traits], saying [line]. */
+data class EnemyPhase(val atPct: Int, val pattern: List<EnemyMove>, val traits: Traits, val line: String)
 
 /** The three acts of the night. Chapters are numbered across all of them (Act II starts at chapter 11). */
 enum class Act(val number: Int, val title: String) {

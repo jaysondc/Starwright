@@ -395,7 +395,7 @@ private fun BattleScene(
                     tagColor = aim?.grade?.let { starColor(it.star) } ?: Palette.Rose,
                     onCenter = { c, s -> anchors.enemy = c; anchors.enemySize = s },
                 ) { t ->
-                    drawEnemy(state.enemy.look, t, state.enemy.role == com.starwright.game.logic.Role.ELITE)
+                    drawEnemy(state.enemy.look, t, state.enemy.role == com.starwright.game.logic.Role.ELITE, awakened = state.stage2)
                     // A companion is being caught, not hurt: no cracks.
                     if (!state.enemy.companion) drawWounds(state.enemyVitality, t)
                     drawFear(tell.dread, t)

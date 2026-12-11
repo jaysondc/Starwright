@@ -28,6 +28,7 @@ import com.starwright.game.logic.Loadout
 import com.starwright.game.logic.Luck
 import com.starwright.game.logic.Phase
 import com.starwright.game.logic.Role
+import com.starwright.game.logic.Speaker
 import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.Stats
 import com.starwright.game.logic.Story
@@ -62,8 +63,8 @@ enum class CodexTab(val label: String) {
     STARS("Star tiles"), HAZARDS("Hazards"), BESTIARY("Bestiary"),
 }
 
-/** FLEE is Wren running from a battle the player chose to give up. */
-enum class SceneKind { INTRO, VICTORY, DEFEAT, FLEE }
+/** FLEE is Wren running from a battle the player chose to give up; PHASE is a finale's line as it changes. */
+enum class SceneKind { INTRO, VICTORY, DEFEAT, FLEE, PHASE }
 
 /**
  * A story scene around a battle. [index] -1 is the opening beat (title card, dissolve or collapse);
@@ -397,6 +398,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val next = scene.copy(index = scene.index + 1)
         when {
             next.done && scene.kind == SceneKind.INTRO -> _stage.value = _stage.value.copy(busy = false, scene = null)
+            next.done && scene.kind == SceneKind.PHASE -> _stage.value = _stage.value.copy(scene = null)
             next.done && scene.kind == SceneKind.FLEE -> { job?.cancel(); job = viewModelScope.launch { finishFlee() } }
             else -> _stage.value = _stage.value.copy(scene = next)
         }
@@ -407,6 +409,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val scene = _stage.value.scene ?: return
         if (scene.kind == SceneKind.FLEE) {
             if (!scene.done) { job?.cancel(); job = viewModelScope.launch { finishFlee() } }
+            return
+        }
+        if (scene.kind == SceneKind.PHASE) {
+            _stage.value = _stage.value.copy(scene = null)
             return
         }
         if (scene.kind == SceneKind.INTRO) {
@@ -526,7 +532,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             beat((StrikeTiming.totalMs(strike) - StrikeTiming.impactMs(strike)).toLong())
             _stage.update { it.copy(strike = null) }
             when (after?.phase) {
-                Phase.ENEMY_TURN -> runEnemyTurn()
+                Phase.ENEMY_TURN -> {
+                    // A finale that just passed into its second phase says its line before it acts.
+                    if (strike.phaseShift) after.enemy.secondPhase?.let { phase ->
+                        _stage.update { it.copy(scene = Scene(SceneKind.PHASE, listOf(Line(Speaker.ENEMY, phase.line)), 0)) }
+                        _stage.first { it.scene == null }
+                    }
+                    runEnemyTurn()
+                }
                 Phase.VICTORY -> runEnding()
                 else -> _stage.update { it.copy(busy = false) }
             }
@@ -833,7 +846,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             stage.scene?.let { scene ->
                 when (scene.kind) {
                     SceneKind.INTRO -> add("intro=${scene.index.coerceAtLeast(0)}")
-                    SceneKind.FLEE -> Unit
+                    SceneKind.FLEE, SceneKind.PHASE -> Unit
                     SceneKind.VICTORY, SceneKind.DEFEAT -> {
                         add("ended=${scene.kind.name}")
                         add("charms=" + stage.rewards.charms.joinToString(",") { it.name })

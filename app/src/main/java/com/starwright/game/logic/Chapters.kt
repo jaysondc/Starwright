@@ -262,5 +262,142 @@ object Chapters {
         ),
     )
 
-    val actOne: List<Chapter> = listOf(saltmarsh, lanternfair, oldMillRoad, emberHeath, barrowDowns, lighthouse)
+    val owleryWood = Chapter(
+        number = 8,
+        title = "Owlery Wood",
+        subtitle = "Where a thousand eyes watch from the branches",
+        theme = WordTheme.CREATURES,
+        battles = listOf(
+            EnemyDef(
+                id = "night_owlet", name = "Night Owlet", maxHp = 61, look = EnemyLook.NIGHT_OWLET,
+                pattern = listOf(Shroud(2, 3), Flurry(2, 4, 5), Strike(6, 8)),
+                blurb = "Small, silent and everywhere at once. The tide can't move it.",
+                drops = drops(Item.DEWDROP to 40, Item.LANTERN_OIL to 35, Item.STARSEED to 25),
+                traits = Traits(tidalProof = true),
+            ),
+            EnemyDef(
+                id = "hedgerow_badger", name = "Hedgerow Badger", maxHp = 92, look = EnemyLook.THORNBACK,
+                pattern = listOf(Thorn(2, 4), Strike(9, 11), Strike(8, 9)),
+                blurb = "A thornback that moved to the woods and only got bigger.",
+                drops = drops(Item.DEWDROP to 45, Item.CLARITY_SALT to 25, Item.EMBER_VIAL to 30),
+            ),
+            EnemyDef(
+                id = "mossling", name = "Mossling", maxHp = 65, look = EnemyLook.REEDLING,
+                pattern = listOf(Root(2, 2, 4), Strike(7, 9), Strike(8, 10)),
+                blurb = "A reedling that wandered into the woods and grew a coat of moss.",
+                drops = drops(Item.LANTERN_OIL to 40, Item.DEWDROP to 40, Item.STARSEED to 20),
+            ),
+            EnemyDef(
+                id = "old_hoot", name = "Old Hoot", maxHp = 125, look = EnemyLook.NIGHT_OWLET,
+                pattern = listOf(Shroud(4, 4), Flurry(3, 3, 5), Daze(6), Strike(9, 11)),
+                blurb = "The eldest owlet of the wood. It has seen every word before.",
+                drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.CLARITY_SALT to 30),
+                role = Role.ELITE,
+                traits = Traits(tidalProof = true),
+            ),
+            EnemyDef(
+                id = "moonhorn", name = "Moonhorn", maxHp = 195, look = EnemyLook.MOONHORN,
+                pattern = listOf(Shroud(3, 4), Strike(9, 11), Flurry(3, 3, 4), Strike(9, 11), Drift(3, 4)),
+                blurb = "A great owl crowned with two crescent moons. No tide can move it.",
+                drops = drops(Item.DEWDROP to 35, Item.STARSEED to 35, Item.LANTERN_OIL to 30, count = 2),
+                role = Role.BOSS,
+                traits = Traits(tidalProof = true),
+            ),
+        ),
+    )
+
+    val whisperingGorge = Chapter(
+        number = 9,
+        title = "Whispering Gorge",
+        subtitle = "Where every word comes back twice",
+        theme = WordTheme.SPEAKING,
+        battles = listOf(
+            EnemyDef(
+                id = "gorge_echo", name = "Gorge Echo", maxHp = 81, look = EnemyLook.GORGE_ECHO,
+                pattern = listOf(Strike(7, 9), Daze(5), Strike(8, 9)),
+                blurb = "A stone face in the cliff that repeats whatever it hears, harder.",
+                drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 40, Item.EMBER_VIAL to 25),
+                traits = Traits(echoPct = 25),
+            ),
+            EnemyDef(
+                id = "gorge_shade", name = "Gorge Shade", maxHp = 81, look = EnemyLook.BARROW_SHADE,
+                pattern = listOf(Thorn(2, 4), Siphon(8), Shroud(3, 4)),
+                blurb = "A chill that followed the river down from the barrows.",
+                drops = drops(Item.DEWDROP to 40, Item.LANTERN_OIL to 35, Item.CLARITY_SALT to 25),
+            ),
+            EnemyDef(
+                id = "gate_sentinel", name = "Gate Sentinel", maxHp = 97, look = EnemyLook.GATE_SENTINEL,
+                pattern = listOf(Harden(2), WindUp, Strike(9, 11)),
+                blurb = "A stone guard on the road to the gate. Slow to swing, hard to scratch.",
+                drops = drops(Item.EMBER_VIAL to 40, Item.DEWDROP to 35, Item.STARSEED to 25),
+            ),
+            EnemyDef(
+                id = "long_echo", name = "The Long Echo", maxHp = 132, look = EnemyLook.GORGE_ECHO,
+                pattern = listOf(Strike(8, 10), Daze(6), Strike(9, 11), Mend(10)),
+                blurb = "The oldest voice in the gorge. It never stops talking, and it never forgets.",
+                drops = drops(Item.CLARITY_SALT to 35, Item.STARSEED to 35, Item.DEWDROP to 30),
+                role = Role.ELITE,
+                traits = Traits(echoPct = 35, regrowth = 3),
+            ),
+            EnemyDef(
+                id = "gorge_choir", name = "The Gorge Choir", maxHp = 206, look = EnemyLook.GORGE_CHOIR,
+                pattern = listOf(Daze(6), Flurry(3, 3, 5), Shroud(3, 4), Strike(10, 12), Drift(3, 4), Siphon(9)),
+                blurb = "Three voices carved into one cliff, singing every word you say right back at you.",
+                drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 35, Item.EMBER_VIAL to 30, count = 2),
+                role = Role.BOSS,
+                traits = Traits(echoPct = 30),
+            ),
+        ),
+    )
+
+    val duskGate = Chapter(
+        number = 10,
+        title = "The Dusk Gate",
+        subtitle = "Where the evening ends and the night begins",
+        theme = WordTheme.TIME,
+        battles = listOf(
+            EnemyDef(
+                id = "gate_warder", name = "Gate Warder", maxHp = 102, look = EnemyLook.GATE_SENTINEL,
+                pattern = listOf(Strike(9, 11), Harden(2), WindUp, Strike(8, 10)),
+                blurb = "The sentinels grow taller the closer you get to the gate.",
+                drops = drops(Item.DEWDROP to 40, Item.EMBER_VIAL to 35, Item.STARSEED to 25),
+            ),
+            EnemyDef(
+                id = "dusk_wraith", name = "Dusk Wraith", maxHp = 85, look = EnemyLook.WAX_WRAITH,
+                pattern = listOf(Drift(3, 4), Siphon(9), Daze(6)),
+                blurb = "The last candle of the evening, guttering. Fire words make it run.",
+                drops = drops(Item.CLARITY_SALT to 35, Item.LANTERN_OIL to 35, Item.DEWDROP to 30),
+                weakness = WordTheme.WEATHER_AND_FIRE,
+            ),
+            EnemyDef(
+                id = "iron_beetle", name = "Iron Beetle", maxHp = 102, look = EnemyLook.TOMB_BEETLE,
+                pattern = listOf(Harden(2), Strike(10, 12), Strike(9, 11)),
+                blurb = "A tomb beetle that crawled out of the barrows and into the gate's iron.",
+                drops = drops(Item.EMBER_VIAL to 40, Item.DEWDROP to 35, Item.STARSEED to 25),
+            ),
+            EnemyDef(
+                id = "gatekeeper", name = "The Gatekeeper", maxHp = 140, look = EnemyLook.GATE_SENTINEL,
+                pattern = listOf(Strike(9, 11), WindUp, Strike(10, 12), Root(2, 2, 4)),
+                blurb = "The last sentinel before the gate. Only long words get through its armor.",
+                drops = drops(Item.STARSEED to 35, Item.EMBER_VIAL to 35, Item.DEWDROP to 30),
+                role = Role.ELITE,
+                traits = Traits(thickHide = 5),
+            ),
+            EnemyDef(
+                id = "dusk_warden", name = "The Dusk Warden", maxHp = 279, look = EnemyLook.DUSK_WARDEN,
+                pattern = listOf(Strike(10, 12), Shroud(3, 4), Siphon(8), WindUp, Strike(9, 11)),
+                blurb = "Keeper of the gate between evening and night. At half its strength, it shows its true face.",
+                drops = drops(Item.DEWDROP to 35, Item.CLARITY_SALT to 35, Item.STARSEED to 30, count = 2),
+                role = Role.FINALE,
+                secondPhase = EnemyPhase(
+                    atPct = 50,
+                    pattern = listOf(Daze(6), Flurry(3, 4, 5), Harden(2), Strike(11, 13), Scorch(5), Root(3, 2, 4)),
+                    traits = Traits(thickHide = 4),
+                    line = "The sun is gone, little scribe. Now you face the night itself.",
+                ),
+            ),
+        ),
+    )
+
+    val actOne: List<Chapter> = listOf(saltmarsh, lanternfair, oldMillRoad, emberHeath, barrowDowns, lighthouse, owleryWood, whisperingGorge, duskGate)
 }

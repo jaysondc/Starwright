@@ -22,6 +22,12 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         "Wick", "Familiar. Every ${Charms.FAMILIAR_TURNS} of Wren's turns, cleanses ${Charms.WICK_CLEANSE} hazard tiles (rooted ones first).",
         "A moth that tends the lamps no one else remembers.", "Catch Wick at the Lighthouse.", familiar = true,
     ),
+    ECHO_SHELL("Echo Shell", "A word that starts with the last letter of your previous word deals +${Charms.ECHO_SHELL_PCT}% damage.", "Say something into it and it answers.", "Defeat Moonhorn for the first time."),
+    GLASS_NEEDLE("Glass Needle", "Words of exactly 4 letters deal +${Charms.GLASS_NEEDLE_FLAT} damage.", "Small, sharp and exactly the right length.", "Defeat the Gorge Choir for the first time."),
+    STARLING_WING(
+        "Starling Wing", "Upgrades the Starling Feather: your first word each battle deals +${Charms.FEATHER_PCT}% damage, and your second +${Charms.WING_SECOND_PCT}%.",
+        "The feather grew into a wing.", "Defeat the Dusk Warden for the first time.",
+    ),
 }
 
 object Charms {
@@ -40,6 +46,15 @@ object Charms {
     /** A familiar acts once every this many of Wren's turns. */
     const val FAMILIAR_TURNS = 4
     const val WICK_CLEANSE = 2
+    const val ECHO_SHELL_PCT = 30
+    const val GLASS_NEEDLE_FLAT = 5
+    const val WING_SECOND_PCT = 50
+
+    /** Upgrades replace their base charm in the same slot (base → upgrade). */
+    val upgrades: Map<Charm, Charm> = mapOf(Charm.FEATHER to Charm.STARLING_WING)
+
+    /** The charm an upgrade replaces, if it is one. */
+    fun baseOf(upgrade: Charm): Charm? = upgrades.entries.firstOrNull { it.value == upgrade }?.key
 
     /** A word with the same letter twice in a row (BELL, MOON). */
     fun hasDoubleLetter(word: String): Boolean = word.zipWithNext().any { (a, b) -> a == b }
@@ -58,6 +73,9 @@ object Charms {
         "cinder_matriarch" to Charm.TINDER_BOX,
         "barrowwight" to Charm.HOURGLASS,
         "wick" to Charm.WICK,
+        "moonhorn" to Charm.ECHO_SHELL,
+        "gorge_choir" to Charm.GLASS_NEEDLE,
+        "dusk_warden" to Charm.STARLING_WING,
     )
 }
 
@@ -66,7 +84,12 @@ data class Loadout(val owned: Set<Charm> = emptySet(), val equipped: List<Charm>
 
     fun has(charm: Charm) = charm in equipped
 
-    fun give(charm: Charm): Loadout = copy(owned = owned + charm)
+    /** Adds a charm. An upgrade replaces its base (in the same slot, if it was worn). */
+    fun give(charm: Charm): Loadout {
+        val base = Charms.baseOf(charm)
+        if (base == null || base !in owned) return copy(owned = owned + charm)
+        return copy(owned = owned - base + charm, equipped = equipped.map { if (it == base) charm else it })
+    }
 
     /** Equips (if there is a free slot) or unequips a charm. */
     fun toggle(charm: Charm): Loadout = when {

@@ -31,7 +31,8 @@ class ChaptersTest {
     @Test
     fun everyLaterChapterIsThreeFightsAnEliteAndABoss() {
         later.filter { !it.setPiece }.forEach { c ->
-            assertEquals(c.title, listOf(Role.REGULAR, Role.REGULAR, Role.REGULAR, Role.ELITE, Role.BOSS), c.battles.map { it.role })
+            assertEquals(c.title, listOf(Role.REGULAR, Role.REGULAR, Role.REGULAR, Role.ELITE), c.battles.dropLast(1).map { it.role })
+            assertTrue(c.title, c.battles.last().boss) // a boss, or the act's finale
             val boss = c.battles.last()
             assertNotNull("${boss.id} gives a charm", Charms.firstClearReward[boss.id])
             assertEquals(2, boss.drops.count)
@@ -59,7 +60,8 @@ class ChaptersTest {
                 val (low, high) = when (e.role) {
                     Role.REGULAR -> 2.75 * 0.78 to 2.75 * 1.22
                     Role.ELITE -> 4.5 * 0.95 to 4.5 * 1.05
-                    else -> 7 * 0.85 to 7 * 1.05
+                    Role.BOSS -> 7 * 0.85 to 7 * 1.05
+                    Role.FINALE -> 9 * 0.9 to 9 * 1.05
                 }
                 assertTrue("${e.id} ${e.maxHp} HP vs ${"%.0f".format(ref * low)}–${"%.0f".format(ref * high)}", e.maxHp.toDouble() in ref * low..ref * high)
             }

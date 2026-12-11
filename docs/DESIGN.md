@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.8)
+# Starwright — design notes (v0.9)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, star tiles, achievements, dialogue, levels and numbers here are
@@ -144,6 +144,9 @@ later items once Wren has some; with more than three it shows icons and counts o
 | Tinder Box | About one word in four sets the enemy burning for 30% of the word's damage (fair dice) | First win vs the Cinder Matriarch |
 | Hourglass | Hazards on Wren's board last one turn less (never under one) | First win vs the Barrowwight |
 | Wick (familiar) | Every 4 of Wren's turns, cleanses 2 hazard tiles (rooted first) | Catch Wick at the Lighthouse |
+| Echo Shell | A word starting with the last letter of your previous word +30% | First win vs Moonhorn |
+| Glass Needle | Words of exactly 4 letters +5 | First win vs the Gorge Choir |
+| Starling Wing (upgrade) | Replaces the Starling Feather: first word +100%, second +50% | First win vs the Dusk Warden |
 
 A **burning** enemy (Tinder Box) takes its burn before its next move, then the burn halves; burning out wins the
 battle. It shows as a "Burning" chip in the top bar.
@@ -217,6 +220,22 @@ The top bar counts down "Escapes in N". Its health is about 72% of what the refe
 Winning recruits it: it drifts over to Wren instead of dissolving, and the card says "Wick joins you" with
 **New familiar: Wick**. The map labels set pieces "Trial".
 
+## Chapters 8–10: the end of Act I
+
+| Ch | Region (bonus words) | Fights | Elite | Boss → charm |
+|---|---|---|---|---|
+| 8 | Owlery Wood (Creatures) | Night Owlet 61 (tide-proof), Hedgerow Badger 92, Mossling 65 | Old Hoot 125 (tide-proof, Daze) | **Moonhorn** 195 (tide-proof) → Echo Shell |
+| 9 | Whispering Gorge (Speaking words) | Gorge Echo 81 (Echo 25%), Gorge Shade 81, Gate Sentinel 97 (Harden, Wind Up) | The Long Echo 132 (Echo 35%, Regrowth 3) | **The Gorge Choir** 206 (Echo 30%) → Glass Needle |
+| 10 | The Dusk Gate (Time) | Gate Warder 102, Dusk Wraith 85 (weak to Weather and fire), Iron Beetle 102 | The Gatekeeper 140 (Thick Hide 5) | **The Dusk Warden** 279, the act's **finale** → Starling Wing |
+
+**Two phases.** The Dusk Warden fights in two phases. When a word takes it to 50% health or below, it passes into its
+second phase once: its moves change to a new pattern (Daze · Flurry · Harden · Strike · Scorch · Root, starting from
+the first), it gains Thick Hide 4, its drawing turns from sunset to night (dark cloak, moon shield, cracked armor
+glowing blue), and it says a line before its next move. The hint lists both phases. Saves keep the phase.
+
+**Upgrades.** An upgrade charm replaces its base in the same slot, keeping it worn; the Codex lists only the upgrade.
+**Starling Wing** upgrades the Starling Feather: first word +100%, second +50%.
+
 ### Familiars
 
 A familiar is worn like a charm (it takes a charm slot). It charges one step for each of Wren's turns (a word or New
@@ -225,8 +244,7 @@ full. Its chip in the top bar shows a ring filling a quarter per turn and pulses
 tiles, rooted ones first.
 
 Starseed drops from chapter 4 on and Clarity Salt from chapter 5. Re-ranked creatures reuse a drawing (Fair Lantern,
-Heath Jackal, elites); the Mill Wisp and Smoldering Husk have their own floury and burning variants. 26 enemy drawings
-in all.
+Heath Jackal, elites); the Mill Wisp and Smoldering Husk have their own floury and burning variants.
 
 ## The campaign
 
