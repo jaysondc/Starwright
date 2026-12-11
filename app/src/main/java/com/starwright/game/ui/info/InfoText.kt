@@ -157,6 +157,7 @@ object InfoText {
             is EnemyMove.Mend -> "{Heal|Heals} itself *${move.amount}*."
             is EnemyMove.Harden -> "{Thick Hide|Hardens}: words under *${com.starwright.game.logic.Enemies.HARDEN_HIDE}* letters deal half for *${move.turns}* turns."
             is EnemyMove.Pilfer -> "{Pilfer|Steals} Wren's most plentiful item.${hits(move.damage)}"
+            is EnemyMove.Snuff -> "{Snuff|Puts out} *${move.stars}* {star tiles}."
         }
     }
 
@@ -174,6 +175,7 @@ object InfoText {
             is EnemyMove.Daze -> Keyword.DAZED
             is EnemyMove.Harden -> Keyword.THICK_HIDE
             is EnemyMove.Pilfer -> Keyword.PILFER
+            is EnemyMove.Snuff -> Keyword.SNUFF
             else -> null
         }
         return keyword?.let { "{${it.label}|${move.intent()}}" } ?: move.intent()
@@ -260,6 +262,18 @@ object InfoText {
         subject = Keyword.THICK_HIDE,
     )
 
+    fun familiar(charm: Charm, charge: Int): InfoCard = InfoCard(
+        "${charm.label}  $charge/${Charms.FAMILIAR_TURNS}",
+        listOf(charmEffect(charm), if (charge >= Charms.FAMILIAR_TURNS) "Ready: acts at the start of your next turn it has work to do." else "Acts in *${Charms.FAMILIAR_TURNS - charge}* more turn${if (Charms.FAMILIAR_TURNS - charge == 1) "" else "s"}."),
+        subject = Keyword.FAMILIAR,
+    )
+
+    fun escape(enemyName: String, turnsLeft: Int): InfoCard = InfoCard(
+        "Escapes in $turnsLeft",
+        listOf("$enemyName flies off after *$turnsLeft* more of your turn${if (turnsLeft == 1) "" else "s"}.", "If it gets away, the battle is lost. Try again any time."),
+        subject = Keyword.ESCAPE,
+    )
+
     fun burning(enemyName: String, amount: Int): InfoCard =
         InfoCard("Burning  $amount", listOf("$enemyName takes *$amount* before its next move, then the burn halves.", "Burning out wins the battle."), subject = Keyword.SCORCHED)
 
@@ -295,6 +309,7 @@ object InfoText {
         Charm.MOON_SHELL -> "Start each battle with {Ward} for *${Charms.MOON_SHELL_PCT}%* of max HP."
         Charm.TINDER_BOX -> "*1* word in *${Charms.TINDER_CHANCE}* sets the enemy {Scorched|alight}: *${Charms.TINDER_PCT}%* of the word's {damage}, halving."
         Charm.HOURGLASS -> "{Hazards} last *1* turn less (never under *1*)."
+        Charm.WICK -> "{Familiar}: every *${Charms.FAMILIAR_TURNS}* of your turns, cleanses *${Charms.WICK_CLEANSE}* {hazard} tiles, {Rooted} first."
     }
 
     fun charm(charm: Charm): InfoCard = InfoCard(charm.label, listOf(charmEffect(charm)), subject = Keyword.CHARM)

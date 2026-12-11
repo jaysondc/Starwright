@@ -184,7 +184,8 @@ fun BattleScreen(vm: GameViewModel) {
         FxLayer(
             strike = stage.strike,
             enemyAct = stage.enemyAct,
-            dissolveKey = scene?.takeIf { it.kind == SceneKind.VICTORY && it.index < 0 }?.kind,
+            // A companion is won over, not destroyed: it doesn't dissolve.
+            dissolveKey = scene?.takeIf { it.kind == SceneKind.VICTORY && it.index < 0 && !battle.enemy.companion }?.kind,
             enemyLook = battle.enemy.look,
             anchors = anchors,
             modifier = Modifier.fillMaxSize(),
@@ -258,9 +259,14 @@ private fun rememberPoses(state: BattleState, stage: Stage, strikeMs: Float, ene
         // The enemy winds up and lunges for attacks; for board moves it rears up to cast.
         stage.enemyAct?.let { e -> p = enemyActPose(p, e, enemyMs, distance) }
         // Endings: the defeated side fades or falls.
-        if (endingKind == SceneKind.VICTORY) p = p.copy(enemyAlpha = 1f - ending.value, enemyDy = -ending.value * 20.dp.toPx())
-        if (state.isOver && endingKind == null && state.phase == Phase.VICTORY) p = p.copy(enemyAlpha = 0f)
-        if (endingKind == SceneKind.DEFEAT) p = p.copy(heroTilt = -14f * ending.value, heroDy = ending.value * 16.dp.toPx(), heroAlpha = 1f - 0.45f * ending.value)
+        val companion = state.enemy.companion
+        // Endings: a defeated enemy fades upward; a companion drifts over to Wren instead; an escaping enemy flies off;
+        // otherwise a lost battle leaves Wren slumped.
+        if (endingKind == SceneKind.VICTORY && !companion) p = p.copy(enemyAlpha = 1f - ending.value, enemyDy = -ending.value * 20.dp.toPx())
+        if (endingKind == SceneKind.VICTORY && companion) p = p.copy(enemyDx = -distance * 0.55f * ending.value, enemyDy = -ending.value * 30.dp.toPx())
+        if (state.isOver && endingKind == null && state.phase == Phase.VICTORY && !companion) p = p.copy(enemyAlpha = 0f)
+        if (endingKind == SceneKind.DEFEAT && state.escaped) p = p.copy(enemyDx = ending.value * distance * 0.8f, enemyDy = -ending.value * 160.dp.toPx(), enemyAlpha = 1f - ending.value)
+        if (endingKind == SceneKind.DEFEAT && !state.escaped) p = p.copy(heroTilt = -14f * ending.value, heroDy = ending.value * 16.dp.toPx(), heroAlpha = 1f - 0.45f * ending.value)
         if (fleeing) p = fleePose(p, flee.value, distance)
         p
     }
@@ -390,7 +396,8 @@ private fun BattleScene(
                     onCenter = { c, s -> anchors.enemy = c; anchors.enemySize = s },
                 ) { t ->
                     drawEnemy(state.enemy.look, t, state.enemy.role == com.starwright.game.logic.Role.ELITE)
-                    drawWounds(state.enemyVitality, t)
+                    // A companion is being caught, not hurt: no cracks.
+                    if (!state.enemy.companion) drawWounds(state.enemyVitality, t)
                     drawFear(tell.dread, t)
                 }
             }
@@ -428,7 +435,9 @@ private fun TopBar(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit) 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("‹ Map", color = Palette.Mist, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 6.dp, horizontal = 4.dp))
         Spacer(Modifier.weight(1f))
-        state.charms.forEach { charm -> Chip(charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm)) }
+        state.charms.filter { !it.familiar }.forEach { charm -> Chip(charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm)) }
+        state.familiar?.let { FamiliarChip(it, state.familiarCharge) }
+        state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> Chip("Escapes in $left", KeyColors.Hazard, InfoText.escape(state.enemy.name, left)) }
         if (state.ward > 0) Chip("Ward ${state.ward}", KeyColors.Guard, InfoText.ward(state.ward))
         if (state.emberReady) Chip("Ember +${Items.EMBER_BOOST_PCT}%", Palette.Gold, InfoText.ember())
         if (state.brace > 0) Chip("Braced −${state.brace}", Palette.Rose, InfoText.braced(state.enemy.name, state.brace))
@@ -617,6 +626,33 @@ private fun HpBar(hp: Int, maxHp: Int, color: Color, modifier: Modifier = Modifi
     }
 }
 
+/** A familiar in the top bar: a ring fills one quarter per turn, and it acts when the ring is full. */
+@Composable
+private fun FamiliarChip(charm: com.starwright.game.logic.Charm, charge: Int) {
+    val full = charge >= com.starwright.game.logic.Charms.FAMILIAR_TURNS
+    val pulse = if (full) {
+        val p by rememberInfiniteTransition(label = "fam").animateFloat(0.6f, 1f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "fp")
+        p
+    } else 1f
+    Row(
+        Modifier
+            .padding(start = 5.dp)
+            .background(Palette.Teal.copy(alpha = 0.25f + 0.25f * (if (full) pulse else 0f)), RoundedCornerShape(50))
+            .holdForInfo(card = { InfoText.familiar(charm, charge) })
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(12.dp)) {
+            drawCircle(Palette.Dusk, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+            drawArc(
+                Palette.Teal, startAngle = -90f, sweepAngle = 360f * charge / com.starwright.game.logic.Charms.FAMILIAR_TURNS, useCenter = false,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+        Text(" ${charm.label}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
 /** "Finish", or the overkill grade and the star it would forge, pulsing under an enemy about to fall. */
 @Composable
 private fun FinishTag(text: String, color: Color, modifier: Modifier) {
@@ -764,9 +800,21 @@ private fun EndHeader(state: BattleState, won: Boolean, compact: Boolean) {
                 drawPath(starPath(center.x, center.y, r * 0.7f, r * 0.25f, spin = spin * 6.28f / 4), Palette.GoldPale)
             }
         }
-        Text(if (won) "A star relit" else "The dark holds", style = MaterialTheme.typography.headlineSmall, color = if (won) Palette.Gold else Palette.Rose)
         Text(
-            if (won) "${state.enemy.name} fades back into the night." else "${state.enemy.name} was too much this time.",
+            when {
+                won -> "A star relit"
+                state.escaped -> "${state.enemy.name} got away"
+                else -> "The dark holds"
+            },
+            style = MaterialTheme.typography.headlineSmall, color = if (won) Palette.Gold else Palette.Rose,
+        )
+        Text(
+            when {
+                won && state.enemy.companion -> "${state.enemy.name} joins you."
+                won -> "${state.enemy.name} fades back into the night."
+                state.escaped -> "It flies off after ${state.enemy.traits.escapeTurn} turns. Spell fast and long."
+                else -> "${state.enemy.name} was too much this time."
+            },
             color = Palette.Mist, textAlign = TextAlign.Center,
         )
     }
@@ -806,7 +854,13 @@ private fun EndSummary(state: BattleState, won: Boolean) {
 @Composable
 private fun EndRewards(newCharms: List<com.starwright.game.logic.Charm>, rewards: Rewards, state: BattleState, won: Boolean) {
     if (newCharms.isNotEmpty()) {
-        SectionLabel(if (newCharms.size == 1) "New charm" else "New charms")
+        SectionLabel(
+            when {
+                newCharms.all { it.familiar } -> if (newCharms.size == 1) "New familiar" else "New familiars"
+                newCharms.size == 1 -> "New charm"
+                else -> "New charms"
+            },
+        )
         newCharms.forEach { charm ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Canvas(Modifier.size(22.dp)) { drawCharmIcon(charm, true) }

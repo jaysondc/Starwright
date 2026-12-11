@@ -259,6 +259,7 @@ fun DrawScope.drawEnemy(look: EnemyLook, t: Float, elite: Boolean = false) {
         EnemyLook.TOMB_BEETLE -> drawTombBeetle(t)
         EnemyLook.THORNBACK -> drawThornback(t, elite)
         EnemyLook.BARROWWIGHT -> drawBarrowwight(t)
+        EnemyLook.WICK -> drawWick(t)
     }
 }
 
@@ -1049,5 +1050,57 @@ private fun DrawScope.drawBarrowwight(t: Float) {
             lineTo(w * 0.54f, h * 0.12f); lineTo(w * 0.58f, h * 0.06f); lineTo(w * 0.6f, h * 0.15f); close()
         }
         drawPath(crown, Brush.verticalGradient(listOf(Color(0xFFE8F4FF), Color(0xFF9AB8D8))))
+    }
+}
+
+
+// ---- Chapter 7: The Lighthouse ------------------------------------------------------------------
+
+/** Wick, the Lamplighter Moth: a small round moth whose wings glow like lantern glass, holding a lamplighter's pole. */
+fun DrawScope.drawWick(t: Float) {
+    val w = size.width; val h = size.height
+    val flutter = 0.75f + 0.25f * abs(sin(t * TAU * 3))
+    val bob = sin(t * TAU) * h * 0.04f
+    translate(top = bob) {
+        val body = Offset(w * 0.5f, h * 0.48f)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD27A).copy(alpha = 0.4f), Color.Transparent), center = body, radius = w * 0.48f), radius = w * 0.48f, center = body)
+        // wings like panes of lantern glass
+        scale(scaleX = flutter, scaleY = 1f, pivot = body) {
+            for (side in listOf(-1f, 1f)) {
+                val upper = Path().apply {
+                    moveTo(body.x, body.y - h * 0.04f)
+                    quadraticTo(body.x + side * w * 0.2f, body.y - h * 0.34f, body.x + side * w * 0.4f, body.y - h * 0.18f)
+                    quadraticTo(body.x + side * w * 0.36f, body.y + h * 0.02f, body.x, body.y + h * 0.02f)
+                    close()
+                }
+                drawPath(upper, Brush.radialGradient(listOf(Color(0xFFFFF2C4), Color(0xFFFFB347)), center = Offset(body.x + side * w * 0.2f, body.y - h * 0.14f), radius = w * 0.26f))
+                drawPath(upper, Color(0xFF8A5A2A), style = Stroke(width = w * 0.012f))
+                drawLine(Color(0xFF8A5A2A).copy(alpha = 0.6f), Offset(body.x + side * w * 0.04f, body.y - h * 0.03f), Offset(body.x + side * w * 0.3f, body.y - h * 0.2f), strokeWidth = w * 0.008f)
+                val lower = Path().apply {
+                    moveTo(body.x, body.y + h * 0.02f)
+                    quadraticTo(body.x + side * w * 0.3f, body.y + h * 0.04f, body.x + side * w * 0.22f, body.y + h * 0.22f)
+                    quadraticTo(body.x + side * w * 0.08f, body.y + h * 0.18f, body.x, body.y + h * 0.08f)
+                    close()
+                }
+                drawPath(lower, Color(0xFFE89A4A))
+            }
+        }
+        // fuzzy body and head
+        drawOval(Brush.verticalGradient(listOf(Color(0xFFB07A44), Color(0xFF6E4520))), topLeft = Offset(body.x - w * 0.07f, body.y - h * 0.08f), size = Size(w * 0.14f, h * 0.26f))
+        drawCircle(Color(0xFFC88E52), radius = w * 0.09f, center = Offset(body.x, body.y - h * 0.12f))
+        eyes(body.x, body.y - h * 0.13f, w * 0.035f, w * 0.028f, look = 0.1f)
+        val smile = Path().apply { moveTo(body.x - w * 0.025f, body.y - h * 0.08f); quadraticTo(body.x, body.y - h * 0.06f, body.x + w * 0.025f, body.y - h * 0.08f) }
+        drawPath(smile, Palette.Ink, style = Stroke(width = w * 0.01f, cap = StrokeCap.Round))
+        // antennae tipped with tiny flames
+        for (side in listOf(-1f, 1f)) {
+            val tip = Offset(body.x + side * w * 0.12f, body.y - h * 0.3f)
+            drawPath(Path().apply { moveTo(body.x + side * w * 0.03f, body.y - h * 0.19f); quadraticTo(body.x + side * w * 0.05f, body.y - h * 0.28f, tip.x, tip.y) }, Color(0xFF6E4520), style = Stroke(width = w * 0.01f, cap = StrokeCap.Round))
+            drawCircle(Color(0xFFFFE08A).copy(alpha = 0.6f + 0.4f * sin(t * TAU * 5 + side)), radius = w * 0.022f, center = tip)
+        }
+        // the lamplighter's pole, with its little flame
+        drawLine(Color(0xFF8A6A45), Offset(body.x + w * 0.06f, body.y + h * 0.06f), Offset(body.x + w * 0.3f, body.y + h * 0.34f), strokeWidth = w * 0.018f, cap = StrokeCap.Round)
+        val flame = Offset(body.x + w * 0.31f, body.y + h * 0.36f)
+        drawCircle(Color(0xFFFFD27A).copy(alpha = 0.5f), radius = w * 0.04f, center = flame)
+        drawCircle(Color(0xFFFFF2C4), radius = w * 0.015f, center = flame)
     }
 }

@@ -1,7 +1,8 @@
 package com.starwright.game.logic
 
 /** Equipment. Wren can wear up to [Loadout.SLOTS] charms; each changes the rules a little. */
-enum class Charm(val label: String, val effect: String, val flavor: String, val earnedBy: String) {
+/** Equipment. [familiar] charms act on their own every few turns instead of changing the rules. */
+enum class Charm(val label: String, val effect: String, val flavor: String, val earnedBy: String, val familiar: Boolean = false) {
     FEATHER("Starling Feather", "Your first word in each battle deals +100% damage.", "Light enough to start anything.", "Defeat the Gloomwisp for the first time."),
     LENS("Namer's Lens", "Nouns deal +2 damage.", "Everything looks more like itself through it.", "Defeat the Murk Moth for the first time."),
     DEWCUP("Dew Cup", "Dewdrops heal ${Charms.DEWCUP_BONUS} more.", "It never quite empties.", "Defeat the Brine Lurker for the first time."),
@@ -17,6 +18,10 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     MOON_SHELL("Moon Shell", "Wren starts each battle warded for ${Charms.MOON_SHELL_PCT}% of her max HP.", "It hums the sea's lullaby.", "Defeat the Millstone Giant for the first time."),
     TINDER_BOX("Tinder Box", "About one word in ${Charms.TINDER_CHANCE} sets the enemy alight: it's Scorched for ${Charms.TINDER_PCT}% of the word's damage.", "A spark for every occasion.", "Defeat the Cinder Matriarch for the first time."),
     HOURGLASS("Hourglass", "Hazards on Wren's board last one turn less (never less than one).", "Turn it over and the dark runs out sooner.", "Defeat the Barrowwight for the first time."),
+    WICK(
+        "Wick", "Familiar. Every ${Charms.FAMILIAR_TURNS} of Wren's turns, cleanses ${Charms.WICK_CLEANSE} hazard tiles (rooted ones first).",
+        "A moth that tends the lamps no one else remembers.", "Catch Wick at the Lighthouse.", familiar = true,
+    ),
 }
 
 object Charms {
@@ -32,6 +37,9 @@ object Charms {
     const val MOON_SHELL_PCT = 10
     const val TINDER_PCT = 30
     const val TINDER_CHANCE = 4 // one in N
+    /** A familiar acts once every this many of Wren's turns. */
+    const val FAMILIAR_TURNS = 4
+    const val WICK_CLEANSE = 2
 
     /** A word with the same letter twice in a row (BELL, MOON). */
     fun hasDoubleLetter(word: String): Boolean = word.zipWithNext().any { (a, b) -> a == b }
@@ -49,6 +57,7 @@ object Charms {
         "millstone_giant" to Charm.MOON_SHELL,
         "cinder_matriarch" to Charm.TINDER_BOX,
         "barrowwight" to Charm.HOURGLASS,
+        "wick" to Charm.WICK,
     )
 }
 

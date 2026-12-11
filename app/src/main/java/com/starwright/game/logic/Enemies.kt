@@ -22,6 +22,8 @@ sealed interface EnemyMove {
     data class Harden(val turns: Int) : EnemyMove
     /** Takes Wren's most plentiful item (she gets it back when the battle ends). */
     data class Pilfer(val damage: Int = 0) : EnemyMove
+    /** Puts out up to [stars] star tiles: they become plain letters. */
+    data class Snuff(val stars: Int) : EnemyMove
 }
 
 /** Short text for the intent badge shown above the enemy. */
@@ -41,6 +43,7 @@ fun EnemyMove.intent(): String = when (this) {
     is EnemyMove.Mend -> "Mend $amount"
     is EnemyMove.Harden -> "Harden $turns"
     is EnemyMove.Pilfer -> "Pilfer" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Snuff -> "Snuff $stars star${if (stars == 1) "" else "s"}"
 }
 
 /** A full sentence explaining the move, for the hold-for-info card. */
@@ -67,6 +70,7 @@ fun EnemyMove.explain(): String = when (this) {
     is EnemyMove.Harden -> "Hardens for $turns of your turns: words under ${Enemies.HARDEN_HIDE} letters deal half."
     is EnemyMove.Pilfer -> "Steals Wren's most plentiful item; she gets it back when the battle ends" +
         if (damage > 0) ", and hits her for $damage." else "."
+    is EnemyMove.Snuff -> "Puts out $stars star tile${if (stars == 1) "" else "s"}: they become plain letters."
 }
 
 /** Shared numbers for enemy moves and traits. */
@@ -92,6 +96,8 @@ data class Traits(
     val echoPct: Int = 0,
     /** Tidal tiles don't wash away its moves. */
     val tidalProof: Boolean = false,
+    /** It flies off after this many of its turns (0 = never); escaping loses the battle. */
+    val escapeTurn: Int = 0,
 ) {
     /** Short lines for the hint, in hint markup. */
     fun describe(): List<String> = buildList {
@@ -101,6 +107,7 @@ data class Traits(
         if (enrageTurn > 0) add("{Enrage}: from turn *$enrageTurn*, its hits deal *+${Enemies.ENRAGE_PCT}%*.")
         if (echoPct > 0) add("{Echo}: its next attack adds *$echoPct%* of your last word's damage.")
         if (tidalProof) add("{Tidal} tiles don't wash away its moves.")
+        if (escapeTurn > 0) add("{Escape}: flies off after *$escapeTurn* turns. Win before then.")
     }
 }
 
@@ -112,6 +119,7 @@ enum class EnemyLook {
     GRIST_GOLEM, SCARECROW, MILLSTONE_GIANT, MILL_WISP,
     EMBER_HARE, CINDER_MATRIARCH, SMOLDERING_HUSK,
     BARROW_SHADE, TOMB_BEETLE, THORNBACK, BARROWWIGHT,
+    WICK,
 }
 
 /**
@@ -137,6 +145,8 @@ data class EnemyDef(
     /** Words of this theme deal double to it (more than its chapter's theme). */
     val weakness: WordTheme? = null,
     val traits: Traits = Traits(),
+    /** A creature you win over rather than defeat: beating it recruits it (it doesn't dissolve). */
+    val companion: Boolean = false,
 ) {
     val boss: Boolean get() = role == Role.BOSS || role == Role.FINALE
 }
@@ -156,6 +166,8 @@ data class Chapter(
     val battles: List<EnemyDef>,
     val act: Act = Act.DUSK,
     val theme: WordTheme? = null,
+    /** A single special battle with its own format (chapter 7 of each act). */
+    val setPiece: Boolean = false,
 )
 
 object Campaign {

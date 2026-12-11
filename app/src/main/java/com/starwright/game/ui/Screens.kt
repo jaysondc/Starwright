@@ -510,7 +510,7 @@ private fun BattleCard(index: Int, enemy: EnemyDef, cleared: Boolean, open: Bool
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (open) Text("${enemy.maxHp} HP", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                if (enemy.boss) Text("Boss", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (enemy.boss) Text(if (Campaign.chapterOf(enemy)?.setPiece == true) "Trial" else "Boss", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (enemy.role == Role.ELITE) Text("Elite · optional", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (cleared) Text("✦ Relit", color = Palette.Teal, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (paused) Text("Paused", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)

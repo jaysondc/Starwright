@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.7)
+# Starwright — design notes (v0.8)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, star tiles, achievements, dialogue, levels and numbers here are
@@ -143,6 +143,7 @@ later items once Wren has some; with more than three it shows icons and counts o
 | Moon Shell | Start each battle with ward = 10% of max HP | First win vs the Millstone Giant |
 | Tinder Box | About one word in four sets the enemy burning for 30% of the word's damage (fair dice) | First win vs the Cinder Matriarch |
 | Hourglass | Hazards on Wren's board last one turn less (never under one) | First win vs the Barrowwight |
+| Wick (familiar) | Every 4 of Wren's turns, cleanses 2 hazard tiles (rooted first) | Catch Wick at the Lighthouse |
 
 A **burning** enemy (Tinder Box) takes its burn before its next move, then the burn halves; burning out wins the
 battle. It shows as a "Burning" chip in the top bar.
@@ -207,6 +208,22 @@ Every chapter after the first is three fights, an optional elite and a boss, wit
 | 5 | Ember Heath (Weather and fire) | Ember Hare 51 (Scorch 4), Smoldering Husk 54 (Scorch 3), Heath Jackal 51 (Scorch 3) | Heath Blaze 104 (Scorch 4, flurries) | **The Cinder Matriarch** 161 (Scorch 5 and 4, flurries, Thorn) → Tinder Box |
 | 6 | Barrow Downs (The body) | Barrow Shade 68 (Daze 5, Siphon), Tomb Beetle 81 (Harden 2), Thornback Badger 81 (Thorn) | The Barrow Brock 111 (Enrage 6, Daze) | **The Barrowwight** 172 (Daze, Harden, Siphon 8, Thorn, Shroud) → Hourglass |
 
+## Chapter 7: The Lighthouse (set piece)
+
+A single **companion trial** against **Wick**, the Lamplighter Moth (150 HP; bonus words: Sky and shore). Wick never
+hurts Wren. Its moves snuff star tiles and lay hazards (Snuff 2 · Shroud 3 · Hollow 2 · Snuff 1 · Drift 3 · Root 2 ·
+Snuff 2 · Shroud 3), and it **escapes after 8 turns**, which loses the battle ("Wick got away"; try again any time).
+The top bar counts down "Escapes in N". Its health is about 72% of what the reference player deals in eight turns.
+Winning recruits it: it drifts over to Wren instead of dissolving, and the card says "Wick joins you" with
+**New familiar: Wick**. The map labels set pieces "Trial".
+
+### Familiars
+
+A familiar is worn like a charm (it takes a charm slot). It charges one step for each of Wren's turns (a word or New
+letters) and acts at the start of her turn once it has charged **4**, if it has something to do; otherwise it waits,
+full. Its chip in the top bar shows a ring filling a quarter per turn and pulses when full. **Wick** cleanses 2 hazard
+tiles, rooted ones first.
+
 Starseed drops from chapter 4 on and Clarity Salt from chapter 5. Re-ranked creatures reuse a drawing (Fair Lantern,
 Heath Jackal, elites); the Mill Wisp and Smoldering Husk have their own floury and burning variants. 26 enemy drawings
 in all.
@@ -230,6 +247,7 @@ in all.
 | Scorch N (+dmg) | Wren is Scorched: N at the start of her turn, then it halves. Ward soaks it; it can't knock her out |
 | Daze · dmg | Hits, and Wren's next word deals 40% less |
 | Mend N | Heals itself N |
+| Snuff N | Puts out up to N star tiles (they become plain) |
 | Harden N | Thick Hide 5 for N of Wren's turns |
 | Pilfer (+dmg) | Takes Wren's most plentiful item; she gets it back when the battle ends, won, lost or fled |
 
@@ -241,6 +259,7 @@ in all.
 | Enrage N | From turn N, its hits deal +50% |
 | Echo N% | Its next attack adds N% of Wren's last word's damage |
 | Tide-proof | Tidal tiles do nothing to it |
+| Escape N | Flies off after N of its turns; the battle is lost (no harm to Wren) |
 
 No single enemy hit can take more than 40% of Wren's max HP (after Guard). Hits are shaped in this order: wind-up ×2,
 enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble and Guard, then the cap. Wren's

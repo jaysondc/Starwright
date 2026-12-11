@@ -22,15 +22,15 @@ class ChaptersTest {
     private fun spell(state: BattleState, text: String) = text.indices.fold(state) { s, p -> BattleEngine.toggleTile(s, p) }
 
     @Test
-    fun actOneHasSixChaptersInOrder() {
-        assertEquals((1..6).toList(), Campaign.chapters.map { it.number })
+    fun actOneChaptersAreInOrder() {
+        assertEquals((1..Campaign.chapters.size).toList(), Campaign.chapters.map { it.number })
         assertTrue(Campaign.chapters.all { it.act == Act.DUSK && it.theme != null })
         assertEquals(Campaign.battles.size, Campaign.battles.map { it.id }.toSet().size)
     }
 
     @Test
     fun everyLaterChapterIsThreeFightsAnEliteAndABoss() {
-        later.forEach { c ->
+        later.filter { !it.setPiece }.forEach { c ->
             assertEquals(c.title, listOf(Role.REGULAR, Role.REGULAR, Role.REGULAR, Role.ELITE, Role.BOSS), c.battles.map { it.role })
             val boss = c.battles.last()
             assertNotNull("${boss.id} gives a charm", Charms.firstClearReward[boss.id])
@@ -52,7 +52,8 @@ class ChaptersTest {
     fun hitPointsFollowTheBalanceCurve() {
         // EXPANSION.md §3b: reference damage 15 + 1.6c; regulars 2.75× (by kind 0.8–1.2), elites 4.5×, bosses 7×;
         // chapter 2 at ×0.85. Bosses with Regrowth may sit a little lower.
-        later.forEach { c ->
+        // Set pieces have their own formats (a race, a sequence…) and are balanced on their own terms.
+        later.filter { !it.setPiece }.forEach { c ->
             val ref = (15 + 1.6 * c.number) * if (c.number == 2) 0.85 else 1.0
             c.battles.forEach { e ->
                 val (low, high) = when (e.role) {

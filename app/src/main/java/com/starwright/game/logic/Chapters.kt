@@ -12,6 +12,7 @@ import com.starwright.game.logic.EnemyMove.Root
 import com.starwright.game.logic.EnemyMove.Scorch
 import com.starwright.game.logic.EnemyMove.Shroud
 import com.starwright.game.logic.EnemyMove.Siphon
+import com.starwright.game.logic.EnemyMove.Snuff
 import com.starwright.game.logic.EnemyMove.Strike
 import com.starwright.game.logic.EnemyMove.Thorn
 import com.starwright.game.logic.EnemyMove.WindUp
@@ -237,5 +238,29 @@ object Chapters {
         ),
     )
 
-    val actOne: List<Chapter> = listOf(saltmarsh, lanternfair, oldMillRoad, emberHeath, barrowDowns)
+    /**
+     * The set piece: a companion trial. Wick never hurts Wren; it snuffs star tiles and lays hazards, and flies off
+     * after eight turns. Beating it in time recruits it as a familiar. Its health is about 72% of what the reference
+     * player deals in eight turns, so a steady speller makes it with a little to spare.
+     */
+    val lighthouse = Chapter(
+        number = 7,
+        title = "The Lighthouse",
+        subtitle = "Where one small light refuses to go out",
+        theme = WordTheme.SKY_AND_SHORE,
+        setPiece = true,
+        battles = listOf(
+            EnemyDef(
+                id = "wick", name = "Wick", maxHp = 150, look = EnemyLook.WICK,
+                pattern = listOf(Snuff(2), Shroud(3, 0), Hollow(2, 0), Snuff(1), Drift(3, 0), Root(2, 2, 0), Snuff(2), Shroud(3, 0)),
+                blurb = "The lighthouse's last flame, a moth that flits from lamp to lamp. Catch it within eight turns and it might stay.",
+                drops = drops(Item.STARSEED to 40, Item.LANTERN_OIL to 30, Item.CLARITY_SALT to 30, count = 2),
+                role = Role.BOSS,
+                traits = Traits(escapeTurn = 8),
+                companion = true,
+            ),
+        ),
+    )
+
+    val actOne: List<Chapter> = listOf(saltmarsh, lanternfair, oldMillRoad, emberHeath, barrowDowns, lighthouse)
 }

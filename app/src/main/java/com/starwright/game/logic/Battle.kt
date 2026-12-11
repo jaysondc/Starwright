@@ -133,7 +133,17 @@ data class BattleState(
     val stolen: List<Item> = emptyList(),
     /** The enemy is burning (Tinder Box): it takes this much before its next move, then it halves. */
     val enemyScorch: Int = 0,
+    /** Turns charged toward the familiar's next action (it acts at [Charms.FAMILIAR_TURNS]). */
+    val familiarCharge: Int = 0,
+    /** The battle was lost because the enemy escaped (it has an escape timer). */
+    val escaped: Boolean = false,
 ) {
+    /** The familiar Wren brought, if any (the first one worn). */
+    val familiar: Charm? get() = charms.firstOrNull { it.familiar }
+
+    /** How many more of Wren's turns before an escaping enemy flies off, or null if it never does. */
+    val turnsToEscape: Int? get() = enemy.traits.escapeTurn.takeIf { it > 0 }?.let { (it - turn + 1).coerceAtLeast(0) }
+
     /** Words shorter than this deal half (the enemy's own hide, or 5 while hardened). */
     val thickHide: Int get() = maxOf(enemy.traits.thickHide, if (hardened > 0) Enemies.HARDEN_HIDE else 0)
     val enraged: Boolean get() = enemy.traits.enrageTurn in 1..turn
@@ -342,6 +352,7 @@ object BattleEngine {
             echo = if (!won && traits.echoPct > 0) total * traits.echoPct / 100 else state.echo,
             weakened = weakened,
             enemyScorch = state.enemyScorch + alight,
+            familiarCharge = chargeFamiliar(state, won),
         )
     }
 
@@ -387,6 +398,7 @@ object BattleEngine {
         return state.copy(
             board = state.board.redrawPlain(random, playable).tickHazards(),
             hardened = (state.hardened - 1).coerceAtLeast(0),
+            familiarCharge = chargeFamiliar(state, won = false),
             selection = emptyList(),
             phase = Phase.ENEMY_TURN,
             message = "You draw new letters. Star tiles stay.",
@@ -394,6 +406,10 @@ object BattleEngine {
             usedNewLetters = true,
         )
     }
+
+    /** Each of Wren's turns charges her familiar one step, up to full. */
+    private fun chargeFamiliar(state: BattleState, won: Boolean): Int =
+        if (state.familiar != null && !won) minOf(Charms.FAMILIAR_TURNS, state.familiarCharge + 1) else state.familiarCharge
 
     fun dewdropHeal(state: BattleState): Int = Items.dewdropHeal(state.heroMaxHp) + if (Charm.DEWCUP in state.charms) Charms.DEWCUP_BONUS else 0
 
@@ -549,6 +565,11 @@ object BattleEngine {
             }
             is EnemyMove.Mend -> { enemyHeal = minOf(move.amount, state.enemy.maxHp - state.enemyHp); action = "mends" }
             is EnemyMove.Harden -> { hardened = move.turns; action = "hardens" }
+            is EnemyMove.Snuff -> {
+                targets = board.tiles.indices.filter { board[it].lit }.shuffled(random).take(move.stars)
+                board = targets.fold(board) { b, p -> b.withStar(p, null) }
+                action = if (targets.isEmpty()) "finds no stars to snuff" else "snuffs ${targets.size} star tile${if (targets.size == 1) "" else "s"}"
+            }
             is EnemyMove.Pilfer -> {
                 rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
                 val item = Item.entries.filter { inventory[it] > 0 }.maxByOrNull { inventory[it] }
@@ -595,6 +616,26 @@ object BattleEngine {
             scorch /= 2
         }
         val defeated = heroHp == 0
+        // An escaping enemy flies off at the end of its last turn: the battle is lost.
+        val escaping = !defeated && traits.escapeTurn > 0 && state.turn >= traits.escapeTurn
+        var finalBoard = if (defeated || escaping) board else board.drift(random)
+
+        // A full familiar acts at the start of Wren's turn, if it has something to do; otherwise it waits, full.
+        var familiarCharge = state.familiarCharge
+        var familiarNote = ""
+        if (!defeated && !escaping && familiarCharge >= Charms.FAMILIAR_TURNS) {
+            when (state.familiar) {
+                Charm.WICK -> {
+                    val hazards = finalBoard.hazardPositions.sortedBy { if (finalBoard[it].hazard == Hazard.ROOTED) 0 else 1 }.take(Charms.WICK_CLEANSE)
+                    if (hazards.isNotEmpty()) {
+                        finalBoard = finalBoard.clearHazards(hazards)
+                        familiarCharge = 0
+                        familiarNote = " Wick cleanses ${hazards.size} tile${if (hazards.size == 1) "" else "s"}."
+                    }
+                }
+                else -> Unit
+            }
+        }
 
         val message = buildString {
             if (burn > 0) append("$name burns for $burn. ")
@@ -605,6 +646,8 @@ object BattleEngine {
             if (enemyHeal > 0) append(" and heals $enemyHeal")
             append(".")
             if (scorchTaken > 0) append(" Scorch burns for $scorchTaken.")
+            if (escaping) append(" $name escapes into the night!")
+            append(familiarNote)
         }
 
         var counter = state.eventCounter
@@ -624,13 +667,15 @@ object BattleEngine {
         return state.copy(
             heroHp = heroHp,
             enemyHp = state.enemyHp + enemyHeal,
-            board = if (defeated) board else board.drift(random),
+            board = finalBoard,
             brace = brace,
             ward = ward,
             moveIndex = if (state.forcedMove != null) state.moveIndex else state.moveIndex + 1,
             forcedMove = null,
-            phase = if (defeated) Phase.DEFEAT else Phase.PLAYER_TURN,
-            turn = if (defeated) state.turn else state.turn + 1,
+            phase = if (defeated || escaping) Phase.DEFEAT else Phase.PLAYER_TURN,
+            turn = if (defeated || escaping) state.turn else state.turn + 1,
+            escaped = escaping,
+            familiarCharge = familiarCharge,
             itemUsed = false,
             message = message,
             heroHit = heroHit,

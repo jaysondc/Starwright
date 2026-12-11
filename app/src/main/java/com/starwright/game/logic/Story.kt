@@ -258,6 +258,21 @@ object Story {
             defeat = listOf(e("Lie still now.")),
             flee = listOf(e("Go, and the hills will remember you."), w("I hope they remember me fondly.")),
         ),
+        "wick" to EnemyStory(
+            intro = listOf(
+                n("At the top of the lighthouse, one small flame flits from lamp to lamp, lighting each for a moment."),
+                e("Oh! A visitor! Have you come to put me out too?"),
+                w("No. I'm relighting the stars, and I could use a friend who knows lamps."),
+                e("Then catch me first! Eight turns, before I'm out the window!"),
+            ),
+            victory = listOf(
+                e("Caught! Fair and square."),
+                e("I'll come along. Somebody has to keep your lamps tidy."),
+                n("Wick settles on Wren's shoulder, glowing softly. The lighthouse beam sweeps out across the sea."),
+            ),
+            defeat = listOf(e("Too slow! Come back and try again, star-scribe!")),
+            flee = listOf(e("Leaving already? I was having fun!"), w("I'll be back to catch you.")),
+        ),
     )
 
     fun of(enemy: EnemyDef): EnemyStory = stories[enemy.id] ?: EnemyStory(
