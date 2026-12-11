@@ -23,8 +23,8 @@ workflows:
     description: |
       Runs the rule tests, builds a debug APK of Starwright, and publishes it to Bitrise with a public
       install page. Open the build's install page (or scan its QR code) on an Android phone to install it.
-      Debug builds are signed with Bitrise's debug key, so uninstall any copy installed from Android
-      Studio first.
+      Debug builds are signed with the project's own key (app/debug.keystore), the same one Android
+      Studio uses, so each build installs over the last.
     steps:
     - git-clone@8: {}
     - set-java-version@1:
