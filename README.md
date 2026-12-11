@@ -24,10 +24,11 @@ Gradle JDK at a JDK 21.
 
 ## Phone builds (Bitrise)
 
-`bitrise.yml` defines two workflows. `build_for_phone` runs on every push: it runs the rule tests, builds a debug APK
-and publishes it on Bitrise with a public install page. `build_for_pr` runs on every pull request (when it opens and
-on each new commit): it builds the pull request merged into its target the same way, and its status shows on the pull
-request. Open a build's install page on an Android phone (or scan its QR code) to install it. Debug builds, local and
+`bitrise.yml` defines two workflows. `build_for_phone` runs on every push to `main`: it runs the rule tests, builds a
+debug APK and publishes it on Bitrise with a public install page. `build_for_pr` runs on every pull request (when it
+opens and on each new commit): it builds the pull request merged into its target the same way, and its status shows on
+the pull request. Other branches build only through a pull request. Bitrise keeps its copy of `bitrise.yml` on
+bitrise.io, so a change to this file has to be made there too. Open a build's install page on an Android phone (or scan its QR code) to install it. Debug builds, local and
 on Bitrise, are signed with the project's debug key (`app/debug.keystore`), so each one installs over the last. A copy
 signed with another key (an older build) has to be uninstalled once first.
 

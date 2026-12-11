@@ -12,10 +12,11 @@ app:
   - MODULE: app
   - VARIANT: debug
 
-# Every push to any branch builds an installable APK, and so does every pull request (when it opens and whenever
-# its branch gets new commits), so the pull request carries its own build status and install page.
+# Pushes to main build an installable APK, and so does every pull request (when it opens and whenever its branch
+# gets new commits), so the pull request carries its own build status and install page. Other branches build
+# through their pull request only, so no change is built twice.
 trigger_map:
-- push_branch: "*"
+- push_branch: main
   workflow: build_for_phone
 - pull_request_source_branch: "*"
   pull_request_target_branch: "*"
@@ -25,10 +26,10 @@ workflows:
   build_for_phone:
     summary: Test, then build a debug APK with a public install page.
     description: |
-      Runs the rule tests, builds a debug APK of Starwright, and publishes it to Bitrise with a public
-      install page. Open the build's install page (or scan its QR code) on an Android phone to install it.
-      Debug builds are signed with the project's own key (app/debug.keystore), the same one Android
-      Studio uses, so each build installs over the last.
+      Runs on every push to main: runs the rule tests, builds a debug APK of Starwright, and publishes it to
+      Bitrise with a public install page. Open the build's install page (or scan its QR code) on an Android
+      phone to install it. Debug builds are signed with the project's own key (app/debug.keystore), the same
+      one Android Studio uses, so each build installs over the last.
     steps:
     - git-clone@8: {}
     - set-java-version@1:
