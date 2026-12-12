@@ -269,7 +269,7 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
     }
 
     // The main impact.
-    val tier = StrikeTiming.tier(e.totalDamage)
+    val tier = e.tier
     val dt = t - impact
     if (dt in 0f..900f) {
         val q = dt / 900f
@@ -298,7 +298,7 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
     }
 
     // Call-out.
-    StrikeTiming.callout(e.totalDamage)?.let { text ->
+    StrikeTiming.callout(e.tier)?.let { text ->
         val ct = t - impact - 80
         if (ct in 0f..1000f) {
             val pop = if (ct < 180) 0.4f + 0.8f * (ct / 180f) else 1.2f - 0.2f * ((ct - 180) / 820f)
@@ -392,6 +392,19 @@ private fun lookColor(look: EnemyLook): Color = when (look) {
     EnemyLook.GORGE_ECHO, EnemyLook.GORGE_CHOIR -> Color(0xFFCDB0FF)
     EnemyLook.GATE_SENTINEL -> Color(0xFFFFB347)
     EnemyLook.DUSK_WARDEN -> Color(0xFFE8804A)
+    EnemyLook.HUSH_BAT, EnemyLook.ANTLERED_HUSH -> Color(0xFFB8C8FF)
+    EnemyLook.NIGHT_HERON -> Color(0xFFC8D0E0)
+    EnemyLook.BRAMBLE_KNIGHT, EnemyLook.THORN_SOW, EnemyLook.BRIAR_DUKE -> Color(0xFFC05070)
+    EnemyLook.GLOWCAP, EnemyLook.MYCELIAL_CROWN -> Color(0xFFB8F06A)
+    EnemyLook.MINE_WIGHT, EnemyLook.FOREMAN -> Color(0xFFD08A4A)
+    EnemyLook.FROST_LYNX, EnemyLook.RIMELING, EnemyLook.RIME_WIDOW -> Color(0xFFBDF4FF)
+    EnemyLook.BELLRINGER, EnemyLook.BELL_BELOW -> Color(0xFF7FD4C4)
+    EnemyLook.EEL -> Color(0xFFE0F07A)
+    EnemyLook.MOTH_ACOLYTE, EnemyLook.MOTH_ABBESS -> Color(0xFFE8DCC0)
+    EnemyLook.SPIRE_GARGOYLE -> Color(0xFFA8A8C0)
+    EnemyLook.ROOK, EnemyLook.ROOK_PARLIAMENT -> Color(0xFF9A8AC8)
+    EnemyLook.STILL_WATER, EnemyLook.STARLESS_LAKE -> Color(0xFF6FB4F0)
+    EnemyLook.NIGHT_MOTHER -> Color(0xFF8A6AE8)
 }
 
 private fun hazardColor(move: EnemyMove): Color = when (move) {
@@ -403,6 +416,12 @@ private fun hazardColor(move: EnemyMove): Color = when (move) {
     is EnemyMove.Scorch -> Color(0xFFFF8A4D)
     is EnemyMove.Daze -> Color(0xFFCDB0FF)
     is EnemyMove.Snuff -> Color(0xFF6A6478)
+    is EnemyMove.Mute -> Color(0xFFB8C8FF)
+    is EnemyMove.Blight -> Color(0xFFB8D060)
+    is EnemyMove.Tether -> Color(0xFF4FC3F7)
+    is EnemyMove.Barbs -> Color(0xFFC05070)
+    is EnemyMove.Babble -> Color(0xFFCDB0FF)
+    is EnemyMove.Pilfer -> Color(0xFFFFD36B)
     else -> Color.White
 }
 
@@ -502,4 +521,7 @@ fun starColor(kind: StarKind): Color = when (kind) {
     StarKind.MOON -> com.starwright.game.ui.info.KeyColors.Moon
     StarKind.TIDE -> com.starwright.game.ui.info.KeyColors.Tide
     StarKind.COMET -> com.starwright.game.ui.info.KeyColors.Comet
+    StarKind.KINDLED -> com.starwright.game.ui.info.KeyColors.Kindled
+    StarKind.FROST -> com.starwright.game.ui.info.KeyColors.Frost
+    StarKind.DEW -> com.starwright.game.ui.info.KeyColors.Dew
 }

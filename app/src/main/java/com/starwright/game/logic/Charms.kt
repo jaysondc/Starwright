@@ -28,6 +28,46 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         "Starling Wing", "Upgrades the Starling Feather: your first word each battle deals +${Charms.FEATHER_PCT}% damage, and your second +${Charms.WING_SECOND_PCT}%.",
         "The feather grew into a wing.", "Defeat the Dusk Warden for the first time.",
     ),
+    HEARTH_RING(
+        "Hearth Ring", "Verbs of 6+ letters forge a Kindled tile instead of a Lit one (a 7-letter verb forges one as well as its Moonlit).",
+        "Warm enough to set a word alight.", "Defeat the Antlered Hush for the first time.",
+    ),
+    SILVER_THIMBLE(
+        "Silver Thimble", "Upgrades the Iron Thimble: each enemy hit deals ${Charms.SILVER_THIMBLE_GUARD} less damage (never below 1).",
+        "Polished by a thousand near misses.", "Defeat the Mycelial Crown for the first time.",
+    ),
+    FROST_PIN(
+        "Frost Pin", "Nouns of 6+ letters forge a Frostlit tile instead of a Lit one (a 7-letter noun forges one as well as its Moonlit).",
+        "Cold to the touch, and it keeps things still.", "Defeat the Rime Widow for the first time.",
+    ),
+    DEW_LOCKET(
+        "Dew Locket", "Adjectives of 6+ letters forge a Dewlit tile instead of a Lit one (a 7-letter adjective forges one as well as its Moonlit).",
+        "It holds one drop that never dries.", "Defeat the Bell Below for the first time.",
+    ),
+    PILGRIM_QUILL(
+        "Pilgrim's Quill", "Upgrades the Wayfarer's Quill: verbs deal +${Charms.PILGRIM_QUILL_PCT}% damage.",
+        "It has written its way across half the sky.", "Defeat the Briar Duke for the first time.",
+    ),
+    COMPASS(
+        "Navigator's Compass", "Each Tidal tile washes away ${Charms.COMPASS_SKIPS} of the enemy's moves, and the enemy's intent shows the move after next.",
+        "It always points where the night is going.", "Defeat the Moth Abbess for the first time.",
+    ),
+    PIP(
+        "Pip", "Familiar. Every ${Charms.FAMILIAR_TURNS} of Wren's turns, hushes the enemy: it skips its next move (a Steadfast enemy's next hit deals half).",
+        "A clockwork owlet with a very loud tick.", "Win Pip back from the Rook Parliament.", familiar = true,
+    ),
+    NAMERS_LOUPE(
+        "Namer's Loupe", "Upgrades the Namer's Lens: nouns deal +${Charms.LOUPE_FLAT} damage.",
+        "Close enough to read a star's own name.", "Defeat the Foreman of Rust for the first time.",
+    ),
+    WEDDING_BELLS(
+        "Wedding Bells", "Upgrades the Twin Bell: words with a double letter (like LL or EE) deal +${Charms.WEDDING_BELLS_PCT}% damage.",
+        "Two bells that learned to ring as one.", "Defeat the Lake That Drinks Stars for the first time.",
+    ),
+    LAST_LIGHT(
+        "Last Light", "Once per battle, a hit that would knock Wren out leaves her at 1 HP instead.",
+        "The last ember of midnight, kept for when it's needed.", "Defeat the Night Mother for the first time.",
+    ),
 }
 
 object Charms {
@@ -49,9 +89,27 @@ object Charms {
     const val ECHO_SHELL_PCT = 30
     const val GLASS_NEEDLE_FLAT = 5
     const val WING_SECOND_PCT = 50
+    const val SILVER_THIMBLE_GUARD = 2
+    const val PILGRIM_QUILL_PCT = 50
+    const val LOUPE_FLAT = 6
+    const val WEDDING_BELLS_PCT = 50
+    const val COMPASS_SKIPS = 2
 
     /** Upgrades replace their base charm in the same slot (base → upgrade). */
-    val upgrades: Map<Charm, Charm> = mapOf(Charm.FEATHER to Charm.STARLING_WING)
+    val upgrades: Map<Charm, Charm> = mapOf(
+        Charm.FEATHER to Charm.STARLING_WING,
+        Charm.THIMBLE to Charm.SILVER_THIMBLE,
+        Charm.QUILL to Charm.PILGRIM_QUILL,
+        Charm.LENS to Charm.NAMERS_LOUPE,
+        Charm.TWIN_BELL to Charm.WEDDING_BELLS,
+    )
+
+    /** How much each enemy hit is reduced by the thimble Wren wears, if any. */
+    fun thimble(charms: List<Charm>): Int = when {
+        Charm.SILVER_THIMBLE in charms -> SILVER_THIMBLE_GUARD
+        Charm.THIMBLE in charms -> 1
+        else -> 0
+    }
 
     /** The charm an upgrade replaces, if it is one. */
     fun baseOf(upgrade: Charm): Charm? = upgrades.entries.firstOrNull { it.value == upgrade }?.key
@@ -76,6 +134,16 @@ object Charms {
         "moonhorn" to Charm.ECHO_SHELL,
         "gorge_choir" to Charm.GLASS_NEEDLE,
         "dusk_warden" to Charm.STARLING_WING,
+        "antlered_hush" to Charm.HEARTH_RING,
+        "mycelial_crown" to Charm.SILVER_THIMBLE,
+        "rime_widow" to Charm.FROST_PIN,
+        "bell_below" to Charm.DEW_LOCKET,
+        "briar_duke" to Charm.PILGRIM_QUILL,
+        "moth_abbess" to Charm.COMPASS,
+        "rook_parliament" to Charm.PIP,
+        "foreman_of_rust" to Charm.NAMERS_LOUPE,
+        "starless_lake" to Charm.WEDDING_BELLS,
+        "night_mother" to Charm.LAST_LIGHT,
     )
 }
 

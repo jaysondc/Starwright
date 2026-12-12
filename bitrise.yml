@@ -12,19 +12,24 @@ app:
   - MODULE: app
   - VARIANT: debug
 
-# Every push to any branch builds an installable APK.
+# Pushes to main build an installable APK, and so does every pull request (when it opens and whenever its branch
+# gets new commits), so the pull request carries its own build status and install page. Other branches build
+# through their pull request only, so no change is built twice.
 trigger_map:
-- push_branch: "*"
+- push_branch: main
   workflow: build_for_phone
+- pull_request_source_branch: "*"
+  pull_request_target_branch: "*"
+  workflow: build_for_pr
 
 workflows:
   build_for_phone:
     summary: Test, then build a debug APK with a public install page.
     description: |
-      Runs the rule tests, builds a debug APK of Starwright, and publishes it to Bitrise with a public
-      install page. Open the build's install page (or scan its QR code) on an Android phone to install it.
-      Debug builds are signed with Bitrise's debug key, so uninstall any copy installed from Android
-      Studio first.
+      Runs on every push to main: runs the rule tests, builds a debug APK of Starwright, and publishes it to
+      Bitrise with a public install page. Open the build's install page (or scan its QR code) on an Android
+      phone to install it. Debug builds are signed with the project's own key (app/debug.keystore), the same
+      one Android Studio uses, so each build installs over the last.
     steps:
     - git-clone@8: {}
     - set-java-version@1:
@@ -47,3 +52,12 @@ workflows:
     - deploy-to-bitrise-io@2:
         inputs:
         - is_enable_public_page: "true"
+
+  build_for_pr:
+    summary: Test and build a pull request as a debug APK with a public install page.
+    description: |
+      Runs for every pull request. Bitrise checks out the pull request merged into its target branch, then runs
+      build_for_phone on it: the rule tests, a debug APK, and a public install page. The result shows as a status
+      on the pull request, and the install page lets you try the change on a phone before merging.
+    before_run:
+    - build_for_phone

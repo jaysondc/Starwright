@@ -7,6 +7,7 @@ import com.starwright.game.ui.codex.drawCharmIcon
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -149,7 +150,7 @@ fun BattleScreen(vm: GameViewModel) {
     val strikeClock = rememberFxClock(stage.strike?.id, stage.strike?.let { StrikeTiming.totalMs(it) } ?: 0)
     val enemyClock = rememberFxClock(stage.enemyAct?.id, stage.enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0)
     val shake = with(density) {
-        val s = stage.strike?.let { shakeAt(strikeClock.value, StrikeTiming.impactMs(it), StrikeTiming.tier(it.totalDamage) * 2.5f.dp.toPx()) } ?: Offset.Zero
+        val s = stage.strike?.let { shakeAt(strikeClock.value, StrikeTiming.impactMs(it), it.tier * 2.5f.dp.toPx()) } ?: Offset.Zero
         val e = stage.enemyAct?.let { ev ->
             EnemyTiming.hitTimes(ev.move, EnemyTiming.of(ev.move)).fold(Offset.Zero) { acc, h -> acc + if (ev.hits.isNotEmpty()) shakeAt(enemyClock.value, h, 4.dp.toPx()) else Offset.Zero }
         } ?: Offset.Zero
@@ -201,7 +202,7 @@ fun BattleScreen(vm: GameViewModel) {
                     onNext = { vm.startBattle(index + 1) },
                 )
             } else {
-                SceneOverlay(scene, battle.enemy, anchors, vm::advanceScene, vm::skipScene)
+                SceneOverlay(scene, battle.enemy, anchors, vm::advanceScene, vm::skipScene, stage = battle.stage)
             }
         }
         if (leaveAsk) LeaveDialog(battle.enemy.name, onPause = vm::pauseBattle, onRunAway = vm::runAway, onStay = vm::cancelLeave)
@@ -245,7 +246,7 @@ private fun rememberPoses(state: BattleState, stage: Stage, strikeMs: Float, ene
         stage.strike?.let { s ->
             val impact = StrikeTiming.impactMs(s)
             val dt = strikeMs - impact
-            val tier = StrikeTiming.tier(s.totalDamage)
+            val tier = s.tier
             val knock = if (dt >= 0) (14 + tier * 7).dp.toPx() * exp(-dt / 160f) * kotlin.math.cos(dt / 45f) else 0f
             val nudge = s.letters.indices.sumOf { i ->
                 val d = strikeMs - StrikeTiming.arrivalMs(s, i)
@@ -385,17 +386,20 @@ private fun BattleScene(
                 Combatant(
                     name = state.enemy.name, hp = state.enemyHp, maxHp = state.enemy.maxHp, ward = 0, hit = state.enemyHit, hpColor = Palette.Rose,
                     intent = if (state.isOver || stage.scene?.kind == SceneKind.INTRO || stage.scene?.kind == SceneKind.FLEE) null
-                        else state.nextMove.intent() + if (state.windUp) " ×2" else "",
+                        else state.nextMove.intent() + (if (state.windUp) " ×2" else "") +
+                            // The Navigator's Compass shows the move after next too.
+                            (if (com.starwright.game.logic.Charm.COMPASS in state.charms) "  ›  " + state.upcomingMoves(2).last().intent() else ""),
                     intentInfo = { InfoText.intent(state) }, info = { InfoText.enemy(state.enemy, state.enemyHp) }, modifier = m,
                     dx = poses.enemyDx, dy = poses.enemyDy, alpha = poses.enemyAlpha, flash = poses.enemyFlash,
                     scale = 1f - 0.07f * tell.dread,
                     flicker = state.enemyVitality < 0.3f && !state.isOver,
                     projected = aim?.totalDamage ?: 0,
+                    marks = state.enemy.phases.map { it.atPct },
                     tag = aim?.takeIf { it.lethal }?.let { a -> a.grade?.let { "${it.label} ✦ ${it.star.label}" } ?: "Finish" },
                     tagColor = aim?.grade?.let { starColor(it.star) } ?: Palette.Rose,
                     onCenter = { c, s -> anchors.enemy = c; anchors.enemySize = s },
                 ) { t ->
-                    drawEnemy(state.enemy.look, t, state.enemy.role == com.starwright.game.logic.Role.ELITE, awakened = state.stage2)
+                    drawEnemy(state.enemy.look, t, state.enemy.role == com.starwright.game.logic.Role.ELITE, stage = state.stage)
                     // A companion is being caught, not hurt: no cracks.
                     if (!state.enemy.companion) drawWounds(state.enemyVitality, t)
                     drawFear(tell.dread, t)
@@ -434,7 +438,19 @@ private fun TopBar(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit) 
     val info = LocalInfo.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("‹ Map", color = Palette.Mist, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 6.dp, horizontal = 4.dp))
-        Spacer(Modifier.weight(1f))
+        // Chips sit at the right and scroll sideways when there are more than fit.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { StatusChips(state) }
+        }
+        Text("Turn ${state.turn}", color = Palette.Mist, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+        RoundButton("?", Palette.Teal) { info.show(InfoText.help(), anchorY = 0f, sticky = true) }
+        if (BuildConfig.DEBUG) RoundButton("🐞", Palette.Dusk, onDebug)
+    }
+}
+
+/** Charms, the familiar, and everything that's in effect right now, on either side. */
+@Composable
+private fun StatusChips(state: BattleState) {
         state.charms.filter { !it.familiar }.forEach { charm -> Chip(charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm)) }
         state.familiar?.let { FamiliarChip(it, state.familiarCharge) }
         state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> Chip("Escapes in $left", KeyColors.Hazard, InfoText.escape(state.enemy.name, left)) }
@@ -443,14 +459,18 @@ private fun TopBar(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit) 
         if (state.brace > 0) Chip("Braced −${state.brace}", Palette.Rose, InfoText.braced(state.enemy.name, state.brace))
         if (state.scorch > 0) Chip("Scorch ${state.scorch}", KeyColors.Hazard, InfoText.scorched(state.scorch))
         if (state.dazed) Chip("Dazed", KeyColors.Hazard, InfoText.dazed())
-        if (state.thickHide > 0) Chip("Hide ${state.thickHide}", KeyColors.Guard, InfoText.hide(state))
+        if (state.muted > 0) Chip("Muted ${state.muted}", KeyColors.Hazard, InfoText.muted(state.muted))
+        if (state.barbTurns > 0) Chip("Barbs ${state.barbs}", KeyColors.Hazard, InfoText.barbs(state.enemy.name, state.barbs, state.barbTurns))
+        if (state.enemy.phases.isNotEmpty() && !state.isOver) Chip("Stage ${state.stage + 1}/${state.enemy.phases.size + 1}", Palette.Gold, InfoText.stage(state))
+        if (state.traits.tideRhythm) Chip(if (state.highTide) "High tide" else "Low tide +${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%", KeyColors.Tide, InfoText.tide(state))
+        state.traits.deafTo?.let { Chip("Deaf: ${it.plural}", KeyColors.Guard, InfoText.deaf(state.enemy.name, it)) }
+        if (state.baseHide > 0) Chip("Hide ${state.baseHide}", KeyColors.Guard, InfoText.hide(state))
+        if (state.hushed) Chip("Hushed", KeyColors.Guard, InfoText.hushed(state.enemy.name))
+        if (state.weakened) Chip("Next hit ½", KeyColors.Frost, InfoText.weakened(state.enemy.name))
         if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state.enemy.name, state.echo))
         if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
+        if (state.stolenStars.isNotEmpty()) Chip("Stars taken ${state.stolenStars.size}", KeyColors.Hazard, InfoText.stolenStars(state.enemy.name, state.stolenStars))
         if (state.enemyScorch > 0) Chip("Burning ${state.enemyScorch}", KeyColors.Comet, InfoText.burning(state.enemy.name, state.enemyScorch))
-        Text("Turn ${state.turn}", color = Palette.Mist, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
-        RoundButton("?", Palette.Teal) { info.show(InfoText.help(), anchorY = 0f, sticky = true) }
-        if (BuildConfig.DEBUG) RoundButton("🐞", Palette.Dusk, onDebug)
-    }
 }
 
 @Composable
@@ -501,6 +521,8 @@ private fun Combatant(
     flicker: Boolean = false,
     /** Damage the word being spelled would deal; that part of the health bar blinks. */
     projected: Int = 0,
+    /** Where a multi-stage enemy changes, in % of max HP. */
+    marks: List<Int> = emptyList(),
     /** A label under the figure, e.g. "Finish" when the word would defeat it. */
     tag: String? = null,
     tagColor: Color = Palette.Rose,
@@ -567,12 +589,13 @@ private fun Combatant(
             if (tag != null) FinishTag(tag, tagColor, Modifier.align(Alignment.BottomCenter))
         }
         Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(barsAlpha))
-        HpBar(hp, maxHp, hpColor, Modifier.fillMaxWidth(0.85f).alpha(barsAlpha).holdForInfo(card = info), projected = projected)
+        HpBar(hp, maxHp, hpColor, Modifier.fillMaxWidth(0.85f).alpha(barsAlpha).holdForInfo(card = info), projected = projected, marks = marks)
     }
 }
 
+/** A health bar. [marks] are the shares (in %) where a multi-stage enemy changes, drawn as notches. */
 @Composable
-private fun HpBar(hp: Int, maxHp: Int, color: Color, modifier: Modifier = Modifier, projected: Int = 0) {
+private fun HpBar(hp: Int, maxHp: Int, color: Color, modifier: Modifier = Modifier, projected: Int = 0, marks: List<Int> = emptyList()) {
     val fraction = remember { Animatable(hp / maxHp.toFloat()) }
     // A trailing "ghost" bar shows how much was just lost, then drains after it.
     val ghost = remember { Animatable(hp / maxHp.toFloat()) }
@@ -615,6 +638,13 @@ private fun HpBar(hp: Int, maxHp: Int, color: Color, modifier: Modifier = Modifi
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2),
                     )
                 }
+            }
+        }
+        if (marks.isNotEmpty()) Canvas(Modifier.matchParentSize()) {
+            marks.forEach { pct ->
+                val x = size.width * pct / 100f
+                drawLine(Color.Black.copy(alpha = 0.6f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+                drawLine(Palette.GoldPale.copy(alpha = 0.8f), Offset(x, size.height * 0.2f), Offset(x, size.height * 0.8f), strokeWidth = 1.dp.toPx())
             }
         }
         Text(
@@ -678,7 +708,7 @@ private class AimTell(val charge: Float, val color: Color, val dread: Float, val
 
 @Composable
 private fun rememberAimTell(aim: WordPreview?): AimTell {
-    val tier = aim?.let { StrikeTiming.tier(it.totalDamage) } ?: 0
+    val tier = aim?.tier ?: 0
     // Any real word starts the charge; each damage tier adds to it.
     val charge by androidx.compose.animation.core.animateFloatAsState(if (aim != null) (0.18f + 0.164f * tier).coerceAtMost(1f) else 0f, tween(280), label = "charge")
     // A finishing word frightens the enemy; a bigger overkill frightens it more.

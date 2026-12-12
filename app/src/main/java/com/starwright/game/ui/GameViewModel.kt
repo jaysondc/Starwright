@@ -10,6 +10,7 @@ import com.starwright.game.logic.BattleEngine
 import com.starwright.game.logic.BattleSave
 import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.Board
+import com.starwright.game.logic.BoardShape
 import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.Charm
 import com.starwright.game.logic.Charms
@@ -197,6 +198,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private var carriedBoard: Board? = Board.decode(prefs.getString(KEY_BOARD, null))
 
+    /** The board size new battles use: 4 × 4 unless the player picked 5 × 4. A paused battle keeps the board it had. */
+    private val _boardShape = MutableStateFlow(BoardShape.entries.firstOrNull { it.name == prefs.getString(KEY_BOARD_SHAPE, null) } ?: BoardShape.DEFAULT)
+    val boardShape: StateFlow<BoardShape> = _boardShape.asStateFlow()
+
+    fun setBoardShape(shape: BoardShape) {
+        _boardShape.value = shape
+        prefs.edit { putString(KEY_BOARD_SHAPE, shape.name) }
+    }
+
     /** Fair-dice history for drops; it carries from battle to battle. */
     private var luck: Luck = Luck.decode(prefs.getString(KEY_LUCK, null))
 
@@ -258,7 +268,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         abandonPaused()
         _leaveAsk.value = false
         _lastUnlocked = emptyList()
-        val state = setup(BattleEngine.start(enemy, random, _inventory.value, carriedBoard, _loadout.value.equipped, hero = hero, luck = luck, playable = playable))
+        val state = setup(BattleEngine.start(enemy, random, _inventory.value, carriedBoard, _loadout.value.equipped, hero = hero, luck = luck, playable = playable, shape = _boardShape.value))
         _battle.value = state
         _screen.value = Screen.Battle(index)
         updateStats { it.copy(seen = it.seen + enemy.id) }
@@ -534,7 +544,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             when (after?.phase) {
                 Phase.ENEMY_TURN -> {
                     // A finale that just passed into its second phase says its line before it acts.
-                    if (strike.phaseShift) after.enemy.secondPhase?.let { phase ->
+                    if (strike.phaseShift) after.currentPhase?.let { phase ->
                         _stage.update { it.copy(scene = Scene(SceneKind.PHASE, listOf(Line(Speaker.ENEMY, phase.line)), 0)) }
                         _stage.first { it.scene == null }
                     }
@@ -735,7 +745,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         all.keys.flatMap { it.rewards.values }.forEach { giveCharm(it) }
     }
 
-    /** Starts any enemy with custom health and an optional custom board (20 letters, Q = Qu). */
+    /** Starts any enemy with custom health and an optional custom board (16 or 20 letters, Q = Qu; that sets its size). */
     fun debugStartBattle(enemyIndex: Int, heroHp: Int, enemyHpPct: Int, letters: String) {
         val enemy = Campaign.battles.getOrNull(enemyIndex) ?: return
         val custom = Board.fromLetters(letters)
@@ -766,7 +776,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun debugHazard(hazard: Hazard) = debugEdit { s ->
-        val targets = s.selection.ifEmpty { listOfNotNull(s.board.tiles.indices.filter { s.board[it].hazard == null }.randomOrNull(random)) }
+        // A tether needs a pair: with fewer than two tiles selected, two free tiles are picked.
+        val wanted = if (hazard == Hazard.TETHERED) 2 else 1
+        val targets = s.selection.takeIf { it.size >= wanted } ?: s.board.tiles.indices.filter { s.board[it].hazard == null }.shuffled(random).take(wanted)
         s.copy(board = s.board.withHazard(targets, hazard, hazardTurns = if (hazard == Hazard.ROOTED) 2 else Board.HAZARD_TURNS), selection = emptyList())
     }
 
@@ -797,14 +809,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val echoes = if (star == StarKind.COMET) listOf((damage + 1) / 2) else emptyList()
         val fake = StrikeEvent(-System.nanoTime(), word.uppercase(), letters, damage, echoes,
             com.starwright.game.logic.DamageParts(0, 100), com.starwright.game.logic.WordInfo(true),
-            0, 0, 0, 0, emptyList(), false, 0)
+            0, 0, 0, 0, emptyList(), false, 0, tier = StrikeTiming.tier(damage))
         playStrike(fake, null, null)
     }
 
     /** Plays an enemy move animation without changing the battle. */
     fun debugPlayEnemyMove(move: EnemyMove) {
-        if (_stage.value.busy || _battle.value == null) return
-        val targets = (0 until Board.SIZE).shuffled(random).take(3)
+        val battle = _battle.value ?: return
+        if (_stage.value.busy) return
+        val targets = battle.board.tiles.indices.shuffled(random).take(3)
         val event = EnemyEvent(-System.nanoTime(), move, listOf(3, 3, 3).take(if (move is EnemyMove.Flurry) move.hits else 1), 0, 0, targets, 0)
         job?.cancel()
         job = viewModelScope.launch {
@@ -938,6 +951,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_BEATEN = "beaten"
         const val KEY_INVENTORY = "inventory"
         const val KEY_BOARD = "board"
+        const val KEY_BOARD_SHAPE = "board_shape"
         const val KEY_LOADOUT = "loadout"
         const val KEY_STATS = "stats"
         const val KEY_ACHIEVEMENTS = "achievements"
