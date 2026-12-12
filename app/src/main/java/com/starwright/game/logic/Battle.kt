@@ -212,6 +212,7 @@ object BattleEngine {
      * max HP, Focus, Guard and Moonlight ward from [hero].
      * [carriedBoard] is the board from the previous battle: its letters and star tiles carry over,
      * and any hazards end with the battle that caused them. A board that fails [playable] has its plain tiles redrawn.
+     * The battle is played on a [shape] board; a carried board of the other shape brings only its star tiles.
      */
     fun start(
         enemy: EnemyDef,
@@ -222,9 +223,10 @@ object BattleEngine {
         hero: HeroStats = HeroStats.BASE,
         luck: Luck = Luck(),
         playable: (Board) -> Boolean = ANY_BOARD,
+        shape: BoardShape = carriedBoard?.shape ?: BoardShape.DEFAULT,
     ): BattleState {
-        val board = carriedBoard?.clearHazards()?.let { if (playable(it)) it else it.redrawPlain(random, playable) }
-            ?: Board.generate(random, playable)
+        val board = carriedBoard?.clearHazards()?.reshaped(shape, random, playable)?.let { if (playable(it)) it else it.redrawPlain(random, playable) }
+            ?: Board.generate(random, shape, playable)
         return BattleState(
             enemy = enemy,
             enemyHp = enemy.maxHp,

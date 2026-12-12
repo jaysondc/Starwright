@@ -140,7 +140,7 @@ class ActTwoTest {
     @Test
     fun babbleSwapsVowelsAndConsonants() {
         val board = boardOf("STAR")
-        assertTrue(board.vowelCount >= Board.BABBLE_VOWELS)
+        assertTrue(board.vowelCount >= board.shape.babbleVowels)
         val (dry, changed) = board.babble(3, Random(2))
         assertEquals(3, changed.size)
         assertEquals(board.vowelCount - 3, dry.vowelCount)
@@ -216,15 +216,15 @@ class ActTwoTest {
         assertEquals(4, parliament.phases.size)
         val s = battle(parliament)
         assertEquals(WordType.NOUN, s.traits.deafTo)
-        // Past the first fifth of its health the second rook steps up, with its own moves and deafness.
-        val second = BattleEngine.cast(spell(s.copy(enemyHp = 322), "STAR"), words, Random(1))
+        // Past the first fifth of its health the second rook steps up, with its own moves and deafness. (STAR deals 5.)
+        val second = BattleEngine.cast(spell(s.copy(enemyHp = parliament.maxHp * 4 / 5 + 4), "STAR"), words, Random(1))
         assertEquals(1, second.stage)
         assertTrue(second.lastStrike!!.phaseShift)
         assertEquals(WordType.VERB, second.traits.deafTo)
         assertEquals(0, second.moveIndex)
         assertEquals(parliament.phases[0].pattern.first(), second.nextMove)
         // A big enough word can skip a rook; stages never go back.
-        val skipped = BattleEngine.cast(spell(s.copy(enemyHp = 162), "STAR"), words, Random(1))
+        val skipped = BattleEngine.cast(spell(s.copy(enemyHp = parliament.maxHp * 2 / 5 + 3), "STAR"), words, Random(1))
         assertEquals(3, skipped.stage)
         assertEquals(5, skipped.traits.thickHide)
         val healed = enemyDoes(skipped, EnemyMove.Mend(200))
@@ -341,7 +341,8 @@ class ActTwoTest {
     fun callOutsScaleFromActTwo() {
         assertEquals(100, Callouts.scalePct(1))
         assertEquals(100, Callouts.scalePct(10))
-        assertTrue(Callouts.scalePct(20) > 150)
+        assertEquals(105, Callouts.scalePct(11))
+        assertEquals(150, Callouts.scalePct(20))
         assertEquals(5, Callouts.tier(60))
         assertTrue(Callouts.tier(60, Callouts.scalePct(20)) < 5)
         assertEquals(5, Callouts.tier(95, Callouts.scalePct(20)))

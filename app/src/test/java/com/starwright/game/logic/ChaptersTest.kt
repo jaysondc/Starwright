@@ -52,11 +52,11 @@ class ChaptersTest {
 
     @Test
     fun hitPointsFollowTheBalanceCurve() {
-        // EXPANSION.md §3b: reference damage 15 + 1.6c; regulars 2.75× (by kind 0.8–1.2), elites 4.5×, bosses 7×;
+        // EXPANSION.md §3b: reference damage on the 4 × 4 board 12.5 + 1.25c; regulars 2.75× (by kind 0.8–1.2), elites 4.5×, bosses 7×;
         // chapter 2 at ×0.85. Bosses with Regrowth may sit a little lower.
         // Set pieces have their own formats (a race, a sequence…) and are balanced on their own terms.
         later.filter { !it.setPiece }.forEach { c ->
-            val ref = (15 + 1.6 * c.number) * if (c.number == 2) 0.85 else 1.0
+            val ref = (12.5 + 1.25 * c.number) * if (c.number == 2) 0.85 else 1.0
             c.battles.forEach { e ->
                 val (low, high) = when (e.role) {
                     Role.REGULAR -> 2.75 * 0.78 to 2.75 * 1.22

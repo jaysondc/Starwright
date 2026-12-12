@@ -191,19 +191,21 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
     val density = LocalDensity.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val gap = 6.dp
-        val byWidth = (maxWidth - gap * (Board.COLUMNS - 1)) / Board.COLUMNS
-        val byHeight = (maxHeight - gap * (Board.ROWS - 1)) / Board.ROWS
+        val columns = state.board.columns
+        val rows = state.board.rows
+        val byWidth = (maxWidth - gap * (columns - 1)) / columns
+        val byHeight = (maxHeight - gap * (rows - 1)) / rows
         val tileSize = minOf(byWidth, byHeight, 96.dp)
-        val gridW = tileSize * Board.COLUMNS + gap * (Board.COLUMNS - 1)
-        val gridH = tileSize * Board.ROWS + gap * (Board.ROWS - 1)
+        val gridW = tileSize * columns + gap * (columns - 1)
+        val gridH = tileSize * rows + gap * (rows - 1)
         val stepPx = with(density) { (tileSize + gap).toPx() }
 
         Box(Modifier.size(gridW, gridH)) {
             // Fixed slots: faint wells under the tiles, and anchors for effects that target a position.
-            for (pos in 0 until Board.SIZE) {
+            for (pos in 0 until state.board.size) {
                 Box(
                     Modifier
-                        .offset { IntOffset(((pos % Board.COLUMNS) * stepPx).roundToInt(), ((pos / Board.COLUMNS) * stepPx).roundToInt()) }
+                        .offset { IntOffset(((pos % columns) * stepPx).roundToInt(), ((pos / columns) * stepPx).roundToInt()) }
                         .size(tileSize)
                         .background(Color.Black.copy(alpha = 0.18f), RoundedCornerShape(tileSize * 0.18f))
                         .onGloballyPositioned { anchors.slots[pos] = it.boundsInRoot().center },
@@ -224,9 +226,9 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                     }
                     AnimatedTile(
                         tile = tile,
-                        target = IntOffset(((pos % Board.COLUMNS) * stepPx).roundToInt(), ((pos / Board.COLUMNS) * stepPx).roundToInt()),
-                        column = pos % Board.COLUMNS,
-                        dropFrom = stepPx * (Board.ROWS + 0.5f),
+                        target = IntOffset(((pos % columns) * stepPx).roundToInt(), ((pos / columns) * stepPx).roundToInt()),
+                        column = pos % columns,
+                        dropFrom = stepPx * (rows + 0.5f),
                         size = tileSize,
                         selectedOrder = if (order >= 0) order + 1 else null,
                         fresh = tile.id in state.freshlyLit,
