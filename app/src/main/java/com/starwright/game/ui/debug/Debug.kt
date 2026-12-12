@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.starwright.game.logic.BattleState
+import com.starwright.game.logic.BoardShape
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hazard
 import com.starwright.game.logic.StarKind
@@ -49,10 +50,18 @@ import com.starwright.game.ui.art.Starfield
 import com.starwright.game.ui.theme.Palette
 
 /** Sample boards for testing: rare letters, long words, and vowel-heavy layouts. */
-private val PRESET_BOARDS = listOf(
-    "Rare letters" to "QZXJKVWFYAEIOUSTRNLE",
-    "Long words" to "CONSTELATIOREDSMAPHG",
-    "Starlight" to "STARLIGHTEDNOVAWISPE",
+/** Test boards for each board size: name to letters. */
+private val PRESET_BOARDS = mapOf(
+    BoardShape.SQUARE to listOf(
+        "Rare letters" to "QZXJKVWFAEIOUSTR",
+        "Long words" to "CONSTELLATIONSRD",
+        "Starlight" to "STARLIGHTEDNOVAW",
+    ),
+    BoardShape.WIDE to listOf(
+        "Rare letters" to "QZXJKVWFYAEIOUSTRNLE",
+        "Long words" to "CONSTELATIOREDSMAPHG",
+        "Starlight" to "STARLIGHTEDNOVAWISPE",
+    ),
 )
 
 private val SAMPLE_MOVES = listOf(
@@ -143,10 +152,10 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState) {
                 }
                 Section("Board")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PRESET_BOARDS.forEach { (name, l) -> DebugButton(name) { vm.debugBoard(l) } }
+                    PRESET_BOARDS.getValue(state.board.shape).forEach { (name, l) -> DebugButton(name) { vm.debugBoard(l) } }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(letters, { letters = it.uppercase().filter { c -> c in 'A'..'Z' }.take(20) }, label = { Text("20 letters (Q = Qu)") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(letters, { letters = it.uppercase().filter { c -> c in 'A'..'Z' }.take(20) }, label = { Text("16 or 20 letters (Q = Qu)") }, singleLine = true, modifier = Modifier.weight(1f))
                     Spacer(Modifier.padding(4.dp))
                     DebugButton("Set") { vm.debugBoard(letters) }
                 }
@@ -179,6 +188,7 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState) {
 @Composable
 fun DebugScreen(vm: GameViewModel) {
     val options by vm.debug.collectAsStateWithLifecycle()
+    val shape by vm.boardShape.collectAsStateWithLifecycle()
     var enemy by remember { mutableIntStateOf(0) }
     var heroHp by remember { mutableFloatStateOf(50f) }
     var enemyPct by remember { mutableFloatStateOf(100f) }
@@ -201,9 +211,13 @@ fun DebugScreen(vm: GameViewModel) {
             Slider(heroHp, { heroHp = it }, valueRange = 1f..50f)
             Text("Enemy health: ${enemyPct.toInt()}%", color = Color.White)
             Slider(enemyPct, { enemyPct = it }, valueRange = 1f..100f)
-            OutlinedTextField(letters, { letters = it.uppercase().filter { c -> c in 'A'..'Z' }.take(20) }, label = { Text("Custom board: 20 letters (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text("Board size (every new battle)", color = Color.White, modifier = Modifier.padding(top = 8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BoardShape.entries.forEach { s -> DebugButton(s.label, if (s == shape) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { vm.setBoardShape(s) } }
+            }
+            OutlinedTextField(letters, { letters = it.uppercase().filter { c -> c in 'A'..'Z' }.take(20) }, label = { Text("Custom board: 16 or 20 letters (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-                PRESET_BOARDS.forEach { (name, l) -> DebugButton(name) { letters = l } }
+                PRESET_BOARDS.getValue(shape).forEach { (name, l) -> DebugButton(name) { letters = l } }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Switch(options.skipScenes, { vm.debugToggleSkipScenes() })

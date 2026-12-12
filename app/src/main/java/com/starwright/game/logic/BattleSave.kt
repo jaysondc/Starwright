@@ -20,20 +20,20 @@ object BattleSave {
     private fun decodeTethers(board: Board, text: String?): Board {
         val pairs = text.orEmpty().split(",").mapNotNull { pair ->
             pair.split(":").takeIf { it.size == 2 }?.let { (a, b) -> a.toIntOrNull()?.let { x -> b.toIntOrNull()?.let { y -> x to y } } }
-        }.filter { (a, b) -> a in 0 until Board.SIZE && b in 0 until Board.SIZE && a != b }
+        }.filter { (a, b) -> a in board.tiles.indices && b in board.tiles.indices && a != b }
         val link = pairs.flatMap { (a, b) -> listOf(a to board[b].id, b to board[a].id) }.toMap()
         // Tethered tiles keep their partner; any without one (an older or damaged save) are free.
         return board.copy(tiles = board.tiles.mapIndexed { i, t -> link[i]?.let { t.copy(link = it) } ?: t }).untieOrphans()
     }
 
-    /** Four characters per tile: letter, star, hazard, the hazard's countdown. */
+    /** Four characters per tile: letter, star, hazard, the hazard's countdown. The tile count gives the shape. */
     fun encodeBoard(board: Board): String = board.tiles.joinToString("") { t ->
         "${t.letter}${t.star?.let { STAR_CODES[it] } ?: '-'}${t.hazard?.let { HAZARD_CODES[it] } ?: '-'}${t.hazardTurns.coerceIn(0, 9)}"
     }
 
     fun decodeBoard(text: String): Board? {
-        if (text.length != Board.SIZE * 4) return null
-        val tiles = (0 until Board.SIZE).map { i ->
+        val size = BoardShape.ofSize(text.length / 4)?.size?.takeIf { text.length % 4 == 0 } ?: return null
+        val tiles = (0 until size).map { i ->
             val letter = text[i * 4]
             if (letter !in 'A'..'Z') return null
             val star = STAR_CODES.entries.firstOrNull { it.value == text[i * 4 + 1] }?.key
@@ -42,7 +42,7 @@ object BattleSave {
             // Saves from before hazards faded kept a countdown only for roots; the rest start a fresh one.
             Tile(i.toLong(), letter, star, hazard, if (hazard == null) 0 else if (turns > 0) turns else Board.HAZARD_TURNS)
         }
-        return Board(tiles, Board.SIZE.toLong())
+        return Board(tiles, size.toLong())
     }
 
     fun encode(state: BattleState): String = buildList {
@@ -107,7 +107,7 @@ object BattleSave {
         val heroMaxHp = int("heroMaxHp") ?: return null
         val phase = Phase.entries.firstOrNull { it.name == m["phase"] } ?: return null
         val selection = m["selection"].orEmpty().split(",").mapNotNull { it.toIntOrNull() }
-            .filter { it in 0 until Board.SIZE }.distinct()
+            .filter { it in board.tiles.indices }.distinct()
         return BattleState(
             enemy = enemy,
             enemyHp = (int("enemyHp") ?: return null).coerceIn(0, enemy.maxHp),

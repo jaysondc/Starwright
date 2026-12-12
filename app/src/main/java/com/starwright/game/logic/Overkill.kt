@@ -23,7 +23,7 @@ object Callouts {
     private val THRESHOLDS = listOf(8, 15, 25, 40, 60)
 
     /** The thresholds' scale in percent for a chapter: 100 through Act I, then reference damage ÷ chapter 10's. */
-    fun scalePct(chapter: Int): Int = if (chapter <= 10) 100 else ((15 + 1.6 * chapter) * 100 / 31).toInt()
+    fun scalePct(chapter: Int): Int = if (chapter <= 10) 100 else ((12.5 + 1.25 * chapter) * 100 / 25).toInt()
 
     fun scalePct(enemy: EnemyDef): Int = scalePct(Campaign.chapterOf(enemy)?.number ?: 1)
 

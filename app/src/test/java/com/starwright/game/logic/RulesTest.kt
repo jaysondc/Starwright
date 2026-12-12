@@ -70,26 +70,29 @@ class RulesTest {
 
     @Test
     fun generatedBoardsStayBalanced() {
-        repeat(500) { seed ->
-            val board = Board.generate(Random(seed))
-            assertEquals(Board.SIZE, board.tiles.size)
-            assertTrue("seed $seed: ${board.vowelCount} vowels", board.vowelCount >= Board.MIN_VOWELS)
-            assertTrue(board.vowelCount <= Board.MAX_VOWELS)
-            assertEquals(Board.SIZE, board.tiles.map { it.id }.toSet().size)
+        assertEquals(BoardShape.SQUARE, Board.generate(Random(1)).shape)
+        assertEquals(Board.SIZE, BoardShape.DEFAULT.size)
+        for (shape in BoardShape.entries) repeat(500) { seed ->
+            val board = Board.generate(Random(seed), shape)
+            assertEquals(shape, board.shape)
+            assertEquals(shape.size, board.tiles.size)
+            assertTrue("$shape seed $seed: ${board.vowelCount} vowels", board.vowelCount >= shape.minVowels)
+            assertTrue(board.vowelCount <= shape.maxVowels)
+            assertEquals(shape.size, board.tiles.map { it.id }.toSet().size)
         }
     }
 
     @Test
-    fun boardsAvoidPilesOfTheSameLetter() {
+    fun boardsAvoidPilesOfTheSameLetter() = BoardShape.entries.forEach { shape ->
         val random = Random(21)
-        var board = Board.generate(random)
+        var board = Board.generate(random, shape)
         repeat(1000) {
             board = board.refill(board.tiles.indices.shuffled(random).take(random.nextInt(3, 9)), random)
             val counts = board.tiles.groupingBy { it.letter }.eachCount()
             counts.forEach { (letter, n) ->
                 val cap = when {
                     letter in "QZXJ" -> 1
-                    Letters.isVowel(letter) -> Board.MAX_SAME_VOWEL
+                    Letters.isVowel(letter) -> shape.maxSameVowel
                     else -> Board.MAX_SAME_CONSONANT
                 }
                 assertTrue("$n × $letter on ${board.tiles.map { it.letter }}", n <= cap)
@@ -99,14 +102,14 @@ class RulesTest {
     }
 
     @Test
-    fun refillKeepsVowelsUpAndGivesNewIds() {
+    fun refillKeepsVowelsUpAndGivesNewIds() = BoardShape.entries.forEach { shape ->
         val random = Random(7)
-        var board = Board.generate(random)
+        var board = Board.generate(random, shape)
         repeat(300) {
             val used = board.tiles.indices.shuffled(random).take(random.nextInt(3, 9))
             val before = board.nextId
             board = board.refill(used, random)
-            assertTrue(board.vowelCount >= Board.MIN_VOWELS)
+            assertTrue(board.vowelCount >= shape.minVowels)
             assertTrue(used.all { board[it].id >= before })
         }
     }
@@ -350,9 +353,10 @@ class RulesTest {
     fun siphonHealsTheEnemy() {
         val king = Campaign.chapter1.battles.last()
         val state = BattleEngine.start(king, Random(1)).copy(enemyHp = 50, moveIndex = 2, phase = Phase.ENEMY_TURN)
+        val siphon = king.pattern[2] as EnemyMove.Siphon
         val after = BattleEngine.enemyTurn(state, Random(1))
-        assertEquals(56, after.enemyHp)
-        assertEquals(BattleEngine.HERO_MAX_HP - 6, after.heroHp)
+        assertEquals(50 + siphon.amount, after.enemyHp)
+        assertEquals(BattleEngine.HERO_MAX_HP - siphon.amount, after.heroHp)
     }
 
     @Test

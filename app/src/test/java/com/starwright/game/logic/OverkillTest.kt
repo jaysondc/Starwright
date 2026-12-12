@@ -102,10 +102,11 @@ class OverkillTest {
 
     @Test
     fun forgingPrefersCleanTilesAndStopsWhenEveryTileIsStarred() {
-        var board = boardOf("STAR").withHazard((0 until 19).toList(), Hazard.HOLLOWED)
+        val last = Board.SIZE - 1
+        var board = boardOf("STAR").withHazard((0 until last).toList(), Hazard.HOLLOWED)
         val (forged, at) = Overkill.forge(board, StarKind.LIT, Random(1))
-        assertEquals(19, at)
-        assertEquals(StarKind.LIT, forged[19].star)
+        assertEquals(last, at)
+        assertEquals(StarKind.LIT, forged[last].star)
         board = Board(board.tiles.map { it.copy(star = StarKind.LIT) }, board.nextId)
         val (same, none) = Overkill.forge(board, StarKind.COMET, Random(1))
         assertNull(none)
