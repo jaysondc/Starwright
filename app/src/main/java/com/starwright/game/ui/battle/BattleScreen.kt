@@ -123,6 +123,8 @@ fun BattleScreen(vm: GameViewModel) {
     val leaveAsk by vm.leaveAsk.collectAsStateWithLifecycle()
     val beaten by vm.beaten.collectAsStateWithLifecycle()
     val walkFrom by vm.walkFrom.collectAsStateWithLifecycle()
+    val fromDebug by vm.fromDebug.collectAsStateWithLifecycle()
+    val backLabel = if (fromDebug) "Debug" else "Map"
     val live = rememberWren()
     val battle = state ?: return
     val index = (screen as? Screen.Battle)?.index ?: 0
@@ -176,7 +178,7 @@ fun BattleScreen(vm: GameViewModel) {
                     } else Modifier
                     SideEffect { anchors.sceneMode = mode }
                     Column(m.then(bottomInset).onGloballyPositioned { anchors.scene = it.boundsInRoot() }) {
-                        BattleHeader(battle, vm::askLeave, vm::debugTogglePanel)
+                        BattleHeader(battle, vm::askLeave, vm::debugTogglePanel, backLabel)
                         BattleStage(
                             state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value, enemyMs = enemyClock.value,
                             aim = aim, live = live, cleared = cleared, walkFrom = walkFrom,
@@ -203,7 +205,7 @@ fun BattleScreen(vm: GameViewModel) {
                 WinOverlay(
                     state = battle, rewards = stage.rewards, anchors = anchors, beaten = beaten,
                     next = if (vm.hasNextBattle(index)) com.starwright.game.logic.Campaign.battles.getOrNull(index + 1) else null,
-                    onNext = { vm.startBattle(index + 1) }, onMap = vm::leaveBattle,
+                    onNext = { vm.startBattle(index + 1) }, onMap = vm::leaveBattle, backLabel = backLabel,
                 )
             } else if (scene.done && scene.kind == SceneKind.DEFEAT) {
                 EndOverlay(
@@ -213,13 +215,14 @@ fun BattleScreen(vm: GameViewModel) {
                     onRetry = vm::retry,
                     onMap = vm::leaveBattle,
                     onNext = { vm.startBattle(index + 1) },
+                    backLabel = backLabel,
                 )
             } else {
-                SceneOverlay(scene, battle.enemy, anchors, vm::advanceScene, vm::skipScene, stage = battle.stage)
+                SceneOverlay(scene, battle.enemy, anchors, vm::advanceScene, vm::skipScene, stage = battle.stage, onSkipWalk = vm::skipWalk)
             }
         }
         if (leaveAsk) LeaveDialog(battle.enemy.name, onPause = vm::pauseBattle, onRunAway = vm::runAway, onStay = vm::cancelLeave)
-        if (BuildConfig.DEBUG && debug.panelOpen) BattleDebugPanel(vm, battle)
+        if (BuildConfig.DEBUG && debug.panelOpen) BattleDebugPanel(vm, battle) { id -> live.play(id, com.starwright.game.ui.art.AnimClock.now()) }
     }
 }
 
@@ -238,10 +241,11 @@ internal data class Poses(
 )
 
 @Composable
-internal fun rememberPoses(state: BattleState, stage: Stage, strikeMs: Float, enemyMs: Float, distance: Float): Poses {
+internal fun rememberPoses(state: BattleState, stage: Stage, strikeMs: Float, enemyMs: Float, distance: Float, walking: Boolean = false): Poses {
     val density = LocalDensity.current
-    val entrance = remember { Animatable(if (stage.scene?.kind == SceneKind.INTRO) 0f else 1f) }
-    val introKey = stage.scene?.takeIf { it.kind == SceneKind.INTRO && it.index < 0 }
+    // Walking on from the last fight, the foe is already standing on the strip and pans in with it: no slide of its own.
+    val entrance = remember { Animatable(if (stage.scene?.kind == SceneKind.INTRO && !walking) 0f else 1f) }
+    val introKey = stage.scene?.takeIf { it.kind == SceneKind.INTRO && it.index < 0 && !walking }
     LaunchedEffect(introKey != null) {
         if (introKey != null) { entrance.snapTo(0f); entrance.animateTo(1f, tween(1300, easing = FastOutSlowInEasing)) } else entrance.snapTo(1f)
     }
@@ -509,7 +513,7 @@ internal fun HitPopup(hit: Hit?, skipId: Long?, modifier: Modifier = Modifier) {
 // ---- End of battle -------------------------------------------------------------------------
 
 @Composable
-private fun EndOverlay(state: BattleState, rewards: Rewards, hasNext: Boolean, onRetry: () -> Unit, onMap: () -> Unit, onNext: () -> Unit) {
+private fun EndOverlay(state: BattleState, rewards: Rewards, hasNext: Boolean, onRetry: () -> Unit, onMap: () -> Unit, onNext: () -> Unit, backLabel: String = "Map") {
     val won = state.phase == Phase.VICTORY
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
@@ -534,7 +538,7 @@ private fun EndOverlay(state: BattleState, rewards: Rewards, hasNext: Boolean, o
                 .padding(horizontal = 22.dp, vertical = 18.dp)
             val buttons: @Composable () -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onMap) { Text("Map") }
+                    OutlinedButton(onClick = onMap) { Text(backLabel) }
                     if (won && hasNext) Button(onClick = onNext) { Text("Next battle") }
                     if (!won) Button(onClick = onRetry) { Text("Try again") }
                 }

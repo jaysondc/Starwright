@@ -49,6 +49,15 @@ class WrenLive {
         aimTier = k
     }
 
+    /** Back to her idle: clears clips, the charge, the ward and ailments (for the animation tester). */
+    fun reset(now: Float) {
+        shots.clear()
+        charges += Charge(0f, 0, 0f, now); charges.trim()
+        aimTier = -1
+        wards += Toggle(false, now); wards.trim()
+        ails.values.forEach { it += Toggle(false, now); it.trim() }
+    }
+
     fun play(id: String, at: Float, word: String = "") { shots += Shot(id, at, word); shots.sortBy { it.at }; shots.trim(4) }
 
     /** Casts [word] at tier [tier]: the charge is spent and the tier's choreography plays. */

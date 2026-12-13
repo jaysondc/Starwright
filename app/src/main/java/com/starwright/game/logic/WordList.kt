@@ -77,6 +77,14 @@ class WordList(
         return false
     }
 
+    /** Every word the board's selectable tiles can spell (in any order, since any tiles can be picked). */
+    fun spellable(board: Board): List<String> {
+        val have = IntArray(26)
+        board.tiles.filter { it.selectable }.forEach { have[it.letter - 'A']++ }
+        val need = IntArray(26)
+        return words.filter { canSpell(it, have, need) }
+    }
+
     /** Whether tile counts [have] (Q is the Qu tile) can spell [word]; [need] is scratch space. */
     private fun canSpell(word: String, have: IntArray, need: IntArray): Boolean {
         need.fill(0)

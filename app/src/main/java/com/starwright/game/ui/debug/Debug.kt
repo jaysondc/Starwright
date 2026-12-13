@@ -1,6 +1,7 @@
 package com.starwright.game.ui.debug
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,43 +16,57 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.BoardShape
+import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hazard
 import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.intent
+import com.starwright.game.ui.Collapsible
 import com.starwright.game.ui.GameViewModel
 import com.starwright.game.ui.art.Starfield
+import com.starwright.game.ui.battle.TierIcon
+import com.starwright.game.ui.battle.tierColor
+import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 
-/** Sample boards for testing: rare letters, long words, and vowel-heavy layouts. */
 /** Test boards for each board size: name to letters. */
-private val PRESET_BOARDS = mapOf(
+internal val PRESET_BOARDS = mapOf(
     BoardShape.SQUARE to listOf(
         "Rare letters" to "QZXJKVWFAEIOUSTR",
         "Long words" to "CONSTELLATIONSRD",
@@ -64,7 +79,8 @@ private val PRESET_BOARDS = mapOf(
     ),
 )
 
-private val SAMPLE_MOVES = listOf(
+/** One of each enemy move, for forcing the next move and for the animation tools. */
+internal val SAMPLE_MOVES = listOf(
     EnemyMove.Strike(4, 6), EnemyMove.Flurry(3, 2, 3), EnemyMove.Hollow(3, 2), EnemyMove.Root(2, 2, 2),
     EnemyMove.Drift(3, 1), EnemyMove.Shroud(3, 1), EnemyMove.Thorn(2, 1), EnemyMove.Brace(5), EnemyMove.Siphon(5),
     EnemyMove.WindUp, EnemyMove.Scorch(6), EnemyMove.Daze(3), EnemyMove.Mend(8), EnemyMove.Harden(2), EnemyMove.Pilfer(),
@@ -72,175 +88,351 @@ private val SAMPLE_MOVES = listOf(
     EnemyMove.Pilfer(stars = 1),
 )
 
-/** Animation lab samples: (word, damage, star on the first letter). */
-private val SAMPLE_STRIKES = listOf(
-    Triple("CAT", 4, null), Triple("STORM", 12, null), Triple("BLAZING", 30, null), Triple("QUIZ", 22, null),
-    Triple("JINX", 18, null), Triple("KVETCH", 26, null), Triple("WAFFLY", 20, null), Triple("ZEPHYR", 45, null),
-    Triple("MOONLIT", 24, StarKind.MOON), Triple("UNDERTOW", 30, StarKind.TIDE), Triple("STARGAZERS", 65, StarKind.COMET),
+/** Word attacks for the animation tools, two for each call-out tier: (word, damage). Index = tier. */
+internal val SAMPLE_STRIKES: List<List<Pair<String, Int>>> = listOf(
+    listOf("CAT" to 4, "DUSK" to 6),
+    listOf("STORM" to 12, "QUIZ" to 14),
+    listOf("JINX" to 18, "BLAZING" to 20),
+    listOf("KVETCH" to 28, "ZEPHYR" to 32),
+    listOf("QUARTZ" to 45, "STARLIGHT" to 52),
+    listOf("STARGAZERS" to 70, "CONSTELLATION" to 95),
 )
 
+// ---- Shared pieces ---------------------------------------------------------------------------
+
+/** A debug action: at least 48dp tall, so it's easy to hit. */
 @Composable
-private fun Section(title: String) {
-    Text(title.uppercase(), color = Palette.Teal, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+internal fun DebugButton(text: String, color: Color = Palette.Dusk, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        modifier
+            .heightIn(min = 48.dp)
+            .background(if (enabled) color else color.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, Palette.Mist.copy(alpha = if (enabled) 0.3f else 0.12f), RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (enabled) Color.White else Palette.Mist.copy(alpha = 0.6f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    }
 }
 
-@Composable
-private fun DebugButton(text: String, color: Color = Palette.Dusk, onClick: () -> Unit) {
-    Text(
-        text,
-        color = Color.White,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
-            .background(color, RoundedCornerShape(10.dp))
-            .border(1.dp, Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-    )
-}
-
-/** In-battle debug tools: health, endings, tiles, items, forced moves and the animation lab. */
+/** A row of buttons that wraps. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BattleDebugPanel(vm: GameViewModel, state: BattleState) {
-    var letters by remember { mutableStateOf("") }
-    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
-        Column(
-            Modifier
-                .widthIn(max = 640.dp)
-                .fillMaxWidth()
-                .fillMaxHeight(0.62f)
-                .background(Palette.Night.copy(alpha = 0.97f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .border(1.dp, Palette.Teal.copy(alpha = 0.5f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .padding(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Debug", color = Palette.Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Spacer(Modifier.weight(1f))
-                Text("Selected tiles: ${state.selection.size}", color = Palette.Mist, fontSize = 12.sp)
-                Spacer(Modifier.padding(6.dp))
-                DebugButton("Close") { vm.debugTogglePanel() }
+internal fun ButtonFlow(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+}
+
+/** A small caption over a group of buttons inside a section. */
+@Composable
+internal fun Caption(text: String) {
+    Text(text.uppercase(), color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+}
+
+/** A "‹ Back" pill for the top of debug screens: 48dp tall. */
+@Composable
+internal fun BackPill(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 48.dp).background(Palette.NightHigh, RoundedCornerShape(24.dp)).border(1.5.dp, Palette.Gold.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick).padding(start = 12.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(16.dp)) {
+            val w = 2.4.dp.toPx()
+            drawLine(Palette.Gold, Offset(size.width * 0.68f, size.height * 0.14f), Offset(size.width * 0.28f, size.height * 0.5f), strokeWidth = w, cap = StrokeCap.Round)
+            drawLine(Palette.Gold, Offset(size.width * 0.28f, size.height * 0.5f), Offset(size.width * 0.68f, size.height * 0.86f), strokeWidth = w, cap = StrokeCap.Round)
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+    }
+}
+
+/**
+ * Picks an enemy without a long list: acts, then chapters, then that chapter's fights. [selected] is an index into
+ * [Campaign.battles].
+ */
+@Composable
+internal fun EnemyPicker(selected: Int, onSelect: (Int) -> Unit) {
+    val enemy = Campaign.battles.getOrNull(selected) ?: Campaign.battles.first()
+    var chapterNo by rememberSaveable { mutableIntStateOf(Campaign.chapterOf(enemy)?.number ?: 1) }
+    val chapter = Campaign.chapter(chapterNo) ?: Campaign.chapters.first()
+    val acts = Campaign.chapters.map { it.act }.distinct()
+    Caption("Act")
+    ButtonFlow {
+        acts.forEach { a ->
+            DebugButton("Act ${a.number} · ${a.title}", if (a == chapter.act) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) {
+                chapterNo = Campaign.chapters.first { it.act == a }.number
             }
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Section("Health")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DebugButton("Wren 1") { vm.debugHeroHp(1) }
-                    DebugButton("Wren 12") { vm.debugHeroHp(12) }
-                    DebugButton("Wren 25") { vm.debugHeroHp(25) }
-                    DebugButton("Wren full") { vm.debugHeroHp(999) }
-                    DebugButton("Enemy 1") { vm.debugEnemyHp(1) }
-                    DebugButton("Enemy 25%") { vm.debugEnemyHp(state.enemy.maxHp / 4) }
-                    DebugButton("Enemy 50%") { vm.debugEnemyHp(state.enemy.maxHp / 2) }
-                    DebugButton("Enemy full") { vm.debugEnemyHp(999) }
-                    DebugButton(if (state.invincible) "Invincible: ON" else "Invincible: off") { vm.debugToggleInvincible() }
+        }
+    }
+    Caption("Chapter")
+    ButtonFlow {
+        Campaign.chapters.filter { it.act == chapter.act }.forEach { c ->
+            DebugButton(c.number.toString(), if (c == chapter) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk, Modifier.widthIn(min = 52.dp)) { chapterNo = c.number }
+        }
+    }
+    Caption("Chapter ${chapter.number} · ${chapter.title}")
+    ButtonFlow {
+        chapter.battles.forEach { e ->
+            val i = Campaign.indexOf(e)
+            val tag = when { e.boss -> " · boss"; e.role == com.starwright.game.logic.Role.ELITE -> " · elite"; else -> "" }
+            DebugButton(e.name + tag, if (i == selected) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { onSelect(i) }
+        }
+    }
+}
+
+// ---- The debug screen (from the title) -----------------------------------------------------
+
+/** The debug screen from the title: start any battle with custom conditions, the animation tester, and progress tools. */
+@Composable
+fun DebugScreen(vm: GameViewModel) {
+    val options by vm.debug.collectAsStateWithLifecycle()
+    val shape by vm.boardShape.collectAsStateWithLifecycle()
+    var enemy by rememberSaveable { mutableIntStateOf(0) }
+    var heroHp by rememberSaveable { mutableFloatStateOf(50f) }
+    var enemyPct by rememberSaveable { mutableFloatStateOf(100f) }
+    var letters by rememberSaveable { mutableStateOf("") }
+    var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    val open = options.open
+    fun section(key: String) = key in open
+    BackHandler { vm.openTitle() }
+    Box(Modifier.fillMaxSize()) {
+        Starfield(Modifier.fillMaxSize(), seed = 11, count = 60)
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.widthIn(max = 760.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BackPill("Title") { vm.openTitle() }
+                Spacer(Modifier.weight(1f))
+                Text("Debug", color = Palette.Gold, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            }
+            val picked = Campaign.battles.getOrNull(enemy)
+            Collapsible(
+                "Test battle", section("battle"), { vm.debugToggleSection("battle") }, modifier = Modifier.widthIn(max = 760.dp),
+                summary = "${picked?.name ?: "?"} · Wren ${heroHp.toInt()} HP · enemy ${enemyPct.toInt()}% · ${shape.label}",
+            ) {
+                EnemyPicker(enemy) { enemy = it }
+                Caption("Health")
+                Text("Wren: ${heroHp.toInt()}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Slider(heroHp, { heroHp = it }, valueRange = 1f..50f)
+                Text("Enemy: ${enemyPct.toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Slider(enemyPct, { enemyPct = it }, valueRange = 1f..100f)
+                Caption("Board (every new battle)")
+                ButtonFlow {
+                    BoardShape.entries.forEach { s -> DebugButton(s.label, if (s == shape) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { vm.setBoardShape(s) } }
+                    PRESET_BOARDS.getValue(shape).forEach { (name, l) -> DebugButton(name, if (letters == l) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { letters = if (letters == l) "" else l } }
                 }
-                Section("Endings & scenes")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DebugButton("Win now", Palette.Vine) { vm.debugTogglePanel(); vm.debugWin() }
-                    DebugButton("Lose now", Color(0xFF8A3A4A)) { vm.debugTogglePanel(); vm.debugLose() }
-                    DebugButton("Replay intro") { vm.debugTogglePanel(); vm.debugReplayIntro() }
+                OutlinedTextField(
+                    letters, { letters = it.uppercase().filter { c -> c in 'A'..'Z' }.take(20) },
+                    label = { Text("Custom board: 16 or 20 letters (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp).clickable { vm.debugToggleSkipScenes() }) {
+                    Switch(options.skipScenes, { vm.debugToggleSkipScenes() })
+                    Text("  Skip story scenes", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
-                Section("Star tiles (selected tiles, or a random one)")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StarKind.entries.forEach { k -> DebugButton(k.label) { vm.debugStar(k) } }
-                    DebugButton("Remove star") { vm.debugStar(null) }
+                Spacer(Modifier.height(10.dp))
+                DebugButton("Start test battle", Palette.Vine, Modifier.fillMaxWidth()) { vm.debugStartBattle(enemy, heroHp.toInt(), enemyPct.toInt(), letters) }
+                Text(
+                    "Leaving a test battle comes back here. In battle, the 🐞 button opens tools for words by strength, health, tiles, " +
+                        "forced enemy moves and animations.",
+                    color = Palette.Mist, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Collapsible("Animation tester", section("anim"), { vm.debugToggleSection("anim") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Wren's clips, word attacks and enemy moves on a stage") {
+                Text(
+                    "Plays any animation on a stage of its own, with any enemy: every attack strength and star tile, every enemy move, " +
+                        "Wren's clips, ailments and health moods, and the walk to the next fight. Nothing is saved.",
+                    color = Palette.Mist, fontSize = 13.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                DebugButton("Open the animation tester", Palette.Teal.copy(alpha = 0.7f), Modifier.fillMaxWidth()) { vm.openAnimLab() }
+            }
+            Collapsible("Progress", section("progress"), { vm.debugToggleSection("progress") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Unlock battles, XP, items, charms, achievements") {
+                Caption("Campaign")
+                ButtonFlow { DebugButton("Unlock all battles") { vm.debugUnlockAllBattles() } }
+                Caption("Experience")
+                ButtonFlow {
+                    DebugButton("XP +100") { vm.debugAddXp(100) }
+                    DebugButton("XP +1000") { vm.debugAddXp(1000) }
+                    DebugButton("XP reset") { vm.debugAddXp(-1_000_000) }
                 }
-                Section("Hazards (selected tiles, or a random one)")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Hazard.entries.forEach { h -> DebugButton(h.label) { vm.debugHazard(h) } }
-                    DebugButton("Clear hazards") { vm.debugClearHazards() }
-                }
-                Section("Board")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PRESET_BOARDS.getValue(state.board.shape).forEach { (name, l) -> DebugButton(name) { vm.debugBoard(l) } }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(letters, { letters = it.uppercase().filter { c -> c in 'A'..'Z' }.take(20) }, label = { Text("16 or 20 letters (Q = Qu)") }, singleLine = true, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.padding(4.dp))
-                    DebugButton("Set") { vm.debugBoard(letters) }
-                }
-                Section("Items & progress")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Caption("Satchel and cord")
+                ButtonFlow {
                     DebugButton("Fill items") { vm.debugFillItems() }
                     DebugButton("All charms") { vm.debugGiveAllCharms() }
                     DebugButton("Unlock achievements") { vm.debugUnlockAchievements() }
                 }
-                Section("Force the enemy's next move")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SAMPLE_MOVES.forEach { m -> DebugButton(m.intent()) { vm.debugForceMove(m) } }
+            }
+            Collapsible("Reset", section("reset"), { vm.debugToggleSection("reset") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Clear stats or all progress", accent = Palette.Rose) {
+                Text("These can't be undone.", color = Palette.Mist, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                ButtonFlow {
+                    DebugButton("Reset stats & achievements", Color(0xFF8A3A4A)) { confirm = "Reset all stats and achievements?" to vm::debugResetStats }
+                    DebugButton("Reset progress", Color(0xFF8A3A4A)) { confirm = "Reset all progress: battles won, XP and items?" to vm::resetProgress }
                 }
-                Section("Animation lab: word attacks (no effect on the battle)")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SAMPLE_STRIKES.forEach { (w, d, s) -> DebugButton("$w · $d") { vm.debugTogglePanel(); vm.debugPlayStrike(w, d, s) } }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+    confirm?.let { (question, action) ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(question) },
+            text = { Text("This can't be undone.") },
+            confirmButton = { TextButton(onClick = { confirm = null; action() }) { Text("Reset", color = Palette.Rose) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+// ---- In-battle debug panel -------------------------------------------------------------------
+
+/**
+ * In-battle debug tools, in a sheet over the board: quick endings up top, then sections that fold away (words by
+ * strength, health, the enemy's next move, tiles, the board, animations, scenes and items). [onWrenClip] plays one
+ * of Wren's clips by id.
+ */
+@Composable
+fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String) -> Unit = {}) {
+    val options by vm.debug.collectAsStateWithLifecycle()
+    var letters by rememberSaveable { mutableStateOf("") }
+    var reroll by remember { mutableIntStateOf(0) }
+    val open = options.open
+    fun section(key: String) = "panel.$key" in open
+    fun toggle(key: String) = vm.debugToggleSection("panel.$key")
+    // Words for each strength, found on the board as it stands (again whenever it changes or on request).
+    val byTier by produceState<List<List<Int>?>?>(null, state.board, state.enemyHp, state.charms, state.emberReady, state.brace, reroll) {
+        value = null
+        value = vm.debugWordsByTier(state.copy(selection = emptyList()))
+    }
+    BackHandler { vm.debugTogglePanel() }
+    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier
+                .widthIn(max = 680.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(0.72f)
+                .background(Palette.Night.copy(alpha = 0.97f), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .border(1.dp, Palette.Teal.copy(alpha = 0.5f), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .padding(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Debug", color = Palette.Gold, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text("Turn ${state.turn} · ${state.selection.size} tiles selected", color = Palette.Mist, fontSize = 12.sp)
                 }
-                Section("Animation lab: enemy moves")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SAMPLE_MOVES.forEach { m -> DebugButton(m.intent()) { vm.debugTogglePanel(); vm.debugPlayEnemyMove(m) } }
+                DebugButton("Close", Palette.Teal.copy(alpha = 0.6f)) { vm.debugTogglePanel() }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DebugButton("Win now", Palette.Vine, Modifier.weight(1f)) { vm.debugTogglePanel(); vm.debugWin() }
+                DebugButton("Lose now", Color(0xFF8A3A4A), Modifier.weight(1f)) { vm.debugTogglePanel(); vm.debugLose() }
+                DebugButton(if (state.invincible) "Invincible ✓" else "Invincible", if (state.invincible) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk, Modifier.weight(1f)) { vm.debugToggleInvincible() }
+            }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Collapsible("Words by strength", section("words"), { toggle("words") }, summary = "Highlight a word on this board for each attack tier") {
+                    Text("Picks a word on the board that casts at that strength and spells it for you. Tap Cast to see it.", color = Palette.Mist, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    val found = byTier
+                    if (found == null) Text("Searching the board…", color = Palette.Mist, fontSize = 13.sp)
+                    else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (0..5).forEach { tier -> TierWordButton(tier, found[tier], state) { sel -> vm.debugSelect(sel); vm.debugTogglePanel() } }
+                        DebugButton("Pick other words", modifier = Modifier.fillMaxWidth()) { reroll++ }
+                    }
                 }
-                Spacer(Modifier.height(20.dp))
+                Collapsible("Health", section("health"), { toggle("health") }, summary = "Wren ${state.heroHp}/${state.heroMaxHp} · ${state.enemy.name} ${state.enemyHp}/${state.enemy.maxHp}") {
+                    Caption("Wren")
+                    ButtonFlow {
+                        DebugButton("1") { vm.debugHeroHp(1) }
+                        DebugButton("25%") { vm.debugHeroHp(state.heroMaxHp / 4) }
+                        DebugButton("50%") { vm.debugHeroHp(state.heroMaxHp / 2) }
+                        DebugButton("Full") { vm.debugHeroHp(999) }
+                    }
+                    Caption(state.enemy.name)
+                    ButtonFlow {
+                        DebugButton("1") { vm.debugEnemyHp(1) }
+                        DebugButton("25%") { vm.debugEnemyHp(state.enemy.maxHp / 4) }
+                        DebugButton("50%") { vm.debugEnemyHp(state.enemy.maxHp / 2) }
+                        DebugButton("Full") { vm.debugEnemyHp(999) }
+                    }
+                }
+                Collapsible("Enemy's next move", section("moves"), { toggle("moves") }, summary = "Force any move for the next enemy turn") {
+                    ButtonFlow { SAMPLE_MOVES.forEach { m -> DebugButton(m.intent()) { vm.debugForceMove(m) } } }
+                }
+                Collapsible("Star tiles & hazards", section("tiles"), { toggle("tiles") }, summary = "On the selected tiles, or a random one") {
+                    Caption("Star tiles")
+                    ButtonFlow {
+                        StarKind.entries.forEach { k -> DebugButton(k.label) { vm.debugStar(k) } }
+                        DebugButton("Remove star") { vm.debugStar(null) }
+                    }
+                    Caption("Hazards")
+                    ButtonFlow {
+                        Hazard.entries.forEach { h -> DebugButton(h.label) { vm.debugHazard(h) } }
+                        DebugButton("Clear hazards") { vm.debugClearHazards() }
+                    }
+                }
+                Collapsible("Board", section("board"), { toggle("board") }, summary = "Preset or custom letters") {
+                    ButtonFlow { PRESET_BOARDS.getValue(state.board.shape).forEach { (name, l) -> DebugButton(name) { vm.debugBoard(l) } } }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                        OutlinedTextField(letters, { letters = it.uppercase().filter { c -> c in 'A'..'Z' }.take(20) }, label = { Text("16 or 20 letters (Q = Qu)") }, singleLine = true, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        DebugButton("Set") { vm.debugBoard(letters) }
+                    }
+                }
+                Collapsible("Play animations", section("anim"), { toggle("anim") }, summary = "No effect on the battle") {
+                    Caption("Word attacks, by strength")
+                    ButtonFlow {
+                        SAMPLE_STRIKES.forEachIndexed { tier, list ->
+                            list.forEach { (w, d) -> DebugButton("${TIER_LABELS[tier]} · $w", tierColor(tier).copy(alpha = 0.35f)) { vm.debugTogglePanel(); vm.debugPlayStrike(w, d) } }
+                        }
+                    }
+                    Caption("Star tile strikes")
+                    ButtonFlow { StarKind.entries.forEach { k -> DebugButton(k.label) { vm.debugTogglePanel(); vm.debugPlayStrike("STARLIT", 24, k) } } }
+                    Caption("Enemy moves")
+                    ButtonFlow { SAMPLE_MOVES.forEach { m -> DebugButton(m.intent()) { vm.debugTogglePanel(); vm.debugPlayEnemyMove(m) } } }
+                    Caption("Wren")
+                    // Defeat and Flee hold their last pose, so they stay out of a live battle (the tester has them).
+                    ButtonFlow { WREN_CLIPS.filter { it.first != "defeat" && it.first != "flee" }.forEach { (id, label) -> DebugButton(label) { vm.debugTogglePanel(); onWrenClip(id) } } }
+                }
+                Collapsible("Scenes, items & charms", section("misc"), { toggle("misc") }) {
+                    ButtonFlow {
+                        DebugButton("Replay intro") { vm.debugTogglePanel(); vm.debugReplayIntro() }
+                        DebugButton("Fill items") { vm.debugFillItems() }
+                        DebugButton("All charms") { vm.debugGiveAllCharms() }
+                        DebugButton("Unlock achievements") { vm.debugUnlockAchievements() }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
 }
 
-/** The debug screen from the title: start any battle with custom conditions, and progress tools. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Each call-out tier's name, for buttons. */
+internal val TIER_LABELS = listOf("Plain", "Bright", "Brilliant", "Radiant", "Stellar", "Supernova")
+
+/** Wren's one-shot clips for the animation tools: (clip id, label). */
+internal val WREN_CLIPS = listOf(
+    "intro" to "Intro", "walkOn" to "Walk on", "victory" to "Victory", "defeat" to "Defeat", "flee" to "Flee",
+    "flinch" to "Flinch", "stagger" to "Stagger", "prick" to "Barbs prick", "moonshawl" to "Moonshawl (ward)", "dewfall" to "Dewfall (heal)",
+)
+
+/** "Bright · STORM · 12": a tier's word on this board; tapping spells it. Greyed out when the board has none. */
 @Composable
-fun DebugScreen(vm: GameViewModel) {
-    val options by vm.debug.collectAsStateWithLifecycle()
-    val shape by vm.boardShape.collectAsStateWithLifecycle()
-    var enemy by remember { mutableIntStateOf(0) }
-    var heroHp by remember { mutableFloatStateOf(50f) }
-    var enemyPct by remember { mutableFloatStateOf(100f) }
-    var letters by remember { mutableStateOf("") }
-    BackHandler { vm.openTitle() }
-    Box(Modifier.fillMaxSize()) {
-        Starfield(Modifier.fillMaxSize(), seed = 11, count = 60)
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState())) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("‹ Title", color = Palette.Mist, modifier = Modifier.clickable { vm.openTitle() }.padding(vertical = 6.dp))
-                Spacer(Modifier.weight(1f))
-                Text("Debug", color = Palette.Gold, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-            }
-            Section("Battle lab")
-            Text("Enemy", color = Color.White)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                com.starwright.game.logic.Campaign.battles.forEachIndexed { i, e -> DebugButton(e.name, if (i == enemy) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { enemy = i } }
-            }
-            Text("Wren's health: ${heroHp.toInt()}", color = Color.White, modifier = Modifier.padding(top = 8.dp))
-            Slider(heroHp, { heroHp = it }, valueRange = 1f..50f)
-            Text("Enemy health: ${enemyPct.toInt()}%", color = Color.White)
-            Slider(enemyPct, { enemyPct = it }, valueRange = 1f..100f)
-            Text("Board size (every new battle)", color = Color.White, modifier = Modifier.padding(top = 8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BoardShape.entries.forEach { s -> DebugButton(s.label, if (s == shape) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { vm.setBoardShape(s) } }
-            }
-            OutlinedTextField(letters, { letters = it.uppercase().filter { c -> c in 'A'..'Z' }.take(20) }, label = { Text("Custom board: 16 or 20 letters (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-                PRESET_BOARDS.getValue(shape).forEach { (name, l) -> DebugButton(name) { letters = l } }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                Switch(options.skipScenes, { vm.debugToggleSkipScenes() })
-                Text("  Skip story scenes", color = Color.White)
-            }
-            Spacer(Modifier.height(8.dp))
-            DebugButton("Start test battle", Palette.Vine) { vm.debugStartBattle(enemy, heroHp.toInt(), enemyPct.toInt(), letters) }
-            Section("Progress")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                DebugButton("Unlock all battles") { vm.debugUnlockAllBattles() }
-                DebugButton("XP +100") { vm.debugAddXp(100) }
-                DebugButton("XP +1000") { vm.debugAddXp(1000) }
-                DebugButton("XP reset") { vm.debugAddXp(-1_000_000) }
-                DebugButton("Fill items") { vm.debugFillItems() }
-                DebugButton("All charms") { vm.debugGiveAllCharms() }
-                DebugButton("Unlock achievements") { vm.debugUnlockAchievements() }
-                DebugButton("Reset stats & achievements", Color(0xFF8A3A4A)) { vm.debugResetStats() }
-                DebugButton("Reset progress", Color(0xFF8A3A4A)) { vm.resetProgress() }
-            }
-            Text(
-                "In a battle, the 🐞 button opens tools for tiles, hazards, health, forced enemy moves and an animation lab.",
-                color = Palette.Mist, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp),
-            )
-        }
+private fun TierWordButton(tier: Int, positions: List<Int>?, state: BattleState, onPick: (List<Int>) -> Unit) {
+    val color = tierColor(tier)
+    val name = TIER_LABELS[tier]
+    val word = positions?.let { state.board.spell(it) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .background(if (word != null) color.copy(alpha = 0.16f) else Palette.NightHigh, RoundedCornerShape(12.dp))
+            .border(1.5.dp, color.copy(alpha = if (word != null) 0.8f else 0.25f), RoundedCornerShape(12.dp))
+            .clickable(enabled = positions != null) { positions?.let(onPick) }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TierIcon(tier, color, 18.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(name, color = color, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.width(96.dp))
+        Text(word ?: "none on this board", color = if (word != null) Color.White else Palette.Mist.copy(alpha = 0.6f), fontFamily = if (word != null) Fonts.heading else null, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }

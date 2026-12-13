@@ -101,64 +101,15 @@ fun StarwrightApp(vm: GameViewModel = viewModel()) {
                 .onGloballyPositioned { info.screenHeight = it.size.height.toFloat() },
         ) {
             when (val s = screen) {
-                Screen.Title -> TitleScreen(vm)
+                Screen.Title -> com.starwright.game.ui.title.TitleScreen(vm)
                 Screen.Map -> MapScreen(vm)
                 is Screen.Battle -> BattleScreen(vm)
                 is Screen.Codex -> CodexScreen(vm, s.tab)
                 Screen.Debug -> DebugScreen(vm)
+                Screen.AnimLab -> com.starwright.game.ui.debug.AnimLabScreen(vm)
             }
             AchievementBanner(vm)
             InfoOverlay()
-        }
-    }
-}
-
-// ---- Title ---------------------------------------------------------------------------------
-
-@Composable
-private fun TitleScreen(vm: GameViewModel) {
-    val words by vm.words.collectAsStateWithLifecycle()
-    val beaten by vm.beaten.collectAsStateWithLifecycle()
-    val t = rememberIdlePhase(3000)
-
-    Box(Modifier.fillMaxSize()) {
-        Starfield(Modifier.fillMaxSize(), seed = 42, count = 120)
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
-            val heroSize = minOf(maxHeight * 0.32f, maxWidth * 0.5f, 220.dp)
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                com.starwright.game.ui.art.wren.WrenFigure(Modifier.size(heroSize * 0.9f, heroSize))
-                Text("STARWRIGHT", style = MaterialTheme.typography.displaySmall, color = Palette.Gold)
-                Text(
-                    "The Hollow is eating the names of the stars.\nSpell them back into the sky.",
-                    color = Palette.Mist,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = vm::openMap,
-                    enabled = words != null,
-                    modifier = Modifier.width(220.dp).height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Text(
-                        when {
-                            words == null -> "Gathering words…"
-                            beaten.isNotEmpty() -> "Continue"
-                            else -> "Begin"
-                        },
-                        fontSize = 17.sp,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(onClick = { vm.openCodex() }, enabled = words != null) { Text("Codex", color = Palette.Teal) }
-                    if (BuildConfig.DEBUG) TextButton(onClick = vm::openDebug, enabled = words != null) { Text("Debug", color = Palette.Mist) }
-                }
-                Text(
-                    "Word list: ENABLE (public domain) · word types: WordNet 3.1",
-                    color = Palette.Mist.copy(alpha = 0.5f),
-                    fontSize = 11.sp,
-                )
-            }
         }
     }
 }

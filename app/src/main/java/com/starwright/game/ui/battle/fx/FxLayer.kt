@@ -9,7 +9,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import com.starwright.game.ui.info.KeyColors
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -241,24 +244,25 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
     val impact = StrikeTiming.impactMs(e)
     val seed = (e.id % 100_000).toInt()
 
-    // The main impact.
+    // The main impact, sized to the foe on screen (bigger stages, bigger bursts) and to the design canvas's scale.
     val tier = e.tier
     val dt = t - impact
+    val big = 1.25f * (anchors.enemySize / 136.dp.toPx()).coerceIn(1f, 2f)
     if (dt in 0f..900f) {
         val q = dt / 900f
         val rnd = Random(seed)
         val count = (10 + e.damage / 2).coerceAtMost(70)
         for (k in 0 until count) {
             val ang = rnd.nextFloat() * TAU
-            val speed = (60 + rnd.nextFloat() * (80 + tier * 40)).dp.toPx()
+            val speed = (60 + rnd.nextFloat() * (80 + tier * 40)).dp.toPx() * big
             val d = Offset(cos(ang), sin(ang)) * (speed * (1 - (1 - q).pow(2)))
             val c = if (k % 3 == 0) Palette.GoldPale else if (k % 3 == 1) Palette.Gold else Color.White
-            if (k % 4 == 0) drawPath(starPath(enemy.x + d.x, enemy.y + d.y, 7.dp.toPx() * (1 - q), 2.5f.dp.toPx() * (1 - q)), c.copy(alpha = 1 - q))
-            else drawCircle(c.copy(alpha = 1 - q), radius = (2.5f + tier * 0.6f).dp.toPx() * (1 - q * 0.5f), center = enemy + d)
+            if (k % 4 == 0) drawPath(starPath(enemy.x + d.x, enemy.y + d.y, 7.dp.toPx() * big * (1 - q), 2.5f.dp.toPx() * big * (1 - q)), c.copy(alpha = 1 - q))
+            else drawCircle(c.copy(alpha = 1 - q), radius = (2.5f + tier * 0.6f).dp.toPx() * big * (1 - q * 0.5f), center = enemy + d)
         }
         for (ring in 0..minOf(2, tier)) {
             val rq = ((dt - ring * 90) / 600f).coerceIn(0f, 1f)
-            if (rq in 0.001f..0.999f) drawCircle(Color.White.copy(alpha = (1 - rq) * 0.7f), radius = (30 + tier * 22).dp.toPx() * rq * 2.2f, center = enemy, style = Stroke(width = (6 - ring * 1.5f).dp.toPx() * (1 - rq) + 1))
+            if (rq in 0.001f..0.999f) drawCircle(Color.White.copy(alpha = (1 - rq) * 0.7f), radius = (30 + tier * 22).dp.toPx() * big * rq * 2.2f, center = enemy, style = Stroke(width = (6 - ring * 1.5f).dp.toPx() * big * (1 - rq) + 1))
         }
         if (tier >= 4 && dt < 260) drawRect(Color.White.copy(alpha = 0.55f * (1 - dt / 260f)))
         if (e.tideSkips > 0) drawCircle(Color(0xFF7FC8FF).copy(alpha = 0.6f * (1 - q)), radius = anchors.enemySize * (0.3f + q), center = enemy, style = Stroke(width = 10.dp.toPx() * (1 - q)))
@@ -292,11 +296,20 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
         }
     }
 
-    // Comet echoes: a second strike from the sky.
+    // Each star tile in the word plays its signature over the foe.
+    drawSignatures(e, t - impact, anchors, big)
+
+    // Comet echoes: a star glints in the sky over the foe, then streaks down for a second hit.
     e.echoes.forEachIndexed { j, dmg ->
         val start = impact + 250 + j * StrikeTiming.ECHO_MS
         val et = t - start
-        val from = Offset(-40f, -40f)
+        val from = Offset(enemy.x - anchors.enemySize * 0.9f, (anchors.scene.top + 24.dp.toPx()).coerceAtLeast(0f))
+        val gt = et + 250f
+        if (gt in 0f..300f) {
+            val g = gt / 300f
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.8f * g), Color.Transparent), center = from, radius = 22.dp.toPx() * g), radius = 22.dp.toPx() * g, center = from)
+            drawPath(starPath(from.x, from.y, 12.dp.toPx() * g, 3.dp.toPx() * g, spin = g * 2f), Color.White.copy(alpha = g))
+        }
         if (et in 0f..450f) {
             val p = et / 450f
             val pos = from + (enemy - from) * p
@@ -476,4 +489,186 @@ fun starColor(kind: StarKind): Color = when (kind) {
     StarKind.KINDLED -> com.starwright.game.ui.info.KeyColors.Kindled
     StarKind.FROST -> com.starwright.game.ui.info.KeyColors.Frost
     StarKind.DEW -> com.starwright.game.ui.info.KeyColors.Dew
+}
+
+// ---- Star tile signatures ------------------------------------------------------------------
+
+/**
+ * What each kind of star tile does over the foe once the word lands ([d] is ms since the impact), after the attack
+ * board's signatures: Lit flares into a second sun, Moonlit sends a crescent back to ward Wren, Tidal rolls a wave over
+ * the foe, Kindled sets it alight, Frostlit locks it in ice that shatters, and Dewlit carries a drop back to heal Wren.
+ * The Comet's second strike is drawn with the echoes.
+ */
+private fun DrawScope.drawSignatures(e: StrikeEvent, d: Float, anchors: FxAnchors, big: Float) {
+    if (d < 0f || d > StrikeTiming.SIGNATURE_MS) return
+    val kinds = e.letters.mapNotNull { it.star }.distinct()
+    if (kinds.isEmpty()) return
+    val foe = anchors.enemy
+    val size = anchors.enemySize.coerceAtLeast(80.dp.toPx())
+    val ground = foe.y + size * 0.46f
+    val hero = anchors.hero
+    kinds.forEach { kind ->
+        when (kind) {
+            StarKind.LIT -> {
+                // Light pours in from every side, then flares into a second sun, bigger at every strength.
+                val pour = (d / 450f).coerceIn(0f, 1f)
+                if (pour < 1f) for (k in 0 until 12) {
+                    val a = k * TAU / 12 + 0.3f
+                    val r1 = size * (1.25f - pour)
+                    val dir = Offset(cos(a), sin(a))
+                    drawLine(Palette.GoldPale.copy(alpha = 0.85f * (1 - pour * 0.4f)), foe + dir * r1, foe + dir * (r1 - size * 0.32f).coerceAtLeast(0f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                }
+                val f = ((d - 380f) / 820f).coerceIn(0f, 1f)
+                if (f > 0f && f < 1f) {
+                    val r = size * (0.32f + 0.07f * e.tier) * (0.4f + 0.6f * sin(f * PI.toFloat() / 2))
+                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 1 - f), Palette.Gold.copy(alpha = 0.8f * (1 - f)), Color.Transparent), center = foe, radius = r * 1.6f), radius = r * 1.6f, center = foe)
+                    drawPath(starPath(foe.x, foe.y, r * 0.55f, r * 0.2f, spin = f), Palette.GoldPale.copy(alpha = 1 - f))
+                }
+            }
+            StarKind.MOON -> {
+                // A silver crescent flies back from the foe and closes into a ward around Wren.
+                val fly = ((d - 150f) / 650f).coerceIn(0f, 1f)
+                val close = ((d - 800f) / 450f).coerceIn(0f, 1f)
+                if (fly > 0f && fly < 1f) {
+                    val ctrl = Offset((foe.x + hero.x) / 2, minOf(foe.y, hero.y) - size * 0.7f)
+                    drawCrescent(bezier(foe, ctrl, hero, fly), 16.dp.toPx() * big, KeyColors.Moon, 1f, fly * 6f)
+                }
+                if (close > 0f && close < 1f) {
+                    val hr = anchors.heroSize * (0.62f - 0.1f * close)
+                    drawOval(KeyColors.Moon.copy(alpha = 0.8f * (1 - close)), topLeft = hero - Offset(hr * 0.75f, hr), size = Size(hr * 1.5f, hr * 2f), style = Stroke(width = 3.dp.toPx()))
+                }
+            }
+            StarKind.TIDE -> {
+                // A wave rolls in, crashes over the foe in spray, and its next move is washed away.
+                val roll = (d / 650f).coerceIn(0f, 1f)
+                if (roll < 1f) {
+                    val front = foe.x - size * 1.4f + size * 1.6f * roll
+                    val h = size * (0.35f + 0.55f * sin(roll * PI.toFloat()))
+                    val wave = Path().apply {
+                        moveTo(front - size * 1.2f, ground)
+                        quadraticTo(front - size * 0.5f, ground - h * 0.6f, front - size * 0.1f, ground - h)
+                        quadraticTo(front + size * 0.18f, ground - h * 1.06f, front + size * 0.22f, ground - h * 0.78f)
+                        quadraticTo(front + size * 0.05f, ground - h * 0.7f, front + size * 0.12f, ground)
+                        close()
+                    }
+                    drawPath(wave, Brush.verticalGradient(listOf(Color(0xFFBFEFFF), KeyColors.Tide, Color(0xFF2A6F9A)), startY = ground - h, endY = ground), alpha = 0.85f)
+                    drawPath(wave, Color.White.copy(alpha = 0.7f), style = Stroke(width = 2.dp.toPx()))
+                }
+                val spray = ((d - 600f) / 650f).coerceIn(0f, 1f)
+                if (spray > 0f && spray < 1f) {
+                    val rnd = Random(31)
+                    for (k in 0 until 22) {
+                        val a = -PI.toFloat() * (0.1f + 0.8f * rnd.nextFloat())
+                        val sp = size * (0.4f + 0.6f * rnd.nextFloat())
+                        val p = foe + Offset(cos(a) * sp * spray, sin(a) * sp * spray + size * 0.9f * spray * spray)
+                        drawCircle(Color(0xFFDFF6FF).copy(alpha = 1 - spray), radius = (2.5f + rnd.nextFloat() * 3).dp.toPx(), center = p)
+                    }
+                }
+            }
+            StarKind.KINDLED -> {
+                // Embers spiral in, and the foe goes up in flames (it keeps burning after).
+                val spiral = (d / 500f).coerceIn(0f, 1f)
+                if (spiral < 1f) for (k in 0 until 8) {
+                    val a = k * TAU / 8 + spiral * 5f
+                    val r = size * 0.9f * (1 - spiral)
+                    drawCircle(KeyColors.Kindled.copy(alpha = 0.9f), radius = 3.5f.dp.toPx(), center = foe + Offset(cos(a) * r, sin(a) * r * 0.7f))
+                }
+                val burn = ((d - 380f) / 900f).coerceIn(0f, 1f)
+                if (burn > 0f && burn < 1f) {
+                    val rise = sin(burn * PI.toFloat())
+                    for (k in 0 until 7) {
+                        val x = foe.x + (k - 3) * size * 0.12f
+                        val h = size * (0.35f + 0.25f * sin(d * 0.02f + k * 1.3f).let { it * it }) * rise
+                        drawFlame(Offset(x, ground - size * 0.05f), size * 0.09f, h, burn)
+                    }
+                }
+            }
+            StarKind.FROST -> {
+                // Ice spikes burst up and lock the foe in a block, which shatters and leaves it frosted.
+                val spikes = (d / 300f).coerceIn(0f, 1f)
+                val hold = d in 250f..900f
+                val shatter = ((d - 900f) / 400f).coerceIn(0f, 1f)
+                if (shatter <= 0f) for (k in 0 until 7) {
+                    val x = foe.x + (k - 3) * size * 0.16f
+                    val h = size * (0.25f + 0.2f * ((k * 37) % 5) / 4f) * spikes
+                    drawPath(Path().apply { moveTo(x - size * 0.06f, ground); lineTo(x + size * 0.02f * (k - 3) / 3f, ground - h); lineTo(x + size * 0.06f, ground); close() }, Color(0xFFDDF3FF).copy(alpha = 0.9f))
+                }
+                if (hold) {
+                    val k = ((d - 250f) / 200f).coerceIn(0f, 1f)
+                    val w = size * 0.95f; val h = size * 1.0f
+                    drawRoundRect(Color(0xFFBFE6FF).copy(alpha = 0.38f * k), topLeft = Offset(foe.x - w / 2, ground - h), size = Size(w, h), cornerRadius = CornerRadius(10.dp.toPx()))
+                    drawRoundRect(Color.White.copy(alpha = 0.75f * k), topLeft = Offset(foe.x - w / 2, ground - h), size = Size(w, h), cornerRadius = CornerRadius(10.dp.toPx()), style = Stroke(width = 2.5f.dp.toPx()))
+                    drawLine(Color.White.copy(alpha = 0.6f * k), Offset(foe.x - w * 0.3f, ground - h * 0.85f), Offset(foe.x - w * 0.05f, ground - h * 0.6f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                }
+                if (shatter > 0f && shatter < 1f) {
+                    val rnd = Random(47)
+                    for (k in 0 until 16) {
+                        val a = rnd.nextFloat() * TAU
+                        val p = foe + Offset(cos(a), sin(a) * 0.8f) * (size * (0.2f + 0.9f * shatter)) + Offset(0f, size * 0.5f * shatter * shatter)
+                        val r = (4 + rnd.nextFloat() * 5).dp.toPx() * (1 - shatter * 0.5f)
+                        drawPath(Path().apply { moveTo(p.x, p.y - r); lineTo(p.x + r * 0.7f, p.y); lineTo(p.x, p.y + r); lineTo(p.x - r * 0.7f, p.y); close() }, Color(0xFFE6F6FF).copy(alpha = 1 - shatter))
+                    }
+                }
+            }
+            StarKind.DEW -> {
+                // A dewdrop forms on the foe, arcs back to Wren and splashes into healing light.
+                val form = (d / 350f).coerceIn(0f, 1f)
+                val arc = ((d - 350f) / 600f).coerceIn(0f, 1f)
+                val splash = ((d - 950f) / 400f).coerceIn(0f, 1f)
+                val r = 9.dp.toPx() * big
+                if (arc < 1f) {
+                    val top = foe - Offset(0f, size * 0.45f)
+                    val ctrl = Offset((foe.x + hero.x) / 2, minOf(foe.y, hero.y) - size * 0.8f)
+                    val p = if (arc <= 0f) top else bezier(top, ctrl, hero - Offset(0f, anchors.heroSize * 0.35f), arc)
+                    drawDrop(p, r * form, KeyColors.Dew)
+                }
+                if (splash > 0f && splash < 1f) {
+                    val at = hero - Offset(0f, anchors.heroSize * 0.35f)
+                    drawCircle(KeyColors.Dew.copy(alpha = 0.8f * (1 - splash)), radius = anchors.heroSize * 0.5f * splash, center = at, style = Stroke(width = 3.dp.toPx() * (1 - splash) + 1))
+                    for (k in 0 until 8) {
+                        val a = k * TAU / 8
+                        drawPath(starPath(at.x + cos(a) * anchors.heroSize * 0.4f * splash, at.y + sin(a) * anchors.heroSize * 0.3f * splash - 20.dp.toPx() * splash, 5.dp.toPx(), 1.8f.dp.toPx()), KeyColors.Dew.copy(alpha = 1 - splash))
+                    }
+                }
+            }
+            StarKind.COMET -> Unit
+        }
+    }
+}
+
+private fun DrawScope.drawCrescent(at: Offset, r: Float, color: Color, alpha: Float, spin: Float) {
+    rotate(spin * 57.3f, pivot = at) {
+        val cut = Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            addOval(androidx.compose.ui.geometry.Rect(at.x - r, at.y - r, at.x + r, at.y + r))
+            addOval(androidx.compose.ui.geometry.Rect(at.x - r * 0.5f, at.y - r * 1.05f, at.x + r * 1.3f, at.y + r * 0.75f))
+        }
+        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.5f * alpha), Color.Transparent), center = at, radius = r * 2.2f), radius = r * 2.2f, center = at)
+        drawPath(cut, color.copy(alpha = alpha))
+    }
+}
+
+private fun DrawScope.drawFlame(base: Offset, w: Float, h: Float, age: Float) {
+    if (h <= 1f) return
+    val flame = Path().apply {
+        moveTo(base.x - w, base.y)
+        quadraticTo(base.x - w * 1.2f, base.y - h * 0.5f, base.x, base.y - h)
+        quadraticTo(base.x + w * 1.2f, base.y - h * 0.5f, base.x + w, base.y)
+        close()
+    }
+    drawPath(flame, Brush.verticalGradient(listOf(Color(0xFFFFE36E), Color(0xFFFF8A4C), Color(0xFFB3243C).copy(alpha = 0.6f)), startY = base.y - h, endY = base.y), alpha = 1f - age * 0.4f)
+}
+
+private fun DrawScope.drawDrop(c: Offset, r: Float, color: Color) {
+    if (r <= 0.5f) return
+    val drop = Path().apply {
+        moveTo(c.x, c.y - r * 1.5f)
+        cubicTo(c.x + r * 0.5f, c.y - r * 0.6f, c.x + r, c.y - r * 0.1f, c.x + r, c.y + r * 0.35f)
+        cubicTo(c.x + r, c.y + r * 1.0f, c.x - r, c.y + r * 1.0f, c.x - r, c.y + r * 0.35f)
+        cubicTo(c.x - r, c.y - r * 0.1f, c.x - r * 0.5f, c.y - r * 0.6f, c.x, c.y - r * 1.5f)
+        close()
+    }
+    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.5f), Color.Transparent), center = c, radius = r * 2.6f), radius = r * 2.6f, center = c)
+    drawPath(drop, Brush.verticalGradient(listOf(Color(0xFFE9FFF2), color), startY = c.y - r * 1.5f, endY = c.y + r))
+    drawCircle(Color.White.copy(alpha = 0.8f), radius = r * 0.22f, center = c + Offset(-r * 0.35f, r * 0.1f))
 }

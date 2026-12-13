@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -75,6 +76,7 @@ internal fun WinOverlay(
     next: com.starwright.game.logic.EnemyDef?,
     onNext: () -> Unit,
     onMap: () -> Unit,
+    backLabel: String = "Map",
 ) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
@@ -135,7 +137,7 @@ internal fun WinOverlay(
             val primary = when {
                 next != null && sameChapter -> "Walk on · ${next.name}"
                 next != null -> "Next chapter · ${Campaign.chapterOf(next)?.title ?: next.name}"
-                else -> "Back to the chart"
+                else -> if (backLabel == "Map") "Back to the chart" else "Back to ${backLabel.lowercase()}"
             }
             val glow by rememberInfiniteTransition(label = "go").animateFloat(0.4f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "g")
             Box(
@@ -147,8 +149,8 @@ internal fun WinOverlay(
                 contentAlignment = Alignment.Center,
             ) { Text(primary, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1) }
             if (next != null) Text(
-                "‹ Back to the chart", color = Palette.Mist, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp,
-                modifier = Modifier.clickable(onClick = onMap).padding(8.dp),
+                if (backLabel == "Map") "‹ Back to the chart" else "‹ Back to ${backLabel.lowercase()}", color = Palette.Mist, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
+                modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onMap).padding(horizontal = 16.dp, vertical = 14.dp),
             )
         }
     }

@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -71,8 +73,12 @@ import kotlinx.coroutines.delay
 
 /** The story beats around a battle: title card, dialogue, the dark of defeat, and running away. */
 @Composable
-fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0) {
+fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0, onSkipWalk: () -> Unit = {}) {
     when {
+        // Walking on from the last fight: no title card, the stage stays in view while it pans; a tap skips to the foe.
+        scene.kind == SceneKind.INTRO && scene.index < 0 && scene.walk -> Box(
+            Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onSkipWalk),
+        )
         scene.kind == SceneKind.INTRO && scene.index < 0 -> TitleCard(scene.title, enemy)
         scene.kind == SceneKind.DEFEAT && scene.index < 0 -> Darken(to = 0.55f, ms = 1200)
         // Wren dashes off (drawn by the battle scene) while the edges dim.
@@ -128,8 +134,8 @@ private fun TitleCard(title: String, enemy: EnemyDef) {
 
 /**
  * A dialogue box with a speaker portrait and typewriter text. Tap to finish the line, tap again to go on.
- * Phones show it along the bottom. Large screens put it right under the combatants, pointing at whoever
- * is speaking, so the words aren't far from the speaker.
+ * It is always the same size and in the same place: hung from the foot of the stage, right under the combatants,
+ * pointing at whoever is speaking. Until the stage has been measured it waits rather than jump into place.
  */
 @Composable
 private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0) {
@@ -142,24 +148,27 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                if (shown < line.text.length) shown = line.text.length else onAdvance()
-            },
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))),
     ) {
         val sceneRect = anchors.scene
         // On every screen the box stays with the characters: under the stage when it's above the board, at its foot
         // when it's beside it. Only before the stage has been measured does it fall back to the bottom of the screen.
         val anchored = sceneRect.height > 0f
+        // Tap anywhere to read on, except the battle's top bar, so Map, debug and help still work mid-scene.
+        val headerBottom = with(density) { if (anchored) (sceneRect.top + HEADER_H.toPx()).toDp() else 0.dp }
+        Box(
+            Modifier.fillMaxSize().padding(top = headerBottom)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    if (shown < line.text.length) shown = line.text.length else onAdvance()
+                },
+        )
         val speakerX = when (line.speaker) {
             Speaker.WREN -> anchors.hero.x
             Speaker.ENEMY -> anchors.enemy.x
             Speaker.NARRATOR -> null
         }?.takeIf { it > 0f }
         when {
-            !anchored -> Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
-                DialogueBox(line, enemy, stage, shown, onSkip, pointerX = null, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
-            }
+            !anchored -> Unit
             anchors.sceneMode == SplitMode.STACKED || anchors.sceneMode == SplitMode.TABLETOP -> {
                 // Scene above the board: the box hangs from the foot of the stage, right under the characters.
                 val top = with(density) { (sceneRect.bottom - 14.dp.toPx()).toDp() }
@@ -177,7 +186,7 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
                             .padding(12.dp),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
-                        DialogueBox(line, enemy, stage, shown, onSkip, pointerX = speakerX, modifier = Modifier.fillMaxWidth())
+                        DialogueBox(line, enemy, stage, shown, onSkip, pointerX = speakerX, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
                     }
                 }
             }
@@ -197,7 +206,8 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
     var left by remember { mutableFloatStateOf(0f) }
     Row(
         modifier
-            .heightIn(min = 96.dp)
+            // One fixed size for every line, so the box never jumps: room for the longest line at full size.
+            .height(DIALOGUE_H)
             .onGloballyPositioned { left = it.boundsInRoot().left }
             .drawBehind {
                 // A small pointer on the top edge, aimed at the speaker.
@@ -235,7 +245,7 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
             }
         }
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when (line.speaker) { Speaker.WREN -> "Wren"; Speaker.ENEMY -> enemy.name; Speaker.NARRATOR -> "" },
@@ -252,22 +262,31 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
-            Text(
-                line.text.take(shown),
-                color = if (line.speaker == Speaker.NARRATOR) Palette.Mist else Color.White,
-                fontStyle = if (line.speaker == Speaker.NARRATOR) FontStyle.Italic else FontStyle.Normal,
-                fontSize = 16.sp,
-                lineHeight = 21.sp,
-            )
-            Text(
-                if (shown < line.text.length) " " else "▾",
-                color = Palette.Gold,
-                fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.End).alpha(blink),
-            )
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                // The whole line is laid out (invisibly) so the typed part wraps where the finished line will.
+                val style = androidx.compose.ui.text.TextStyle(
+                    color = if (line.speaker == Speaker.NARRATOR) Palette.Mist else Color.White,
+                    fontStyle = if (line.speaker == Speaker.NARRATOR) FontStyle.Italic else FontStyle.Normal,
+                    fontSize = 16.sp, lineHeight = 20.sp,
+                )
+                Text(line.text, style = style.copy(color = Color.Transparent), maxLines = 4)
+                Text(line.text.take(shown), style = style, maxLines = 4)
+                Text(
+                    if (shown < line.text.length) " " else "▾",
+                    color = Palette.Gold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.align(Alignment.BottomEnd).alpha(blink),
+                )
+            }
         }
     }
 }
+
+/** The battle's top bar height (see BattleHeader), left free for taps during dialogue. */
+private val HEADER_H = 60.dp
+
+/** Every dialogue box's height: a name row and four lines of text. */
+private val DIALOGUE_H = 140.dp
 
 /** A pulsing red edge when Wren is close to falling. */
 @Composable

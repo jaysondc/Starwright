@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,6 +123,13 @@ fun StarChart(
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Top,
         ) {
+            // Back to the title screen: a big round button, easy to hit.
+            Box(
+                Modifier.padding(end = 12.dp).size(48.dp).background(Palette.NightHigh, CircleShape).border(1.5.dp, Palette.Gold.copy(alpha = 0.5f), CircleShape)
+                    .clickable(onClickLabel = "Main menu", onClick = onTitle)
+                    .semantics { contentDescription = "Main menu" },
+                contentAlignment = Alignment.Center,
+            ) { Canvas(Modifier.size(22.dp)) { drawHomeIcon(Palette.Gold) } }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (acts.size > 1) Text("‹ ", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.clickable {
@@ -195,6 +204,15 @@ fun StarChart(
 }
 
 private fun roman(n: Int) = listOf("", "I", "II", "III", "IV")[n.coerceIn(0, 4)]
+
+/** A small house: the way back to the title screen. */
+private fun DrawScope.drawHomeIcon(color: Color) {
+    val w = size.width; val h = size.height
+    val stroke = Stroke(width = w * 0.1f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+    drawPath(Path().apply { moveTo(w * 0.1f, h * 0.5f); lineTo(w * 0.5f, h * 0.14f); lineTo(w * 0.9f, h * 0.5f) }, color, style = stroke)
+    drawPath(Path().apply { moveTo(w * 0.22f, h * 0.42f); lineTo(w * 0.22f, h * 0.88f); lineTo(w * 0.78f, h * 0.88f); lineTo(w * 0.78f, h * 0.42f) }, color, style = stroke)
+    drawRect(color, topLeft = Offset(w * 0.42f, h * 0.6f), size = Size(w * 0.16f, h * 0.28f))
+}
 
 /** The chart itself: a night gradient, the chart's rings and rays, stars, drifting cloud, the shore, the path and landmarks. */
 private fun DrawScope.drawChart(sx: Float, sy: Float, t: Float, act: Act, count: Int) {

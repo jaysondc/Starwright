@@ -45,8 +45,15 @@ object StrikeTiming {
     const val GRADE_DELAY_MS = 420
     const val GRADE_MS = 1100
 
+    /** How long the star tiles' signatures (Lit's second sun, Frostlit's ice and the rest) play after the impact. */
+    const val SIGNATURE_MS = 1350
+
     fun totalMs(event: StrikeEvent): Int {
-        val base = impactMs(event) + phases(event)[3].toInt() + event.echoes.size * ECHO_MS
+        val stars = event.letters.any { it.star != null }
+        val base = maxOf(
+            impactMs(event) + phases(event)[3].toInt() + event.echoes.size * ECHO_MS,
+            if (stars) impactMs(event) + SIGNATURE_MS else 0,
+        )
         // A graded finish holds the moment long enough to read its name.
         return if (event.grade != null) maxOf(base, impactMs(event) + GRADE_DELAY_MS + GRADE_MS) else base
     }

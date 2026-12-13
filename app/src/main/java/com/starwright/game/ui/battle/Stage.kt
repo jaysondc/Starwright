@@ -106,26 +106,40 @@ internal fun placeLine(state: BattleState): String {
     return "Chapter ${chapter.number} · $what"
 }
 
-/** The battle's top bar: back to the chart, where you are, and help. */
+/** The battle's top bar: back to the chart (or the debug screen a test battle came from), where you are, and help. */
 @Composable
-internal fun BattleHeader(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit) {
+internal fun BattleHeader(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit, backLabel: String = "Map") {
     val info = LocalInfo.current
-    Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "‹ Map", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
-            modifier = Modifier.widthIn(min = 64.dp).clickable(onClick = onBack).padding(vertical = 12.dp, horizontal = 4.dp),
-        )
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+    Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // A big pill, easy to hit: the whole 48dp-tall shape is the button.
+        Row(
+            Modifier.widthIn(min = 96.dp).height(48.dp)
+                .background(Palette.NightHigh, RoundedCornerShape(24.dp))
+                .border(1.5.dp, Palette.Gold.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .clickable(onClick = onBack)
+                .padding(start = 12.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Canvas(Modifier.size(16.dp)) {
+                val w = 2.4.dp.toPx()
+                drawLine(Palette.Gold, Offset(size.width * 0.68f, size.height * 0.14f), Offset(size.width * 0.28f, size.height * 0.5f), strokeWidth = w, cap = StrokeCap.Round)
+                drawLine(Palette.Gold, Offset(size.width * 0.28f, size.height * 0.5f), Offset(size.width * 0.68f, size.height * 0.86f), strokeWidth = w, cap = StrokeCap.Round)
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(backLabel, color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(Campaign.chapterOf(state.enemy)?.title ?: state.enemy.name, fontFamily = Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Palette.GoldPale, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(placeLine(state) + " · turn ${state.turn}", fontSize = 11.sp, color = Palette.Mist, fontWeight = FontWeight.Bold, maxLines = 1)
         }
-        Row(Modifier.widthIn(min = 64.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.widthIn(min = 96.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (BuildConfig.DEBUG) Box(
-                Modifier.padding(end = 6.dp).size(30.dp).background(Palette.Dusk, CircleShape).clickable(onClick = onDebug),
+                Modifier.padding(end = 6.dp).size(44.dp).background(Palette.Dusk, CircleShape).clickable(onClick = onDebug),
                 contentAlignment = Alignment.Center,
-            ) { Text("🐞", fontSize = 13.sp) }
+            ) { Text("🐞", fontSize = 17.sp) }
             Box(
-                Modifier.size(40.dp).background(Palette.NightHigh, CircleShape).border(1.dp, Palette.Mist.copy(alpha = 0.4f), CircleShape)
+                Modifier.size(48.dp).background(Palette.NightHigh, CircleShape).border(1.dp, Palette.Mist.copy(alpha = 0.4f), CircleShape)
                     .clickable { info.show(InfoText.help(), anchorY = 0f, sticky = true) },
                 contentAlignment = Alignment.Center,
             ) { Text("?", color = Palette.GoldPale, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
@@ -149,7 +163,9 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
         val s = stage.strike ?: return@LaunchedEffect
         val now = AnimClock.now()
         live.cast(s.tier, s.word, now)
-        val after = now + live.lengthOf(com.starwright.game.ui.art.wren.CAST_IDS[s.tier.coerceIn(0, 5)]) - 500
+        var after = now + live.lengthOf(com.starwright.game.ui.art.wren.CAST_IDS[s.tier.coerceIn(0, 5)]) - 500
+        // Under Barbs each cast pricks her hand once, as the word leaves.
+        if (s.thornDamage > 0) { live.play("prick", after); after += live.lengthOf("prick") - 150 }
         if (s.wardGained > 0) live.play("moonshawl", after, "Ward ${s.wardGained}")
         else if (s.healed > 0) live.play("dewfall", after, "+${s.healed}")
     }
@@ -170,6 +186,8 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
     LaunchedEffect(scene?.kind, scene != null && scene.index < 0) {
         val now = AnimClock.now()
         when {
+            // Walking on from the last fight: she keeps walking in place while the strip pans past.
+            scene?.kind == SceneKind.INTRO && scene.index < 0 && scene.walk -> live.play("walkOn", now)
             scene?.kind == SceneKind.INTRO && scene.index < 0 -> live.play("intro", now)
             scene?.kind == SceneKind.VICTORY && scene.index < 0 -> live.play("victory", now + 300)
             scene?.kind == SceneKind.DEFEAT && scene.index < 0 && !state.escaped -> live.play("defeat", now)
@@ -177,6 +195,9 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
         }
     }
 }
+
+/** How long the camera takes to pan from one fight's stop to the next (matches the view model's walk beat). */
+internal const val WALK_PAN_MS = 1600
 
 /** A short toast over the stage, e.g. when Wren dodged a hazard. */
 private fun dodgeText(state: BattleState): String? {
@@ -224,9 +245,10 @@ internal fun BattleStage(
     // The strip's lights follow the chapter's progress, and a win lights the next one up.
     val lights = remember(state.enemy.id) { Animatable(cleared.toFloat()) }
     LaunchedEffect(cleared) { lights.animateTo(cleared.toFloat(), tween(if (cleared >= (info?.stops?.size ?: 99)) 2600 else 1400, easing = FastOutSlowInEasing)) }
-    // Walking on from the last fight: the camera pans from its stop to this one.
+    // Walking on from the last fight: the camera pans from its stop to this one, and the next foe comes into view with
+    // the scenery, standing at its own stop.
     val walk = remember(state.enemy.id) { Animatable(if (walkFrom != null) 0f else 1f) }
-    LaunchedEffect(state.enemy.id) { if (walkFrom != null) walk.animateTo(1f, tween(1500, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(state.enemy.id) { if (walkFrom != null) walk.animateTo(1f, tween(WALK_PAN_MS, easing = FastOutSlowInEasing)) }
     var toast by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.lastEnemy?.id) {
         toast = dodgeText(state)
@@ -242,7 +264,18 @@ internal fun BattleStage(
         val ground = cam0?.let { it.toScreenY(info.groundY) } ?: h * 0.83f
         val rigScale = minOf(h * 0.0037f, w * 0.0031f)
         val distance = enemyX - heroX
-        val base = rememberPoses(state, stage, strikeMs, enemyMs, distance)
+        val walking = walk.value < 1f
+        val base = rememberPoses(state, stage, strikeMs, enemyMs, distance, walking = walkFrom != null)
+        // How far right of its spot the foe still is while the camera pans: it stands at its stop on the strip.
+        val camTarget = info?.let { i -> cam0?.let { c -> i.stops[StripArt.stopIndex(i, place)] - (enemyX - w / 2) / c.scale } }
+        val camFrom = info?.let { i -> cam0?.let { c -> walkFrom?.let { f -> i.stops[StripArt.stopIndex(i, f)] - (enemyX - w / 2) / c.scale } } }
+        val walkDx = when {
+            !walking -> 0f
+            info != null && camTarget != null && camFrom != null ->
+                StripArt.camera(info, w, h, camFrom + (camTarget - camFrom) * walk.value).tx - StripArt.camera(info, w, h, camTarget).tx
+            // No painted strip yet: the foe simply comes in from the right as Wren walks.
+            else -> (1f - walk.value) * w * 0.6f
+        }
         val tell = rememberAimTell(aim)
         val boss = state.enemy.boss
         val enemySize = minOf(h * (if (boss) 0.58f else 0.48f), w * 0.46f)
@@ -252,9 +285,9 @@ internal fun BattleStage(
             val now = clock.value
             drawIntoCanvas { c ->
                 val n = c.nativeCanvas
-                if (info != null && strip != null && cam0 != null) {
-                    val target = info.stops[StripArt.stopIndex(info, place)] - (enemyX - w / 2) / cam0.scale
-                    val from = walkFrom?.let { info.stops[StripArt.stopIndex(info, it)] - (enemyX - w / 2) / cam0.scale } ?: target
+                if (info != null && strip != null && cam0 != null && camTarget != null) {
+                    val target = camTarget
+                    val from = camFrom ?: target
                     val camX = from + (target - from) * walk.value
                     StripArt.draw(n, strip, StripArt.camera(info, w, h, camX), now, StripArt.tokens(info, lights.value))
                 } else {
@@ -268,7 +301,7 @@ internal fun BattleStage(
             val f by rememberInfiniteTransition(label = "flicker").animateFloat(0.6f, 1f, infiniteRepeatable(tween(140, easing = LinearEasing), RepeatMode.Reverse), label = "f")
             f
         } else 1f
-        val enemyDx = base.enemyDx + tell.dread * with(density) { 12.dp.toPx() } + tell.tremble.x * tell.dread * with(density) { 2.5f.dp.toPx() }
+        val enemyDx = base.enemyDx + walkDx + tell.dread * with(density) { 12.dp.toPx() } + tell.tremble.x * tell.dread * with(density) { 2.5f.dp.toPx() }
         val enemyDy = base.enemyDy + tell.tremble.y * tell.dread * with(density) { 1.5f.dp.toPx() }
         val enemyDp = with(density) { enemySize.toDp() }
         Box(

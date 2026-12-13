@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -163,7 +164,7 @@ private fun ChapterSection(c: Chapter, stats: Stats, beaten: Set<String>, open: 
             .border(1.dp, if (current) Palette.Gold.copy(alpha = 0.5f) else Palette.Mist.copy(alpha = 0.18f), RoundedCornerShape(20.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = if (folded) "Expand" else "Collapse", onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(42.dp).background(if (relit) Palette.Mint else if (open) Palette.Gold else Palette.Dusk, CircleShape), contentAlignment = Alignment.Center) {
                 Text(if (relit) "✓" else c.number.toString(), color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             }
@@ -172,7 +173,7 @@ private fun ChapterSection(c: Chapter, stats: Stats, beaten: Set<String>, open: 
                 Text(c.title, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (open) Palette.GoldPale else Palette.Mist)
                 Text("Ch ${c.number} · $noted of ${c.battles.size} noted" + (c.theme?.let { " · ${it.label}" } ?: ""), color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
-            Text(if (folded) "⌄" else "⌃", color = Palette.Mist, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            com.starwright.game.ui.ExpandChevron(open = !folded)
         }
         if (!folded) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
             c.battles.forEachIndexed { i, e -> CreatureCard(c, i, e, stats, Modifier.weight(1f), onPick) }

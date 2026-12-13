@@ -43,7 +43,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
@@ -79,14 +84,19 @@ class InfoController {
     var sticky by mutableStateOf(false)
         private set
 
+    /** What is being held, in window pixels: a held card sits right beside it. Null for cards opened from a button. */
+    var anchor by mutableStateOf<Rect?>(null)
+        private set
+
     /** Height of the screen in px, so a card can avoid covering what is being held. */
     var screenHeight by mutableFloatStateOf(0f)
 
-    fun show(card: InfoCard, anchorY: Float, sticky: Boolean = false) {
+    fun show(card: InfoCard, anchorY: Float, sticky: Boolean = false, anchor: Rect? = null) {
         this.card = card
-        // Put the card on the half of the screen away from the finger.
+        // Without an anchor, put the card on the half of the screen away from the finger.
         this.showAtBottom = screenHeight > 0f && anchorY < screenHeight / 2
         this.sticky = sticky
+        this.anchor = anchor
     }
 
     fun hide() {
@@ -114,12 +124,13 @@ fun Modifier.holdForInfo(
     val info = LocalInfo.current
     val haptics = LocalHapticFeedback.current
     var anchorY by remember { mutableFloatStateOf(0f) }
+    var bounds by remember { mutableStateOf<Rect?>(null) }
     val currentCard by rememberUpdatedState(card)
     val currentTap by rememberUpdatedState(onTap)
     val currentTapEnabled by rememberUpdatedState(tapEnabled)
 
     this
-        .onGloballyPositioned { anchorY = it.boundsInWindow().center.y }
+        .onGloballyPositioned { val b = it.boundsInWindow(); anchorY = b.center.y; bounds = b }
         .pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
@@ -131,7 +142,7 @@ fun Modifier.holdForInfo(
                 if (beforeTimeout == null) {
                     // Held: explain until the finger lifts.
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    info.show(currentCard(), anchorY)
+                    info.show(currentCard(), anchorY, anchor = bounds)
                     waitForUpOrCancellation()
                     info.hide()
                 } else if (released && currentTapEnabled) {
@@ -146,7 +157,7 @@ fun Modifier.holdForInfo(
                     val type = event.changes.firstOrNull()?.type
                     if (type != PointerType.Mouse && type != PointerType.Stylus) continue
                     when (event.type) {
-                        PointerEventType.Enter -> info.show(currentCard(), anchorY)
+                        PointerEventType.Enter -> info.show(currentCard(), anchorY, anchor = bounds)
                         PointerEventType.Exit -> info.hide()
                     }
                 }
@@ -172,25 +183,65 @@ fun InfoOverlay(modifier: Modifier = Modifier) {
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { info.dismiss() },
         )
     }
+    val anchor = info.anchor
+    if (anchor != null && !info.sticky) {
+        // Held: the card sits right by what's held, above it when there's room (the finger comes from below),
+        // otherwise under it, centered on it and kept on screen.
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        BoxWithConstraints(modifier.fillMaxSize().safeDrawingPadding().padding(12.dp).onGloballyPositioned { origin = it.positionInWindow() }) {
+            val wide = maxWidth >= 720.dp
+            val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
+            Layout(
+                content = {
+                    AnimatedVisibility(visible = card != null, enter = fadeIn(), exit = fadeOut()) {
+                        card?.let { CardBlock(it, sticky = false, wide = wide) }
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            ) { measurables, constraints ->
+                val placeable = measurables.firstOrNull()?.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    if (placeable == null) return@layout
+                    val a = anchor.translate(-origin.x, -origin.y)
+                    val above = a.top.toInt() - gap - placeable.height
+                    val below = a.bottom.toInt() + gap
+                    val y = when {
+                        above >= 0 -> above
+                        below + placeable.height <= constraints.maxHeight -> below
+                        else -> (constraints.maxHeight - placeable.height).coerceAtLeast(0)
+                    }
+                    val x = (a.center.x.toInt() - placeable.width / 2).coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0))
+                    placeable.place(x, y)
+                }
+            }
+        }
+        return
+    }
     BoxWithConstraints(modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), contentAlignment = if (info.showAtBottom) Alignment.BottomCenter else Alignment.TopCenter) {
         // Wide screens put the glossary beside the card; phones stack it underneath.
         val wide = maxWidth >= 720.dp
         AnimatedVisibility(visible = card != null, enter = fadeIn(), exit = fadeOut()) {
             val shown = card ?: return@AnimatedVisibility
-            val glossary = shown.glossary
-            if (wide) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                    MainCard(shown, info.sticky, Modifier.widthIn(max = 420.dp))
-                    if (glossary.isNotEmpty()) Column(Modifier.width(260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        glossary.forEach { GlossaryBox(it, Modifier.fillMaxWidth()) }
-                    }
-                }
-            } else {
-                Column(Modifier.widthIn(max = 420.dp).width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MainCard(shown, info.sticky, Modifier.fillMaxWidth())
-                    glossary.forEach { GlossaryBox(it, Modifier.fillMaxWidth()) }
-                }
+            CardBlock(shown, info.sticky, wide)
+        }
+    }
+}
+
+/** A card with its glossary: beside it on wide screens, stacked underneath on phones. */
+@Composable
+private fun CardBlock(shown: InfoCard, sticky: Boolean, wide: Boolean) {
+    val glossary = shown.glossary
+    if (wide) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+            MainCard(shown, sticky, Modifier.widthIn(max = 420.dp))
+            if (glossary.isNotEmpty()) Column(Modifier.width(260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                glossary.forEach { GlossaryBox(it, Modifier.fillMaxWidth()) }
             }
+        }
+    } else {
+        Column(Modifier.widthIn(max = 420.dp).width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MainCard(shown, sticky, Modifier.fillMaxWidth())
+            glossary.forEach { GlossaryBox(it, Modifier.fillMaxWidth()) }
         }
     }
 }

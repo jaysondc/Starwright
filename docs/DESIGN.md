@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.12)
+# Starwright — design notes (v0.13)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, star tiles, achievements, dialogue, levels and numbers here are
@@ -211,8 +211,10 @@ before levels are given XP for the wins they already have.
 
 Wren is fully healed after every win (and on a retry). The board and items carry over. A win has no card to close:
 the star is named, the rewards (XP, a level, drops, charms, achievements) rise over the stage as chips, and **Walk
-on** pans the stage along the chapter's strip to the next fight while Wren walks. Winning a chapter's last fight
-relights the region on the stage and names its constellation; a loss still shows the result card.
+on** pans the stage along the chapter's strip to the next fight while Wren walks in place. There is no title card on
+the way: the next foe stands at its own stop and comes into view with the scenery, then speaks its intro line.
+Winning a chapter's last fight relights the region on the stage and names its constellation; a loss still shows the
+result card. Moving on to a new chapter (a new strip) still opens with a title card.
 
 ## Chapter 1: The Dimming Shore
 
@@ -375,8 +377,10 @@ enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble 
 ailments (Scorch, Daze, Mute), Barbs, the enemy's stage, tide, deafness, Thick Hide, Echo, a hush or chill on its
 next move, and anything it has stolen show as chips in the top bar, which scrolls sideways when they don't all fit.
 
-Each battle opens with a title card and a short dialogue scene, and closes with a victory or defeat scene. The
-dialogue box hangs under the stage, pointing at whoever is speaking.
+Each battle opens with a title card (or, walking on along the same strip, the walk) and a short dialogue scene, and
+closes with a victory or defeat scene. The dialogue box is always the same size (room for four lines) and in the same
+place, hung from the foot of the stage and pointing at whoever is speaking. The top bar stays live under it, so Map,
+debug and help work mid-scene.
 
 The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
 stop along it. Every win lights a fishing boat's lamp on the horizon, and beating the Lampless King wakes the
@@ -388,8 +392,14 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 - **Stats and records:** words cast, damage, wins and losses, word types, star tiles forged and more, plus the 10
   longest and 10 strongest words.
 - **Achievements:** 20, some rewarding charms. They're announced with a banner and listed in the Codex with progress bars.
+- **Title screen:** changes with the campaign. The sky behind it runs from sunset (Act I) through midnight (Act II)
+  toward dawn as chapters are relit; every relit chapter's constellation shines in an arc over the title (the rest wait
+  as faint points); the Hollow's dark at the screen's edges recedes as stars are named; and a lantern lights on the
+  shore under Wren for each relit chapter. The line under the name gives the current chapter and its subtitle (or the
+  premise before the first win, or the end of the night once everything is relit), with pills for the act, chapters
+  relit and level. The main button is **Begin**, **Continue** (chapter and next fight) or **Resume** (the paused fight).
 - **Star Chart (the map):** the act's chapters as stars on a path climbing from the shore, landmarks along it, Wren's
-  pin on the chapter she's in. Picking a chapter opens a sheet with its fights (tap one to fight it, hold for its
+  pin on the chapter she's in. A round home button goes back to the title. Picking a chapter opens a sheet with its fights (tap one to fight it, hold for its
   card), its bonus words and Continue or Resume.
 - **Codex:** three pages on a tab bar. **Charms**: Wren's cord with three slots, what she's wearing, filters (Words,
   Guard, Stars, Helpers), every charm as a medallion whose rim says where it came from, a page for each (what it does,
@@ -406,20 +416,35 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   haptic tick at each new tier. Wren raises her staff, and its star swells and gathers orbiting motes. The enemy's
   health bar blinks the part the word would take. A finishing word makes the enemy tremble, shrink back and sweat
   under a **Finish** tag (or the overkill grade and its star), and Cast reads "Finish:" or "Overkill:".
-- **Wren** is drawn by a rig (`ui/art/wren/`, ported from the Wren animation sheet): stoic at rest, she dances when
-  she casts strong words. Her idle follows her health (Composed above 60%, Strained, then Fading under 30%,
-  crossfading), and a word being spelled gathers light by its tier. Each tier has its own cast, in gather, charge,
-  release and impact phases the game waits on: Glance (Plain), Bearing (Bright), Meridian (Brilliant), Orbit
-  (Radiant), Ecliptic (Stellar) and Constellation (Supernova, 8.7 s, the letters folding into a sun). Hits make her
-  flinch or stagger; Moonlit and Dewlit tiles play Moonshawl and Dewfall; Scorch, Daze, Mute and Barbs lay their own
-  effects over her; battles open with her arrival, and end with a quiet victory, her defeat or her running away.
-- Attacks: the word's letters rise from the board into the cast's formation and fly at the enemy on release. Impact
-  particles, shockwaves, camera shake, screen flash and call-outs (Bright → Supernova) scale with damage. Comet tiles
-  bring a second strike from the sky.
-- **Plates:** ivory letter plates with a rim of the metal that says a letter's worth (brass, bronze, silver, gold,
-  starmetal) and that many pips; star tiles have their glyph engraved and glow in their color; each hazard has a plate
-  of its own (rooted green and vined, hollowed a dark pit, shrouded grey, drifting blue, thorned in a dashed rose
-  ring). Damage tiers each have an icon and a name, not just a color.
+- **Wren** is drawn by a rig (`ui/art/wren/`, ported from the Wren animation sheet): composed at rest (open, bright
+  eyes and a level mouth; the real smile is saved for victory), she dances when she casts strong words. Her idle
+  follows her health (Composed above 60%, Strained, then Fading under 30%, crossfading), and a word being spelled
+  gathers light by its tier. Each tier has its own cast, in gather, charge, release and impact phases the game waits
+  on: Glance (Plain), Bearing (Bright), Meridian (Brilliant), Solstice (Radiant), Ecliptic (Stellar) and Zenith
+  (Supernova, 8.7 s). Hits make her flinch or stagger; Moonlit and Dewlit tiles play Moonshawl and Dewfall; under
+  Barbs each cast pricks her hand once; Scorch, Daze, Mute and Barbs lay their own effects over her; battles open with
+  her arrival, she walks between fights, and they end with a quiet victory, her defeat or her running away.
+- Attacks: the word's letters rise from the board and play the attack board's choreography for the tier, the one
+  Wren's cast is timed to: **Flick** (Plain: a short line, flicked one at a time), **Orbit** (Bright: a ring around
+  her that flies at the foe whole, shrinking as it spins), **Constellation** (Brilliant: the letters become stars,
+  the lines light one by one, then a single laser), **Halo barrage** (Radiant: a spinning halo drops around the foe,
+  widens and snaps shut in a flash), **Twin orbits** (Stellar: two counter-spinning rings drop over the foe as an X
+  and crush to a point) and **Supernova** (the letters fold into a sun that leaves a crater, smoke and scorched
+  earth). Plates fly at the design canvas's size. A Z crackles with lightning as it lands. Impact particles,
+  shockwaves, camera shake, screen flash and call-outs (Bright → Supernova) scale with damage and the foe's size.
+- Star tiles each play a signature over the foe after the hit: **Lit** pours light in and flares into a second sun,
+  **Moonlit** sends a crescent back to close into a ward around Wren, **Tidal** rolls a wave over the foe in spray,
+  **Comet** glints in the sky and streaks down for its second strike, **Kindled** spirals embers in and sets the foe
+  alight, **Frostlit** bursts ice spikes up, locks the foe in a block and shatters it, and **Dewlit** forms a drop on
+  the foe that arcs back to heal Wren.
+- **Plates:** ivory letter plates, always square, in one brass rim with pips for a letter's worth; star tiles have
+  their glyph engraved and glow in their color; each hazard has a plate of its own (rooted green and vined, hollowed
+  a dark pit, shrouded grey, drifting blue, thorned in a dashed rose ring). Damage tiers each have an icon and a name,
+  not just a color.
+- **Board controls:** the items share one row that always fills the width and never scrolls (names, first words or
+  just counts, whichever fits all of them). On tablets and unfolded foldables the word bar, items and turn buttons
+  scale up (to 1.45×) and take the width the square grid leaves. Holding anything shows its card right beside it,
+  above it when there's room.
 - Enemies wind up and lunge for strikes, send hazard motes to the tiles they target, shield up to brace, and
   drain Wren with a stream for siphons.
 - Health states: Wren slumps and her star dims below 60%, with a heartbeat vignette below 30%. Enemies crack and leak
@@ -427,10 +452,19 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 
 ## Debug (debug builds only)
 
-The title's **Debug** screen starts any enemy with custom health and boards (16 or 20 letters), picks the board size
-for new battles (the only place to change it until the settings screen), toggles story scenes, and edits progress.
-In battle, the 🐞 panel sets health, wins or loses, applies star tiles or hazards (to selected tiles), sets the
-board, fills items, grants charms, forces enemy moves, and plays any attack or enemy animation without affecting the battle.
+The title's **Debug** screen is in sections that fold away: **Test battle** (any enemy, picked by act and chapter,
+custom health and boards of 16 or 20 letters, the board size for new battles, story scenes on or off), the
+**Animation tester**, **Progress** and **Reset** (which asks first). Leaving a test battle comes back to it.
+
+In battle, the 🐞 panel has Win, Lose and Invincible up top, then folding sections: **Words by strength** (finds a
+word on the board for each attack tier, Plain to Supernova, and spells it for you), health, the enemy's next move,
+star tiles and hazards (on selected tiles), the board, animations (attacks by tier and star tile, enemy moves and
+Wren's clips, none affecting the battle), and scenes, items and charms.
+
+The **Animation tester** runs on a throwaway battle against any enemy: every attack strength (and the rig's alternate
+choreographies, Volley and Meteor shower), every star tile, every enemy move at a small board, Wren's clips, her
+charge by tier, her health moods, the ward and each ailment, the title card, the walk to the next fight, and the
+win and loss. Nothing in it is saved.
 
 ## Later
 

@@ -57,6 +57,8 @@ sealed interface Screen {
     data class Battle(val index: Int) : Screen
     data class Codex(val tab: CodexTab = CodexTab.CHARMS) : Screen
     data object Debug : Screen
+    /** Debug only: plays any of Wren's clips, word attacks and enemy moves on a stage of their own. */
+    data object AnimLab : Screen
 }
 
 /** The codex's pages: three on its tab bar, and the guide (items, star tiles, hazards) behind its help button. */
@@ -70,8 +72,9 @@ enum class SceneKind { INTRO, VICTORY, DEFEAT, FLEE, PHASE }
 /**
  * A story scene around a battle. [index] -1 is the opening beat (title card, dissolve or collapse);
  * 0 and up walk through [lines]; [lines].size means the scene is finished and rewards are showing.
+ * An intro with [walk] set opens with Wren walking on from the last fight instead of a title card.
  */
-data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "") {
+data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "", val walk: Boolean = false) {
     val inDialog: Boolean get() = index in lines.indices
     val done: Boolean get() = index >= lines.size
 }
@@ -108,8 +111,12 @@ data class Stage(
 /** The tiles picked so far for [item]. */
 data class ItemPick(val item: Item, val picked: List<Int> = emptyList())
 
-/** Debug-only options. */
-data class DebugOptions(val skipScenes: Boolean = false, val panelOpen: Boolean = false)
+/** Debug-only options, and which sections of the debug screen and panel are open. */
+data class DebugOptions(
+    val skipScenes: Boolean = false,
+    val panelOpen: Boolean = false,
+    val open: Set<String> = setOf("battle", "panel.words"),
+)
 
 /**
  * Holds the whole game session and sequences battles so animations play out before the next step.
@@ -260,10 +267,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun openTitle() { _screen.value = Screen.Title }
     fun openCodex(tab: CodexTab = CodexTab.CHARMS) { _screen.value = Screen.Codex(tab) }
     fun openDebug() { _screen.value = Screen.Debug }
+    fun openAnimLab() { _screen.value = Screen.AnimLab }
+
+    /** True while the battle on screen was started from the debug screen: leaving it goes back there, not to the map. */
+    private val _fromDebug = MutableStateFlow(false)
+    val fromDebug: StateFlow<Boolean> = _fromDebug.asStateFlow()
+
+    /** Where leaving a battle goes: the debug screen for a test battle, otherwise the map. */
+    private val home: Screen get() = if (_fromDebug.value) Screen.Debug else Screen.Map
 
     /** Starts a battle from the map. The paused battle's own card resumes it; any other gives it up. */
     fun startBattle(index: Int) {
         if (!Campaign.isOpen(index, _beaten.value)) return
+        // From the map it's a real battle again; walking on (or retrying) from a test battle stays a test.
+        if (_screen.value !is Screen.Battle) _fromDebug.value = false
         if (_paused.value?.index == index) { resumeBattle(); return }
         begin(index, Campaign.battles[index])
     }
@@ -286,11 +303,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             settle(state)
             return
         }
-        _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, Story.of(enemy).intro, -1, introTitle(index)))
+        // Walking on along the same strip has no title card: the stage pans while Wren walks, then the foe speaks.
+        val walking = _walkFrom.value != null
+        val lines = Story.of(enemy).intro
+        _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, lines, -1, introTitle(index), walk = walking))
         settle(state)
         job = viewModelScope.launch {
-            beat(INTRO_TITLE_MS)
-            _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
+            beat(if (walking) WALK_MS else INTRO_TITLE_MS)
+            if (lines.isEmpty()) _stage.update { it.copy(busy = false, scene = null) }
+            else _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
         }
     }
 
@@ -312,7 +333,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _leaveAsk.value = false
         _battle.value = null
         _stage.value = Stage()
-        _screen.value = Screen.Map
+        _screen.value = home
         settled = null
         saveBattle()
     }
@@ -348,7 +369,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _battle.value = null
         _stage.value = Stage()
         settled = null
-        _screen.value = Screen.Map
+        _screen.value = home
     }
 
     /** Back into the paused battle, at the same board, turn and story line. */
@@ -421,6 +442,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             next.done && scene.kind == SceneKind.FLEE -> { job?.cancel(); job = viewModelScope.launch { finishFlee() } }
             else -> _stage.value = _stage.value.copy(scene = next)
         }
+        saveBattle()
+    }
+
+    /** Tapping during the walk to the next fight skips straight to the foe's first line. */
+    fun skipWalk() {
+        val scene = _stage.value.scene ?: return
+        if (scene.kind != SceneKind.INTRO || !scene.walk || scene.index >= 0) return
+        job?.cancel()
+        if (scene.lines.isEmpty()) _stage.update { it.copy(busy = false, scene = null) }
+        else _stage.update { it.copy(scene = scene.copy(index = 0)) }
         saveBattle()
     }
 
@@ -730,6 +761,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun debugToggleSkipScenes() = _debug.update { it.copy(skipScenes = !it.skipScenes) }
     fun debugTogglePanel() = _debug.update { it.copy(panelOpen = !it.panelOpen) }
+    fun debugToggleSection(key: String) = _debug.update { it.copy(open = if (key in it.open) it.open - key else it.open + key) }
+
+    /** For each attack tier (0 plain to 5 Supernova), a word on the current board that casts at it, or null. */
+    suspend fun debugWordsByTier(state: BattleState): List<List<Int>?> {
+        val words = _words.value ?: return List(6) { null }
+        return withContext(Dispatchers.Default) { com.starwright.game.logic.WordFinder.byTier(state, words, random) }
+    }
+
+    /** Selects [positions] as the word being spelled (replacing any word in progress). */
+    fun debugSelect(positions: List<Int>) {
+        if (!canAct) return
+        val s = _battle.value ?: return
+        if (positions.any { it !in s.board.tiles.indices || !s.board[it].selectable }) return
+        setBattle(s.copy(selection = positions))
+    }
 
     fun debugUnlockAllBattles() = setBeaten(Campaign.battles.map { it.id }.toSet())
 
@@ -764,6 +810,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun debugStartBattle(enemyIndex: Int, heroHp: Int, enemyHpPct: Int, letters: String) {
         val enemy = Campaign.battles.getOrNull(enemyIndex) ?: return
         val custom = Board.fromLetters(letters)
+        _fromDebug.value = true
         begin(enemyIndex, enemy) { s ->
             s.copy(
                 heroHp = heroHp.coerceIn(1, s.heroMaxHp),
@@ -817,14 +864,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** Plays an attack animation for any word and damage without changing the battle. */
     fun debugPlayStrike(word: String, damage: Int, star: StarKind? = null) {
         if (_stage.value.busy || _battle.value == null) return
-        val letters = word.uppercase().filter { it in 'A'..'Z' }.mapIndexed { i, c ->
-            StrikeLetter(Letters.face(c), c, Letters.power(c) + (star?.bonus ?: 0), if (i == 0) star else null, -1L - i)
-        }
-        if (letters.isEmpty()) return
-        val echoes = if (star == StarKind.COMET) listOf((damage + 1) / 2) else emptyList()
-        val fake = StrikeEvent(-System.nanoTime(), word.uppercase(), letters, damage, echoes,
-            com.starwright.game.logic.DamageParts(0, 100), com.starwright.game.logic.WordInfo(true),
-            0, 0, 0, 0, emptyList(), false, 0, tier = StrikeTiming.tier(damage))
+        val fake = fakeStrike(word, damage, star) ?: return
         playStrike(fake, null, null)
     }
 
@@ -975,7 +1015,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_LUCK = "luck"
         const val KEY_XP = "xp"
         const val INTRO_TITLE_MS = 2200L
+        /** Walking on to the next fight: the camera's pan (Stage's WALK_PAN_MS) and a moment for the foe to settle. */
+        const val WALK_MS = 1800L
         const val OUTRO_DISSOLVE_MS = 1700L
         const val OUTRO_COLLAPSE_MS = 1400L
     }
+}
+
+/**
+ * A word attack for the animation tools: [word] landing for [damage], with [star] on its first letter. It changes
+ * nothing in a battle; the effects just play.
+ */
+fun fakeStrike(word: String, damage: Int, star: StarKind? = null): StrikeEvent? {
+    val letters = word.uppercase().filter { it in 'A'..'Z' }.mapIndexed { i, c ->
+        StrikeLetter(Letters.face(c), c, Letters.power(c) + (star?.bonus ?: 0), if (i == 0) star else null, -1L - i)
+    }
+    if (letters.isEmpty()) return null
+    val echoes = if (star == StarKind.COMET) listOf((damage + 1) / 2) else emptyList()
+    return StrikeEvent(-System.nanoTime(), word.uppercase(), letters, damage, echoes,
+        com.starwright.game.logic.DamageParts(0, 100), com.starwright.game.logic.WordInfo(true),
+        0, 0, 0, 0, emptyList(), false, 0, tier = StrikeTiming.tier(damage))
 }
