@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" style="display: block; overflow: visible">
+  <ellipse cx="60" cy="113" rx="18" ry="3.5" fill="#0B1026" opacity=".4"></ellipse>
+  <g style="animation: cr-float 2.8s ease-in-out infinite">
+    <circle cx="60" cy="54" r="40" fill="#8BE9A8" opacity=".14"></circle>
+    <path d="M60 14v8" stroke="#5A5F86" stroke-width="3"></path><circle cx="60" cy="10" r="5" fill="none" stroke="#5A5F86" stroke-width="3"></circle>
+    <path d="M44 30h32l-5-8H49Z" fill="#3A3F6E"></path>
+    <rect x="44" y="30" width="32" height="44" rx="8" fill="#8BE9A8"></rect>
+    <rect x="48" y="34" width="24" height="36" rx="6" fill="#C9F5D6"></rect>
+    <g style="transform-box: fill-box; transform-origin: center; animation: cr-blink 3.8s infinite"><ellipse cx="54.5" cy="49" rx="2.6" ry="3.2" fill="#1A1530"></ellipse><ellipse cx="65.5" cy="49" rx="2.6" ry="3.2" fill="#1A1530"></ellipse></g>
+    <path d="M53 58q5 5 12-1" fill="none" stroke="#1A1530" stroke-width="2.2" stroke-linecap="round"></path>
+    <path d="M44 44h32 M44 60h32 M52 30v44 M68 30v44" stroke="#3A3F6E" stroke-width="2" opacity=".55"></path>
+    <path d="M42 74h36l-4 7H46Z" fill="#3A3F6E"></path>
+    <path d="M52 82q-4 10 2 18 M60 82q2 12-2 22 M68 82q4 8 0 16" fill="none" stroke="#8BE9A8" stroke-width="2.4" stroke-linecap="round" opacity=".55"></path>
+  </g>
+</svg>

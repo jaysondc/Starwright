@@ -8,33 +8,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.StrikeEvent
-import com.starwright.game.logic.StrikeLetter
 
 /**
  * How long each part of a word attack takes. Shared by the ViewModel (to sequence turns)
  * and the effects layer (to draw them), so they always agree.
  */
 object StrikeTiming {
-    const val STAGGER_MS = 75
     const val ECHO_MS = 650
 
-    /** Extra flight time for letters with bespoke effects: rarer letters take longer and land harder. */
-    fun flightMs(letter: StrikeLetter): Int {
-        val base = 520
-        val rare = when {
-            letter.power >= 6 -> 420
-            Letters4.isBespoke(letter.letter) -> 380
-            letter.power >= 3 -> 200
-            else -> 0
-        }
-        return base + rare + if (letter.star != null) 120 else 0
-    }
+    /** The cast's gather, charge, release and impact phases (ms), from Wren's animation sheet. */
+    fun phases(event: StrikeEvent): FloatArray = com.starwright.game.ui.art.wren.CAST_PHASES[event.tier.coerceIn(0, 5)]
 
-    fun launchMs(index: Int) = index * STAGGER_MS
+    /** When the word's letters land on the enemy: after Wren gathers, charges and releases. */
+    fun impactMs(event: StrikeEvent): Int = phases(event).let { (it[0] + it[1] + it[2]).toInt() }
 
-    fun arrivalMs(event: StrikeEvent, index: Int) = launchMs(index) + flightMs(event.letters[index])
-
-    fun impactMs(event: StrikeEvent): Int = event.letters.indices.maxOfOrNull { arrivalMs(event, it) } ?: 500
+    /** Every letter lands with the impact now that the letters fly together. */
+    @Suppress("UNUSED_PARAMETER")
+    fun arrivalMs(event: StrikeEvent, index: Int) = impactMs(event)
 
     /**
      * 0 = a tap, 5 = a huge hit. Drives shake, flash, particle count and the call-out. Words carry their own tier
@@ -56,7 +46,7 @@ object StrikeTiming {
     const val GRADE_MS = 1100
 
     fun totalMs(event: StrikeEvent): Int {
-        val base = impactMs(event) + 520 + event.tier * 150 + event.echoes.size * ECHO_MS
+        val base = impactMs(event) + phases(event)[3].toInt() + event.echoes.size * ECHO_MS
         // A graded finish holds the moment long enough to read its name.
         return if (event.grade != null) maxOf(base, impactMs(event) + GRADE_DELAY_MS + GRADE_MS) else base
     }

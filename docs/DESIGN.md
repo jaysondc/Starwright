@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.11)
+# Starwright — design notes (v0.12)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, star tiles, achievements, dialogue, levels and numbers here are
@@ -22,14 +22,18 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
   one letter; 5 × 4 holds 6–9 vowels, up to three of a vowel. Either size has at most two rare letters (Qu, Z, X,
   J), never two of the same.
 - **Words:** 3+ letters from the ENABLE list (public domain). Word types (noun, verb, adjective) come from WordNet 3.1.
-- **Turn:** Cast → the word's letters fly at the enemy → used tiles refill → the enemy takes its move.
-- **Enemy intent:** the next move is shown above the enemy; enemies repeat their moves in order.
+- **Turn:** Cast → the word's letters lift off the board and become Wren's attack → used tiles refill → the enemy takes
+  its move.
+- **Enemy intent:** the next move is shown under the enemy's health bar; enemies repeat their moves in order. A hazard
+  move marks the tiles it will hit a turn ahead (see Hazards).
+- **Spelling:** tap tiles, or drag across them (back over the last one takes it off). A dotted gold line follows the
+  word.
 - **Hold for info:** hold (¼ second) or hover over any tile, item, button, enemy, health bar or the damage badge. Hints are
   short, one idea per line, with key terms color-coded by kind (star tiles in their tile colors, hazards in rose, ward and
   brace in pale blue, healing in mint, free actions in teal, turn-ending actions in coral) and numbers in bold. Terms
   that need explaining get a one-line glossary box under the card (beside it on wide screens). Obvious controls aren't
   explained. **?** shows how to play.
-- **Tutorial prompt:** the empty word bar says "Tap letters to spell. Hold anything for info." until the first win.
+- **Prompt:** the empty word bar says "Tap or drag across letters to spell."
 - **Pause and resume:** in the background the battle waits, and it is saved after every step. Reopening the app, even
   after it was closed, continues exactly there: board, hazards, the half-spelled word, items, the line of dialogue, or
   the result card.
@@ -110,6 +114,11 @@ on a finishing word shows the grade and how much more the next one needs.
 
 Every hazard fades after a countdown of your turns, shown on the tile: 3 unless the move says otherwise (roots set
 their own). Using or replacing the tile, or Lantern Oil, ends it sooner (rooted tiles can only be cleansed).
+
+**Marked tiles.** When a hazard move is next, its tiles are marked a turn ahead with a dashed rose ring and a small
+picture of the hazard, and the intent reads "Root 2 marked tiles". A marked tile used in the word is replaced, so the
+hazard misses it ("Dodged 1 · 1 tile hit"); the move's hit still lands. Marks follow their tiles when shuffled and
+stay put for New letters. See EXPANSION.md §3b for the rebalance that came with it.
 
 | Hazard | Effect |
 |---|---|
@@ -200,7 +209,10 @@ before levels are given XP for the wins they already have.
 
 ### Between battles
 
-Wren is fully healed after every win (and on a retry). The board and items carry over.
+Wren is fully healed after every win (and on a retry). The board and items carry over. A win has no card to close:
+the star is named, the rewards (XP, a level, drops, charms, achievements) rise over the stage as chips, and **Walk
+on** pans the stage along the chapter's strip to the next fight while Wren walks. Winning a chapter's last fight
+relights the region on the stage and names its constellation; a loss still shows the result card.
 
 ## Chapter 1: The Dimming Shore
 
@@ -363,14 +375,28 @@ enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble 
 ailments (Scorch, Daze, Mute), Barbs, the enemy's stage, tide, deafness, Thick Hide, Echo, a hush or chill on its
 next move, and anything it has stolen show as chips in the top bar, which scrolls sideways when they don't all fit.
 
-Each battle opens with a title card and a short dialogue scene, and closes with a victory or defeat scene.
+Each battle opens with a title card and a short dialogue scene, and closes with a victory or defeat scene. The
+dialogue box hangs under the stage, pointing at whoever is speaking.
+
+The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
+stop along it. Every win lights a fishing boat's lamp on the horizon, and beating the Lampless King wakes the
+lighthouse, its beam sweeping the shore. The strip and the chapter's creature portraits are SVG assets exported from
+the design canvas (`design/environments/android.py`, `design/creatures/export.py`) and drawn by `ui/art/svg/SvgArt.kt`.
 
 ## Progress
 
 - **Stats and records:** words cast, damage, wins and losses, word types, star tiles forged and more, plus the 10
   longest and 10 strongest words.
 - **Achievements:** 20, some rewarding charms. They're announced with a banner and listed in the Codex with progress bars.
-- **Codex:** Records, Achievements, Charms, Items, Star tiles, Hazards and Bestiary (enemies you've met).
+- **Star Chart (the map):** the act's chapters as stars on a path climbing from the shore, landmarks along it, Wren's
+  pin on the chapter she's in. Picking a chapter opens a sheet with its fights (tap one to fight it, hold for its
+  card), its bonus words and Continue or Resume.
+- **Codex:** three pages on a tab bar. **Charms**: Wren's cord with three slots, what she's wearing, filters (Words,
+  Guard, Stars, Helpers), every charm as a medallion whose rim says where it came from, a page for each (what it does,
+  where it's found, what it grows into), and swapping when the cord is full. **Bestiary**: an act at a time, each
+  chapter's creatures (met or not), and a page for each with its moves in order and Wren's note. **Logbook**: Wren's
+  level, rank and stats, her strongest and longest words, the night's totals, what she spells, how she wins, her top
+  10 words, achievements, the satchel and Reset progress. The **?** opens the guide: items, star tiles and hazards.
 
 ## Feel
 
@@ -380,10 +406,20 @@ Each battle opens with a title card and a short dialogue scene, and closes with 
   haptic tick at each new tier. Wren raises her staff, and its star swells and gathers orbiting motes. The enemy's
   health bar blinks the part the word would take. A finishing word makes the enemy tremble, shrink back and sweat
   under a **Finish** tag (or the overkill grade and its star), and Cast reads "Finish:" or "Overkill:".
-- Attacks: each letter flies as a glyph. Rarer letters fly longer with signature effects (Z lightning, X crossing
-  slashes, Qu vortex, J hook, K spike burst, V twin beams, W wave, F flame, Y split). Star tiles add their own aura.
-  Impact particles, shockwaves, camera shake, screen flash and call-outs (Bright → Supernova) scale with damage.
-  Comet tiles bring a second strike from the sky.
+- **Wren** is drawn by a rig (`ui/art/wren/`, ported from the Wren animation sheet): stoic at rest, she dances when
+  she casts strong words. Her idle follows her health (Composed above 60%, Strained, then Fading under 30%,
+  crossfading), and a word being spelled gathers light by its tier. Each tier has its own cast, in gather, charge,
+  release and impact phases the game waits on: Glance (Plain), Bearing (Bright), Meridian (Brilliant), Orbit
+  (Radiant), Ecliptic (Stellar) and Constellation (Supernova, 8.7 s, the letters folding into a sun). Hits make her
+  flinch or stagger; Moonlit and Dewlit tiles play Moonshawl and Dewfall; Scorch, Daze, Mute and Barbs lay their own
+  effects over her; battles open with her arrival, and end with a quiet victory, her defeat or her running away.
+- Attacks: the word's letters rise from the board into the cast's formation and fly at the enemy on release. Impact
+  particles, shockwaves, camera shake, screen flash and call-outs (Bright → Supernova) scale with damage. Comet tiles
+  bring a second strike from the sky.
+- **Plates:** ivory letter plates with a rim of the metal that says a letter's worth (brass, bronze, silver, gold,
+  starmetal) and that many pips; star tiles have their glyph engraved and glow in their color; each hazard has a plate
+  of its own (rooted green and vined, hollowed a dark pit, shrouded grey, drifting blue, thorned in a dashed rose
+  ring). Damage tiers each have an icon and a name, not just a color.
 - Enemies wind up and lunge for strikes, send hazard motes to the tiles they target, shield up to brace, and
   drain Wren with a stream for siphons.
 - Health states: Wren slumps and her star dims below 60%, with a heartbeat vignette below 30%. Enemies crack and leak

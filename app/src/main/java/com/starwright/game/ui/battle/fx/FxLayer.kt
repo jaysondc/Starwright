@@ -241,33 +241,6 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
     val impact = StrikeTiming.impactMs(e)
     val seed = (e.id % 100_000).toInt()
 
-    // Letters in flight.
-    e.letters.forEachIndexed { i, letter ->
-        val start = anchors.wordLetters[i] ?: heroTip
-        val jitter = Offset(((i * 37) % 40 - 20).dp.toPx(), ((i * 23) % 30 - 15).dp.toPx())
-        val end = enemy + jitter
-        val launch = StrikeTiming.launchMs(i)
-        val arrive = StrikeTiming.arrivalMs(e, i)
-        when {
-            t < launch -> drawGlyph(measurer, letter, start, 1f + 0.15f * sin(t / 60f), 1f) // charging
-            t < arrive -> {
-                val p = (t - launch) / (arrive - launch)
-                drawTrail(letter, i, start, end, p, seed + i)
-                val pos = glyphPos(letter, i, start, end, p)
-                if (letter.letter == 'Y' && p > 0.3f) { // splits in two and rejoins
-                    val dir = (end - start) / hypot(end.x - start.x, end.y - start.y).coerceAtLeast(1f)
-                    val perp = Offset(-dir.y, dir.x) * (sin((p - 0.3f) / 0.7f * PI.toFloat()) * 24.dp.toPx())
-                    drawGlyph(measurer, letter, pos + perp, 0.75f, 0.9f)
-                    drawGlyph(measurer, letter, pos - perp, 0.75f, 0.9f)
-                } else {
-                    drawGlyph(measurer, letter, pos, 1f + 0.25f * p, 1f)
-                }
-                if (letter.letter == 'Z' && p > 0.55f) drawBolt(pos, end, seed + i * 13 + (t / 60).toInt(), (p - 0.55f) / 0.45f, 2.5f.dp.toPx())
-            }
-            t < arrive + 380 -> drawLetterImpact(letter, end, (t - arrive) / 380f, seed + i)
-        }
-    }
-
     // The main impact.
     val tier = e.tier
     val dt = t - impact
@@ -288,28 +261,7 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
             if (rq in 0.001f..0.999f) drawCircle(Color.White.copy(alpha = (1 - rq) * 0.7f), radius = (30 + tier * 22).dp.toPx() * rq * 2.2f, center = enemy, style = Stroke(width = (6 - ring * 1.5f).dp.toPx() * (1 - rq) + 1))
         }
         if (tier >= 4 && dt < 260) drawRect(Color.White.copy(alpha = 0.55f * (1 - dt / 260f)))
-        // Hero-side effects of the word.
-        if (e.wardGained > 0) drawCircle(Color(0xFFDDE6FF).copy(alpha = 0.7f * (1 - q)), radius = anchors.heroSize * (0.45f + 0.1f * q), center = anchors.hero, style = Stroke(width = 4.dp.toPx()))
-        if (e.healed > 0) for (k in 0 until 8) {
-            val x = anchors.hero.x + ((k * 29) % 60 - 30).dp.toPx()
-            drawCircle(Palette.Mint.copy(alpha = 1 - q), radius = 4.dp.toPx(), center = Offset(x, anchors.hero.y - q * 90.dp.toPx() + k * 6))
-        }
         if (e.tideSkips > 0) drawCircle(Color(0xFF7FC8FF).copy(alpha = 0.6f * (1 - q)), radius = anchors.enemySize * (0.3f + q), center = enemy, style = Stroke(width = 10.dp.toPx() * (1 - q)))
-    }
-
-    // Call-out.
-    StrikeTiming.callout(e.tier)?.let { text ->
-        val ct = t - impact - 80
-        if (ct in 0f..1000f) {
-            val pop = if (ct < 180) 0.4f + 0.8f * (ct / 180f) else 1.2f - 0.2f * ((ct - 180) / 820f)
-            val alpha = if (ct > 750) 1f - (ct - 750) / 250f else 1f
-            val layout = measurer.measure(text, TextStyle(fontSize = (24 + tier * 4).sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif))
-            val at = enemy + Offset(0f, -anchors.enemySize * 0.3f)
-            scale(pop, pivot = at) {
-                drawText(layout, color = Palette.Ink, topLeft = at - Offset(layout.size.width / 2f - 3, layout.size.height / 2f - 3), alpha = alpha)
-                drawText(layout, color = if (tier >= 4) Color(0xFFFFF1B0) else Palette.Gold, topLeft = at - Offset(layout.size.width / 2f, layout.size.height / 2f), alpha = alpha)
-            }
-        }
     }
 
     // Overkill: the grade's name stamps down under the call-out, with a burst in the forged star's color.

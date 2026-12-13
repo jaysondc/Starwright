@@ -19,6 +19,9 @@ import com.starwright.game.ui.theme.StarwrightTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The rig draws letters and call-outs on a plain canvas, so it needs the fonts as typefaces.
+        com.starwright.game.ui.art.wren.WrenFonts.heading = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.fredoka)
+        com.starwright.game.ui.art.wren.WrenFonts.body = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.nunito)
         // Light status/navigation icons on the night-sky background.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),

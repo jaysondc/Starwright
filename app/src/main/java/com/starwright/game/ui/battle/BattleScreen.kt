@@ -121,6 +121,9 @@ fun BattleScreen(vm: GameViewModel) {
     val debug by vm.debug.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
     val leaveAsk by vm.leaveAsk.collectAsStateWithLifecycle()
+    val beaten by vm.beaten.collectAsStateWithLifecycle()
+    val walkFrom by vm.walkFrom.collectAsStateWithLifecycle()
+    val live = rememberWren()
     val battle = state ?: return
     val index = (screen as? Screen.Battle)?.index ?: 0
     val anchors = remember { FxAnchors() }
@@ -149,17 +152,21 @@ fun BattleScreen(vm: GameViewModel) {
     // Camera shake: big words shake hard; enemy hits give a short jolt.
     val strikeClock = rememberFxClock(stage.strike?.id, stage.strike?.let { StrikeTiming.totalMs(it) } ?: 0)
     val enemyClock = rememberFxClock(stage.enemyAct?.id, stage.enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0)
+    // Casts shake through Wren's rig (only the stage); an enemy hit jolts the whole screen.
     val shake = with(density) {
-        val s = stage.strike?.let { shakeAt(strikeClock.value, StrikeTiming.impactMs(it), it.tier * 2.5f.dp.toPx()) } ?: Offset.Zero
+        val s = stage.strike?.let { shakeAt(strikeClock.value, StrikeTiming.impactMs(it), it.tier * 1.5f.dp.toPx()) } ?: Offset.Zero
         val e = stage.enemyAct?.let { ev ->
             EnemyTiming.hitTimes(ev.move, EnemyTiming.of(ev.move)).fold(Offset.Zero) { acc, h -> acc + if (ev.hits.isNotEmpty()) shakeAt(enemyClock.value, h, 4.dp.toPx()) else Offset.Zero }
         } ?: Offset.Zero
         s + e
     }
     val scene = stage.scene
+    val aim = preview.takeIf { it.valid && battle.phase == Phase.PLAYER_TURN && !stage.busy && !leaveAsk }
+    DriveWren(live, battle, stage, aim)
+    val chapter = remember(battle.enemy.id) { com.starwright.game.logic.Campaign.chapterOf(battle.enemy) }
+    val cleared = chapter?.battles?.count { it.role != com.starwright.game.logic.Role.ELITE && it.id in beaten } ?: 0
 
-    Box(Modifier.fillMaxSize()) {
-        Starfield(Modifier.fillMaxSize(), seed = battle.enemy.id.hashCode())
+    Box(Modifier.fillMaxSize().background(Palette.Night)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = shake.x; translationY = shake.y }) {
             AdaptiveSplit(
                 modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
@@ -168,14 +175,14 @@ fun BattleScreen(vm: GameViewModel) {
                         Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                     } else Modifier
                     SideEffect { anchors.sceneMode = mode }
-                    BattleScene(
-                        state = battle, stage = stage, mode = mode, anchors = anchors,
-                        strikeMs = strikeClock.value, enemyMs = enemyClock.value,
-                        // While a real word is ready to cast, the scene shows what it will do.
-                        aim = preview.takeIf { it.valid && battle.phase == Phase.PLAYER_TURN && !stage.busy && !leaveAsk },
-                        onBack = vm::askLeave, onDebug = vm::debugTogglePanel,
-                        modifier = m.then(bottomInset).onGloballyPositioned { anchors.scene = it.boundsInRoot() },
-                    )
+                    Column(m.then(bottomInset).onGloballyPositioned { anchors.scene = it.boundsInRoot() }) {
+                        BattleHeader(battle, vm::askLeave, vm::debugTogglePanel)
+                        BattleStage(
+                            state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value, enemyMs = enemyClock.value,
+                            aim = aim, live = live, cleared = cleared, walkFrom = walkFrom,
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                        )
+                    }
                 },
                 // The spelling prompt is for the first battle only; after that the empty bar stays quiet.
                 second = { m, _ -> BoardPanel(battle, preview, stage, anchors, actions, m, showPrompt = stats.battlesWon == 0) },
@@ -192,7 +199,13 @@ fun BattleScreen(vm: GameViewModel) {
             modifier = Modifier.fillMaxSize(),
         )
         if (scene != null) {
-            if (scene.done && (scene.kind == SceneKind.VICTORY || scene.kind == SceneKind.DEFEAT)) {
+            if (scene.done && scene.kind == SceneKind.VICTORY) {
+                WinOverlay(
+                    state = battle, rewards = stage.rewards, anchors = anchors, beaten = beaten,
+                    next = if (vm.hasNextBattle(index)) com.starwright.game.logic.Campaign.battles.getOrNull(index + 1) else null,
+                    onNext = { vm.startBattle(index + 1) }, onMap = vm::leaveBattle,
+                )
+            } else if (scene.done && scene.kind == SceneKind.DEFEAT) {
                 EndOverlay(
                     state = battle,
                     rewards = stage.rewards,
@@ -213,7 +226,7 @@ fun BattleScreen(vm: GameViewModel) {
 // ---- Scene: hero vs. enemy -----------------------------------------------------------------
 
 /** Per-frame poses for both combatants, worked out from the current animations. */
-private data class Poses(
+internal data class Poses(
     val enemyDx: Float = 0f, val enemyDy: Float = 0f, val enemyAlpha: Float = 1f, val enemyFlash: Float = 0f,
     val heroDx: Float = 0f, val heroDy: Float = 0f, val heroAlpha: Float = 1f, val heroFlash: Float = 0f, val heroTilt: Float = 0f,
     /** -1 mirrors Wren to face away from the enemy. */
@@ -225,7 +238,7 @@ private data class Poses(
 )
 
 @Composable
-private fun rememberPoses(state: BattleState, stage: Stage, strikeMs: Float, enemyMs: Float, distance: Float): Poses {
+internal fun rememberPoses(state: BattleState, stage: Stage, strikeMs: Float, enemyMs: Float, distance: Float): Poses {
     val density = LocalDensity.current
     val entrance = remember { Animatable(if (stage.scene?.kind == SceneKind.INTRO) 0f else 1f) }
     val introKey = stage.scene?.takeIf { it.kind == SceneKind.INTRO && it.index < 0 }
@@ -346,111 +359,9 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
     }
 }
 
-@Composable
-private fun BattleScene(
-    state: BattleState,
-    stage: Stage,
-    mode: SplitMode,
-    anchors: FxAnchors,
-    strikeMs: Float,
-    enemyMs: Float,
-    aim: WordPreview?,
-    onBack: () -> Unit,
-    onDebug: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-        TopBar(state, onBack, onDebug)
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val density = LocalDensity.current
-            val distance = with(density) { maxWidth.toPx() * 0.45f }
-            val base = rememberPoses(state, stage, strikeMs, enemyMs, distance)
-            val tell = rememberAimTell(aim)
-            val poses = with(density) {
-                base.copy(
-                    heroDx = base.heroDx - tell.charge * 5.dp.toPx(),
-                    enemyDx = base.enemyDx + tell.dread * 12.dp.toPx() + tell.tremble.x * tell.dread * 2.5f.dp.toPx(),
-                    enemyDy = base.enemyDy + tell.tremble.y * tell.dread * 1.5f.dp.toPx(),
-                )
-            }
-            val hero: @Composable (Modifier) -> Unit = { m ->
-                Combatant(
-                    name = "Wren", hp = state.heroHp, maxHp = state.heroMaxHp, ward = state.ward, hit = state.heroHit, hpColor = Palette.Teal,
-                    intent = null, info = { InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct) }, modifier = m,
-                    dx = poses.heroDx, dy = poses.heroDy, alpha = poses.heroAlpha, flash = poses.heroFlash, tilt = poses.heroTilt,
-                    facing = poses.heroFacing, barsAlpha = poses.heroBars, dust = poses.heroDust,
-                    onCenter = { c, s -> anchors.hero = c; anchors.heroSize = s },
-                ) { t -> drawHero(t, state.heroVitality, tell.charge, tell.color) }
-            }
-            val enemy: @Composable (Modifier) -> Unit = { m ->
-                Combatant(
-                    name = state.enemy.name, hp = state.enemyHp, maxHp = state.enemy.maxHp, ward = 0, hit = state.enemyHit, hpColor = Palette.Rose,
-                    intent = if (state.isOver || stage.scene?.kind == SceneKind.INTRO || stage.scene?.kind == SceneKind.FLEE) null
-                        else state.nextMove.intent() + (if (state.windUp) " ×2" else "") +
-                            // The Navigator's Compass shows the move after next too.
-                            (if (com.starwright.game.logic.Charm.COMPASS in state.charms) "  ›  " + state.upcomingMoves(2).last().intent() else ""),
-                    intentInfo = { InfoText.intent(state) }, info = { InfoText.enemy(state.enemy, state.enemyHp) }, modifier = m,
-                    dx = poses.enemyDx, dy = poses.enemyDy, alpha = poses.enemyAlpha, flash = poses.enemyFlash,
-                    scale = 1f - 0.07f * tell.dread,
-                    flicker = state.enemyVitality < 0.3f && !state.isOver,
-                    projected = aim?.totalDamage ?: 0,
-                    marks = state.enemy.phases.map { it.atPct },
-                    tag = aim?.takeIf { it.lethal }?.let { a -> a.grade?.let { "${it.label} ✦ ${it.star.label}" } ?: "Finish" },
-                    tagColor = aim?.grade?.let { starColor(it.star) } ?: Palette.Rose,
-                    onCenter = { c, s -> anchors.enemy = c; anchors.enemySize = s },
-                ) { t ->
-                    drawEnemy(state.enemy.look, t, state.enemy.role == com.starwright.game.logic.Role.ELITE, stage = state.stage)
-                    // A companion is being caught, not hurt: no cracks.
-                    if (!state.enemy.companion) drawWounds(state.enemyVitality, t)
-                    drawFear(tell.dread, t)
-                }
-            }
-            if (maxHeight > maxWidth * 1.25f) {
-                Column(Modifier.fillMaxSize()) {
-                    enemy(Modifier.fillMaxWidth(0.72f).weight(1f).align(Alignment.End))
-                    hero(Modifier.fillMaxWidth(0.62f).weight(1f).align(Alignment.Start))
-                }
-            } else {
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    hero(Modifier.weight(1f).fillMaxHeight())
-                    enemy(Modifier.weight(if (state.enemy.boss) 1.35f else 1.1f).fillMaxHeight())
-                }
-            }
-        }
-        Text(
-            text = state.message,
-            color = Color.White,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            maxLines = if (mode == SplitMode.TABLETOP) 1 else 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp)
-                .background(Color.Black.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-        )
-    }
-}
-
-@Composable
-private fun TopBar(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit) {
-    val info = LocalInfo.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("‹ Map", color = Palette.Mist, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 6.dp, horizontal = 4.dp))
-        // Chips sit at the right and scroll sideways when there are more than fit.
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { StatusChips(state) }
-        }
-        Text("Turn ${state.turn}", color = Palette.Mist, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
-        RoundButton("?", Palette.Teal) { info.show(InfoText.help(), anchorY = 0f, sticky = true) }
-        if (BuildConfig.DEBUG) RoundButton("🐞", Palette.Dusk, onDebug)
-    }
-}
-
 /** Charms, the familiar, and everything that's in effect right now, on either side. */
 @Composable
-private fun StatusChips(state: BattleState) {
+internal fun StatusChips(state: BattleState) {
         state.charms.filter { !it.familiar }.forEach { charm -> Chip(charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm)) }
         state.familiar?.let { FamiliarChip(it, state.familiarCharge) }
         state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> Chip("Escapes in $left", KeyColors.Hazard, InfoText.escape(state.enemy.name, left)) }
@@ -497,165 +408,6 @@ private fun Chip(text: String, color: Color, card: InfoCard) {
     )
 }
 
-@Composable
-private fun Combatant(
-    name: String,
-    hp: Int,
-    maxHp: Int,
-    ward: Int,
-    hit: Hit?,
-    hpColor: Color,
-    intent: String?,
-    info: () -> InfoCard,
-    modifier: Modifier = Modifier,
-    intentInfo: () -> InfoCard = info,
-    dx: Float = 0f,
-    dy: Float = 0f,
-    alpha: Float = 1f,
-    flash: Float = 0f,
-    tilt: Float = 0f,
-    facing: Float = 1f,
-    barsAlpha: Float = 1f,
-    dust: List<Offset> = emptyList(),
-    scale: Float = 1f,
-    flicker: Boolean = false,
-    /** Damage the word being spelled would deal; that part of the health bar blinks. */
-    projected: Int = 0,
-    /** Where a multi-stage enemy changes, in % of max HP. */
-    marks: List<Int> = emptyList(),
-    /** A label under the figure, e.g. "Finish" when the word would defeat it. */
-    tag: String? = null,
-    tagColor: Color = Palette.Rose,
-    onCenter: (Offset, Float) -> Unit,
-    draw: DrawScope.(Float) -> Unit,
-) {
-    val t = rememberIdlePhase()
-    val firstHitId = remember { hit?.id }
-    val flick = if (flicker) {
-        val f by rememberInfiniteTransition(label = "flicker").animateFloat(0.55f, 1f, infiniteRepeatable(tween(140, easing = LinearEasing), RepeatMode.Reverse), label = "f")
-        f
-    } else 1f
-
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-        if (intent != null) {
-            Text(
-                "Next: $intent",
-                color = Palette.GoldPale,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .background(Palette.Dusk.copy(alpha = 0.85f), RoundedCornerShape(50))
-                    .holdForInfo(card = intentInfo)
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-            )
-        } else {
-            Spacer(Modifier.height(20.dp))
-        }
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
-            val figureHeight = minOf(maxHeight, maxWidth / 0.9f)
-            if (dust.isNotEmpty()) {
-                Canvas(Modifier.size(width = figureHeight * 0.9f, height = figureHeight)) {
-                    dust.forEach { (dx, age) ->
-                        val c = Offset(center.x + dx, size.height * 0.94f - age * 10.dp.toPx())
-                        val r = size.minDimension * (0.05f + 0.08f * age)
-                        val a = 0.5f * (1f - age)
-                        drawCircle(Palette.Mist.copy(alpha = a), radius = r, center = c)
-                        drawCircle(Palette.Mist.copy(alpha = a * 0.8f), radius = r * 0.7f, center = c + Offset(r * 0.8f, r * 0.25f))
-                    }
-                }
-            }
-            Box(
-                Modifier
-                    .size(width = figureHeight * 0.9f, height = figureHeight)
-                    .onGloballyPositioned { val b = it.boundsInRoot(); onCenter(b.center, b.height) }
-                    .graphicsLayer {
-                        translationX = dx
-                        translationY = dy
-                        rotationZ = tilt
-                        scaleX = facing * scale
-                        scaleY = scale
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                        this.alpha = alpha * flick
-                    },
-            ) {
-                Canvas(Modifier.fillMaxSize().holdForInfo(card = info)) {
-                    draw(t)
-                    if (flash > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.45f * flash), Color.Transparent), center = center, radius = size.minDimension / 2))
-                    if (ward > 0) drawCircle(Color(0xFFDDE6FF).copy(alpha = 0.25f + 0.1f * sin(t * 6.28f)), radius = size.minDimension * 0.48f, center = center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
-                }
-                HitPopup(hit, skipId = firstHitId, modifier = Modifier.align(Alignment.Center))
-            }
-            if (tag != null) FinishTag(tag, tagColor, Modifier.align(Alignment.BottomCenter))
-        }
-        Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(barsAlpha))
-        HpBar(hp, maxHp, hpColor, Modifier.fillMaxWidth(0.85f).alpha(barsAlpha).holdForInfo(card = info), projected = projected, marks = marks)
-    }
-}
-
-/** A health bar. [marks] are the shares (in %) where a multi-stage enemy changes, drawn as notches. */
-@Composable
-private fun HpBar(hp: Int, maxHp: Int, color: Color, modifier: Modifier = Modifier, projected: Int = 0, marks: List<Int> = emptyList()) {
-    val fraction = remember { Animatable(hp / maxHp.toFloat()) }
-    // A trailing "ghost" bar shows how much was just lost, then drains after it.
-    val ghost = remember { Animatable(hp / maxHp.toFloat()) }
-    LaunchedEffect(hp, maxHp) {
-        val target = hp / maxHp.toFloat()
-        fraction.animateTo(target, tween(320))
-        kotlinx.coroutines.delay(250)
-        ghost.animateTo(target, tween(500))
-    }
-    val low = hp / maxHp.toFloat() < 0.3f
-    val pulse = if (low) {
-        val p by rememberInfiniteTransition(label = "low").animateFloat(0.6f, 1f, infiniteRepeatable(tween(450), RepeatMode.Reverse), label = "p")
-        p
-    } else 1f
-    Box(
-        modifier
-            .padding(top = 4.dp)
-            .height(18.dp)
-            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50)),
-    ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(ghost.value.coerceIn(0f, 1f)).background(Color.White.copy(alpha = 0.35f), RoundedCornerShape(50)))
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(fraction.value.coerceIn(0f, 1f))
-                .graphicsLayer { alpha = pulse }
-                .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.75f), color)), RoundedCornerShape(50)),
-        )
-        if (projected > 0) {
-            // The part of the bar the word would take blinks.
-            val blink by rememberInfiniteTransition(label = "proj").animateFloat(0.3f, 0.9f, infiniteRepeatable(tween(380), RepeatMode.Reverse), label = "pb")
-            Canvas(Modifier.matchParentSize()) {
-                val from = (hp - projected).coerceAtLeast(0) / maxHp.toFloat() * size.width
-                val to = fraction.value.coerceIn(0f, 1f) * size.width
-                if (to > from) {
-                    drawRoundRect(
-                        Color.White.copy(alpha = blink),
-                        topLeft = Offset(from, 0f),
-                        size = androidx.compose.ui.geometry.Size(to - from, size.height),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2),
-                    )
-                }
-            }
-        }
-        if (marks.isNotEmpty()) Canvas(Modifier.matchParentSize()) {
-            marks.forEach { pct ->
-                val x = size.width * pct / 100f
-                drawLine(Color.Black.copy(alpha = 0.6f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
-                drawLine(Palette.GoldPale.copy(alpha = 0.8f), Offset(x, size.height * 0.2f), Offset(x, size.height * 0.8f), strokeWidth = 1.dp.toPx())
-            }
-        }
-        Text(
-            "$hp / $maxHp",
-            color = Color.White,
-            style = TextStyle(fontSize = 11.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            modifier = Modifier.align(Alignment.Center),
-        )
-    }
-}
-
 /** A familiar in the top bar: a ring fills one quarter per turn, and it acts when the ring is full. */
 @Composable
 private fun FamiliarChip(charm: com.starwright.game.logic.Charm, charge: Int) {
@@ -685,7 +437,7 @@ private fun FamiliarChip(charm: com.starwright.game.logic.Charm, charge: Int) {
 
 /** "Finish", or the overkill grade and the star it would forge, pulsing under an enemy about to fall. */
 @Composable
-private fun FinishTag(text: String, color: Color, modifier: Modifier) {
+internal fun FinishTag(text: String, color: Color, modifier: Modifier) {
     val pop = remember(text) { Animatable(0.4f) }
     LaunchedEffect(text) { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f)) }
     val pulse by rememberInfiniteTransition(label = "tag").animateFloat(1f, 1.08f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "tp")
@@ -704,10 +456,10 @@ private fun FinishTag(text: String, color: Color, modifier: Modifier) {
 }
 
 /** How the scene reacts to the word being spelled: Wren's charge, the enemy's dread and its trembling. */
-private class AimTell(val charge: Float, val color: Color, val dread: Float, val tremble: Offset)
+internal class AimTell(val charge: Float, val color: Color, val dread: Float, val tremble: Offset)
 
 @Composable
-private fun rememberAimTell(aim: WordPreview?): AimTell {
+internal fun rememberAimTell(aim: WordPreview?): AimTell {
     val tier = aim?.tier ?: 0
     // Any real word starts the charge; each damage tier adds to it.
     val charge by androidx.compose.animation.core.animateFloatAsState(if (aim != null) (0.18f + 0.164f * tier).coerceAtMost(1f) else 0f, tween(280), label = "charge")
@@ -726,7 +478,7 @@ private fun rememberAimTell(aim: WordPreview?): AimTell {
 
 /** A damage, heal or ward number that floats up and fades. Each new [Hit.id] plays once. */
 @Composable
-private fun HitPopup(hit: Hit?, skipId: Long?, modifier: Modifier = Modifier) {
+internal fun HitPopup(hit: Hit?, skipId: Long?, modifier: Modifier = Modifier) {
     if (hit == null) return
     val progress = remember(hit.id) { Animatable(if (hit.id == skipId) 1f else 0f) }
     LaunchedEffect(hit.id) { if (progress.value < 1f) progress.animateTo(1f, tween(1200)) }

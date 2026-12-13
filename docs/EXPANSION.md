@@ -168,6 +168,31 @@ assumes), so fights run about a turn longer than the turn counts above, and real
 charms, Lantern Oil and Dewdrops. On the 5 × 4 board the same bot loses about a quarter less (Act II bosses 50%,
 finales won 95% of the time without items). Rerun the report after changing any enemy.
 
+**Telegraphed hazards (built with the redesign).** A move that puts hazards on tiles (Hollow, Root, Drift, Shroud,
+Thorn, Blight, Tether) marks its tiles when it becomes the enemy's next move, and the hazard lands only on marked tiles
+Wren didn't use: a used tile is replaced, so it's dodged. The move's own hit still lands. Marks follow their tiles
+when shuffled and stay on their places for New letters (fresh letters don't dodge). A move changed after the marks
+went up (a Tidal tile, a debug tool) picks its tiles when it acts, as before. The bot now prefers marked tiles when
+placing a word and counts each dodge as worth 2 damage (a hazard tile costs the search player about 1.2 damage a
+turn for its two turns). With 64 runs a battle, the average moved by under a point of HP lost, but a few
+hazard-heavy fights got clearly easier, so their hazard hits went up to win the difference back:
+
+| Enemy | Change | HP lost, before → marks → tuned |
+|---|---|---|
+| The Rime Widow (ch13 boss) | Tether 2 (+5) → (+8), Tether 1 (+6) → Tether 2 (+7) | 67% → 54% → 64% |
+| Hoarfang (ch13 elite) | Tether 2 (+5) → (+8) | 43% → 36% → 41% |
+| The Briar Duke (ch15 boss) | Thorn 2 (+8) → (+10), Root 2 (+6) → (+8) | 77% → 70% → 74% |
+| The Cinder Matriarch (ch5 boss) | Thorn 2 (+3) → (+6) | 71% → 65% → 69% |
+| The Ore Wight (ch18 elite) | Hollow 2 (+8) → (+11) | 55% → 49% → 53% |
+| Hedgerow Badger (ch8) | Thorn 2 (+5) → (+7) | 36% → 31% → 35% |
+| The Antlered Hush (ch11 boss) | Root 2 (+6) → (+8), Shroud 2 (+6) → (+8) | 72% → 67% → 71% |
+| Sir Thistle (ch15 elite) | Thorn 2 (+10) → (+13) | 47% → 42% → 45% |
+
+Tether lost the most, since using either tile of a marked pair breaks the whole tether. Roles overall are where they
+were (regulars 28%, elites 51%, bosses 69%); other single fights moved by up to 5 points either way, which is the
+marks changing the dice, not the difficulty. A player who reads the marks dodges more than the bot does, so
+hazards are a little kinder to good spellers, as intended.
+
 **Novice check** (chapter 5, novice dealing about 10 with early levels): regulars take about 5 turns and cost
 about 65% HP, which is survivable. Bosses are out of reach without replays (XP), items or Story difficulty.
 That matches the benchmark's design, where levels carry weaker spellers.
@@ -680,6 +705,7 @@ character. Once a character proves fun in runs, it could get a campaign side sto
 | 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | **built: Act I is complete (10 chapters, 47 battles, 31 enemy looks).** Chapters 8–10 add tide-proof owls, Echo enemies, the two-phase Dusk Warden, Echo Shell, Glass Needle and the first upgrade (Starling Wing). Earlier notes: Built: multi-chapter campaign (progress, map tabs, optional elites), every Act I move and trait, Scorch and Daze, Clarity Salt, Starseed, the 40% hit cap, and chapters 2–6 complete (16 drawings, stories, Twin Bell, Gardener's Gloves, Moon Shell, Tinder Box with enemy burns, Hourglass). The ch6 elite is the Barrow Brock (badger art) rather than a hound. Chapter 7 built too: Wick's companion trial (Snuff, an 8-turn escape timer, recruit-not-dissolve), the familiar system and Wick. Next: chapters 8–10 and the two-phase finale |
 | 4 | Act II | **built: Act II is complete (10 chapters, 46 battles, 24 new drawings).** Mute, Blight, Tether, Barbs, Babble, star theft, Deaf-to; the tide-rhythm Bell Below, the Rook Parliament sequence (stages generalized from phases), the two-phase Night Mother; Kindled/Frostlit/Dewlit stars, the Quiet Bell, Pip, 6 base charms and 4 upgrades; call-outs scaled by chapter; per-act map tabs; the stage-aware dialogue portrait |
 | 4b | 4 × 4 board | **built**: 4 × 4 is the standard board, 5 × 4 an option for new battles (Debug screen until there's a settings screen). Enemy HP rescaled to the 4 × 4 reference curve (§3b), hazards a fifth smaller, Mend/Regrowth/Brace ×0.8, letter rules for 16 tiles, `tools/balance_sim.py` gained the search model and `--board` |
+| 4c | Redesign, chapter 1 slice | **built** on `redesign-ch1`: the UI polish canvas's battle screen (letter plates, word bar, the painted strip as the stage), Wren's animation rig (idles by health, six cast choreographies, reactions, ailments, battle beats), the chapter 1 strip and creature portraits as SVG assets, the battle-to-battle walk and the relight, the Star Chart map, and the Charms / Bestiary / Logbook codex. Telegraphed hazards and the rebalance above. Fredoka and Nunito |
 | 5 | Act III | Still, Smolder, Spellbind, Enrage; puzzle, glass-cannon, mirror and finale bosses |
 | 6 | Run mode MVP: one act, map, persistent HP, letter bag, rewards | `LetterSource` refactor first |
 | 7 | Characters in Run mode; Eclipse levels; Daily Run | |

@@ -55,13 +55,13 @@ sealed interface Screen {
     data object Title : Screen
     data object Map : Screen
     data class Battle(val index: Int) : Screen
-    data class Codex(val tab: CodexTab = CodexTab.RECORDS) : Screen
+    data class Codex(val tab: CodexTab = CodexTab.CHARMS) : Screen
     data object Debug : Screen
 }
 
+/** The codex's pages: three on its tab bar, and the guide (items, star tiles, hazards) behind its help button. */
 enum class CodexTab(val label: String) {
-    RECORDS("Records"), ACHIEVEMENTS("Achievements"), CHARMS("Charms"), ITEMS("Items"),
-    STARS("Star tiles"), HAZARDS("Hazards"), BESTIARY("Bestiary"),
+    CHARMS("Charms"), BESTIARY("Bestiary"), LOGBOOK("Logbook"), GUIDE("Guide"),
 }
 
 /** FLEE is Wren running from a battle the player chose to give up; PHASE is a finale's line as it changes. */
@@ -145,8 +145,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val mapChapter: StateFlow<Int> = _mapChapter.asStateFlow()
 
     fun showChapter(number: Int) {
-        val chapter = Campaign.chapter(number) ?: return
-        if (Campaign.isChapterOpen(chapter, _beaten.value)) _mapChapter.value = number
+        // Any chapter can be picked on the chart; a dark one just says what lights the way to it.
+        Campaign.chapter(number) ?: return
+        _mapChapter.value = number
     }
 
     /** After a win at [index], whether the next battle in the campaign is open. */
@@ -213,6 +214,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** The battle as the rules left it, ahead of any animation still catching up. This is what gets saved. */
     private var settled: BattleState? = null
 
+    /** The place (in its chapter) of the fight Wren just won, when she walks on from it to this one. */
+    private val _walkFrom = MutableStateFlow<Int?>(null)
+    val walkFrom: StateFlow<Int?> = _walkFrom.asStateFlow()
+
     private val _paused = MutableStateFlow<PausedBattle?>(null)
     val paused: StateFlow<PausedBattle?> = _paused.asStateFlow()
 
@@ -253,7 +258,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openMap() { _screen.value = Screen.Map }
     fun openTitle() { _screen.value = Screen.Title }
-    fun openCodex(tab: CodexTab = CodexTab.RECORDS) { _screen.value = Screen.Codex(tab) }
+    fun openCodex(tab: CodexTab = CodexTab.CHARMS) { _screen.value = Screen.Codex(tab) }
     fun openDebug() { _screen.value = Screen.Debug }
 
     /** Starts a battle from the map. The paused battle's own card resumes it; any other gives it up. */
@@ -264,6 +269,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun begin(index: Int, enemy: EnemyDef, setup: (BattleState) -> BattleState = { it }) {
+        // Straight on from a won fight in the same chapter: the stage pans along the strip instead of cutting.
+        val from = (_screen.value as? Screen.Battle)?.takeIf { _battle.value?.phase == Phase.VICTORY }?.let { Campaign.battles.getOrNull(it.index) }
+        val chapter = Campaign.chapterOf(enemy)
+        _walkFrom.value = from?.takeIf { Campaign.chapterOf(it) == chapter }?.let { prev -> chapter?.battles?.indexOfFirst { it.id == prev.id } }
         job?.cancel()
         abandonPaused()
         _leaveAsk.value = false
@@ -677,6 +686,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun giveCharm(charm: Charm) = setLoadout(_loadout.value.give(charm))
 
+    /** Swaps [incoming] onto Wren's cord in [outgoing]'s place. */
+    fun swapCharm(outgoing: Charm, incoming: Charm) {
+        setLoadout(_loadout.value.swap(outgoing, incoming))
+        updateStats { it.noteLoadout(_loadout.value) }
+    }
+
     fun toggleCharm(charm: Charm) {
         setLoadout(_loadout.value.toggle(charm))
         updateStats { it.noteLoadout(_loadout.value) }
@@ -760,7 +775,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun debugEdit(change: (BattleState) -> BattleState) {
         if (_stage.value.busy && _stage.value.scene == null) return
-        _battle.value?.let { setBattle(change(it)) }
+        _battle.value?.let { setBattle(BattleEngine.mark(change(it), random)) }
     }
 
     fun debugHeroHp(hp: Int) = debugEdit { it.copy(heroHp = hp.coerceIn(1, it.heroMaxHp)) }
@@ -895,8 +910,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Puts a saved battle on screen: same board, health, turn and scene; a pending enemy turn plays out. */
-    private fun enterSaved(state: BattleState, index: Int, meta: Map<String, String>) {
+    private fun enterSaved(saved: BattleState, index: Int, meta: Map<String, String>) {
         job?.cancel()
+        // Saves from before hazards were telegraphed have no marks yet.
+        val state = if (saved.phase == Phase.PLAYER_TURN) BattleEngine.mark(saved, random) else saved
         settled = state
         _battle.value = state
         _screen.value = Screen.Battle(index)

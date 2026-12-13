@@ -104,6 +104,18 @@ import com.starwright.game.ui.theme.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.RadialGradientShader
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.pointerInput
+import com.starwright.game.logic.EnemyMove
+import com.starwright.game.ui.theme.Fonts
 
 class BoardActions(
     val onTile: (Int) -> Unit,
@@ -118,7 +130,7 @@ class BoardActions(
 )
 
 /**
- * Word bar, letter grid, items and turn buttons. Everything here can be held for an explanation.
+ * Word bar, letter plates, items and turn buttons. Everything here can be held for an explanation.
  * Tall areas stack everything; short, wide areas (tabletop half, landscape phone) put the controls beside the grid.
  */
 @Composable
@@ -129,8 +141,8 @@ fun BoardPanel(
     anchors: FxAnchors,
     actions: BoardActions,
     modifier: Modifier = Modifier,
-    /** Shows "tap letters to spell" in the empty word bar; only needed while learning (the first battle). */
-    showPrompt: Boolean = false,
+    /** Kept for the first battle's hints; the empty bar always says how to spell now. */
+    @Suppress("UNUSED_PARAMETER") showPrompt: Boolean = false,
 ) {
     val canAct = state.phase == Phase.PLAYER_TURN && !stage.busy
     // While Lantern Oil waits for its tiles, only the pick, its own button and cancel respond.
@@ -138,76 +150,154 @@ fun BoardPanel(
     val free = canAct && !picking
     BoxWithConstraints(
         modifier
-            .background(
-                Brush.verticalGradient(listOf(Palette.NightHigh.copy(alpha = 0.94f), Palette.Night.copy(alpha = 0.98f))),
-                RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-            )
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         val panelWidth = maxWidth
         val wide = maxWidth > maxHeight * 1.3f
         if (wide) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WordBar(state, preview, free, showPrompt, anchors, actions, stage.pick)
+                WordBar(state, preview, free, anchors, actions, stage.pick)
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TileGrid(state, stage, canAct, anchors, actions.onTile, Modifier.weight(1f).fillMaxHeight())
+                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight())
                     Column(
                         Modifier.width(if (panelWidth > 700.dp) 320.dp else 250.dp).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                     ) {
-                        ItemRow(state, canAct, actions.onItem, compact = true, picking = picking, pickedItem = stage.pick?.item)
+                        ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item)
                         CastButton(state, preview, free, actions, Modifier.fillMaxWidth(), picking)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ShuffleButton(free, actions)
-                            NewLettersButton(state, free, actions, Modifier.weight(1f))
+                            SideButton("Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.weight(1f))
+                            SideButton("New letters", free, { InfoText.newLetters(state.enemy.name) }, actions.onNewLetters, Modifier.weight(1f))
                         }
                     }
                 }
             }
         } else {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WordBar(state, preview, free, showPrompt, anchors, actions, stage.pick)
-                TileGrid(state, stage, canAct, anchors, actions.onTile, Modifier.fillMaxWidth().weight(1f))
-                ItemRow(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ShuffleButton(free, actions)
-                    NewLettersButton(state, free, actions, Modifier.weight(1f))
-                    CastButton(state, preview, free, actions, Modifier.weight(1.6f), picking)
+                WordBar(state, preview, free, anchors, actions, stage.pick)
+                TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f))
+                ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SideButton("Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.width(92.dp))
+                    CastButton(state, preview, free, actions, Modifier.weight(1f), picking)
+                    SideButton("New letters", free, { InfoText.newLetters(state.enemy.name) }, actions.onNewLetters, Modifier.width(92.dp))
                 }
             }
         }
     }
 }
 
-// ---- Letter grid ---------------------------------------------------------------------------
+// ---- Letter plates -------------------------------------------------------------------------
+
+/** Plate rims by a letter's power: brass, bronze, silver, gold, starmetal. */
+private val RIMS = listOf(Color(0xFFC9B98F), Color(0xFFC9B98F), Color(0xFFD08C55), Color(0xFFCFD6E6), Color(0xFFF2C14E), Color(0xFF9FF2FF))
+private val RIM_DARK = listOf(Color(0xFF8E7F5A), Color(0xFF8E7F5A), Color(0xFF8F5A30), Color(0xFF7E879C), Color(0xFFB0831F), Color(0xFF4FB6C6))
+
+internal fun rim(power: Int) = RIMS[power.coerceIn(1, 5)]
+internal fun rimDark(power: Int) = RIM_DARK[power.coerceIn(1, 5)]
+
+/** Each star tile kind's color, as engraved on its plate. */
+internal fun starTint(kind: StarKind): Color = when (kind) {
+    StarKind.LIT -> Color(0xFFF2C14E)
+    StarKind.MOON -> Color(0xFFCFD6E6)
+    StarKind.TIDE -> Color(0xFF6FD3C7)
+    StarKind.COMET -> Color(0xFF9FF2FF)
+    StarKind.KINDLED -> Color(0xFFFF8A4C)
+    StarKind.FROST -> Color(0xFFBFE6FF)
+    StarKind.DEW -> Color(0xFF8BE9A8)
+}
+
+/** The glyph engraved in each star tile (16-unit box). */
+internal fun starGlyph(kind: StarKind): Pair<String, Boolean> = when (kind) {
+    StarKind.LIT -> "M8 4.6a3.4 3.4 0 1 0 0.01 0Z M8 0.8v2 M8 13.2v2 M0.8 8h2 M13.2 8h2 M2.9 2.9l1.4 1.4 M11.7 11.7l1.4 1.4 M13.1 2.9l-1.4 1.4 M4.3 11.7l-1.4 1.4" to true
+    StarKind.MOON -> "M10.8 1.6A6.6 6.6 0 1 0 14.6 12.4A5.4 5.4 0 0 1 10.8 1.6Z" to true
+    StarKind.TIDE -> "M1 6.5Q4 2.5 7 6.5T13 6.5 M1 11.5Q4 7.5 7 11.5T13 11.5" to false
+    StarKind.COMET -> "M11 2.4a2.6 2.6 0 1 0 0.01 0Z M9.2 6.8L2 14 M10.6 8.2L5 13.8 M7.8 5.4L2.2 11" to true
+    StarKind.KINDLED -> "M8 1.2C9 4.2 12.4 5.6 12.4 9.6A4.4 4.4 0 0 1 3.6 9.6C3.6 7.4 4.8 6.2 5.8 5.2C5.8 6.8 6.6 7.8 7.4 7.8C7.4 5.8 6.8 3.8 8 1.2Z" to true
+    StarKind.FROST -> "M8 1v14 M2 4.5l12 7 M14 4.5l-12 7 M6.4 2.2L8 3.6L9.6 2.2 M6.4 13.8L8 12.4L9.6 13.8" to false
+    StarKind.DEW -> "M8 1.4C10.6 5 13 7.6 13 10.2A5 5 0 0 1 3 10.2C3 7.6 5.4 5 8 1.4Z" to true
+}
+
+private val glyphCache = HashMap<String, androidx.compose.ui.graphics.Path>()
+internal fun svgPath(d: String): androidx.compose.ui.graphics.Path = glyphCache.getOrPut(d) { PathParser().parsePathString(d).toPath() }
+
+/** Draws a 16-unit glyph path into [box] at [alpha]. */
+internal fun DrawScope.drawGlyph16(d: String, filled: Boolean, color: Color, topLeft: Offset, side: Float, stroke: Float = 1.6f) {
+    val p = svgPath(d)
+    translate(topLeft.x, topLeft.y) {
+        scale(side / 16f, side / 16f, pivot = Offset.Zero) {
+            if (filled) drawPath(p, color)
+            drawPath(p, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        }
+    }
+}
 
 /**
- * Tiles are laid out by identity, so a shuffled tile slides to its new place, a new tile drops in from
- * above, and a tile that was just cast vanishes as its glyph flies off.
+ * Tiles are laid out by identity, so a shuffled tile slides to its new place, a new tile drops in from above, and a
+ * cast tile lifts off the board. Drag across tiles to spell (back over the last one to take it off); a dotted gold
+ * line follows the word.
  */
 @Composable
-fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, onTile: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, actions: BoardActions, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val gap = 6.dp
         val columns = state.board.columns
         val rows = state.board.rows
+        val gap = if (columns >= 5) 8.dp else 10.dp
         val byWidth = (maxWidth - gap * (columns - 1)) / columns
         val byHeight = (maxHeight - gap * (rows - 1)) / rows
-        val tileSize = minOf(byWidth, byHeight, 96.dp)
-        val gridW = tileSize * columns + gap * (columns - 1)
-        val gridH = tileSize * rows + gap * (rows - 1)
-        val stepPx = with(density) { (tileSize + gap).toPx() }
+        val tileW = minOf(byWidth, 96.dp)
+        val tileH = minOf(byHeight, tileW * 0.86f, 84.dp)
+        val gridW = tileW * columns + gap * (columns - 1)
+        val gridH = tileH * rows + gap * (rows - 1)
+        val stepX = with(density) { (tileW + gap).toPx() }
+        val stepY = with(density) { (tileH + gap).toPx() }
+        val tilePx = with(density) { tileW.toPx() } to with(density) { tileH.toPx() }
+        val markedIds = state.marked.toSet()
+        val markIcon = state.markedFor
+        val currentState = androidx.compose.runtime.rememberUpdatedState(state)
+        val currentEnabled = androidx.compose.runtime.rememberUpdatedState(enabled && stage.pick == null)
 
-        Box(Modifier.size(gridW, gridH)) {
-            // Fixed slots: faint wells under the tiles, and anchors for effects that target a position.
+        Box(
+            Modifier
+                .size(gridW, gridH)
+                .pointerInput(columns, rows, stepX, stepY) {
+                    var last = -1
+                    fun at(p: Offset): Int? {
+                        val c = (p.x / stepX).toInt(); val r = (p.y / stepY).toInt()
+                        if (c !in 0 until columns || r !in 0 until rows) return null
+                        val lx = p.x - c * stepX; val ly = p.y - r * stepY
+                        // Only the middle of a plate counts, so a diagonal drag doesn't clip a corner.
+                        if (lx < tilePx.first * 0.14f || lx > tilePx.first * 0.86f || ly < tilePx.second * 0.14f || ly > tilePx.second * 0.86f) return null
+                        return r * columns + c
+                    }
+                    detectDragGestures(
+                        onDragStart = { p ->
+                            last = at(p) ?: -1
+                            val s = currentState.value
+                            if (last >= 0 && currentEnabled.value && last !in s.selection) actions.onTile(last)
+                        },
+                        onDrag = { change, _ ->
+                            if (!currentEnabled.value) return@detectDragGestures
+                            val pos = at(change.position) ?: return@detectDragGestures
+                            if (pos == last) return@detectDragGestures
+                            val sel = currentState.value.selection
+                            when {
+                                sel.size >= 2 && sel[sel.size - 2] == pos -> actions.onTile(sel.last())
+                                pos !in sel -> actions.onTile(pos)
+                            }
+                            last = pos
+                            change.consume()
+                        },
+                    )
+                },
+        ) {
             for (pos in 0 until state.board.size) {
                 Box(
                     Modifier
-                        .offset { IntOffset(((pos % columns) * stepPx).roundToInt(), ((pos / columns) * stepPx).roundToInt()) }
-                        .size(tileSize)
-                        .background(Color.Black.copy(alpha = 0.18f), RoundedCornerShape(tileSize * 0.18f))
+                        .offset { IntOffset(((pos % columns) * stepX).roundToInt(), ((pos / columns) * stepY).roundToInt()) }
+                        .size(tileW, tileH)
                         .onGloballyPositioned { anchors.slots[pos] = it.boundsInRoot().center },
                 )
             }
@@ -217,7 +307,6 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
             state.board.tiles.forEachIndexed { pos, tile ->
                 key(tile.id) {
                     val order = state.selection.indexOf(pos)
-                    // Picking for Lantern Oil: hazard tiles are the choices, the rest step back.
                     val pick = when {
                         picks == null -> PickMark.NONE
                         pos in picks -> PickMark.PICKED
@@ -226,20 +315,32 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                     }
                     AnimatedTile(
                         tile = tile,
-                        target = IntOffset(((pos % columns) * stepPx).roundToInt(), ((pos / columns) * stepPx).roundToInt()),
+                        target = IntOffset(((pos % columns) * stepX).roundToInt(), ((pos / columns) * stepY).roundToInt()),
                         column = pos % columns,
-                        dropFrom = stepPx * (rows + 0.5f),
-                        size = tileSize,
+                        dropFrom = stepY * (rows + 0.5f),
+                        width = tileW,
+                        height = tileH,
                         selectedOrder = if (order >= 0) order + 1 else null,
                         fresh = tile.id in state.freshlyLit,
                         launched = tile.id in stage.launched,
                         enabled = enabled && if (pickState != null) (pos in pickState.picked || BattleEngine.canPick(state, pickState.item, pos)) else (tile.selectable || order >= 0),
                         pick = pick,
                         tether = tethers[tile.id],
+                        marked = tile.id in markedIds && !stage.busy,
+                        markFor = markIcon,
                         anchors = anchors,
-                        onClick = { onTile(pos) },
+                        onClick = { actions.onTile(pos) },
                     )
                 }
+            }
+            // The word's path across the board.
+            if (state.selection.size >= 2) Canvas(Modifier.matchParentSize()) {
+                val pts = state.selection.map { p -> Offset((p % columns) * stepX + tilePx.first / 2, (p / columns) * stepY + tilePx.second / 2) }
+                val path = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) } }
+                drawPath(
+                    path, Palette.Gold.copy(alpha = 0.85f),
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx()))),
+                )
             }
         }
     }
@@ -251,7 +352,8 @@ private fun AnimatedTile(
     target: IntOffset,
     column: Int,
     dropFrom: Float,
-    size: Dp,
+    width: Dp,
+    height: Dp,
     selectedOrder: Int?,
     fresh: Boolean,
     launched: Boolean,
@@ -260,6 +362,8 @@ private fun AnimatedTile(
     onClick: () -> Unit,
     pick: PickMark = PickMark.NONE,
     tether: Color? = null,
+    marked: Boolean = false,
+    markFor: EnemyMove? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     // New tiles start above the grid and fall into place, staggered by column.
@@ -269,61 +373,553 @@ private fun AnimatedTile(
         offset.animateTo(target, spring(dampingRatio = 0.62f, stiffness = 420f))
     }
     val selected = selectedOrder != null
-    // Selecting a tile squashes it and springs it back, with a ring of light.
     val pop = remember { Animatable(1f) }
-    val ring = remember { Animatable(1f) }
     LaunchedEffect(selected) {
-        if (selected) {
-            launch { ring.snapTo(0f); ring.animateTo(1f, tween(380)) }
-            pop.snapTo(0.82f)
-            pop.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMediumLow))
-        } else {
-            pop.snapTo(0.92f)
-            pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium))
-        }
+        if (selected) { pop.snapTo(0.9f); pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMediumLow)) }
+        else { pop.snapTo(0.95f); pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium)) }
     }
     val lift by animateFloatAsState(if (selected) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "lift")
-    val gone by animateFloatAsState(if (launched) 1f else 0f, tween(if (launched) 160 else 0), label = "gone")
+    // A cast tile lifts off the board and fades as its letter joins the attack.
+    val gone by animateFloatAsState(if (launched) 1f else 0f, tween(if (launched) 260 else 0), label = "gone")
 
     Box(
         Modifier
             .offset { offset.value }
             .graphicsLayer {
-                val s = pop.value * (1f - 0.5f * gone)
-                scaleX = s
-                scaleY = s
-                translationY = -lift * 6.dp.toPx()
+                val s = pop.value * (1f + 0.04f * lift) * (1f - 0.25f * gone)
+                scaleX = s; scaleY = s
+                translationY = -lift * 4.dp.toPx() - gone * 26.dp.toPx()
                 alpha = 1f - gone
-                shadowElevation = lift * 10.dp.toPx()
-                shape = RoundedCornerShape(size * 0.18f)
             }
-            .onGloballyPositioned { anchors.tiles[tile.id] = it.boundsInRoot().center }
-            .drawBehind {
-                val q = ring.value
-                if (q < 1f) drawRoundRect(
-                    Palette.Teal.copy(alpha = 1f - q),
-                    topLeft = Offset(-q * 10.dp.toPx(), -q * 10.dp.toPx()),
-                    size = Size(this.size.width + q * 20.dp.toPx(), this.size.height + q * 20.dp.toPx()),
-                    cornerRadius = CornerRadius(size.toPx() * 0.22f),
-                    style = Stroke(width = 3.dp.toPx() * (1 - q) + 1),
-                )
-            },
+            .onGloballyPositioned { anchors.tiles[tile.id] = it.boundsInRoot().center },
     ) {
-        LetterTile(tile, size, selectedOrder, fresh, enabled, pick, tether) {
+        LetterTile(tile, width, height, selectedOrder, fresh, enabled, pick, tether, marked, markFor) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             onClick()
         }
     }
 }
 
-private fun starFace(kind: StarKind): Brush = when (kind) {
-    StarKind.LIT -> Brush.verticalGradient(listOf(Color(0xFFFFE9A8), Palette.Gold))
-    StarKind.MOON -> Brush.verticalGradient(listOf(Color(0xFFF4F6FF), Color(0xFFB8C4EC)))
-    StarKind.TIDE -> Brush.verticalGradient(listOf(Color(0xFFCDEBFF), Color(0xFF6FB4F0)))
-    StarKind.COMET -> Brush.verticalGradient(listOf(Color(0xFFFFD8A8), Color(0xFFFF8A4D)))
-    StarKind.KINDLED -> Brush.verticalGradient(listOf(Color(0xFFFFC9A0), Color(0xFFE8603A)))
-    StarKind.FROST -> Brush.verticalGradient(listOf(Color(0xFFF0FCFF), Color(0xFF9EDDF0)))
-    StarKind.DEW -> Brush.verticalGradient(listOf(Color(0xFFE6FFF2), Color(0xFF8FDCB4)))
+/** The ivory of a plate, lit from the upper left. */
+private val IVORY = object : ShaderBrush() {
+    override fun createShader(size: Size) = RadialGradientShader(
+        Offset(size.width * 0.3f, size.height * 0.22f), size.maxDimension * 0.95f,
+        listOf(Palette.IvoryLight, Palette.Ivory, Palette.IvoryDeep), listOf(0f, 0.58f, 1f),
+    )
+}
+
+/** A hollowed plate: a dark pit ringed in brass. */
+private val HOLLOW = object : ShaderBrush() {
+    override fun createShader(size: Size) = RadialGradientShader(
+        Offset(size.width * 0.5f, size.height * 0.55f), size.maxDimension * 0.62f,
+        listOf(Color(0xFF0B1026), Color(0xFF0B1026), Color(0xFF3A3F5C), Color(0xFFC9B98F), Palette.Ivory), listOf(0f, 0.3f, 0.62f, 0.64f, 0.8f),
+    )
+}
+
+/** How a tile looks while Lantern Oil waits for its picks. */
+enum class PickMark { NONE, CHOICE, PICKED, DIMMED }
+
+/**
+ * One letter plate: an ivory face with a rim of the metal that says the letter's worth (and that many pips), an
+ * engraved glyph on star tiles, and a plate of its own for each hazard. A tile marked for the enemy's next hazard
+ * wears a dashed rose ring.
+ */
+@Composable
+fun LetterTile(
+    tile: Tile,
+    width: Dp,
+    height: Dp = width * 0.86f,
+    selectedOrder: Int? = null,
+    fresh: Boolean = false,
+    enabled: Boolean = true,
+    pick: PickMark = PickMark.NONE,
+    tether: Color? = null,
+    marked: Boolean = false,
+    markFor: EnemyMove? = null,
+    onClick: () -> Unit = {},
+) {
+    val tieColor = tether ?: tetherColor(tile)
+    val density = LocalDensity.current
+    val corner = minOf(width, height) * 0.19f
+    val shape = RoundedCornerShape(corner)
+    val selected = selectedOrder != null
+    val shrouded = tile.hazard == Hazard.SHROUDED && !selected
+    val power = Letters.power(tile.letter)
+    val star = tile.star
+    val glowT = if (tile.lit) {
+        val t by rememberInfiniteTransition(label = "lit").animateFloat(0f, 1f, infiniteRepeatable(tween(if (fresh) 600 else 1600, easing = LinearEasing), RepeatMode.Reverse), label = "glow")
+        t
+    } else 0f
+    val telegraph = if (marked) {
+        val t by rememberInfiniteTransition(label = "mark").animateFloat(0.3f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "tg")
+        t
+    } else 0f
+    val choiceGlow = if (pick == PickMark.CHOICE) {
+        val g by rememberInfiniteTransition(label = "pick").animateFloat(0.35f, 1f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "pg")
+        g
+    } else 1f
+
+    // Face, ink, rim and the shadow under the plate.
+    data class Look(val face: Brush, val ink: Color, val ring: Color, val ringW: Dp, val under: Color, val glow: Color?)
+    val ivory = IVORY
+    val look = when {
+        tile.hazard == Hazard.ROOTED -> Look(Brush.linearGradient(listOf(Color(0xFF5C6B4A), Color(0xFF3D4A35))), Color(0xFFDDE8C8), Color(0xFF4FA36B), 2.dp, Color(0xFF2B3A25), null)
+        tile.hazard == Hazard.HOLLOWED -> Look(HOLLOW, Color(0x8CB9BEDF), rim(1), 2.dp, rimDark(1), null)
+        shrouded -> Look(Brush.linearGradient(listOf(Color(0xFFB9BEDF), Color(0xFF7E879C))), Color(0xFF3A3F5C), Color(0xFF9AA1C6), 2.dp, Color(0xFF5A5F86), null)
+        tile.hazard == Hazard.BLIGHTED -> Look(Brush.linearGradient(listOf(Color(0xFF6E7A4A), Color(0xFF3E4628))), Color(0xFFD8E0B0), Color(0xFFB8D060), 2.dp, Color(0xFF2B3A25), null)
+        tile.hazard == Hazard.DRIFTING -> Look(ivory, Palette.Drift, Palette.Drift, 2.dp, rimDark(1), null)
+        star != null -> Look(ivory, Palette.Ink, starTint(star), 2.dp, rimDark(1), starTint(star))
+        else -> Look(ivory, Palette.Ink, rim(power), if (power > 3) 3.dp else 2.dp, rimDark(power), if (power > 3) rim(power) else null)
+    }
+    val ring = when {
+        pick == PickMark.PICKED -> KeyColors.Lit
+        pick == PickMark.CHOICE -> KeyColors.Lit.copy(alpha = choiceGlow)
+        selected -> Palette.Gold
+        tile.hazard == Hazard.TETHERED -> tieColor
+        else -> look.ring
+    }
+    val ringW = if (selected || pick != PickMark.NONE || tile.hazard == Hazard.TETHERED) 3.dp else look.ringW
+    val glow = when {
+        selected -> Palette.Gold.copy(alpha = 0.6f)
+        look.glow != null && star != null -> look.glow.copy(alpha = 0.35f + 0.25f * glowT)
+        look.glow != null -> look.glow.copy(alpha = 0.47f)
+        else -> null
+    }
+
+    Box(
+        Modifier
+            .size(width, height)
+            .alpha(if (pick == PickMark.DIMMED) 0.35f else 1f)
+            .drawBehind {
+                val cr = CornerRadius(corner.toPx())
+                // The plate's thickness: a darker band under it, deeper while lifted.
+                drawRoundRect(look.under, topLeft = Offset(0f, (if (selected) 7 else 4).dp.toPx()), size = size, cornerRadius = cr)
+                glow?.let { g ->
+                    val spread = (if (selected) 9 else 6).dp.toPx()
+                    drawRoundRect(Brush.radialGradient(listOf(g, Color.Transparent), center = center, radius = size.maxDimension * 0.75f), topLeft = Offset(-spread, -spread), size = Size(size.width + spread * 2, size.height + spread * 2), cornerRadius = CornerRadius(cr.x + spread))
+                }
+                if (marked) {
+                    val o = 5.dp.toPx()
+                    drawRoundRect(
+                        Palette.Rose.copy(alpha = telegraph), topLeft = Offset(-o, -o), size = Size(size.width + 2 * o, size.height + 2 * o), cornerRadius = CornerRadius(cr.x + o),
+                        style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                    )
+                }
+            }
+            .background(look.face, shape)
+            .border(BorderStroke(ringW, ring), shape)
+            .clip(shape)
+            .holdForInfo(card = { InfoText.tile(tile, fresh) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width; val h = size.height
+            // Specks in the ivory.
+            if (tile.hazard == null || tile.hazard == Hazard.THORNED || tile.hazard == Hazard.TETHERED || tile.hazard == Hazard.DRIFTING) {
+                drawCircle(Palette.Ink.copy(alpha = 0.22f), radius = 1.2.dp.toPx(), center = Offset(w * 0.78f, h * 0.24f))
+                drawCircle(Palette.Ink.copy(alpha = 0.16f), radius = 1.dp.toPx(), center = Offset(w * 0.24f, h * 0.74f))
+                drawCircle(Palette.Ink.copy(alpha = 0.12f), radius = 1.dp.toPx(), center = Offset(w * 0.6f, h * 0.82f))
+            }
+            star?.let { k ->
+                drawCircle(Brush.radialGradient(listOf(starTint(k).copy(alpha = 0.4f), Color.Transparent), center = center, radius = minOf(w, h) * 0.6f), radius = minOf(w, h) * 0.6f)
+                val side = minOf(w, h) * 0.64f
+                val (d, filled) = starGlyph(k)
+                drawGlyph16(d, filled, Palette.Ink.copy(alpha = 0.16f), Offset((w - side) / 2, (h - side) / 2), side)
+            }
+            drawHazardMarks(tile, shrouded, tieColor)
+        }
+        val fs = with(density) { (minOf(width, height * 1.16f) * if (tile.letter == Letters.QU && !shrouded) 0.32f else 0.4f).toSp() }
+        Text(
+            text = if (shrouded) "?" else Letters.face(tile.letter),
+            color = look.ink,
+            fontFamily = Fonts.heading,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = fs,
+            modifier = Modifier.alpha(if (selected) 0.4f else 1f),
+        )
+        if (!shrouded && tile.hazard != Hazard.HOLLOWED) Text(
+            text = "•".repeat(power),
+            color = if (tile.hazard == Hazard.ROOTED) look.ink else if (rim(power) == RIMS[1]) Color(0xFF8E7F5A) else rimDark(power),
+            fontSize = with(density) { (minOf(width, height) * 0.13f).toSp() },
+            letterSpacing = 1.sp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = width * 0.09f, bottom = height * 0.04f),
+        )
+        if (marked && markFor != null) Canvas(Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = 4.dp).size(16.dp)) { drawMarkIcon(markFor) }
+        // Every hazard shows how many of your turns it has left.
+        if (tile.hazard != null) HazardBadge(tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, minOf(width, height), Modifier.align(Alignment.TopStart))
+        if (pick == PickMark.PICKED) HazardBadge("✓", KeyColors.Lit, minOf(width, height), Modifier.align(Alignment.TopEnd), Palette.Ink)
+    }
+}
+
+/** The little picture on a marked tile: what the coming hazard will do to it. */
+private fun DrawScope.drawMarkIcon(move: EnemyMove) {
+    val u = size.minDimension / 16f
+    val c = Color(0xFFB3243C)
+    val stroke = Stroke(width = 1.7f * u, cap = StrokeCap.Round)
+    when (move) {
+        is EnemyMove.Root -> scale(u, u, pivot = Offset.Zero) { drawPath(svgPath("M8 15 V8 M8 9 C 8 5, 4 4, 2 5 C 3 8, 6 9, 8 9 M8 8 C 8 4, 12 3, 14 4 C 13 7, 10 8, 8 8"), c, style = Stroke(width = 1.7f, cap = StrokeCap.Round)) }
+        is EnemyMove.Hollow -> drawCircle(c, radius = 4.5f * u, center = Offset(8 * u, 8 * u), style = stroke)
+        is EnemyMove.Drift -> drawPath(Path().apply { moveTo(1 * u, 8 * u); quadraticTo(4 * u, 4 * u, 8 * u, 8 * u); quadraticTo(12 * u, 12 * u, 15 * u, 8 * u) }, c, style = stroke)
+        is EnemyMove.Shroud -> drawPath(Path().apply { moveTo(3 * u, 11 * u); quadraticTo(3 * u, 6 * u, 7 * u, 6 * u); quadraticTo(9 * u, 3 * u, 12 * u, 6 * u); quadraticTo(15 * u, 7 * u, 13 * u, 11 * u); close() }, c, style = stroke)
+        is EnemyMove.Thorn -> for (k in 0..2) drawPath(Path().apply { moveTo((2 + k * 5) * u, 14 * u); lineTo((4 + k * 5) * u, 4 * u); lineTo((6 + k * 5) * u, 14 * u) }, c, style = stroke)
+        is EnemyMove.Tether -> { drawCircle(c, radius = 3.2f * u, center = Offset(5.5f * u, 8 * u), style = stroke); drawCircle(c, radius = 3.2f * u, center = Offset(10.5f * u, 8 * u), style = stroke) }
+        else -> drawCircle(c, radius = 3f * u, center = Offset(8 * u, 8 * u))
+    }
+}
+
+/** Hazard markings drawn on a plate. */
+private fun DrawScope.drawHazardMarks(tile: Tile, shrouded: Boolean, tieColor: Color) {
+    val w = size.width; val h = size.height
+    when (tile.hazard) {
+        Hazard.ROOTED -> {
+            scale(w / 76f, h / 76f, pivot = Offset.Zero) {
+                drawPath(svgPath("M4 70 C 18 52, 30 66, 38 46 S 58 30, 72 8 M14 72 C 24 60, 40 70, 52 56 S 66 52, 74 40"), Color(0xFF8BE9A8).copy(alpha = 0.85f), style = Stroke(width = 3f, cap = StrokeCap.Round))
+                drawCircle(Color(0xFF8BE9A8), radius = 3f, center = Offset(38f, 46f))
+                drawCircle(Color(0xFF8BE9A8), radius = 3f, center = Offset(52f, 56f))
+            }
+        }
+        Hazard.THORNED -> {
+            val o = 4.dp.toPx()
+            drawRoundRect(Palette.Rose, topLeft = Offset(o, o), size = Size(w - 2 * o, h - 2 * o), cornerRadius = CornerRadius(minOf(w, h) * 0.14f),
+                style = Stroke(width = 3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+        }
+        Hazard.DRIFTING -> for (k in 0..1) {
+            val y = h * (0.16f + k * 0.08f)
+            val wave = Path().apply { moveTo(w * 0.1f, y); quadraticTo(w * 0.18f, y - h * 0.05f, w * 0.26f, y); quadraticTo(w * 0.34f, y + h * 0.05f, w * 0.42f, y) }
+            drawPath(wave, Palette.Drift, style = Stroke(width = w * 0.025f, cap = StrokeCap.Round))
+        }
+        Hazard.SHROUDED -> if (shrouded) for (k in 0..2) drawCircle(Color.White.copy(alpha = 0.1f), radius = w * (0.2f + k * 0.06f), center = Offset(w * (0.3f + k * 0.2f), h * (0.75f - k * 0.1f)))
+        Hazard.BLIGHTED -> listOf(0.22f to 0.7f, 0.74f to 0.28f, 0.7f to 0.76f, 0.3f to 0.3f).forEachIndexed { k, (x, y) ->
+            drawCircle(Color(0xFFC8E070).copy(alpha = 0.55f), radius = w * (0.05f + 0.02f * (k % 2)), center = Offset(w * x, h * y))
+        }
+        Hazard.TETHERED -> {
+            drawCircle(tieColor, radius = w * 0.07f, center = Offset(w * 0.17f, h * 0.82f), style = Stroke(width = w * 0.03f))
+            drawCircle(tieColor, radius = w * 0.07f, center = Offset(w * 0.28f, h * 0.82f), style = Stroke(width = w * 0.03f))
+        }
+        else -> Unit
+    }
+}
+
+@Composable
+private fun HazardBadge(text: String, background: Color, tileSize: Dp, modifier: Modifier, color: Color = Color.White) {
+    val density = LocalDensity.current
+    Text(
+        text = text,
+        color = color,
+        fontSize = with(density) { (tileSize * 0.16f).toSp() },
+        lineHeight = with(density) { (tileSize * 0.18f).toSp() },
+        fontWeight = FontWeight.ExtraBold,
+        modifier = modifier.padding(tileSize * 0.06f).background(background, RoundedCornerShape(50)).padding(horizontal = tileSize * 0.06f),
+    )
+}
+
+// ---- Word bar ------------------------------------------------------------------------------
+
+/** Each damage tier's color: plain mist, then teal, gold, ember, lilac and rose. */
+internal fun tierColor(tier: Int): Color = when (tier) {
+    0 -> Palette.Mist
+    1 -> Palette.Teal
+    2 -> Palette.Gold
+    3 -> Palette.Ember
+    4 -> Palette.Lilac
+    else -> Palette.Rose
+}
+
+internal val TIER_NAMES = listOf("damage", "Bright", "Brilliant", "Radiant", "Stellar", "Supernova")
+
+/** Each tier's own icon (16-unit box), so strength never rides on color alone. */
+internal val TIER_ICONS = listOf(
+    "M8 6a2 2 0 1 0 0.01 0Z",
+    "M8 1 L9.5 6.5 L15 8 L9.5 9.5 L8 15 L6.5 9.5 L1 8 L6.5 6.5 Z",
+    "M6 3 L7.2 7.8 L12 9 L7.2 10.2 L6 15 L4.8 10.2 L0 9 L4.8 7.8 Z M12.5 0.5 L13.2 2.8 L15.5 3.5 L13.2 4.2 L12.5 6.5 L11.8 4.2 L9.5 3.5 L11.8 2.8 Z",
+    "M8 4.5a3.5 3.5 0 1 0 0.01 0Z M8 0 L9 3 L7 3 Z M8 16 L7 13 L9 13 Z M0 8 L3 7 L3 9 Z M16 8 L13 9 L13 7 Z M2.3 2.3 L4.8 3.4 L3.4 4.8 Z M13.7 13.7 L11.2 12.6 L12.6 11.2 Z M13.7 2.3 L12.6 4.8 L11.2 3.4 Z M2.3 13.7 L3.4 11.2 L4.8 12.6 Z",
+    "M8 0 L9.3 5 L13.7 2.3 L11 6.7 L16 8 L11 9.3 L13.7 13.7 L9.3 11 L8 16 L6.7 11 L2.3 13.7 L5 9.3 L0 8 L5 6.7 L2.3 2.3 L6.7 5 Z",
+    "M8 0 L9 4.5 L12 1.1 L11.3 5.5 L15.5 4 L12.4 7.2 L16 9 L11.6 9.6 L14 13.4 L10 11.5 L9.3 16 L7.6 11.8 L4.6 15.2 L5.2 10.8 L1 12.2 L4 9 L0 7.1 L4.4 6.5 L2.1 2.6 L6.1 4.5 Z",
+)
+
+@Composable
+internal fun TierIcon(tier: Int, color: Color, size: Dp, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) { scale(this.size.width / 16f, this.size.height / 16f, pivot = Offset.Zero) { drawPath(svgPath(TIER_ICONS[tier.coerceIn(0, 5)]), color) } }
+}
+
+@Composable
+private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, anchors: FxAnchors, actions: BoardActions, pick: ItemPick? = null) {
+    if (pick != null) { Box(Modifier.padding(top = 10.dp)) { PickBar(pick, actions) }; return }
+    val tier = if (preview.valid) preview.tier else -1
+    val haptics = LocalHapticFeedback.current
+    var lastTier by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(tier) {
+        if (tier > lastTier && tier >= 1) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        lastTier = tier
+    }
+    val edge = if (preview.valid) tierColor(tier) else Palette.Mist.copy(alpha = 0.25f)
+    val chapterTheme = com.starwright.game.logic.Campaign.chapterOf(state.enemy)?.theme
+    Box(Modifier.fillMaxWidth().padding(top = if (chapterTheme != null) 11.dp else 0.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .background(Palette.NightHigh, RoundedCornerShape(14.dp))
+                .border(1.5.dp, edge, RoundedCornerShape(14.dp))
+                .padding(start = 12.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                val count = state.selection.size
+                val gap = if (count > 9) 2.dp else 4.dp
+                val letterW = if (count == 0) 28.dp else ((maxWidth - gap * (count - 1)) / count).coerceIn(17.dp, 28.dp)
+                val scroll = rememberScrollState()
+                LaunchedEffect(count, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
+                Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                    if (count == 0) Text(
+                        if (canAct) "Tap or drag across letters to spell." else if (state.phase == Phase.ENEMY_TURN) "${state.enemy.name} is moving…" else "",
+                        color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    state.selection.forEachIndexed { i, position ->
+                        val tile = state.board[position]
+                        key(tile.id) {
+                            val pop = remember { Animatable(0.2f) }
+                            LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium)) }
+                            Box(
+                                Modifier
+                                    .size(letterW, 40.dp)
+                                    .graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = (1f - pop.value) * 25f }
+                                    .drawBehind { drawRoundRect(Palette.BrassDark, topLeft = Offset(0f, 2.dp.toPx()), size = size, cornerRadius = CornerRadius(7.dp.toPx())) }
+                                    .background(tile.star?.let { Brush.verticalGradient(listOf(Palette.Ivory, starTint(it).copy(alpha = 0.55f))) } ?: Brush.verticalGradient(listOf(Palette.Ivory, Palette.Ivory)), RoundedCornerShape(7.dp))
+                                    .onGloballyPositioned { anchors.wordLetters[i] = it.boundsInRoot().center }
+                                    .holdForInfo(card = { InfoText.tile(tile, false) }, onTap = { actions.onWordLetter(i) }, tapLabel = "Remove"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(Letters.face(tile.letter), color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = if (tile.letter == Letters.QU) 13.sp else 18.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            when {
+                preview.word.length < 3 -> Unit
+                preview.valid -> Unit
+                preview.tetherBroken && preview.info.valid -> Text("needs its partner", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                else -> Text("not a word", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            if (state.selection.isNotEmpty()) ClearButton(canAct, actions.onClear)
+            DamageBox(preview)
+        }
+        chapterTheme?.let { theme ->
+            val hit = preview.valid && preview.theme != null
+            val pct = preview.parts.boosts.firstOrNull { it.first == theme.label }?.second ?: Themes.REGION_PCT
+            ThemeTab(theme, pct, hit, Modifier.align(Alignment.TopStart).offset(x = 14.dp, y = (-11).dp))
+        }
+        if (preview.valid && preview.parts.muffled) {
+            state.traits.deafTo?.let { type ->
+                Text(
+                    "Deaf to ${type.plural}: ½",
+                    color = Palette.Ink, fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black, maxLines = 1,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = (-9).dp)
+                        .background(KeyColors.Guard, RoundedCornerShape(50))
+                        .holdForInfo(card = { InfoText.deaf(state.enemy.name, type) })
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+/** "Sky and shore +50%", on the bar's top edge; it lights up when the word is one of the chapter's bonus words. */
+@Composable
+private fun ThemeTab(theme: WordTheme, pct: Int, hit: Boolean, modifier: Modifier) {
+    val pop = remember(hit) { Animatable(if (hit) 0.6f else 1f) }
+    LaunchedEffect(hit) { pop.animateTo(1f, spring(dampingRatio = 0.45f)) }
+    Text(
+        "${theme.label} +$pct%",
+        color = if (hit) Palette.Ink else Palette.Mist,
+        fontSize = 10.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+        modifier = modifier
+            .graphicsLayer { scaleX = pop.value; scaleY = pop.value }
+            .background(if (hit) Palette.Rose else Palette.Dusk, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+            .holdForInfo(card = { InfoText.theme(theme, pct) })
+            .padding(horizontal = 9.dp, vertical = 1.dp),
+    )
+}
+
+/** The damage box at the bar's end: the tier's icon and number, and its name underneath. */
+@Composable
+private fun DamageBox(preview: WordPreview) {
+    val valid = preview.valid
+    val total = if (valid) preview.totalDamage else 0
+    val shown by animateIntAsState(total, tween(260), label = "dmg")
+    val bump = remember { Animatable(1f) }
+    LaunchedEffect(total) { if (total > 0) { bump.snapTo(1.18f); bump.animateTo(1f, spring(dampingRatio = 0.35f)) } }
+    val tier = if (valid) preview.tier else 0
+    val color = if (valid) tierColor(tier) else Palette.Mist
+    Column(
+        Modifier
+            .padding(start = 6.dp)
+            .size(70.dp, 44.dp)
+            .graphicsLayer { scaleX = bump.value; scaleY = bump.value }
+            .background(Palette.Night, RoundedCornerShape(10.dp))
+            .border(if (preview.lethal) 2.dp else 1.dp, if (preview.lethal) Color.White else color, RoundedCornerShape(10.dp))
+            .holdForInfo(card = { if (valid) InfoText.damage(preview) else InfoText.clear() }),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TierIcon(tier, color, 12.dp)
+            Spacer(Modifier.width(3.dp))
+            Text(if (valid) shown.toString() else "–", color = color, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 19.sp, lineHeight = 19.sp)
+        }
+        Text(if (valid) TIER_NAMES[tier.coerceIn(0, 5)] else "", color = Palette.Mist, fontSize = 9.5.sp, lineHeight = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+    }
+}
+
+/** Puts the whole word back. */
+@Composable
+private fun ClearButton(enabled: Boolean, onClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Box(
+        Modifier
+            .size(32.dp, 44.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .holdForInfo(card = InfoText::clear, onTap = {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                onClick()
+            }, tapEnabled = enabled, tapLabel = "Clear"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(14.dp)) {
+            val w = 2.dp.toPx()
+            drawLine(Palette.Mist, Offset(size.width * 0.14f, size.height * 0.14f), Offset(size.width * 0.86f, size.height * 0.86f), strokeWidth = w, cap = StrokeCap.Round)
+            drawLine(Palette.Mist, Offset(size.width * 0.86f, size.height * 0.14f), Offset(size.width * 0.14f, size.height * 0.86f), strokeWidth = w, cap = StrokeCap.Round)
+        }
+    }
+}
+
+// ---- Items ---------------------------------------------------------------------------------
+
+/** Items as chips over the turn buttons, and the familiar's countdown. Held, each explains itself. */
+@Composable
+private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null) {
+    val shown = Item.entries.filter { it.ordinal < 3 || state.inventory[it] > 0 }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        shown.forEach { item -> ItemChip(item, state, canAct, onItem, picking, pickedItem) }
+        state.familiar?.let { f -> FamiliarPill(f, state.familiarCharge) }
+    }
+}
+
+@Composable
+private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean, pickedItem: Item?) {
+    val haptics = LocalHapticFeedback.current
+    val count = state.inventory[item]
+    val pickingThis = picking && pickedItem == item
+    val usable = canAct && if (picking) pickingThis else BattleEngine.canUse(state, item)
+    val active = (item == Item.EMBER_VIAL && state.emberReady) || pickingThis
+    val bump = remember { Animatable(1f) }
+    LaunchedEffect(count) { bump.snapTo(1.12f); bump.animateTo(1f, spring(dampingRatio = 0.4f)) }
+    val edge = when { active -> Palette.Gold; usable -> Palette.Rose.copy(alpha = 0.85f); else -> Palette.Dusk }
+    Row(
+        Modifier
+            .height(34.dp)
+            .graphicsLayer { scaleX = bump.value; scaleY = bump.value }
+            .background(if (active) Palette.Gold.copy(alpha = 0.16f) else Palette.NightHigh, RoundedCornerShape(50))
+            .border(1.dp, edge, RoundedCornerShape(50))
+            .holdForInfo(card = { InfoText.item(item, count, state) }, onTap = {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onItem(item)
+            }, tapEnabled = usable, tapLabel = "Use ${item.label}")
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(17.dp).alpha(if (count > 0) 1f else 0.35f)) { drawItemIcon(item) }
+        Spacer(Modifier.width(5.dp))
+        Text(
+            (if (pickingThis) "Picking" else if (active) "Ready" else item.label) + " ×$count",
+            color = if (usable || active) Palette.GoldPale else Palette.Mist.copy(alpha = 0.55f),
+            fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+        )
+    }
+}
+
+/** "Wick · 1 of 4": a ring fills each turn, and the familiar acts when it's full. */
+@Composable
+private fun FamiliarPill(charm: com.starwright.game.logic.Charm, charge: Int) {
+    val turns = com.starwright.game.logic.Charms.FAMILIAR_TURNS
+    Row(
+        Modifier.height(34.dp)
+            .background(Palette.NightHigh, RoundedCornerShape(50))
+            .border(1.dp, Palette.Teal.copy(alpha = 0.7f), RoundedCornerShape(50))
+            .holdForInfo(card = { InfoText.familiar(charm, charge) })
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(15.dp)) {
+            drawCircle(Palette.Dusk, style = Stroke(width = 2.5.dp.toPx()))
+            drawArc(Palette.Teal, -90f, 360f * charge / turns, false, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text("${charm.label} · ${charge.coerceAtMost(turns)} of $turns", color = Palette.GoldPale, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+    }
+}
+
+// ---- Turn buttons --------------------------------------------------------------------------
+
+@Composable
+private fun CastButton(state: BattleState, preview: WordPreview, canAct: Boolean, actions: BoardActions, modifier: Modifier, picking: Boolean = false) {
+    val haptics = LocalHapticFeedback.current
+    val enabled = canAct && preview.valid
+    val label = when {
+        state.phase == Phase.ENEMY_TURN -> "${state.enemy.name}…"
+        picking -> "Picking tiles…"
+        preview.valid && preview.grade != null -> "Overkill: ${preview.word}"
+        preview.valid && preview.lethal -> "Finish: ${preview.word}"
+        preview.valid -> "Cast ${preview.word}"
+        else -> "Cast"
+    }
+    val pulse = if (enabled) {
+        val t by rememberInfiniteTransition(label = "cast").animateFloat(0f, 1f, infiniteRepeatable(tween(550), RepeatMode.Reverse), label = "b")
+        t
+    } else 0f
+    val bg = when {
+        enabled && preview.lethal -> Palette.Rose
+        enabled -> Palette.Gold
+        else -> Color(0xFF5A5F86)
+    }
+    Box(
+        modifier
+            .height(54.dp)
+            .drawBehind {
+                if (pulse > 0f) {
+                    val spread = 5.dp.toPx() + 6.dp.toPx() * pulse
+                    drawRoundRect(Brush.radialGradient(listOf(bg.copy(alpha = 0.55f * pulse), Color.Transparent), center = center, radius = size.width * 0.6f),
+                        topLeft = Offset(-spread, -spread), size = Size(size.width + spread * 2, size.height + spread * 2), cornerRadius = CornerRadius(size.height))
+                }
+            }
+            .background(bg, RoundedCornerShape(27.dp))
+            .holdForInfo(card = { InfoText.cast(preview, state.enemy.name, state.enemyHp, state.enemy.maxHp) },
+                onTap = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); actions.onCast() }, tapEnabled = enabled, tapLabel = label),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
+    }
+}
+
+/** Shuffle and New letters: quiet outlined buttons either side of Cast. */
+@Composable
+private fun SideButton(text: String, enabled: Boolean, info: () -> InfoCard, onClick: () -> Unit, modifier: Modifier) {
+    val haptics = LocalHapticFeedback.current
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier
+            .height(50.dp)
+            .background(Palette.NightHigh, shape)
+            .border(1.dp, Palette.Mist.copy(alpha = if (enabled) 0.35f else 0.15f), shape)
+            .holdForInfo(card = info, onTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); onClick() }, tapEnabled = enabled, tapLabel = text),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (enabled) Palette.GoldPale else Palette.Mist.copy(alpha = 0.45f), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 2)
+    }
 }
 
 /** A lone tethered tile's color (the Codex sample); on the board each pair gets its own, see [tetherColors]. */
@@ -337,137 +933,6 @@ internal fun tetherColors(board: Board): Map<Long, Color> =
 
 private val TETHER_COLORS = listOf(Color(0xFF4FC3F7), Color(0xFFFFB74D), Color(0xFFE26AD8), Color(0xFF8BE36A))
 
-private fun starEdge(kind: StarKind): Color = when (kind) {
-    StarKind.LIT -> Color(0xFFFFF2C4)
-    StarKind.MOON -> Color.White
-    StarKind.TIDE -> Color(0xFFDDF0FF)
-    StarKind.COMET -> Color(0xFFFFE0B0)
-    StarKind.KINDLED -> Color(0xFFFFD0B0)
-    StarKind.FROST -> Color(0xFFF4FDFF)
-    StarKind.DEW -> Color(0xFFE6FFF2)
-}
-
-/** How a tile looks while Lantern Oil waits for its picks. */
-enum class PickMark { NONE, CHOICE, PICKED, DIMMED }
-
-@Composable
-fun LetterTile(tile: Tile, size: Dp, selectedOrder: Int?, fresh: Boolean, enabled: Boolean, pick: PickMark = PickMark.NONE, tether: Color? = null, onClick: () -> Unit) {
-    val tieColor = tether ?: tetherColor(tile)
-    val density = LocalDensity.current
-    val shape = RoundedCornerShape(size * 0.18f)
-    val selected = selectedOrder != null
-    val shrouded = tile.hazard == Hazard.SHROUDED && !selected
-    val face: Brush = when {
-        tile.hazard == Hazard.HOLLOWED -> Brush.verticalGradient(listOf(Palette.Hollow, Color(0xFF262A40)))
-        tile.hazard == Hazard.BLIGHTED -> Brush.verticalGradient(listOf(Color(0xFF6E7A4A), Color(0xFF3E4628)))
-        shrouded -> Brush.verticalGradient(listOf(Color(0xFF5B5F78), Color(0xFF3B3F58)))
-        tile.hazard == Hazard.DRIFTING -> Brush.verticalGradient(listOf(Color(0xFFD8E8FF), Palette.Drift))
-        tile.star != null -> starFace(tile.star)
-        tile.hazard == Hazard.THORNED -> Brush.verticalGradient(listOf(Color(0xFFF2D9D2), Color(0xFFD9A89A)))
-        else -> Brush.verticalGradient(listOf(Palette.TileFace, Color(0xFFCFC8F0)))
-    }
-    // Star tiles shimmer; freshly forged ones pulse faster so you notice where they landed.
-    val glow = if (tile.lit) {
-        val t by rememberInfiniteTransition(label = "lit").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(if (fresh) 600 else 1600, easing = LinearEasing), RepeatMode.Reverse), label = "glow",
-        )
-        t
-    } else 0f
-    val choiceGlow = if (pick == PickMark.CHOICE) {
-        val g by rememberInfiniteTransition(label = "pick").animateFloat(0.35f, 1f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "pg")
-        g
-    } else 1f
-    val edge = when {
-        pick == PickMark.PICKED -> KeyColors.Lit
-        pick == PickMark.CHOICE -> KeyColors.Lit.copy(alpha = choiceGlow)
-        selected -> Palette.Teal
-        tile.hazard == Hazard.TETHERED -> tieColor
-        tile.star != null -> starEdge(tile.star).copy(alpha = 0.5f + 0.5f * glow)
-        tile.hazard == Hazard.THORNED -> Color(0xFF8A3A2A)
-        tile.hazard == Hazard.BLIGHTED -> Color(0xFFB8D060)
-        else -> Palette.TileEdge.copy(alpha = 0.6f)
-    }
-    val letterColor = when (tile.hazard) {
-        Hazard.HOLLOWED -> Color(0xFF8B90B0)
-        Hazard.BLIGHTED -> Color(0xFFD8E0B0)
-        else -> Palette.Ink
-    }
-
-    Box(
-        Modifier
-            .size(size)
-            .alpha(if (selected) 0.5f else if (pick == PickMark.DIMMED) 0.35f else 1f)
-            .background(face, shape)
-            .border(BorderStroke(if (pick == PickMark.PICKED || pick == PickMark.CHOICE || tile.hazard == Hazard.TETHERED) 3.dp else if (selected || tile.lit) (if (fresh) 4.dp else 3.dp) else 1.5.dp, edge), shape)
-            .clip(shape)
-            .holdForInfo(card = { InfoText.tile(tile, fresh) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = if (shrouded) "?" else Letters.face(tile.letter),
-            color = if (shrouded) Color(0xFFD6D9EA) else letterColor,
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Bold,
-            fontSize = with(density) { (size * if (tile.letter == Letters.QU && !shrouded) 0.4f else 0.5f).toSp() },
-        )
-        if (!shrouded) Text(
-            text = tile.power.toString(),
-            color = letterColor.copy(alpha = 0.7f),
-            fontSize = with(density) { (size * 0.17f).toSp() },
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = size * 0.09f, bottom = size * 0.04f),
-        )
-        Canvas(Modifier.fillMaxSize()) { drawTileMarks(tile, shrouded, tieColor) }
-        // Every hazard shows how many of your turns it has left.
-        if (tile.hazard != null) Badge(tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, Color.White, size, Modifier.align(Alignment.TopStart))
-        if (selectedOrder != null) Badge(selectedOrder.toString(), Palette.Teal, Palette.Ink, size, Modifier.align(Alignment.TopEnd))
-        if (pick == PickMark.PICKED) Badge("✓", KeyColors.Lit, Palette.Ink, size, Modifier.align(Alignment.TopEnd))
-    }
-}
-
-/** Hazard and star markings drawn on a tile face. */
-private fun DrawScope.drawTileMarks(tile: Tile, shrouded: Boolean, tieColor: Color) {
-    val w = size.width
-    when (tile.hazard) {
-        Hazard.HOLLOWED -> {
-            val crack = Path().apply { moveTo(w * 0.15f, w * 0.2f); lineTo(w * 0.38f, w * 0.42f); lineTo(w * 0.3f, w * 0.58f); lineTo(w * 0.55f, w * 0.85f) }
-            drawPath(crack, Color(0xFF14172A), style = Stroke(width = w * 0.03f, cap = StrokeCap.Round))
-        }
-        Hazard.ROOTED -> for (k in 0..1) {
-            val vine = Path().apply {
-                moveTo(0f, w * (0.25f + k * 0.45f))
-                cubicTo(w * 0.3f, w * (0.05f + k * 0.45f), w * 0.6f, w * (0.5f + k * 0.4f), w, w * (0.3f + k * 0.45f))
-            }
-            drawPath(vine, Palette.Vine, style = Stroke(width = w * 0.07f, cap = StrokeCap.Round))
-        }
-        Hazard.DRIFTING -> for (k in 0..1) {
-            val y = w * (0.14f + k * 0.08f)
-            val wave = Path().apply { moveTo(w * 0.08f, y); quadraticTo(w * 0.16f, y - w * 0.05f, w * 0.24f, y); quadraticTo(w * 0.32f, y + w * 0.05f, w * 0.4f, y) }
-            drawPath(wave, Color(0xFF2A5DAA), style = Stroke(width = w * 0.025f, cap = StrokeCap.Round))
-        }
-        Hazard.SHROUDED -> if (shrouded) for (k in 0..2) {
-            drawCircle(Color.White.copy(alpha = 0.08f), radius = w * (0.22f + k * 0.06f), center = Offset(w * (0.3f + k * 0.2f), w * (0.75f - k * 0.1f)))
-        }
-        Hazard.THORNED -> for (k in 0 until 6) {
-            val x = w * (0.12f + k * 0.15f)
-            val spike = Path().apply { moveTo(x - w * 0.05f, 0f); lineTo(x, w * 0.12f); lineTo(x + w * 0.05f, 0f); close() }
-            drawPath(spike, Color(0xFF8A3A2A))
-            val bottom = Path().apply { moveTo(x - w * 0.05f, w); lineTo(x, w * 0.88f); lineTo(x + w * 0.05f, w); close() }
-            drawPath(bottom, Color(0xFF8A3A2A))
-        }
-        Hazard.BLIGHTED -> listOf(0.22f to 0.7f, 0.74f to 0.28f, 0.7f to 0.76f, 0.3f to 0.3f).forEachIndexed { k, (x, y) ->
-            drawCircle(Color(0xFFC8E070).copy(alpha = 0.55f), radius = w * (0.06f + 0.02f * (k % 2)), center = Offset(w * x, w * y))
-        }
-        Hazard.TETHERED -> {
-            // Two linked rings in the pair's color, low on the tile.
-            val c = tieColor
-            drawCircle(c, radius = w * 0.08f, center = Offset(w * 0.17f, w * 0.83f), style = Stroke(width = w * 0.035f))
-            drawCircle(c, radius = w * 0.08f, center = Offset(w * 0.29f, w * 0.83f), style = Stroke(width = w * 0.035f))
-        }
-        null -> Unit
-    }
-    if (tile.hazard == null || tile.hazard == Hazard.THORNED || tile.hazard == Hazard.TETHERED) tile.star?.let { drawStarIcon(it, Offset(w * 0.2f, w * 0.2f), w * 0.11f) }
-}
 
 /** The small corner icon for each star tile kind. */
 fun DrawScope.drawStarIcon(kind: StarKind, c: Offset, r: Float) {
@@ -514,173 +979,6 @@ fun DrawScope.drawStarIcon(kind: StarKind, c: Offset, r: Float) {
     }
 }
 
-@Composable
-private fun Badge(text: String, background: Color, color: Color, tileSize: Dp, modifier: Modifier) {
-    val density = LocalDensity.current
-    Text(
-        text = text,
-        color = color,
-        fontSize = with(density) { (tileSize * 0.18f).toSp() },
-        fontWeight = FontWeight.Bold,
-        modifier = modifier
-            .padding(tileSize * 0.05f)
-            .background(background, RoundedCornerShape(50))
-            .padding(horizontal = tileSize * 0.06f),
-    )
-}
-
-// ---- Word bar ------------------------------------------------------------------------------
-
-internal fun tierColor(tier: Int): Color = when (tier) {
-    0 -> Color(0xFFD9C9A8)
-    1 -> Palette.Gold
-    2 -> Color(0xFFFFB347)
-    3 -> Color(0xFFFF8A5C)
-    4 -> Color(0xFFFF7AE0)
-    else -> Color(0xFFB0F0FF)
-}
-
-@Composable
-private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, showPrompt: Boolean, anchors: FxAnchors, actions: BoardActions, pick: ItemPick? = null) {
-    if (pick != null) { PickBar(pick, actions); return }
-    // A real word lights the bar in its damage tier's color, brighter and quicker the stronger it is.
-    val tier = if (preview.valid) preview.tier else -1
-    val haptics = LocalHapticFeedback.current
-    var lastTier by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(tier) {
-        if (tier > lastTier && tier >= 1) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        lastTier = tier
-    }
-    val glowColor = if (preview.lethal) Color.White else tierColor(tier.coerceAtLeast(0))
-    val beat = if (tier >= 1) {
-        val b by rememberInfiniteTransition(label = "bar").animateFloat(0f, 1f, infiniteRepeatable(tween(maxOf(280, 900 - tier * 120)), RepeatMode.Reverse), label = "bb")
-        b
-    } else 0f
-    // The bonus-word tab sits on the bar's top edge, so it never takes room from the letters.
-    Box(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .drawBehind {
-                    if (tier >= 1) {
-                        val spread = (2 + tier).dp.toPx() * (0.6f + 0.4f * beat)
-                        drawRoundRect(
-                            glowColor.copy(alpha = (0.12f + 0.07f * tier) * (0.6f + 0.4f * beat)),
-                            topLeft = Offset(-spread, -spread),
-                            size = Size(size.width + spread * 2, size.height + spread * 2),
-                            cornerRadius = CornerRadius(14.dp.toPx() + spread),
-                        )
-                    }
-                }
-                .background(Palette.Dusk.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                .then(if (tier >= 1) Modifier.border(1.5.dp, glowColor.copy(alpha = 0.35f + 0.1f * tier * beat), RoundedCornerShape(14.dp)) else Modifier)
-                .padding(start = 8.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Letters shrink to fit long words; past the smallest size the bar scrolls to keep the newest letter in view.
-            BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                val count = state.selection.size
-                val gap = when {
-                    count > 10 -> 2.dp
-                    count > 8 -> 3.dp
-                    else -> 4.dp
-                }
-                val letterBox = if (count == 0) WORD_LETTER_MAX else ((maxWidth - gap * (count - 1)) / count).coerceIn(WORD_LETTER_MIN, WORD_LETTER_MAX)
-                val scroll = rememberScrollState()
-                LaunchedEffect(count, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
-                Row(
-                    Modifier.horizontalScroll(scroll),
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (count == 0 && showPrompt && canAct) {
-                        Text(
-                            text = "Tap letters to spell. Hold anything for info.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    state.selection.forEachIndexed { i, position ->
-                        val tile = state.board[position]
-                        key(tile.id) {
-                            // Each letter pops into the bar with a little overshoot.
-                            val pop = remember { Animatable(0.2f) }
-                            LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium)) }
-                            Box(
-                                Modifier
-                                    .size(letterBox)
-                                    .graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = (1f - pop.value) * 25f }
-                                    .background(tile.star?.let { starFace(it) } ?: Brush.verticalGradient(listOf(Palette.TileFace, Palette.TileFace)), RoundedCornerShape(letterBox * 0.2f))
-                                    .onGloballyPositioned { anchors.wordLetters[i] = it.boundsInRoot().center }
-                                    .holdForInfo(card = { InfoText.tile(tile, false) }, onTap = { actions.onWordLetter(i) }, tapLabel = "Remove"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                val density = LocalDensity.current
-                                Text(
-                                    Letters.face(tile.letter),
-                                    color = Palette.Ink,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Serif,
-                                    fontSize = with(density) { (letterBox * if (tile.letter == Letters.QU) 0.42f else 0.52f).toSp() },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.width(6.dp))
-            when {
-                preview.word.length < 3 -> Unit
-                preview.valid -> DamageBadge(preview)
-                preview.tetherBroken && preview.info.valid -> Text("needs its partner", color = Palette.Rose, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                else -> Text("not a word", color = Palette.Rose, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-            }
-            if (state.selection.isNotEmpty()) ClearButton(canAct, actions.onClear)
-        }
-        if (preview.valid && preview.theme != null) {
-            val pct = preview.parts.boosts.firstOrNull { it.first == preview.theme.label }?.second ?: Themes.REGION_PCT
-            ThemeTab(preview.theme, pct, Modifier.align(Alignment.TopStart).offset(x = 12.dp, y = (-9).dp))
-        }
-        // The enemy is deaf to this word's only type: say so where the damage is.
-        if (preview.valid && preview.parts.muffled) {
-            state.traits.deafTo?.let { type ->
-                Text(
-                    "Deaf to ${type.plural}: ½",
-                    color = Palette.Ink, fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black, maxLines = 1,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = (-12).dp, y = (-9).dp)
-                        .background(KeyColors.Guard, RoundedCornerShape(50))
-                        .holdForInfo(card = { InfoText.deaf(state.enemy.name, type) })
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                )
-            }
-        }
-    }
-}
-
-/** "Sky and shore +50%": the word being spelled is one of the chapter's bonus words. */
-@Composable
-private fun ThemeTab(theme: WordTheme, pct: Int, modifier: Modifier) {
-    val pop = remember(theme) { Animatable(0.5f) }
-    LaunchedEffect(theme) { pop.animateTo(1f, spring(dampingRatio = 0.45f)) }
-    Text(
-        "✦ ${theme.label} +$pct%",
-        color = Palette.Ink,
-        fontSize = 10.sp,
-        lineHeight = 10.sp,
-        fontWeight = FontWeight.Black,
-        maxLines = 1,
-        modifier = modifier
-            .graphicsLayer { scaleX = pop.value; scaleY = pop.value }
-            .background(KeyColors.Theme, RoundedCornerShape(50))
-            .holdForInfo(card = { InfoText.theme(theme, pct) })
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-    )
-}
 
 /** Shown in place of the word while picking an item's tiles. */
 @Composable
@@ -717,124 +1015,6 @@ private fun PickBar(pick: ItemPick, actions: BoardActions) {
     }
 }
 
-private val WORD_LETTER_MAX = 36.dp
-private val WORD_LETTER_MIN = 20.dp
-
-/** Counts up to the word's damage, warming in color as it grows; bumps whenever the number changes. */
-@Composable
-private fun DamageBadge(preview: WordPreview) {
-    val total = preview.totalDamage
-    val shown by animateIntAsState(total, tween(260), label = "dmg")
-    val bump = remember { Animatable(1f) }
-    LaunchedEffect(total) { bump.snapTo(1.25f); bump.animateTo(1f, spring(dampingRatio = 0.35f)) }
-    val tier = preview.tier
-    val color = tierColor(tier)
-    // Stronger words pulse harder and faster, and name their call-out.
-    val pulse = if (tier >= 2) {
-        val p by rememberInfiniteTransition(label = "badge").animateFloat(0f, 1f, infiniteRepeatable(tween(maxOf(260, 820 - tier * 110)), RepeatMode.Reverse), label = "bp")
-        p
-    } else 0f
-    Column(
-        Modifier
-            .graphicsLayer { val s = bump.value * (1f + 0.025f * tier * pulse); scaleX = s; scaleY = s }
-            .drawBehind {
-                if (tier >= 2) drawRoundRect(
-                    color.copy(alpha = 0.45f * pulse),
-                    topLeft = Offset(-5.dp.toPx(), -5.dp.toPx()),
-                    size = Size(size.width + 10.dp.toPx(), size.height + 10.dp.toPx()),
-                    cornerRadius = CornerRadius(size.height),
-                )
-            }
-            .background(color, RoundedCornerShape(50))
-            .then(if (preview.lethal) Modifier.border(2.dp, Color.White, RoundedCornerShape(50)) else Modifier)
-            .holdForInfo(card = { InfoText.damage(preview) })
-            .padding(horizontal = 10.dp, vertical = if (tier >= 2) 3.dp else 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StarGlyph(Palette.Ink, 14.dp)
-            Spacer(Modifier.width(4.dp))
-            Text(shown.toString(), color = Palette.Ink, fontWeight = FontWeight.Black, fontSize = 18.sp, lineHeight = 18.sp)
-            if (preview.parts.boosts.isNotEmpty() || preview.parts.flats.isNotEmpty() || preview.echoes.isNotEmpty()) {
-                Text(" ✦", color = Palette.Ink, fontSize = 12.sp)
-            }
-        }
-        if (tier >= 2) StrikeTiming.callout(tier)?.let {
-            Text(it.trimEnd('!').uppercase(), color = Palette.Ink, fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
-        }
-    }
-}
-
-/** Puts the whole word back. A drawn cross, so it sits exactly in the middle of its circle. */
-@Composable
-private fun ClearButton(enabled: Boolean, onClick: () -> Unit) {
-    val haptics = LocalHapticFeedback.current
-    Box(
-        Modifier
-            .padding(start = 6.dp)
-            .size(38.dp)
-            .alpha(if (enabled) 1f else 0.4f)
-            .background(Palette.NightHigh, RoundedCornerShape(50))
-            .border(1.dp, Palette.Mist.copy(alpha = 0.5f), RoundedCornerShape(50))
-            .holdForInfo(card = InfoText::clear, onTap = {
-                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                onClick()
-            }, tapEnabled = enabled, tapLabel = "Clear"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(14.dp)) {
-            val w = 2.2.dp.toPx()
-            drawLine(Color.White, Offset.Zero, Offset(size.width, size.height), strokeWidth = w, cap = StrokeCap.Round)
-            drawLine(Color.White, Offset(size.width, 0f), Offset(0f, size.height), strokeWidth = w, cap = StrokeCap.Round)
-        }
-    }
-}
-
-/**
- * Rearranges the board. Free, so it wears the teal of free actions, and sits with the other board
- * controls at the bottom where a thumb reaches it. The icon is drawn so it is centered exactly.
- */
-@Composable
-private fun ShuffleButton(enabled: Boolean, actions: BoardActions) {
-    val haptics = LocalHapticFeedback.current
-    val swap = remember { Animatable(0f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val shape = RoundedCornerShape(14.dp)
-    val tint = if (enabled) Palette.Teal else Palette.Mist.copy(alpha = 0.45f)
-    Box(
-        Modifier
-            .size(width = 58.dp, height = 50.dp)
-            .background(if (enabled) Palette.Teal.copy(alpha = 0.12f) else Color.Transparent, shape)
-            .border(1.5.dp, if (enabled) Palette.Teal.copy(alpha = 0.85f) else Palette.Dusk, shape)
-            .holdForInfo(card = InfoText::shuffle, onTap = {
-                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                scope.launch { swap.snapTo(0f); swap.animateTo(1f, tween(380)) }
-                actions.onShuffle()
-            }, tapEnabled = enabled, tapLabel = "Shuffle"),
-        contentAlignment = Alignment.Center,
-    ) {
-        // The two arrows flip over each other when tapped.
-        Canvas(Modifier.size(26.dp).graphicsLayer { scaleY = kotlin.math.cos(swap.value * 2f * Math.PI.toFloat()) }) {
-            drawShuffleIcon(tint)
-        }
-    }
-}
-
-/** Two crossing arrows on a 24-unit grid. */
-private fun DrawScope.drawShuffleIcon(color: Color) {
-    val u = size.minDimension / 24f
-    val stroke = Stroke(width = 2.3f * u, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-    val down = Path().apply { moveTo(2.5f * u, 6.5f * u); lineTo(6.5f * u, 6.5f * u); cubicTo(13f * u, 6.5f * u, 12f * u, 17.5f * u, 19f * u, 17.5f * u); lineTo(21f * u, 17.5f * u) }
-    val up = Path().apply { moveTo(2.5f * u, 17.5f * u); lineTo(6.5f * u, 17.5f * u); cubicTo(13f * u, 17.5f * u, 12f * u, 6.5f * u, 19f * u, 6.5f * u); lineTo(21f * u, 6.5f * u) }
-    drawPath(down, color, style = stroke)
-    drawPath(up, color, style = stroke)
-    for (y in listOf(6.5f, 17.5f)) {
-        val head = Path().apply { moveTo(17.5f * u, (y - 3.5f) * u); lineTo(21.2f * u, y * u); lineTo(17.5f * u, (y + 3.5f) * u) }
-        drawPath(head, color, style = stroke)
-    }
-}
-
-// ---- Items ---------------------------------------------------------------------------------
 
 @Composable
 fun StarGlyph(color: Color, size: Dp, modifier: Modifier = Modifier) {
@@ -844,57 +1024,6 @@ fun StarGlyph(color: Color, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun ItemRow(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, compact: Boolean = false, picking: Boolean = false, pickedItem: Item? = null) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        // The first three items always show; later ones appear once Wren has some. Crowded rows go compact.
-        val shown = Item.entries.filter { it.ordinal < 3 || state.inventory[it] > 0 }
-        shown.forEach { item -> ItemButton(item, state, canAct, onItem, compact || shown.size > 3, picking, pickedItem) }
-    }
-}
-
-@Composable
-private fun RowScope.ItemButton(item: Item, state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, compact: Boolean, picking: Boolean = false, pickedItem: Item? = null) {
-    val haptics = LocalHapticFeedback.current
-    val count = state.inventory[item]
-    // While picking, Lantern Oil's own button finishes (or cancels) the pick; the others wait.
-    val pickingThis = picking && pickedItem == item
-    val usable = canAct && if (picking) pickingThis else BattleEngine.canUse(state, item)
-    val active = (item == Item.EMBER_VIAL && state.emberReady) || pickingThis
-    val shape = RoundedCornerShape(12.dp)
-    val bump = remember { Animatable(1f) }
-    LaunchedEffect(count) { bump.snapTo(1.12f); bump.animateTo(1f, spring(dampingRatio = 0.4f)) }
-    Row(
-        Modifier
-            .weight(1f)
-            .heightIn(min = 48.dp)
-            .graphicsLayer { scaleX = bump.value; scaleY = bump.value }
-            .border(1.dp, if (active) Palette.Gold else if (usable) Palette.Teal else Palette.Dusk, shape)
-            .background(Palette.NightHigh.copy(alpha = 0.6f), shape)
-            .holdForInfo(card = { InfoText.item(item, count, state) }, onTap = {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                onItem(item)
-            }, tapEnabled = usable, tapLabel = "Use ${item.label}")
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Canvas(Modifier.size(24.dp).alpha(if (count > 0) 1f else 0.35f)) { drawItemIcon(item) }
-        Spacer(Modifier.width(5.dp))
-        val countText: @Composable () -> Unit = {
-            Text("×$count", fontSize = 12.sp, color = if (count > 0) Palette.Gold else Palette.Mist.copy(alpha = 0.5f), fontWeight = FontWeight.Bold)
-        }
-        // Narrow columns show icon and count only; holding the button names the item.
-        if (compact) countText() else Column {
-            Text(
-                if (pickingThis) "Picking" else if (active) "Ready" else item.label,
-                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (usable || active) Color.White else Palette.Mist.copy(alpha = 0.55f),
-            )
-            countText()
-        }
-    }
-}
 
 /** Small original icons for the three items. */
 fun DrawScope.drawItemIcon(item: Item) {
@@ -965,86 +1094,3 @@ fun DrawScope.drawItemIcon(item: Item) {
     }
 }
 
-// ---- Turn buttons --------------------------------------------------------------------------
-
-@Composable
-private fun CastButton(state: BattleState, preview: WordPreview, canAct: Boolean, actions: BoardActions, modifier: Modifier, picking: Boolean = false) {
-    val haptics = LocalHapticFeedback.current
-    val enabled = canAct && preview.valid
-    val label = when {
-        state.phase == Phase.ENEMY_TURN -> "${state.enemy.name}'s turn…"
-        picking -> "Picking tiles…"
-        preview.valid && preview.grade != null -> "Overkill: ${preview.word}"
-        preview.valid && preview.lethal -> "Finish: ${preview.word}"
-        preview.valid -> "Cast ${preview.word}"
-        else -> "Cast"
-    }
-    // A ready word makes the button breathe; stronger words breathe faster and glow in their tier's color.
-    val tier = if (preview.valid) preview.tier else 0
-    val breathe = if (enabled) {
-        val t by rememberInfiniteTransition(label = "cast").animateFloat(0f, 1f, infiniteRepeatable(tween(maxOf(320, 900 - tier * 110)), RepeatMode.Reverse), label = "b")
-        t
-    } else 0f
-    TurnButton(
-        label, enabled, primary = true, glow = breathe * (1f + 0.25f * tier),
-        glowColor = if (preview.lethal) Color.White else if (tier >= 2) tierColor(tier) else Palette.Gold,
-        info = { InfoText.cast(preview, state.enemy.name, state.enemyHp, state.enemy.maxHp) },
-        onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); actions.onCast() },
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun NewLettersButton(state: BattleState, canAct: Boolean, actions: BoardActions, modifier: Modifier) {
-    val haptics = LocalHapticFeedback.current
-    TurnButton(
-        "New letters",
-        enabled = canAct,
-        primary = false,
-        info = { InfoText.newLetters(state.enemy.name) },
-        onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); actions.onNewLetters() },
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun TurnButton(text: String, enabled: Boolean, primary: Boolean, info: () -> InfoCard, onClick: () -> Unit, modifier: Modifier, glow: Float = 0f, glowColor: Color = Palette.Gold) {
-    val shape = RoundedCornerShape(14.dp)
-    val background = when {
-        primary && enabled -> Palette.Gold
-        primary -> Palette.Dusk.copy(alpha = 0.7f)
-        else -> Color.Transparent
-    }
-    val textColor = when {
-        primary && enabled -> Palette.Ink
-        enabled -> Color.White
-        else -> Palette.Mist.copy(alpha = 0.5f)
-    }
-    Box(
-        modifier
-            .heightIn(min = 50.dp)
-            .graphicsLayer { scaleX = 1f + glow * 0.025f; scaleY = 1f + glow * 0.025f }
-            .drawBehind {
-                if (glow > 0f) {
-                    val spread = 6.dp.toPx() * minOf(1.6f, 0.7f + 0.3f * glow)
-                    drawRoundRect(glowColor.copy(alpha = (0.35f * glow).coerceAtMost(0.8f)), topLeft = Offset(-spread, -spread),
-                        size = Size(size.width + spread * 2, size.height + spread * 2), cornerRadius = CornerRadius(12.dp.toPx() + spread))
-                }
-            }
-            .background(background, shape)
-            .then(if (primary) Modifier else Modifier.border(1.dp, if (enabled) Palette.Mist else Palette.Dusk, shape))
-            .holdForInfo(card = info, onTap = onClick, tapEnabled = enabled, tapLabel = text),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            color = textColor,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 10.dp),
-        )
-    }
-}
