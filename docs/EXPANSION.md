@@ -408,7 +408,7 @@ One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** 
 |---|---|---|
 | Scorched N | Kindled tiles, Tinder Box, Ember Fox Kit | N at the end of its turn, halving |
 | Chilled **(built)** | Frostlit tiles | its next hit −50% |
-| Washed | Tidal tiles (built) | its upcoming move is skipped |
+| Washed | Tidal tiles (built) | its shown move is skipped, and a wind-up goes with it; it moves on to the next |
 | Hushed **(built)** | Quiet Bell, Pip | it skips its next move (Steadfast: −50% instead) |
 
 ---
@@ -420,12 +420,12 @@ One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** 
 | Star | Power | Effect when used | Forged by |
 |---|---|---|---|
 | Lit | +2 | — | 6 letters; second star on 8+ (built) |
-| Moonlit | +1 | wards Wren for 12% of max HP (6 at 50 HP; built as a flat 6) | 7 letters (built) |
-| Tidal | +1 | washes away the enemy's upcoming move | 8 letters (built) |
+| Moonlit | +1 | wards Wren for about half a typical hit: 6 in Act I, 10 in Act II, 14 in Act III (built) | 7 letters (built) |
+| Tidal | +1 | washes the enemy's shown move out of its plan, wind-up and all; it skips ahead to the next (previewed on the intent) | 8 letters (built) |
 | Comet | +2 | strikes again for half | 9+ letters (built) |
 | **Kindled** **(built)** | +1 | Scorches the enemy for 10% of the word's damage (at least 2), halving | verbs of 6+ with Hearth Ring |
 | **Frostlit** **(built)** | +1 | Chills the enemy | nouns of 6+ with Frost Pin |
-| **Dewlit** **(built)** | +1 | heals Wren 8% of max HP | adjectives of 6+ with Dew Locket |
+| **Dewlit** **(built)** | +1 | heals Wren 12% of max HP | adjectives of 6+ with Dew Locket |
 | **Aurora** | 0 | wildcard: choose its letter when you select it | a word using 3 different star kinds; Blank Page |
 | **Nova** | +4 | the word +50%, and cleanses 2 hazards and Wren's ailments | Starfall overkill (once built); Star Sprite upgrades; bosses |
 

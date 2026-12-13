@@ -34,6 +34,8 @@ data class WordPreview(
     val ebb: Boolean = false,
     /** Its call-out tier (see [Callouts]). */
     val tier: Int = 0,
+    /** How many of the enemy's moves the word's Tidal tiles wash away (the enemy skips ahead that far). */
+    val tideSkips: Int = 0,
 ) {
     val totalDamage: Int get() = damage + echoes.sum()
 }
@@ -65,6 +67,9 @@ data class StrikeEvent(
     val phaseShift: Boolean = false,
     /** Its call-out tier (see [Callouts]). */
     val tier: Int = 0,
+    /** The moves the tide washed off the enemy's plan, the one it showed first; and whether a wind-up went with them. */
+    val washed: List<EnemyMove> = emptyList(),
+    val washedCharge: Boolean = false,
 ) {
     val totalDamage: Int get() = damage + echoes.sum()
 }
@@ -198,6 +203,12 @@ data class BattleState(
     val enraged: Boolean get() = traits.enrageTurn in 1..turn
     val hasAilments: Boolean get() = scorch > 0 || dazed || muted > 0
     val nextMove: EnemyMove get() = if (hushed) EnemyMove.Rest else forcedMove ?: pattern[moveIndex % pattern.size]
+    /**
+     * The move the enemy shows after a Tidal word washes [skips] moves away: it skips ahead in its pattern that far
+     * (a forced move goes with the wash). A hushed enemy still rests.
+     */
+    fun washedTo(skips: Int, ahead: Int = 0): EnemyMove =
+        if (hushed && ahead == 0) EnemyMove.Rest else pattern[(moveIndex + skips + ahead - if (hushed) 1 else 0) % pattern.size]
     fun upcomingMoves(count: Int): List<EnemyMove> {
         val fromPattern = List(count) { pattern[(moveIndex + it) % pattern.size] }
         val upcoming = if (forcedMove != null) (listOf(forcedMove) + fromPattern).take(count) else fromPattern
@@ -322,9 +333,15 @@ object BattleEngine {
         val total = main + echoes.sum()
         val lethal = valid && total >= state.enemyHp
         val grade = if (lethal) Overkill.grade(total - state.enemyHp, state.enemy.maxHp) else null
+        // Tidal tiles wash the enemy's shown move out of its plan (two with the Compass), unless it's tide-proof; a
+        // steadfast enemy only weakens. Against a tide rhythm at high tide they pull the tide out instead.
+        val tideTiles = tiles.count { it.star == StarKind.TIDE }
+        val perTide = if (Charm.COMPASS in state.charms) Charms.COMPASS_SKIPS else 1
+        val tideSkips = if (ebb || traits.tidalProof || traits.steadfast) 0 else tideTiles * perTide
         return WordPreview(
             word, valid, main, parts, info, echoes, Damage.starsForged(word.length, state.charms, info), lethal, grade, themed?.first,
             tetherBroken = tetherBroken, ebb = ebb, tier = if (valid) Callouts.tier(total, Callouts.scalePct(state.enemy)) else 0,
+            tideSkips = tideSkips,
         )
     }
 
@@ -342,14 +359,14 @@ object BattleEngine {
         val overkill = maxOf(0, total - state.enemyHp)
 
         // Star tile effects.
-        val wardGained = tiles.count { it.star == StarKind.MOON } * Stars.MOON_WARD
+        val wardGained = tiles.count { it.star == StarKind.MOON } * Stars.moonWard(Campaign.chapterOf(state.enemy)?.number ?: 1)
         val tideTiles = tiles.count { it.star == StarKind.TIDE }
-        // Tidal tiles wash away the enemy's upcoming move (two with the Compass), unless it's tide-proof; a steadfast
-        // enemy only weakens. Against a tide rhythm at high tide they pull the tide out instead.
+        // Tidal tiles wash the enemy's shown move out of its plan, and any wind-up with it (see [preview]).
         val traits = state.traits
-        val perTide = if (Charm.COMPASS in state.charms) Charms.COMPASS_SKIPS else 1
         val washing = if (preview.ebb) 0 else tideTiles
-        val tideSkips = if (traits.tidalProof || traits.steadfast) 0 else washing * perTide
+        val tideSkips = preview.tideSkips
+        val washed = if (tideSkips > 0) listOf(state.nextMove) + (1 until tideSkips).map { state.pattern[(state.moveIndex + it) % state.pattern.size] } else emptyList()
+        val washedCharge = tideSkips > 0 && state.windUp
         val chilled = tiles.any { it.star == StarKind.FROST }
         val weakened = state.weakened || chilled || (washing > 0 && traits.steadfast && !traits.tidalProof)
         // Charm, star and hazard effects on Wren.
@@ -395,7 +412,7 @@ object BattleEngine {
             if (state.brace > 0) add("${state.brace} braced")
             if (preview.echoes.isNotEmpty()) add("comet ×${preview.echoes.size + 1}")
             if (wardGained > 0) add("ward +$wardGained")
-            if (tideSkips > 0) add("tide")
+            if (tideSkips > 0) add("the tide washes away " + washed.joinToString(" and ") { it.intent() } + if (washedCharge) " and its wind-up" else "")
             if (tideTiles > 0 && tideSkips == 0) add(if (traits.tidalProof) "the tide can't move it" else "the tide weakens its next hit")
             if (healed > 0) add("+$healed HP")
             if (alight > 0) add("sets it alight for $alight")
@@ -427,6 +444,8 @@ object BattleEngine {
             theme = preview.theme,
             phaseShift = phaseShift,
             tier = preview.tier,
+            washed = washed,
+            washedCharge = washedCharge,
         )
         val enemyHit = Hit(++counter, total, HitKind.DAMAGE)
         val heroHit = when {
@@ -442,6 +461,8 @@ object BattleEngine {
             selection = emptyList(),
             moveIndex = if (phaseShift) 0 else state.moveIndex + tideSkips,
             forcedMove = if (tideSkips > 0 || phaseShift) null else state.forcedMove,
+            // A washed-away move takes its wind-up with it.
+            windUp = state.windUp && tideSkips == 0,
             stage = newStage,
             lastWord = preview.word,
             highTide = state.highTide && !preview.ebb,

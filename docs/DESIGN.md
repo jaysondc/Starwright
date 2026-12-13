@@ -85,12 +85,12 @@ Enemy hazards target plain tiles first.
 | Star | Forged by | Effect when used |
 |---|---|---|
 | Lit | 6 letters (and as the second star on 8+) | +2 power |
-| Moonlit | 7 letters | +1 power; wards Wren against the next 6 damage |
-| Tidal | 8 letters | +1 power; the enemy's upcoming move is washed away (it uses the next one) |
+| Moonlit | 7 letters | +1 power; wards Wren against the next 6 damage (10 in Act II, 14 in Act III: about half a typical hit there) |
+| Tidal | 8 letters | +1 power; washes the move the enemy shows out of its plan, wind-up and all: it skips ahead to the move after. Spelling a word with one previews it on the intent ("~~Strike 6–10~~ → Hollow 2 tiles · 4"), and when the word lands a wave sweeps the old move off the intent |
 | Comet | 9+ letters | +2 power; the word strikes again for half its damage |
 | Kindled | 6+ letter verbs, with the Hearth Ring | +1 power; sets the enemy burning for 10% of the word's damage (at least 2) |
 | Frostlit | 6+ letter nouns, with the Frost Pin | +1 power; chills the enemy: its next hit deals half |
-| Dewlit | 6+ letter adjectives, with the Dew Locket | +1 power; heals Wren 8% of her max HP |
+| Dewlit | 6+ letter adjectives, with the Dew Locket | +1 power; heals Wren 12% of her max HP |
 
 The three element charms **redirect** a word type's forging: each one that applies turns the next Lit the word would
 forge into its star, or adds its star to a 7-letter word (which forges a Moonlit and no Lit).

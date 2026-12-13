@@ -1,6 +1,7 @@
 package com.starwright.game.logic
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -17,14 +18,21 @@ class StarTilesTest {
         return Board(letters.mapIndexed { i, c -> Tile(id = i.toLong(), letter = c) }, nextId = 100)
     }
 
-    private fun battle(board: Board) = BattleEngine.start(moth, Random(1)).copy(board = board, wordsCast = 1)
-    private fun cast(state: BattleState) = BattleEngine.cast((0..3).fold(state) { s, p -> BattleEngine.toggleTile(s, p) }, words, Random(1))
+    private fun battle(board: Board, enemy: EnemyDef = moth) = BattleEngine.start(enemy, Random(1)).copy(board = board, wordsCast = 1)
+    private fun spell(state: BattleState) = (0..3).fold(state) { s, p -> BattleEngine.toggleTile(s, p) }
+    private fun cast(state: BattleState) = BattleEngine.cast(spell(state), words, Random(1))
 
     @Test
     fun tidalWashesAwayTheUpcomingMove() {
         val start = battle(boardOf("STAR").withStar(0, StarKind.TIDE))
         assertTrue(start.nextMove is EnemyMove.Strike)
+        // Spelling the word previews the wash: one move washed away, and what the enemy will show instead.
+        val preview = BattleEngine.preview(spell(start), words)
+        assertEquals(1, preview.tideSkips)
+        assertTrue(start.washedTo(preview.tideSkips) is EnemyMove.Hollow)
         val after = cast(start)
+        assertEquals(listOf(start.nextMove), after.lastStrike!!.washed)
+        assertTrue(after.message.contains("the tide washes away Strike"))
         // The strike it showed is gone: it uses the move after it instead (Hollow, which hollows tiles and hits for
         // its own small damage). The rule never costs the enemy its turn.
         assertTrue(after.nextMove is EnemyMove.Hollow)
@@ -39,6 +47,30 @@ class StarTilesTest {
     }
 
     @Test
+    fun washingAChargedSwingWashesTheWindUpToo() {
+        // Wind Up, Strike 8–10, Brace 5, Strike 6–8: here it has wound up and shows its doubled strike.
+        val golem = Campaign.battles.first { it.name == "Grist Golem" }
+        val charged = battle(boardOf("STAR").withStar(0, StarKind.TIDE), golem).copy(moveIndex = 1, windUp = true)
+        assertTrue(charged.nextMove is EnemyMove.Strike)
+        val after = cast(charged)
+        assertTrue(after.lastStrike!!.washedCharge)
+        assertFalse(after.windUp)
+        assertTrue(after.nextMove is EnemyMove.Brace)
+        // Without the tide the charge waits for its next hit.
+        assertTrue(cast(battle(boardOf("STAR"), golem).copy(moveIndex = 1, windUp = true)).windUp)
+    }
+
+    @Test
+    fun aSteadfastEnemyIsOnlySlowedByTheTide() {
+        val hoarfang = Campaign.battles.first { it.traits.steadfast && !it.traits.tidalProof }
+        val start = battle(boardOf("STAR").withStar(0, StarKind.TIDE), hoarfang)
+        assertEquals(0, BattleEngine.preview(spell(start), words).tideSkips)
+        val after = cast(start)
+        assertTrue(after.weakened)
+        assertEquals(start.moveIndex, after.moveIndex)
+    }
+
+    @Test
     fun litAddsPower() {
         val plain = BattleEngine.preview((0..3).fold(battle(boardOf("STAR"))) { s, p -> BattleEngine.toggleTile(s, p) }, words)
         val lit = BattleEngine.preview((0..3).fold(battle(boardOf("STAR").withStar(0, StarKind.LIT))) { s, p -> BattleEngine.toggleTile(s, p) }, words)
@@ -46,8 +78,11 @@ class StarTilesTest {
     }
 
     @Test
-    fun moonlitWards() {
-        assertEquals(Stars.MOON_WARD, cast(battle(boardOf("STAR").withStar(1, StarKind.MOON))).ward)
+    fun moonlitWardsMoreInLaterActs() {
+        assertEquals(6, cast(battle(boardOf("STAR").withStar(1, StarKind.MOON))).ward)
+        val actTwo = Campaign.battles.first { Campaign.chapterOf(it)!!.number == 11 }
+        assertEquals(10, cast(battle(boardOf("STAR").withStar(1, StarKind.MOON), actTwo)).ward)
+        assertEquals(listOf(6, 6, 10, 10, 14), listOf(1, 10, 11, 20, 21).map { Stars.moonWard(it) })
     }
 
     @Test
@@ -79,5 +114,6 @@ class StarTilesTest {
     fun dewlitHeals() {
         val after = cast(battle(boardOf("STAR").withStar(0, StarKind.DEW)).copy(heroHp = 10))
         assertEquals(10 + Stars.dewHeal(BattleEngine.HERO_MAX_HP), after.heroHp)
+        assertEquals(6, Stars.dewHeal(50))
     }
 }

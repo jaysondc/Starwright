@@ -15,14 +15,14 @@ enum class StarKind(val label: String, val bonus: Int, val effect: String, val f
     MOON(
         label = "Moonlit",
         bonus = 1,
-        effect = "+1 power. Using it wards Wren: the next ${Stars.MOON_WARD} damage she takes is absorbed.",
+        effect = "+1 power. Using it wards Wren: the next ${Stars.MOON_WARD} damage she takes is absorbed (${Stars.moonWard(11)} in Act II, ${Stars.moonWard(21)} in Act III).",
         forgedBy = "7-letter words.",
         flavor = "Cool light that settles like a shawl.",
     ),
     TIDE(
         label = "Tidal",
         bonus = 1,
-        effect = "+1 power. Using it washes away the enemy's upcoming move; it uses the one after instead.",
+        effect = "+1 power. Using it washes the move the enemy shows out of its plan, wind-up and all: it skips ahead to the move after.",
         forgedBy = "8-letter words.",
         flavor = "The sky has tides too, and they pull at plans.",
     ),
@@ -57,12 +57,20 @@ enum class StarKind(val label: String, val bonus: Int, val effect: String, val f
 }
 
 object Stars {
+    /** A Moonlit tile's ward in Act I. It grows by act, to about half of a typical enemy hit there. */
     const val MOON_WARD = 6
+
+    /** A Moonlit tile's ward in chapter [chapter]: 6 in Act I, 10 in Act II, 14 in Act III. */
+    fun moonWard(chapter: Int): Int = when {
+        chapter <= 10 -> MOON_WARD
+        chapter <= 20 -> 10
+        else -> 14
+    }
     /** A Kindled tile burns the enemy for this share of the word's damage (at least [KINDLED_MIN]). */
     const val KINDLED_PCT = 10
     const val KINDLED_MIN = 2
     /** A Dewlit tile heals this share of Wren's max HP. */
-    const val DEW_HEAL_PCT = 8
+    const val DEW_HEAL_PCT = 12
 
     /** What a Dewlit tile heals for a hero with [maxHp] (at least 1). */
     fun dewHeal(maxHp: Int): Int = maxOf(1, maxHp * DEW_HEAL_PCT / 100)
