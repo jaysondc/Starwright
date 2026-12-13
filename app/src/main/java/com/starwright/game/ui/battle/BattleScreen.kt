@@ -156,7 +156,7 @@ fun BattleScreen(vm: GameViewModel) {
     val enemyClock = rememberFxClock(stage.enemyAct?.id, stage.enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0)
     // Casts shake through Wren's rig (only the stage); an enemy hit jolts the whole screen.
     val shake = with(density) {
-        val s = stage.strike?.let { shakeAt(strikeClock.value, StrikeTiming.impactMs(it), it.tier * 1.5f.dp.toPx()) } ?: Offset.Zero
+        val s = stage.strike?.let { shakeAt(strikeClock.value, StrikeTiming.impactMs(it), it.tier * 1.5f.dp.toPx()) + com.starwright.game.ui.battle.fx.StarBeats.shakeOffset(it, strikeClock.value, 1.dp.toPx()) } ?: Offset.Zero
         val e = stage.enemyAct?.let { ev ->
             EnemyTiming.hitTimes(ev.move, EnemyTiming.of(ev.move)).fold(Offset.Zero) { acc, h -> acc + if (ev.hits.isNotEmpty()) shakeAt(enemyClock.value, h, 4.dp.toPx()) else Offset.Zero }
         } ?: Offset.Zero

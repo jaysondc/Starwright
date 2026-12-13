@@ -296,11 +296,28 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
         }
     }
 
-    // Each star tile in the word plays its signature over the foe.
-    drawSignatures(e, t - impact, anchors, big)
+    // A lone kind of star plays its signature over the foe with the impact. Two or more kinds fuse in pairs and play in
+    // turn (a kind left over plays its signature in its turn); the fusions draw their own over pass here, and the
+    // stage draws what goes behind the combatants.
+    val beats = StarBeats.beats(e)
+    if (beats.isEmpty()) drawSignatures(StarBeats.kinds(e), t - impact, anchors, big, e.tier)
+    else {
+        beats.filter { it.kind == StarBeats.Kind.SINGLE }.forEach { drawSignatures(it.ids, t - it.t0, anchors, big, e.tier) }
+        drawStarBeats(e, t, anchors, behind = false)
+    }
 
-    // Comet echoes: a star glints in the sky over the foe, then streaks down for a second hit.
+    // Comet echoes: a star glints in the sky over the foe, then streaks down for a second hit. A comet in a fusion
+    // strikes in the fusion instead, and its damage shows when it lands.
+    val fusedComet = StarBeats.cometMs(e)
     e.echoes.forEachIndexed { j, dmg ->
+        if (j == 0 && fusedComet != null) {
+            val q = (t - fusedComet) / 900f
+            if (q in 0f..1f) {
+                val layout = measurer.measure("+$dmg", TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Black))
+                drawText(layout, color = Color(0xFFBFF6FF), topLeft = enemy + Offset(anchors.enemySize * 0.25f, -anchors.enemySize * 0.3f - q * 30.dp.toPx()), alpha = minOf(1f, (1 - q) * 3))
+            }
+            return@forEachIndexed
+        }
         val start = impact + 250 + j * StrikeTiming.ECHO_MS
         val et = t - start
         val from = Offset(enemy.x - anchors.enemySize * 0.9f, (anchors.scene.top + 24.dp.toPx()).coerceAtLeast(0f))
@@ -499,9 +516,8 @@ fun starColor(kind: StarKind): Color = when (kind) {
  * the foe, Kindled sets it alight, Frostlit locks it in ice that shatters, and Dewlit carries a drop back to heal Wren.
  * The Comet's second strike is drawn with the echoes.
  */
-private fun DrawScope.drawSignatures(e: StrikeEvent, d: Float, anchors: FxAnchors, big: Float) {
+private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: FxAnchors, big: Float, tier: Int) {
     if (d < 0f || d > StrikeTiming.SIGNATURE_MS) return
-    val kinds = e.letters.mapNotNull { it.star }.distinct()
     if (kinds.isEmpty()) return
     val foe = anchors.enemy
     val size = anchors.enemySize.coerceAtLeast(80.dp.toPx())
@@ -520,7 +536,7 @@ private fun DrawScope.drawSignatures(e: StrikeEvent, d: Float, anchors: FxAnchor
                 }
                 val f = ((d - 380f) / 820f).coerceIn(0f, 1f)
                 if (f > 0f && f < 1f) {
-                    val r = size * (0.32f + 0.07f * e.tier) * (0.4f + 0.6f * sin(f * PI.toFloat() / 2))
+                    val r = size * (0.32f + 0.07f * tier) * (0.4f + 0.6f * sin(f * PI.toFloat() / 2))
                     drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 1 - f), Palette.Gold.copy(alpha = 0.8f * (1 - f)), Color.Transparent), center = foe, radius = r * 1.6f), radius = r * 1.6f, center = foe)
                     drawPath(starPath(foe.x, foe.y, r * 0.55f, r * 0.2f, spin = f), Palette.GoldPale.copy(alpha = 1 - f))
                 }

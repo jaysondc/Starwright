@@ -1026,12 +1026,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
  * A word attack for the animation tools: [word] landing for [damage], with [star] on its first letter. It changes
  * nothing in a battle; the effects just play.
  */
-fun fakeStrike(word: String, damage: Int, star: StarKind? = null): StrikeEvent? {
+fun fakeStrike(word: String, damage: Int, star: StarKind? = null): StrikeEvent? = fakeStrike(word, damage, listOfNotNull(star))
+
+/**
+ * A word attack for the animation tools with several star tiles: [stars] go on the word's letters in order, one each
+ * (two or more kinds fuse). A word shorter than the list keeps the first stars that fit.
+ */
+fun fakeStrike(word: String, damage: Int, stars: List<StarKind>): StrikeEvent? {
     val letters = word.uppercase().filter { it in 'A'..'Z' }.mapIndexed { i, c ->
-        StrikeLetter(Letters.face(c), c, Letters.power(c) + (star?.bonus ?: 0), if (i == 0) star else null, -1L - i)
+        val star = stars.getOrNull(i)
+        StrikeLetter(Letters.face(c), c, Letters.power(c) + (star?.bonus ?: 0), star, -1L - i)
     }
     if (letters.isEmpty()) return null
-    val echoes = if (star == StarKind.COMET) listOf((damage + 1) / 2) else emptyList()
+    val echoes = List(letters.count { it.star == StarKind.COMET }) { (damage + 1) / 2 }
     return StrikeEvent(-System.nanoTime(), word.uppercase(), letters, damage, echoes,
         com.starwright.game.logic.DamageParts(0, 100), com.starwright.game.logic.WordInfo(true),
         0, 0, 0, 0, emptyList(), false, 0, tier = StrikeTiming.tier(damage))

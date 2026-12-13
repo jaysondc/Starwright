@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +87,7 @@ import com.starwright.game.ui.art.wren.Gfx
 import com.starwright.game.ui.art.wren.WrenLive
 import com.starwright.game.ui.art.wren.WrenRig
 import com.starwright.game.ui.battle.fx.FxAnchors
+import com.starwright.game.ui.battle.fx.drawStarBeats
 import com.starwright.game.ui.info.InfoText
 import com.starwright.game.ui.info.LocalInfo
 import com.starwright.game.ui.info.holdForInfo
@@ -294,6 +296,12 @@ internal fun BattleStage(
                     WrenRig.backdrop(gfx.on(n), w, h, ground + 4 * rigScale, now, state.enemy.id.hashCode())
                 }
             }
+        }
+        // Star fusions: the darkened sky and whatever rises behind the foe (a harvest moon, the tide) go under the
+        // combatants; the rest of each fusion is drawn over everything by the effects layer.
+        val origin = remember { floatArrayOf(0f, 0f) }
+        Canvas(Modifier.fillMaxSize().onGloballyPositioned { val p = it.positionInRoot(); origin[0] = p.x; origin[1] = p.y; anchors.stageTop = p.y }) {
+            stage.strike?.let { drawStarBeats(it, strikeMs, anchors, behind = true, origin = Offset(origin[0], origin[1])) }
         }
 
         // The enemy.

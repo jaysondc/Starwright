@@ -61,7 +61,9 @@ import com.starwright.game.ui.battle.WALK_PAN_MS
 import com.starwright.game.ui.battle.fx.EnemyTiming
 import com.starwright.game.ui.battle.fx.FxAnchors
 import com.starwright.game.ui.battle.fx.FxLayer
+import com.starwright.game.ui.battle.fx.StarBeats
 import com.starwright.game.ui.battle.fx.StrikeTiming
+import com.starwright.game.ui.battle.fx.starColor
 import com.starwright.game.ui.battle.fx.rememberFxClock
 import com.starwright.game.ui.battle.rememberWren
 import com.starwright.game.ui.battle.tierColor
@@ -111,11 +113,14 @@ fun AnimLabScreen(vm: GameViewModel) {
         state = sandbox(e, shape, random, state.board)
     }
 
-    fun strike(word: String, damage: Int, star: StarKind? = null) = play {
-        val s = fakeStrike(word, damage, star) ?: return@play
+    /** A word with several star tiles, one per letter in order: two kinds fuse, more chain, all seven play the finale. */
+    fun strikeWith(word: String, damage: Int, stars: List<StarKind>) = play {
+        val s = fakeStrike(word, damage, stars) ?: return@play
         stage = Stage(busy = true, strike = s)
         delay(StrikeTiming.totalMs(s).toLong())
     }
+
+    fun strike(word: String, damage: Int, star: StarKind? = null) = strikeWith(word, damage, listOfNotNull(star))
 
     fun enemyMove(move: EnemyMove) = play {
         val targets = state.board.tiles.indices.shuffled(random).take(3)
@@ -166,7 +171,7 @@ fun AnimLabScreen(vm: GameViewModel) {
                             ButtonFlow { list.forEach { (w, d) -> DebugButton("$w · $d", tierColor(tier).copy(alpha = 0.35f)) { strike(w, d) } } }
                         }
                     }
-                    Collapsible("Letter choreography", section("forms"), { toggle("forms") }, summary = "Alternates from the attack board, where the rig has them") {
+                    Collapsible("Letter choreography", section("forms"), { toggle("forms") }, summary = "The attack board's three choreographies for each strength") {
                         var forms by remember { mutableStateOf(com.starwright.game.ui.art.wren.FORM_OVERRIDE.toMap()) }
                         com.starwright.game.ui.art.wren.FORMS.forEachIndexed { tier, options ->
                             if (options.size < 2) return@forEachIndexed
@@ -184,6 +189,33 @@ fun AnimLabScreen(vm: GameViewModel) {
                     }
                     Collapsible("Star tile strikes", section("stars"), { toggle("stars") }, summary = "A word led by each kind of star tile") {
                         ButtonFlow { StarKind.entries.forEach { k -> DebugButton(k.label) { strike("STARLIT", 24, k) } } }
+                    }
+                    Collapsible("Star fusions", section("fusions"), { toggle("fusions") }, summary = "Two kinds of star fuse; more chain; all seven play Seven skies") {
+                        var fusionTier by rememberSaveable { mutableIntStateOf(3) }
+                        var picked by remember { mutableStateOf(listOf<StarKind>()) }
+                        val (fusionWord, fusionDamage) = FUSION_WORDS[fusionTier]
+                        fun cast(kinds: List<StarKind>) = strikeWith(fusionWord, fusionDamage, kinds.sortedBy { it.ordinal })
+                        Caption("Strength · $fusionWord")
+                        ButtonFlow {
+                            (0..5).forEach { k -> DebugButton(TIER_LABELS[k], tierColor(k).copy(alpha = if (k == fusionTier) 0.7f else 0.2f)) { fusionTier = k } }
+                        }
+                        Caption("Pick star kinds, then cast")
+                        ButtonFlow {
+                            StarKind.entries.forEach { k ->
+                                val on = k in picked
+                                DebugButton(k.label + if (on) " ✓" else "", if (on) starColor(k).copy(alpha = 0.55f) else Palette.Dusk) { picked = if (on) picked - k else picked + k }
+                            }
+                            DebugButton(if (picked.size < 2) "Cast" else "Cast ${picked.size}", Palette.Teal.copy(alpha = 0.6f), enabled = picked.isNotEmpty()) { cast(picked) }
+                            DebugButton("Clear", enabled = picked.isNotEmpty()) { picked = emptyList() }
+                        }
+                        Caption("Every fusion")
+                        ButtonFlow {
+                            StarBeats.FUSIONS.forEach { (pair, f) ->
+                                val kinds = pair.sortedBy { it.ordinal }
+                                DebugButton("${f.name} · ${kinds[0].label} + ${kinds[1].label}", starColor(kinds[0]).copy(alpha = 0.3f)) { cast(kinds) }
+                            }
+                            DebugButton(StarBeats.SEVEN_NAME + " · all seven", Palette.Gold.copy(alpha = 0.35f)) { cast(StarKind.entries) }
+                        }
                     }
                     Collapsible("Enemy moves", section("moves"), { toggle("moves") }, summary = "Every kind of move, at the board below") {
                         ButtonFlow { SAMPLE_MOVES.forEach { m -> DebugButton(m.intent()) { enemyMove(m) } } }
@@ -266,9 +298,16 @@ fun AnimLabScreen(vm: GameViewModel) {
 
 /** The attack board's names for the rig's letter choreographies. */
 private val FORM_NAMES = mapOf(
-    "line" to "Flick", "orbit" to "Orbit", "arc" to "Volley", "constellation" to "Constellation", "halo" to "Halo barrage",
-    "twin" to "Twin orbits", "meteor" to "Meteor shower", "sun" to "Supernova",
+    "line" to "Flick", "scoop" to "Scoop", "bat" to "Bat",
+    "orbit" to "Orbit", "arc" to "Volley", "ribbon" to "Ribbon",
+    "constellation" to "Constellation", "drill" to "Drill", "wing" to "Starwing",
+    "halo" to "Halo barrage", "forge" to "Star forge", "cut" to "Chart cut",
+    "twin" to "Twin orbits", "meteor" to "Meteor shower", "quick" to "Quickdraw",
+    "sun" to "Supernova", "name" to "Name the sky", "galaxy" to "Galaxy",
 )
+
+/** A word for each strength that can hold all seven star tiles: (word, damage). Index = tier. */
+private val FUSION_WORDS = listOf("TWILIGHT" to 6, "MOONRISE" to 12, "STARLIGHT" to 20, "LANTERNS" to 30, "NIGHTFALL" to 45, "STARGAZERS" to 70)
 
 /** A throwaway battle against [enemy], keeping [board] when there is one. */
 private fun sandbox(enemy: EnemyDef, shape: BoardShape, random: Random, board: com.starwright.game.logic.Board? = null): BattleState =

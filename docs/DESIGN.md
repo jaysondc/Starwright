@@ -437,6 +437,18 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   **Comet** glints in the sky and streaks down for its second strike, **Kindled** spirals embers in and sets the foe
   alight, **Frostlit** bursts ice spikes up, locks the foe in a block and shatters it, and **Dewlit** forms a drop on
   the foe that arcs back to heal Wren.
+- Two kinds of star in one word **fuse**: their signs fly in and collide over the foe, a banner names the fusion, and
+  one effect plays that is both stars at once, after the impact. Kinds pair up in the stars' own order (Lit, Moonlit,
+  Tidal, Comet, Kindled, Frostlit, Dewlit); each pair plays in turn, a kind left over plays its signature in its turn,
+  and all seven play **Seven skies** (an aurora, the seven signs circling the foe and firing one by one, then one
+  prismatic star). The 21 fusions: Eclipse (Lit + Moonlit), Glittering tide (Lit + Tidal), Sunfall (Lit + Comet),
+  Solar flare (Lit + Kindled), Prism (Lit + Frostlit), Rainbow (Lit + Dewlit), Spring tide (Moonlit + Tidal), Moonshot
+  (Moonlit + Comet), Harvest moon (Moonlit + Kindled), Winter moon (Moonlit + Frostlit), Night dew (Moonlit + Dewlit),
+  Splashdown (Tidal + Comet), Steam burst (Tidal + Kindled), Frozen wave (Tidal + Frostlit), Spring rain (Tidal +
+  Dewlit), Fireball (Comet + Kindled), Hailstorm (Comet + Frostlit), Wishing star (Comet + Dewlit), Frostfire (Kindled
+  + Frostlit), Phoenix (Kindled + Dewlit) and Frost bloom (Frostlit + Dewlit). A fused Comet strikes inside its fusion,
+  and its number shows when it lands. Each pair takes 1.4 to 2.2 s by strength (Seven skies 4.3 s); the enemy waits
+  for it. The rules don't change: every star still does exactly what its card says.
 - **Plates:** ivory letter plates, always square, in one brass rim with pips for a letter's worth; star tiles have
   their glyph engraved and glow in their color; each hazard has a plate of its own (rooted green and vined, hollowed
   a dark pit, shrouded grey, drifting blue, thorned in a dashed rose ring). Damage tiers each have an icon and a name,
@@ -461,10 +473,12 @@ word on the board for each attack tier, Plain to Supernova, and spells it for yo
 star tiles and hazards (on selected tiles), the board, animations (attacks by tier and star tile, enemy moves and
 Wren's clips, none affecting the battle), and scenes, items and charms.
 
-The **Animation tester** runs on a throwaway battle against any enemy: every attack strength (and the rig's alternate
-choreographies, Volley and Meteor shower), every star tile, every enemy move at a small board, Wren's clips, her
-charge by tier, her health moods, the ward and each ailment, the title card, the walk to the next fight, and the
-win and loss. Nothing in it is saved.
+The **Animation tester** runs on a throwaway battle against any enemy: every attack strength, the attack board's two
+alternate choreographies for each strength (Scoop and Bat, Volley and Ribbon, Drill and Starwing, Star forge and Chart
+cut, Meteor shower and Quickdraw, Name the sky and Galaxy; the battle keeps its six), every star tile, every star
+fusion and Seven skies (by name, or pick any star kinds and cast, at any strength), every enemy move at a small board,
+Wren's clips, her charge by tier, her health moods, the ward and each ailment, the title card, the walk to the next
+fight, and the win and loss. Nothing in it is saved.
 
 ## Later
 

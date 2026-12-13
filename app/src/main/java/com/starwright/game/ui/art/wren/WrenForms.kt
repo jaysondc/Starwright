@@ -1,0 +1,705 @@
+package com.starwright.game.ui.art.wren
+
+import android.graphics.Path
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+
+/*
+ * The attack board's alternate letter choreographies, two more for each strength (Scoop and Bat, Ribbon, Drill and
+ * Starwing, Star forge and Chart cut, Quickdraw, Name the sky and Galaxy). They are timed to the tier's own cast, so
+ * they play over Wren's sheet-timed body, and the battle keeps its six; the animation tester can pick these. Like
+ * the rest of the rig they are drawn in Wren's units: her feet at the origin, the foe's middle at [foeAt].
+ */
+
+/** The foe's near edge as the rig last drew it (Wren's units), for a choreography that moves Wren herself. */
+internal var lastEdgeX = 160f
+
+private fun bzV(a: V, c: V, b: V, p: Float): V {
+    val u = 1 - p
+    return V(u * u * a.x + 2 * u * p * c.x + p * p * b.x, u * u * a.y + 2 * u * p * c.y + p * p * b.y)
+}
+
+private fun lpV(a: V, b: V, p: Float) = V(lerp(a.x, b.x, p), lerp(a.y, b.y, p))
+private fun cl01(v: Float) = clamp(v, 0f, 1f)
+private fun deg(d: Float) = d * PIf / 180
+
+private fun Gfx.lineA(x1: Float, y1: Float, x2: Float, y2: Float, col: Int, a: Float, w: Float) {
+    if (a > 0.01f && w > 0.05f) line(x1, y1, x2, y2, rgba(col, a), w)
+}
+
+private fun Gfx.ringA(x: Float, y: Float, r: Float, col: Int, a: Float, w: Float) {
+    if (a > 0.01f && r > 0.1f) stroke(circle(x, y, r), rgba(col, a), w)
+}
+
+/** A jagged line from ([ax], [ay]) to ([bx], [by]), its kinks fixed by [seed]. */
+private fun Gfx.jagA(ax: Float, ay: Float, bx: Float, by: Float, segs: Int, amp: Float, seed: Int, col: Int, a: Float, w: Float) {
+    if (a <= 0.01f) return
+    val dx = bx - ax; val dy = by - ay; val m = hypot(dx, dy).coerceAtLeast(1f)
+    val p = begin()
+    for (q in 0..segs) {
+        val t = q.toFloat() / segs
+        val o = if (q in 1 until segs) (hash(seed * 7 + q, 91) * 2 - 1) * amp else 0f
+        val x = ax + dx * t - dy / m * o; val y = ay + dy * t + dx / m * o
+        if (q == 0) p.moveTo(x, y) else p.lineTo(x, y)
+    }
+    stroke(p, rgba(col, a), w)
+}
+
+/** A small hit where one letter lands, at [th]. */
+private fun Gfx.letterHit(x: Float, y: Float, t: Float, th: Float, col: Int) {
+    val u = ramp(t, th, th + 320)
+    if (u <= 0 || u >= 1) return
+    ringA(x, y, 6 + 22 * Ease.o(u), col, 1 - u, 2.4f * (1 - u) + 0.6f)
+    glow(x, y, 20f, col, 0.6f * (1 - u))
+}
+
+/** A white wash over the whole stage. */
+private fun Gfx.whiteOut(a: Float) { if (a > 0.005f) rect(-4000f, -4000f, 8000f, 8000f, rgba(WC.white, a)) }
+
+/** Where the letters land: just inside the foe's near edge. */
+private fun hitAt(env: Env) = V(env.edgeX + 18, -62f)
+
+/** Release gaps for letters that leave one after another: no more than [most] apart, and no more than [share] of [r]. */
+private fun stagger(n: Int, r: Float, most: Float, share: Float) = if (n > 1) min(most, r * share / (n - 1)) else 0f
+
+/** Scoop: the letters settle at Wren's feet, and she scoops them up one at a time, last letter first, in rising arcs. */
+internal fun Gfx.scoop(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    if (layer != "front") return
+    val n = word.length; val g0 = c.ph[0]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val e = hitAt(env)
+    val step = clamp((env.edgeX - rx - 50f) / max(1, n), 11f, 19f)
+    val st = stagger(n, r, 110f, 0.55f); val fl = r - (n - 1) * st
+    val settle = Ease.io(ramp(t, g0, tR))
+    for (i in 0 until n) {
+        val rs = tR + (n - 1 - i) * st
+        if (t < rs) {
+            val home = V(rx + 20 + i * step, -16 + 5 * settle - abs(sin(t * 0.007f + i)) * 3)
+            val g = gatherAt(i, n, g0, t, home)
+            tile(g[0], g[1], face(word, i), 0.85f, g[3], g[2], col, 0.1f + 0.4f * settle)
+        } else {
+            val p = ramp(t, rs, rs + fl)
+            if (p < 1) {
+                val a = V(rx + 20 + i * step, -11f)
+                val q = bzV(a, V((a.x + e.x) / 2 - 20, min(a.y, e.y) - 95), e, p.pow(1.25f))
+                tile(q.x, q.y, face(word, i), 0.9f, p * 7.3f, 1f, col, 0.5f)
+            }
+            letterHit(e.x, e.y, t, rs + fl, col)
+        }
+    }
+    impactAtEdge(env, t, tI, col, word)
+}
+
+/** Bat: the letters pop up beside the staff, and Wren bats each one away on a straight line drive at an even speed. */
+internal fun Gfx.bat(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    if (layer != "front") return
+    val n = word.length; val g0 = c.ph[0]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val e = hitAt(env)
+    val st = stagger(n, r, 100f, 0.55f); val fl = r - (n - 1) * st
+    fun spot(i: Int, tt: Float) = V(rx + 46 + cos(i * 2.4f) * 16, -96 + sin(i * 2.4f) * 13 + sin(tt * 0.01f + i) * 2)
+    for (i in 0 until n) {
+        val rs = tR + i * st; val a = spot(i, rs); val d = t - rs
+        if (t < rs) {
+            val g = gatherAt(i, n, g0, t, spot(i, t))
+            tile(g[0], g[1], face(word, i), 0.8f, g[3], g[2], col, 0.1f + 0.5f * ramp(t, g0, tR))
+        } else {
+            val p = ramp(t, rs, rs + fl)
+            if (p < 1) tile(lerp(a.x, e.x, p), lerp(a.y, e.y, p), face(word, i), 0.85f, p * 10.5f, 1f, col, 0.5f)
+            letterHit(e.x, e.y, t, rs + fl, col)
+        }
+        if (d in 0f..160f) ringA(a.x, a.y, 5 + d / 9, WC.goldPale, 1 - d / 160, 2.2f)
+    }
+    impactAtEdge(env, t, tI, col, word)
+}
+
+/** Ribbon: the letters ripple behind the staff, then whip across as one ribbon that speeds up all the way to the hit. */
+internal fun Gfx.ribbon(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    if (layer != "front") return
+    val n = word.length; val g0 = c.ph[0]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val e = hitAt(env)
+    val st = stagger(n, r, 40f, 0.3f); val fl = r - (n - 1) * st
+    fun home(i: Int, tt: Float) = V(rx + 16 - i * 13, -98f + i * 6 + sin(tt * 0.012f - i * 0.9f) * (2 + 6 * Ease.io(ramp(tt, g0, tR))))
+    val shown = ArrayList<FloatArray>()
+    for (i in 0 until n) {
+        val rs = tR + i * st
+        if (t < rs) {
+            val g = gatherAt(i, n, g0, t, home(i, t))
+            shown += floatArrayOf(g[0], g[1], g[3], g[2], i.toFloat())
+        } else {
+            val p = ramp(t, rs, rs + fl)
+            letterHit(e.x, e.y, t, rs + fl, col)
+            if (p >= 1) continue
+            val a = home(i, rs); val dx = e.x - a.x; val dy = e.y - a.y; val m = hypot(dx, dy).coerceAtLeast(1f)
+            val k = p * p; val off = sin(p * PIf * 2.5f + i * 0.7f) * 16 * (1 - p)
+            shown += floatArrayOf(lerp(a.x, e.x, k) - dy / m * off, lerp(a.y, e.y, k) + dx / m * off, off * 0.03f, 1f, i.toFloat())
+        }
+    }
+    if (t > g0 && shown.size > 1) {
+        val p = begin()
+        shown.forEachIndexed { j, s -> if (j == 0) p.moveTo(s[0], s[1]) else p.lineTo(s[0], s[1]) }
+        stroke(p, rgba(col, 0.45f), 2.6f)
+    }
+    shown.forEach { s -> tile(s[0], s[1], face(word, s[4].toInt()), 0.85f, s[2], s[3], col, 0.15f + 0.5f * ramp(t, g0, tR)) }
+    impactAtEdge(env, t, tI, col, word)
+}
+
+/**
+ * Drill: the letters press into a tight stack at the staff tip and spin faster and faster until they blur into one
+ * bit; then it drives into the foe and grinds through it, one letter after another.
+ */
+internal fun Gfx.drill(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    if (layer != "front") return
+    val n = word.length; val g0 = c.ph[0]; val ch = c.ph[1]; val tR = c.tR; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
+    val s0 = V(rx + 34, -100f); val fc = foeAt(env)
+    val dist = hypot(fc.x - s0.x, fc.y - s0.y).coerceAtLeast(1f)
+    val ux = (fc.x - s0.x) / dist; val uy = (fc.y - s0.y) / dist; val vx = -uy; val vy = ux
+    val sp = 9f; val o0 = 14f
+    val tc = max(0f, min(t, tR) - g0); val cpk = tc / ch
+    var spin = 0.25f * tc + (1.55f / 3) * ch * cpk * cpk * cpk
+    if (t > tR) spin += 1.8f * (t - tR)
+    val wv = if (t < g0) 0f else if (t < tR) 0.25f + 1.55f * cpk * cpk else 1.8f
+    val blur = cl01((wv - 0.5f) / 1.1f)
+    val dc = dist - 30; val oF = o0 + (n - 1) * sp
+    val gi = if (n > 1) min(95f, (c.ph[3] - 200) / (n - 1)) else 0f
+    val rp = ramp(t, tR, tI)
+    val dmv = if (t <= tR) 0f else if (t <= tI) (dc - oF) * rp * rp else dc - oF + (t - tI) * sp / max(1f, gi)
+    fun at(r: Float) = V(s0.x + ux * r, s0.y + uy * r)
+    fun tHit(i: Int) = tI + (n - 1 - i) * gi
+    val cp = at(dc)
+    // The bit: a blurred capsule round the spinning stack.
+    val r0 = o0 + dmv; val r1 = min(dc, oF + dmv)
+    if (t > g0 && r1 > r0 && blur > 0) {
+        val a = at(r0); val b = at(r1)
+        lineA(a.x, a.y, b.x, b.y, col, 0.16f * blur, 26f)
+        lineA(a.x + vx * 13, a.y + vy * 13, b.x + vx * 13, b.y + vy * 13, col, 0.9f * blur, 1.2f)
+        lineA(a.x - vx * 13, a.y - vy * 13, b.x - vx * 13, b.y - vy * 13, col, 0.9f * blur, 1.2f)
+        lineA(a.x, a.y, b.x, b.y, WC.goldPale, 0.5f * blur, 2.2f)
+    }
+    // Speed lines behind it until the first letter bites.
+    if (t > g0 && t < tHit(n - 1)) {
+        val cpr = ramp(t, g0, tR)
+        for (k in 0 until 4) {
+            val bk = r0 - 8; val len = 8 + 30 * cpr; val off = (k - 1.5f) * 5.5f
+            val px = s0.x + ux * bk + vx * off; val py = s0.y + uy * bk + vy * off
+            lineA(px, py, px - ux * len, py - uy * len, col, 0.5f * cpr, 1.6f)
+        }
+    }
+    var grinding = false
+    for (i in 0 until n) {
+        val o = o0 + i * sp; val th = tHit(i)
+        when {
+            t < g0 -> { val g = gatherAt(i, n, g0, t, at(o)); tile(g[0], g[1], face(word, i), 0.9f, g[3], g[2], col, 0.2f) }
+            t < th -> { val f = at(min(dc, o + dmv)); tile(f.x, f.y, face(word, i), 0.9f, deg(spin) + i * 0.44f, 1f, col, 0.3f + 0.5f * ramp(t, g0, tR)) }
+            else -> {
+                val gg = ramp(t, th, th + gi * 0.9f + 1)
+                if (gg < 1) { grinding = true; val f = at(dc + 6 * gg); tile(f.x, f.y, face(word, i), 0.9f * (1 - 0.55f * gg), deg(spin) + i * 0.44f, 1 - 0.6f * gg, col, 0.8f) }
+            }
+        }
+    }
+    if (grinding) {
+        val bk = (t / 30).toInt()
+        for (k in 0 until 7) {
+            val a = atan2(-uy, -ux) + (hash(bk * 7 + k, 3) - 0.5f) * 2.4f; val ln = 7 + 14 * hash(bk * 3 + k, 5); val rr = 10 + 4 * hash(bk + k * 5, 7)
+            lineA(cp.x + cos(a) * rr, cp.y + sin(a) * rr, cp.x + cos(a) * (rr + ln), cp.y + sin(a) * (rr + ln), if (k % 2 == 1) WC.goldPale else col, 0.9f, 1.6f)
+        }
+        glow(cp.x, cp.y, 16f, col, 0.6f)
+    }
+    for (i in 0 until n) {
+        val dh = t - tHit(i); val big = i == 0; val dur = if (big) 420f else 240f
+        if (dh < 0 || dh > dur) continue
+        val q = dh / dur
+        burst(cp.x, cp.y, q, if (big) 10 else 5, if (big) 40f else 20f, WC.goldPale, 70 + i)
+        ringA(cp.x, cp.y, 8 + q * (if (big) 44f else 20f), col, 1 - q, if (big) 3f else 2f)
+        if (big) fill(star4(cp.x, cp.y, 10 + 36 * Ease.o(q), (10 + 36 * Ease.o(q)) * 0.25f, 0f), rgba(WC.goldPale, 1 - q))
+    }
+    impactAtEdge(env, t, tI, col, word)
+}
+
+/** Starwing: the letters spread into a wing behind Wren; she winds it back, then throws it in one arcing punch. */
+internal fun Gfx.starwing(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    val n = word.length; val g0 = c.ph[0]; val tR = c.tR; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val e = hitAt(env)
+    fun wing(i: Int, tt: Float): V {
+        val wc = Ease.io(ramp(tt, g0, tR))
+        val a = deg(-100f - (if (n > 1) i * 80f / (n - 1) else 40f) - 28 * wc)
+        val r = (52f + (i % 2) * 18) * (1 - 0.14f * wc)
+        return V(rx - 6 - 8 * wc + cos(a) * r, -58 + sin(a) * r)
+    }
+    val cp = ramp(t, g0, tR); val rp = ramp(t, tR, tI)
+    if ((layer == "back") == (t < tR)) for (i in 0 until n) {
+        if (t < tR) {
+            val g = gatherAt(i, n, g0, t, wing(i, t))
+            tile(g[0], g[1], face(word, i), 0.9f, g[3] - 0.35f * cp, g[2], col, 0.2f + 0.6f * cp)
+        } else if (t < tI) {
+            val p = rp * rp * rp
+            val q = bzV(wing(i, tR), V(lerp(rx, env.edgeX, 0.45f) + i * 5, -205f + i * 6), e, p)
+            tile(q.x, q.y, face(word, i), 0.9f * (1 + 0.2f * p), -0.35f + p * 3.5f, 1f, col, 0.8f)
+        }
+    }
+    if (layer != "front") return
+    if (t > g0 && t < tI) for (k in 0..2) ringA(rx + 26, -104f, 4 + 13 * cp * (0.6f + 0.4f * sin(t * 0.03f + k * 2)) + k * 4, col, 0.6f * cp, 1.6f)
+    val d = t - tI
+    if (d in 0f..420f) {
+        val u = d / 420; val r = 14 + 64 * Ease.o(u)
+        fill(star4(e.x, e.y, r, r * 0.25f, 0f), rgba(WC.goldPale, 1 - u))
+        glow(e.x, e.y, 60f, WC.white, 0.6f * (1 - u))
+    }
+    impactAtEdge(env, t, tI, col, word)
+}
+
+/**
+ * Star forge: one by one the letters slam into a glowing block, each showing on it as it lands. The block spins down
+ * into a slug, drops into a barrel of light at Wren's side and is racked into place with a click; a held breath, then
+ * she fires it straight through the foe.
+ */
+internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    if (layer != "front") return
+    val n = word.length; val g0 = c.ph[0]; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
+    // The shot is quick: everything before it is the forging and the held breath.
+    val tF = tI - 150; val ct = tF - g0; val cp = ramp(t, g0, tF)
+    val fc = foeAt(env); val br0 = V(rx + 24, -58f)
+    val dl = hypot(fc.x - br0.x, fc.y - br0.y).coerceAtLeast(1f); val ux = (fc.x - br0.x) / dl; val uy = (fc.y - br0.y) / dl
+    val aim = atan2(uy, ux)
+    fun along(r: Float) = V(br0.x + ux * r, br0.y + uy * r)
+    val mz = along(50f); val ld = along(16f); val seat = along(30f); val imp = V(env.edgeX + 6, fc.y)
+    val ft = V(rx + 44, -156f); val spc = V(ld.x + 4, ld.y - 56)
+    fun win(a: Float, b: Float) = cl01((cp - a) / (b - a))
+    val qS = win(0.46f, 0.76f); val qD = win(0.76f, 0.83f); val qB = win(0.84f, 0.88f); val qF = win(0.88f, 0.91f); val qH = win(0.91f, 1f)
+    val shot = ramp(t, tF, tI); val dI = t - tI
+    val kick = if (t >= tF) -10 * exp(-(t - tF) / 150) else if (qF > 0) -6 * (1 - qF * qF * qF) else if (qB > 0) -6 * Ease.o(qB) else 0f
+    // The barrel of light.
+    val bo = ramp(t, g0 + ct * 0.7f, g0 + ct * 0.76f) * (1 - ramp(t, tI + 100, tI + 400))
+    if (bo > 0.01f) {
+        val a0 = along(kick); val a1 = along(52f + kick)
+        lineA(a0.x, a0.y, a1.x, a1.y, col, 0.35f * bo, 12f)
+        lineA(a0.x, a0.y, a1.x, a1.y, WC.goldPale, 0.8f * bo, 2.4f)
+    }
+    // The letters orbit the forge and slam into the block.
+    fun orb(i: Int, tt: Float): V {
+        val a = i.toFloat() / n * TAU + 0.006f * tt + 0.000004f * max(0f, tt - g0).pow(2); val r = 30 - 6 * ramp(tt, g0, tF)
+        return V(ft.x + cos(a) * r * 1.3f, ft.y + sin(a) * r * 0.8f)
+    }
+    var count = 0; val got = FloatArray(n)
+    for (i in 0 until n) {
+        val t0 = g0 + ct * (0.05f + if (n > 1) 0.38f * i / (n - 1) else 0f); val d = t - t0
+        when {
+            t < g0 -> { val g = gatherAt(i, n, g0, t, orb(i, t)); tile(g[0], g[1], face(word, i), 0.8f, g[3], g[2], col, 0.2f) }
+            d < 0 -> { val o = orb(i, t); tile(o.x, o.y, face(word, i), 0.8f, sin(o.x * 0.1f) * 0.25f, 1f, col, 0.3f + 0.5f * cp) }
+            d < 110 -> { val q = lpV(orb(i, t0), ft, (d / 110) * (d / 110)); tile(q.x, q.y, face(word, i), 0.8f * (1 - 0.4f * d / 110), 0f, 1f, col, 0.8f) }
+            else -> { count++; got[i] = 1 + 0.6f * (1 - ramp(d, 110f, 290f)) }
+        }
+        if (d >= 110 && d < 330) ringA(ft.x, ft.y, 9 + (d - 110) / 7, WC.goldPale, 1 - (d - 110) / 220, 2.2f)
+    }
+    // The block, then the slug.
+    if (t >= g0 && dI < 80) {
+        var p0 = ft; var rot = 0f; var base = (1.05f + 0.2f * count / n) * Ease.o(ramp(t, g0, g0 + 220))
+        var sx = 1f; var sy = 1f; var op = 1f
+        if (qS > 0) { p0 = lpV(ft, spc, Ease.io(qS)); rot = (3 * TAU + aim) * Ease.io(qS); base = lerp(1.25f, 0.95f, Ease.io(cl01(qS / 0.4f))) }
+        if (qD > 0) { p0 = lpV(spc, ld, qD * qD); rot = aim; base = 0.95f }
+        if (qB > 0) p0 = V(ld.x + ux * kick, ld.y + uy * kick)
+        if (qF > 0) { val s = lpV(ld, seat, Ease.o(qF)); p0 = V(s.x + ux * kick, s.y + uy * kick) }
+        if (qH > 0 && t < tF) { val j = 0.8f * qH; val bk = (t / 30).toInt(); p0 = V(seat.x + (hash(bk, 3) - 0.5f) * j, seat.y + (hash(bk, 5) - 0.5f) * j) }
+        if (t >= tF) { p0 = lpV(seat, imp, shot); rot = aim; sx = 1.3f; sy = 0.82f }
+        if (dI >= 0) { val q = cl01(dI / 70); p0 = imp; sx = 1.3f - 0.5f * q; sy = 0.82f + 0.4f * q; op = 1 - q }
+        val m = Ease.io(cl01(qS / 0.35f))
+        val hot = if (t >= tF) 1f else if (qH > 0) 0.5f + 0.5f * qH else 0.6f * count / n
+        val bw = lerp(max(26f, n * 7.5f + 8), 24f, m); val bh = lerp(16f, 10f, m)
+        glow(p0.x, p0.y, bw * 0.9f, col, (0.35f + 0.45f * hot) * op)
+        save(); translate(p0.x, p0.y); rotate(rot); scale(base * sx, base * sy); alpha *= op
+        val body = rrect(-bw / 2, -bh / 2, bw, bh, lerp(3.6f, bh / 2, m))
+        fill(body, radial(-bw * 0.2f, -bh * 0.3f, bw * 0.8f, 0f to WC.white, 0.55f to WC.goldPale, 1f to 0xFFE6C784.toInt()))
+        stroke(rrect(-bw / 2, -bh / 2, bw, bh, lerp(3.6f, bh / 2, m)), WC.gold, 1.4f)
+        if (m > 0) lineA(-bw / 2 + 2, -bh / 2 + 1, -bw / 2 + 2, bh / 2 - 1, 0xFF8A5A3B.toInt(), m, 3f)
+        if (m < 0.95f) for (i in 0 until n) if (got[i] > 0) {
+            text(face(word, i), -bw / 2 + 4 + (bw - 8) * (i + 0.5f) / n, 0.5f, 7.5f * min(got[i], 1.3f), WC.ink, WrenFonts.heading, 700)
+        }
+        restore()
+        val spinK = if (qS > 0 && qS < 1) (if (qS < 0.5f) 2 * qS else 2 * (1 - qS)) else 0f
+        if (spinK > 0.05f) { ringA(p0.x, p0.y, bw * 0.6f, col, 0.45f * spinK, 6f); ringA(p0.x, p0.y, bw * 0.6f, WC.goldPale, 0.6f * spinK, 1.2f) }
+    }
+    // It seats with a click.
+    val dd1 = t - (g0 + ct * 0.83f)
+    if (dd1 in 0f..200f) ringA(ld.x, ld.y, 6 + dd1 / 6, WC.goldPale, 1 - dd1 / 200, 1.8f)
+    val dd2 = t - (g0 + ct * 0.91f)
+    if (dd2 in 0f..220f) {
+        val br = V(seat.x - ux * 16, seat.y - uy * 16)
+        val r = 3 + 10 * sin(PIf * dd2 / 220)
+        fill(star4(br.x, br.y, r, r * 0.25f, 0f), WC.white)
+        ringA(br.x, br.y, 6 + dd2 / 7, col, 1 - dd2 / 220, 2.2f)
+    }
+    // A held breath: rings pulse along the barrel, and a faint sight line flickers to the foe.
+    if (qH > 0 && t < tF) {
+        for (k in 0..2) {
+            val off = lerp(1.25f, 0.55f, Ease.io(qH)) * (k - 1) * 16; val cx = seat.x + ux * off; val cy = seat.y + uy * off
+            val pulse = 0.5f + 0.5f * sin(t * 0.03f + k * 2)
+            save(); translate(cx, cy); rotate(aim)
+            stroke(ellipse(0f, 0f, 3.5f, 14 + 3 * pulse), rgba(col, (0.35f + 0.5f * pulse) * Ease.o(qH)), 2f)
+            restore()
+        }
+        lineA(mz.x, mz.y, fc.x, fc.y, col, 0.5f * qH * (if (hash((t / 50).toInt(), 9) > 0.25f) 1f else 0.3f), 1f)
+    }
+    // Fire.
+    val d0 = t - tF
+    if (d0 >= 0) {
+        if (d0 < 160) {
+            val r = 18 + 30 * Ease.o(d0 / 160)
+            fill(star4(mz.x + ux * 10, mz.y + uy * 10, r, r * 0.25f, aim), rgba(WC.goldPale, 1 - d0 / 160))
+            glow(mz.x, mz.y, 30f, WC.flame, 1 - d0 / 160)
+        }
+        for (k in 0..2) {
+            val q = ramp(d0, 40f + k * 60, 940f + k * 60)
+            if (q > 0 && q < 1) glow(mz.x + 4 + k * 7 + 10 * q, mz.y - 4 - 34 * q - k * 3, 7 + 12 * q, 0xFF6D6A85.toInt(), 0.6f * (1 - q))
+        }
+        val k1 = 1 - cl01(dI / 260)
+        if (k1 > 0) {
+            val sp = lpV(seat, imp, shot); val tq = V(sp.x - ux * 30, sp.y - uy * 30)
+            lineA(mz.x, mz.y, tq.x, tq.y, col, 0.45f * k1, 8f)
+            lineA(mz.x, mz.y, tq.x, tq.y, WC.white, k1, 2f)
+        }
+    }
+    if (dI in 0f..340f) {
+        val q = dI / 340; val x0 = fc.x + ux * 30; val y0 = fc.y + uy * 30
+        for (k in 0 until 7) {
+            val a = aim + (k - 3) / 3f * 0.6f; val ln = 14 + (60 + 40 * hash(k, 60)) * Ease.o(q)
+            lineA(x0 + cos(a) * ln * 0.35f, y0 + sin(a) * ln * 0.35f, x0 + cos(a) * ln, y0 + sin(a) * ln, if (k % 2 == 1) WC.goldPale else col, 1 - q, 3 * (1 - q) + 0.8f)
+        }
+    }
+    impactAtEdge(env, t, tI, col, word)
+}
+
+/** Chart cut: the letters plot points across the sky and take aim; each becomes an instant laser across the foe. */
+internal fun Gfx.chartCut(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    if (layer != "front") return
+    val n = word.length; val g0 = c.ph[0]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val fc = foeAt(env)
+    val x0 = rx - 24; val x1 = env.edgeX + 50; val cp = ramp(t, g0, tR)
+    val st = stagger(n, r, 70f, 0.8f)
+    fun pt(i: Int, tt: Float) = V(lerp(x0, x1, if (n > 1) i / (n - 1f) else 0.5f), -142f + (i % 2) * 12 + sin(tt * 0.01f + i) * 2)
+    for (i in 0 until n) {
+        val t0 = tI - (n - 1 - i) * st; val a = pt(i, min(t, t0))
+        val dx = fc.x - a.x; val dy = fc.y - a.y; val m = hypot(dx, dy).coerceAtLeast(1f); val ux = dx / m; val uy = dy / m
+        val d = t - t0
+        if (t > g0 && t < t0) lineA(a.x, a.y, fc.x, fc.y, col, 0.3f * cp * (0.6f + 0.4f * sin(t * 0.04f + i)), 0.8f)
+        if (d >= 0 && d < 320) {
+            val reach = cl01(d / 30); val x2 = lerp(a.x, fc.x + ux * 120, reach); val y2 = lerp(a.y, fc.y + uy * 120, reach)
+            val k = 1 - (d / 320).pow(1.5f)
+            lineA(a.x, a.y, x2, y2, col, 0.28f * k, 30 * k + 4)
+            lineA(a.x, a.y, x2, y2, col, 0.7f * k, 15 * k + 3)
+            lineA(a.x, a.y, x2, y2, WC.white, k, 6 * k + 1.5f)
+            if (d < 120) glow(fc.x, fc.y, 40f, WC.white, 0.5f * (1 - d / 120))
+        }
+        if (d >= 30 && t < c.tEnd) lineA(fc.x - ux * 36, fc.y - uy * 36, fc.x + ux * 36, fc.y + uy * 36, WC.goldPale, 0.7f * (1 - ramp(d, 30f, c.tEnd - t0)), 1.8f)
+        if (t < g0) { val g = gatherAt(i, n, g0, t, pt(i, t)); tile(g[0], g[1], face(word, i), 0.85f, g[3], g[2], col, 0.2f) }
+        else if (t < t0) tile(a.x, a.y, face(word, i), 0.85f, atan2(dy, dx) * Ease.io(cp), 1f, col, 0.2f + 0.6f * cp)
+    }
+    impactAtEdge(env, t, tI, col, word)
+}
+
+/** When Quickdraw's dash starts and its cut lands: the cut is the impact, the dash a little before it. */
+private fun quickTimes(c: CastShape): Pair<Float, Float> = (c.tI - 590f) to c.tI
+
+/**
+ * How an alternate moves Wren herself. Quickdraw holds her still through the charge, dashes her past the foe at the
+ * release (she lands crouched, blade raised behind her), then has her blink back home after the cut lands.
+ */
+internal fun formPose(form: String, c: CastShape, p: Pose, t: Float) {
+    if (form != "quick") return
+    val g0 = c.ph[0]; val (tD, ht) = quickTimes(c); val back = ht + 500
+    if (t < g0 || t > back + 400) return
+    val home = ramp(t, back + 100, back + 400)
+    p["turn"] = 0f; p["y"] = 0f; p["lift"] = 0f
+    p["sa"] = lerp(0.085f, p["sa"], home); p["sg"] = 0.32f
+    p["kneel"] = 0.25f * ramp(t, g0, tD); p["lean"] = 0.08f * ramp(t, g0, tD)
+    when {
+        t >= tD && t < back -> {
+            p["x"] = lastEdgeX + 100; p["alpha"] = ramp(t, tD, tD + 60)
+            p["kneel"] = 0.45f * (1 - ramp(t, tD + 60, tD + 420)); p["lean"] = 0.14f * (1 - ramp(t, tD + 60, tD + 420))
+            p.eyes = "focus"
+        }
+        t >= back && t < back + 100 -> { p["x"] = lastEdgeX + 100; p["alpha"] = 1 - ramp(t, back, back + 100) }
+        t >= back + 100 -> { p["x"] = 0f; p["alpha"] = ramp(t, back + 100, back + 250) }
+    }
+}
+
+/**
+ * Quickdraw: the letters form a blade in a scabbard at Wren's hip, charged and crackling. Everything goes still; in a
+ * burst of light she cuts upward through the foe and lands past it, the blade raised behind her. Only then does the
+ * cut land.
+ */
+internal fun Gfx.quickdraw(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    val n = word.length; val g0 = c.ph[0]; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
+    val (tD, ht) = quickTimes(c)
+    val cp = ramp(t, g0, tD); val calm = cp > 0.88f
+    val fc = foeAt(env); val sa = V(fc.x - 60, 2f); val sb = V(fc.x + 62, -132f)
+    val dirX = -0.966f; val dirY = 0.259f; val bdX = -0.5f; val bdY = -0.866f
+    val homeX = if (t < tD) rx else 0f
+    val hip = V(homeX + 16, -38f)
+    fun slotA(j: Int) = V(hip.x + dirX * (10 + j * 11.5f), hip.y + dirY * (10 + j * 11.5f))
+    val hand = V(lastEdgeX + 100 + 20, -66f)
+    fun slotB(j: Int) = V(hand.x + bdX * (10 + j * 11.5f), hand.y + bdY * (10 + j * 11.5f))
+    val fade = 1 - ramp(t, ht + 450, ht + 600)
+    val swing = ramp(t, tD, tD + 140)
+    if (layer == "back") {
+        // After the cut: the blade raised behind her on the far side.
+        if (t >= tD + 70 && fade > 0) {
+            val bo = fade * cl01((t - tD - 70) / 40)
+            val tip = slotB(n - 1)
+            lineA(hand.x, hand.y, tip.x + bdX * 14, tip.y + bdY * 14, col, 0.3f * bo, 10f)
+            lineA(hand.x, hand.y, tip.x + bdX * 14, tip.y + bdY * 14, WC.goldPale, 0.55f * bo, 2f)
+            fill(circle(hand.x, hand.y, 4f), rgba(WC.gold, bo))
+        }
+        if (swing >= 1) for (i in 0 until n) { val b = slotB(n - 1 - i); tile(b.x, b.y, face(word, i), 0.6f, deg(60f), fade, col, 0.4f) }
+        return
+    }
+    // The scabbard and hilt at her hip, until the draw.
+    if (t > g0 * 0.5f && t < tD + 100) {
+        val op = cl01((t - g0 * 0.5f) / (g0 * 0.5f)) * (1 - cl01((t - tD) / 100))
+        val a1 = slotA(n - 1)
+        lineA(hip.x + dirX * 2, hip.y + dirY * 2, a1.x + dirX * 8, a1.y + dirY * 8, WC.gold, op, 16f)
+        lineA(hip.x + dirX * 2, hip.y + dirY * 2, a1.x + dirX * 8, a1.y + dirY * 8, WC.ink, op, 13f)
+        if (t < tD) {
+            lineA(hip.x, hip.y, hip.x - dirX * 14, hip.y - dirY * 14, 0xFF3A2A5E.toInt(), op, 3.6f)
+            fill(circle(hip.x - dirX * 14, hip.y - dirY * 14, 2f), rgba(WC.gold, op))
+            fill(circle(hip.x, hip.y, 4f), rgba(WC.gold, op)); stroke(circle(hip.x, hip.y, 4f), rgba(WC.satchel, op), 1f)
+            fill(circle(hip.x - dirX * 6, hip.y - dirY * 6, 3.2f), rgba(WC.skin, op))
+        }
+    }
+    // The letters: in the scabbard, crackling; swung through the foe; then held behind her (the back layer).
+    for (i in 0 until n) {
+        val j = n - 1 - i; val a = slotA(j)
+        val jit = if (!calm && t > g0) (hash(i * 3 + (t / 40).toInt(), 11) - 0.5f) * 2 * cp else 0f
+        when {
+            t < g0 -> { val g = gatherAt(i, n, g0, t, a); tile(g[0], g[1], face(word, i), 0.6f + 0.1f * (1 - ramp(t, 0f, g0)), g[3], g[2], col, 0.2f) }
+            t < tD -> tile(a.x + jit, a.y + jit * 0.5f, face(word, i), 0.6f, deg(-15f), 1f, col, 0.2f + 0.6f * cp)
+            swing < 1 -> {
+                val m = lpV(sa, sb, if (n > 1) i / (n - 1f) else 0.5f); val b = slotB(j)
+                val p0 = if (swing < 0.5f) lpV(a, m, swing * 2) else lpV(m, b, swing * 2 - 1)
+                tile(p0.x, p0.y, face(word, i), 0.62f, deg(lerp(-15f, 60f, swing)), 1f, col, 0.9f)
+            }
+        }
+    }
+    // Crackling while it charges; a glint runs along the blade once everything goes still.
+    if (t > g0 && t < tD && !calm) {
+        val a = slotA(0); val b = slotA(n - 1); val nb = 2 + (2 * cp).toInt()
+        for (k in 0 until nb) jagA(a.x, a.y - 4 + k * 3, b.x, b.y - 4 + k * 3, 7, 4 + 5 * cp, k + 1 + (t / 40).toInt(), if (k % 2 == 1) WC.goldPale else col, (0.3f + 0.6f * cp) * (if (hash(k + (t / 40).toInt(), 13) > 0.3f) 1f else 0.2f), 1f + cp)
+    }
+    if (calm && t < tD) {
+        val gl = (cp - 0.88f) / 0.12f; val p0 = lpV(slotA(n - 1), slotA(0), Ease.io(gl))
+        val r = 2 + 7 * sin(PIf * gl)
+        fill(star4(p0.x - 3, p0.y - 8, r, r * 0.25f, 0f), WC.white)
+    }
+    // The draw: a flash, a streak along the ground, the cut line glowing through the foe and flaring as the cut lands.
+    val d0 = t - tD
+    if (d0 in 0f..240f) whiteOut(0.6f * (1 - d0 / 240))
+    if (d0 in 0f..600f) {
+        val k = 1 - d0 / 600
+        jagA(4f, -40f, lastEdgeX + 120, -40f, 10, 6f, 9, col, 0.8f * k, 5 * k + 1)
+        lineA(4f, -40f, lastEdgeX + 120, -40f, WC.white, k, 1.6f * k)
+    }
+    if (t >= tD + 50 && t < ht + 500) {
+        val dh = t - ht; val flare = if (dh >= 0) sin(PIf * cl01(dh / 260)) else 0f; val fo = if (dh > 260) cl01((dh - 260) / 240) else 0f
+        lineA(sa.x, sa.y, sb.x, sb.y, col, 0.6f * (1 - fo), 4 + 16 * flare)
+        lineA(sa.x, sa.y, sb.x, sb.y, WC.white, 1 - fo, 1.6f + 6 * flare)
+    }
+    val dh = t - ht
+    if (dh in 0f..300f) { whiteOut(0.4f * (1 - dh / 300)); burst(fc.x, fc.y, dh / 300, 12, 50f, WC.goldPale, 31) }
+    val dg = t - ht - 60
+    if (dg in 0f..300f) {
+        val p0 = lpV(hand, slotB(n - 1), Ease.io(dg / 300)); val r = 2 + 7 * sin(PIf * dg / 300)
+        fill(star4(p0.x + 6, p0.y - 4, r, r * 0.25f, 0f), WC.white)
+    }
+    val dr = t - ht - 500
+    if (dr in 0f..300f) lineA(lastEdgeX + 120, -48f, 4f, -48f, col, 0.5f * (1 - dr / 300), 2.4f)
+    impactAtEdge(env, t, tI, col, word)
+}
+
+/**
+ * Name the sky: the letters float slowly up into the sky as Wren chants the word. A target burns brighter under the
+ * foe and a star overhead pulses faster, until it fires a pulsing beam straight down that splits the ground.
+ */
+internal fun Gfx.nameTheSky(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    if (layer != "front") return
+    val n = word.length; val g0 = c.ph[0]; val ch = c.ph[1]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val fc = foeAt(env); val gy = 4f
+    val cp = ramp(t, g0, tR); val rise = Ease.io(cl01(cp / 0.5f))
+    val step = clamp(170f / n, 10f, 18f)
+    for (i in 0 until n) {
+        val home = V(rx - 70 + i * step, -150f)
+        if (t < g0) { val g = gatherAt(i, n, g0, t, home); tile(g[0], g[1], face(word, i), 0.75f, g[3], g[2], col, 0.3f) }
+        else {
+            val y = -150 - 170 * rise + sin(t * 0.006f + i) * 2
+            tile(home.x + sin(t * 0.004f + i * 0.8f) * 3 * rise, y, face(word, i), 0.75f, 0f, cl01((y + 250) / 70), col, 0.4f + 0.6f * rise)
+        }
+    }
+    // Wren chants the word, a letter at a time.
+    val fadeOut = ramp(t, tR + 200, tR + 600)
+    if (fadeOut < 1) for (i in 0 until n) {
+        val d = t - (g0 + ch * (0.34f + 0.52f * (if (n > 1) i / (n - 1f) else 0f)))
+        if (d < 0) continue
+        val a = cl01(d / 140) * (1 - fadeOut); val s = 1 + 0.5f * (1 - cl01(d / 260)); val x = rx - (n - 1) * 4.5f + i * 9
+        glow(x, -124f, 8f, col, 0.5f * a)
+        save(); translate(x, -124f); scale(s); alpha *= a
+        text(face(word, i), 0f, 0f, 9f, if (d < 400) WC.white else WC.goldPale, WrenFonts.heading, 700)
+        restore()
+    }
+    // The target under the foe.
+    val k = if (t < tI) Ease.io(cp) else 1 - ramp(t, tI, tI + 900)
+    if (k > 0.01f) {
+        fill(ellipse(fc.x, gy, 70f, 12f), rgba(col, 0.14f * k))
+        stroke(ellipse(fc.x, gy, 70f, 12f), rgba(col, 0.3f + 0.7f * k), 1.5f + 1.5f * k)
+        stroke(ellipse(fc.x, gy, 44f, 7.5f), rgba(WC.goldPale, k), 1.1f)
+        val ticks = begin()
+        for (j in 0 until 16) {
+            val a = j * TAU / 16 + t * 0.0012f
+            ticks.moveTo(fc.x + cos(a) * 53, gy + sin(a) * 9.1f); ticks.lineTo(fc.x + cos(a) * 61, gy + sin(a) * 10.5f)
+        }
+        stroke(ticks, rgba(col, k), 1.4f)
+        save(); translate(fc.x, gy); scale(1f, 0.18f); fill(star4(0f, 0f, 28f, 7f, 0f), rgba(WC.goldPale, 0.8f * k)); restore()
+        for (j in 0 until 7) { val q = mod(t * 0.0008f + hash(j, 11), 1f); fill(circle(fc.x + (hash(j, 12) - 0.5f) * 120, gy - q * 85, 1.3f), rgba(WC.goldPale, k * (1 - q))) }
+    }
+    // A star overhead pulses faster and faster.
+    val sk = V(fc.x, -190f)
+    if (t > g0 && t < tI) {
+        val pulse = 0.5f + 0.5f * sin(t * 0.004f + cp * cp * 60); val rr = 1.2f + 3.6f * cp + 2.2f * cp * pulse
+        glow(sk.x, sk.y, rr * 3.4f, WC.goldPale, 0.4f + 0.5f * pulse)
+        fill(circle(sk.x, sk.y, rr), WC.white)
+        if (cp > 0.6f) { val f = 6 + 36 * cl01((cp - 0.6f) / 0.4f) * (0.6f + 0.4f * pulse); lineA(sk.x - f, sk.y, sk.x + f, sk.y, WC.white, 0.8f, 1.1f); lineA(sk.x, sk.y - f * 0.7f, sk.x, sk.y + f * 0.7f, WC.white, 0.8f, 1.1f) }
+    }
+    // The beam, pulsing four times, and the shockwaves on the ground.
+    val rp = ramp(t, tR, tI)
+    val peaks = floatArrayOf(0.2f, 0.38f, 0.56f, 0.74f)
+    var pulse = 0f
+    peaks.forEach { pulse += exp(-((rp - it) / 0.035f).pow(2)) }
+    if (t >= tR && t < tI) {
+        val yb = lerp(sk.y, gy, Ease.o(cl01(rp / 0.08f))); val open = cl01((rp - 0.04f) / 0.08f); val close = 1 - cl01((rp - 0.86f) / 0.14f)
+        val wd = (24 + 84 * open + 42 * pulse) * close * 0.5f
+        round = false
+        lineA(sk.x, sk.y - 30, sk.x, yb, col, 0.35f, wd * 2.1f)
+        lineA(sk.x, sk.y - 30, sk.x, yb, WC.goldPale, 0.6f, wd * 1.45f)
+        lineA(sk.x, sk.y - 30, sk.x, yb, WC.goldPale, 1f, wd)
+        lineA(sk.x, sk.y - 30, sk.x, yb, WC.white, 1f, wd * 0.55f)
+        round = true
+        glow(sk.x, yb, wd * 1.1f + 4, WC.white, 0.95f * close)
+    }
+    peaks.forEach { pk ->
+        val d = t - (tR + r * pk)
+        if (d in 0f..600f) { val rr = 50 + 300 * Ease.o(d / 600); stroke(ellipse(fc.x, gy, rr, rr * 0.2f), rgba(WC.goldPale, 1 - d / 600), 4f) }
+    }
+    // The ground splits, glowing, then cools.
+    if (t >= tR + r * 0.15f) {
+        val hw = 500 * Ease.o(cl01((rp - 0.15f) / 0.55f)); val cool = ramp(t, tI, c.tEnd); val th = 5 + 2 * (1 - cool)
+        fun lens(w: Float, h: Float): Path { val p = begin(); p.moveTo(fc.x - w, gy); p.quadTo(fc.x, gy + h * 2, fc.x + w, gy); p.quadTo(fc.x, gy - h * 2, fc.x - w, gy); p.close(); return p }
+        fill(lens(hw, th), 0xFF3A1E33.toInt())
+        fill(lens(hw, th), rgba(0xFFFF9A5C.toInt(), 1 - cool))
+        fill(lens(hw * 0.8f, th * 0.4f), rgba(WC.goldPale, 1 - cool))
+    }
+    val ds = t - tI
+    if (ds > 0) for (j in 0 until 8) {
+        val q = ramp(t, tI, c.tEnd)
+        glow(fc.x - 200 + j * 55 + hash(j, 5) * 14 + sin(ds * 0.002f + j) * 4, gy - 8 - q * 70 - hash(j, 6) * 14, 12 + q * 20, 0xFF6D6A85.toInt(), 0.5f * (1 - q) * cl01(ds / 300))
+    }
+    impactAtEdge(env, t, tI, col, word)
+}
+
+/**
+ * Galaxy: the letters spin up to a blur and crush into a black hole. It glides into the foe and swallows it, then
+ * collapses to a point of light that whites out the screen, and shockwaves ripple across the field.
+ */
+internal fun Gfx.galaxy(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    if (layer != "front") return
+    val n = word.length; val g0 = c.ph[0]; val ch = c.ph[1]; val tR = c.tR; val tI = c.tI
+    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val fc = foeAt(env)
+    // The hole reaches the foe and collapses before the impact, so the whiteout and the shockwaves land with it.
+    val tG = max(tR + 200, tI - 800)
+    val cp = ramp(t, g0, tR); val dI = t - tG
+    val hc = V(lerp(rx, env.edgeX, 0.35f), -150f); val start = V(rx + 12, -92f)
+    val glide = Ease.io(ramp(t, tR, tG))
+    val hp = if (t < tR) hc else lpV(hc, fc, glide)
+    var rh = 16 * Ease.o(cl01((cp - 0.5f) / 0.3f)) * (1 + 0.07f * sin(t * 0.012f))
+    if (t >= tR) rh = (16 + 4 * glide) * (1 + 0.07f * sin(t * 0.012f))
+    if (dI >= 0) rh = 20 * (1 - Ease.io(cl01(dI / 350)))
+    val sq = if (cp < 0.5f) 1 - 0.7f * Ease.io(cp / 0.5f) else 0.3f * (1 - Ease.io(cl01((cp - 0.5f) / 0.1f)))
+    val cg = lpV(start, hc, Ease.io(cl01(cp / 0.5f)))
+    for (i in 0 until n) {
+        val k = i / 2; val base = (i % 2) * PIf - k * 0.7f
+        val a = base + 0.003f * t + 0.00003f * max(0f, t - g0).pow(2); val r = (20f + k * 12) * sq
+        val f = V(cg.x + cos(a) * r * 1.25f, cg.y + sin(a) * r * 0.6f)
+        val eat = g0 + ch * (0.55f + 0.05f * (if (n > 1) i / (n - 1f) else 0f))
+        if (t < g0) { val g = gatherAt(i, n, g0, t, f); tile(g[0], g[1], face(word, i), 0.85f, g[3], g[2], col, 0.3f) }
+        else if (t < eat) tile(f.x, f.y, face(word, i), 0.4f + 0.6f * sq, sin(a) * 0.5f, 1f, col, 0.5f + 0.5f * cp)
+    }
+    val spd = 0.003f + 0.00006f * max(0f, t - g0)
+    if (t > g0 && t < g0 + ch * 0.6f) {
+        val blur = cl01((spd - 0.01f) / 0.04f) * 0.5f
+        if (blur > 0.01f) for (kk in intArrayOf(0, max(1, (n - 1) / 2))) {
+            val rr = (20f + kk * 12) * sq
+            stroke(ellipse(cg.x, cg.y, rr * 1.25f, rr * 0.6f), rgba(col, blur), 6f)
+            stroke(ellipse(cg.x, cg.y, rr * 1.25f, rr * 0.6f), rgba(WC.goldPale, blur), 1.4f)
+        }
+    }
+    // Rubble drifts toward the hole as it glides.
+    if (t >= tR && t < tG) for (j in 0 until 12) {
+        val ph = mod(t * 0.0006f + hash(j, 40), 1f)
+        val from = V(rx - 60 + hash(j, 41) * (env.edgeX + 200 - rx), hash(j, 42) * 10)
+        val p0 = lpV(from, hp, Ease.io(ph))
+        fill(circle(p0.x + sin(ph * 9 + j) * (1 - ph) * 20, p0.y, 1.6f + j % 3), rgba(0xFF4A3F6B.toInt(), sin(PIf * ph)))
+    }
+    if (rh > 0.3f && dI < 350) {
+        val tilt = deg(-12f)
+        glow(hp.x, hp.y, rh * 3.4f, WC.lilac, 0.7f)
+        save(); translate(hp.x, hp.y); rotate(tilt)
+        begin(); ellipseArc(0f, 0f, rh * 2.7f, rh * 0.75f, PIf, TAU); stroke(path, rgba(WC.lilac, 0.75f), rh * 0.45f)
+        restore()
+        fill(circle(hp.x, hp.y, rh), 0xFF05030A.toInt())
+        stroke(circle(hp.x, hp.y, rh), WC.goldPale, 1.2f)
+        save(); translate(hp.x, hp.y); rotate(tilt)
+        for (j in 0 until 8) {
+            val a0 = j * PIf / 8; val br = 0.5f + 0.5f * sin(j * 1.3f - t * 0.02f)
+            begin(); ellipseArc(0f, 0f, rh * 2.7f, rh * 0.75f, a0, a0 + PIf / 8 + 0.02f)
+            stroke(path, rgba(if (j % 2 == 1) WC.lilac else WC.gold, 0.45f + 0.55f * br), rh * 0.45f)
+        }
+        begin(); ellipseArc(0f, 0f, rh * 2.5f, rh * 0.62f, 0f, PIf); stroke(path, rgba(WC.goldPale, 0.9f), rh * 0.12f)
+        for (j in 0 until 14) {
+            val ph = mod(t * 0.0005f + hash(j, 3), 1f); val rr = lerp(rh * 5.5f, rh * 1.1f, ph); val a = hash(j, 4) * TAU + t * 0.003f * (1 + 3 * ph)
+            fill(circle(cos(a) * rr, sin(a) * rr * 0.32f, 1f + 0.9f * (1 - ph)), rgba(if (j % 3 == 0) WC.lilac else WC.goldPale, sin(PIf * ph)))
+        }
+        restore()
+    }
+    if (dI >= 0 && dI < 480) {
+        val gg = cl01(dI / 350); val fl = if (dI < 350) 7 + 35 * gg else 42 + 180 * cl01((dI - 350) / 130)
+        fill(circle(fc.x, fc.y, 1.4f + 2.8f * gg), WC.white)
+        lineA(fc.x - fl, fc.y, fc.x + fl, fc.y, WC.white, 1f, 1.8f)
+        lineA(fc.x, fc.y - fl * 0.6f, fc.x, fc.y + fl * 0.6f, WC.white, 1f, 1.8f)
+    }
+    if (dI >= 0) whiteOut(0.92f * (if (dI < 350) 0f else if (dI < 480) (dI - 350) / 130 else if (dI < 820) 1f else 1 - cl01((dI - 820) / 480)))
+    val dr = t - tI
+    if (dr >= 0) {
+        for (j in 0 until 4) {
+            val q = (dr - j * 180) / 1400
+            if (q < 0 || q >= 1) continue
+            val rr = 14 + 520 * (1 - (1 - q) * (1 - q))
+            stroke(ellipse(fc.x, fc.y, rr, rr * 0.35f), rgba(if (j % 2 == 1) col else WC.goldPale, 1 - q), 5 * (1 - q) + 0.7f)
+        }
+        val amp = 5 * exp(-dr / 700)
+        for (j in 0 until 4) {
+            val y0 = 6f + j * 12; val p = begin(); var x = -80f; var first = true
+            while (x <= env.edgeX + 260) {
+                val dist = abs(x - fc.x)
+                val y = y0 + amp * sin(dist * 0.08f - dr * 0.02f) * (if (dist < dr * 0.5f) 1f else 0f)
+                if (first) { p.moveTo(x, y); first = false } else p.lineTo(x, y)
+                x += 12
+            }
+            stroke(p, rgba(col, 0.55f * exp(-dr / 900)), 1.5f)
+        }
+    }
+    impactAtEdge(env, t, tI, col, word)
+}

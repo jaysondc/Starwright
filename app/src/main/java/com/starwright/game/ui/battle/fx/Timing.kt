@@ -45,14 +45,19 @@ object StrikeTiming {
     const val GRADE_DELAY_MS = 420
     const val GRADE_MS = 1100
 
-    /** How long the star tiles' signatures (Lit's second sun, Frostlit's ice and the rest) play after the impact. */
+    /** How long a star tile's signature (Lit's second sun, Frostlit's ice and the rest) plays after the impact. */
     const val SIGNATURE_MS = 1350
 
+    /**
+     * The whole strike, from the gather until the last effect is over. One kind of star plays its signature with the
+     * impact; two or more play their fusions one after another ([StarBeats]), which takes longer.
+     */
     fun totalMs(event: StrikeEvent): Int {
-        val stars = event.letters.any { it.star != null }
+        val kinds = StarBeats.kinds(event).size
         val base = maxOf(
             impactMs(event) + phases(event)[3].toInt() + event.echoes.size * ECHO_MS,
-            if (stars) impactMs(event) + SIGNATURE_MS else 0,
+            if (kinds == 1) impactMs(event) + SIGNATURE_MS else 0,
+            StarBeats.endMs(event),
         )
         // A graded finish holds the moment long enough to read its name.
         return if (event.grade != null) maxOf(base, impactMs(event) + GRADE_DELAY_MS + GRADE_MS) else base
@@ -94,5 +99,7 @@ class FxAnchors {
     var heroSize by mutableStateOf(0f)
     /** Where the battle scene (combatants, names and health) sits on screen, and how the screen is split. */
     var scene by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
+    /** The stage's own top on screen (under any header), so effects in the sky stay clear of the health bars. */
+    var stageTop = 0f
     var sceneMode by mutableStateOf(com.starwright.game.ui.adaptive.SplitMode.STACKED)
 }

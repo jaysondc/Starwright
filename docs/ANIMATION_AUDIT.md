@@ -1,6 +1,6 @@
 # Animation audit: the design canvases against the game
 
-Checked on 2026-12-13 against the two design canvases: the **UI polish mockup** (battle, world map, battle-to-battle
+Checked on 2026-12-13 against the two design canvases (fusions and alternates added the same day): the **UI polish mockup** (battle, world map, battle-to-battle
 transition, tiles/UI kit and enemy rig, Wren's attacks) and **Wren's animation sheet** (casts, health and gathering,
 reactions, ailments, battle beats, rig and expressions, triggers). Everything listed as built can be played in the
 debug **Animation tester**.
@@ -25,14 +25,20 @@ debug **Animation tester**.
 
 The sheet times each cast to one choreography per tier; the battle plays those six.
 
-| Tier | Battle | Alternates on the board |
+| Tier | Battle | Alternates on the board (animation tester only) |
 |---|---|---|
-| Plain | Flick | Scoop, Bat: not built |
-| Bright | **Orbit** (was a fixed arc) | Volley: in the rig (tester only); Ribbon: not built |
-| Brilliant | **Constellation** (was a fixed arc) | Drill, Starwing: not built |
-| Radiant | **Halo barrage** (was an orbit) | Star forge, Chart cut: not built |
-| Stellar | **Twin orbits** (was an orbit) | Meteor shower: in the rig (tester only); Quickdraw: not built |
-| Supernova | Supernova, now with the crater, smoke and scorched earth | Name the sky, Galaxy: not built |
+| Plain | Flick | Scoop, Bat: **added** |
+| Bright | **Orbit** (was a fixed arc) | Volley: in the rig (the tester now really plays it; it fell back to the old orbit); Ribbon: **added** |
+| Brilliant | **Constellation** (was a fixed arc) | Drill, Starwing: **added** |
+| Radiant | **Halo barrage** (was an orbit) | Star forge, Chart cut: **added** |
+| Stellar | **Twin orbits** (was an orbit) | Meteor shower: in the rig; Quickdraw: **added** |
+| Supernova | Supernova, now with the crater, smoke and scorched earth | Name the sky, Galaxy: **added** |
+
+The alternates play over the tier's own sheet-timed cast, so their beats are fitted to that tier's phases: the
+impact still lands when the game deals the damage. Quickdraw moves Wren herself (she dashes past the foe and blinks
+back after the cut). What the rig can't do: the foe's sprite isn't cut in two (Quickdraw) or stretched into the hole
+(Galaxy), since the enemy is drawn outside the rig; and the staff isn't hidden or levelled (Quickdraw, Star forge,
+which fires from a barrel of light at Wren's side instead).
 
 - Letter plates now fly at the canvas's size (about 1.6× the old ones); impact bursts scale with the foe's size.
 - Rare letters: the Z crackles with lightning on impact (**added**).
@@ -40,10 +46,16 @@ The sheet times each cast to one choreography per tier; the battle plays those s
   sun), Moonlit (a crescent flies back and closes into a ward), Tidal (a wave crashes over the foe), Comet (a glint in
   the sky, then the second strike streaks down), Kindled (embers spiral in, the foe goes up in flames), Frostlit (ice
   spikes, a block of ice, then shards), Dewlit (a drop forms, arcs back and heals Wren).
-- **Not built:** the 21 two-star fusions (Eclipse, Glittering tide, Sunfall, Solar flare, Prism, Rainbow, Spring
-  tide, Moonshot, Harvest moon, Winter moon, Night dew, Splashdown, Steam burst, Frozen wave, Spring rain, Fireball,
-  Hailstorm, Wishing star, Frostfire, Phoenix, Frost bloom) and the all-seven finale. A word with two star kinds plays
-  both signatures at once.
+- Star fusions, all 21 and Seven skies **added** (`ui/battle/fx/Fusions.kt`): a word with two kinds of star plays
+  their fusion after the impact, with the board's own timing (a 240 ms collision of the two signs, then the fusion;
+  each beat starts three quarters of the way through the one before). Kinds pair up in the stars' own order, as the
+  board does; a leftover kind plays its signature in its turn. The fusion's name shows in a pill along the bottom of
+  the scene ("Fusion · chain 1 of 2" when there are more). The darkened sky and anything that rises behind the foe
+  (Spring tide's moon and sea, Harvest moon, Seven skies' aurora, ground scorch) are drawn under the combatants; the
+  rest over them; flashes, the frost vignette and shake go with them. Sky effects stay under the health bars.
+- Not carried over from the board: the star letters showing their element while they fly, the persistent status
+  look a fusion leaves (sun-white or frost-blue burning, a gold or teal ward; the game shows burn and ward its own
+  way), and the foe being shoved by a fusion.
 
 ## Tiles, UI kit and enemy rig
 
