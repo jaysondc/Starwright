@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" style="display: block; overflow: visible">
+  <ellipse cx="60" cy="113" rx="22" ry="4" fill="#0B1026" opacity=".45"></ellipse>
+  <g style="animation: cr-float 3.4s ease-in-out infinite">
+    <g style="transform-box: fill-box; transform-origin: 100% 60%; animation: cr-flap 1.6s ease-in-out infinite"><path d="M58 50C40 18 10 22 13 47c2 16 24 20 45 13Z" fill="#6B5B8C"></path><path d="M58 63C40 66 25 80 31 94c8 9 23-7 27-22Z" fill="#584a78"></path><circle cx="32" cy="44" r="7.5" fill="#F2C14E"></circle><circle cx="32" cy="44" r="3.5" fill="#1A1530"></circle></g>
+    <g style="transform-box: fill-box; transform-origin: 0% 60%; animation: cr-flap 1.6s ease-in-out infinite reverse"><path d="M62 50c18-32 48-28 45-3-2 16-24 20-45 13Z" fill="#6B5B8C"></path><path d="M62 63c18 3 33 17 27 31-8 9-23-7-27-22Z" fill="#584a78"></path><circle cx="88" cy="44" r="7.5" fill="#F2C14E"></circle><circle cx="88" cy="44" r="3.5" fill="#1A1530"></circle></g>
+    <ellipse cx="60" cy="66" rx="7.5" ry="22" fill="#3A2E52"></ellipse>
+    <circle cx="60" cy="43" r="10" fill="#3A2E52"></circle>
+    <path d="M57 35q-7-14-15-16 M63 35q7-14 15-16" fill="none" stroke="#3A2E52" stroke-width="2.4" stroke-linecap="round"></path>
+    <g style="transform-box: fill-box; transform-origin: center; animation: cr-blink 5s infinite"><circle cx="55.5" cy="42" r="2.6" fill="#FF9A5C"></circle><circle cx="64.5" cy="42" r="2.6" fill="#FF9A5C"></circle></g>
+    <g fill="#CFD6E6"><circle cx="40" cy="100" r="1.4" style="animation: cr-twinkle 2s infinite"></circle><circle cx="84" cy="104" r="1.2" style="animation: cr-twinkle 2.6s .8s infinite"></circle><circle cx="62" cy="96" r="1" style="animation: cr-twinkle 1.8s .4s infinite"></circle></g>
+  </g>
+</svg>

@@ -61,6 +61,13 @@ import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.battle.LetterTile
 import com.starwright.game.ui.battle.drawItemIcon
 import com.starwright.game.ui.theme.Palette
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.scale
 
 @Composable
 fun CodexScreen(vm: GameViewModel, tab: CodexTab) {
@@ -68,64 +75,107 @@ fun CodexScreen(vm: GameViewModel, tab: CodexTab) {
     val unlocked by vm.achievements.collectAsStateWithLifecycle()
     val loadout by vm.loadout.collectAsStateWithLifecycle()
     val inventory by vm.inventory.collectAsStateWithLifecycle()
-    BackHandler { vm.openMap() }
+    val beaten by vm.beaten.collectAsStateWithLifecycle()
+    val xp by vm.xp.collectAsStateWithLifecycle()
+    BackHandler { if (tab == CodexTab.GUIDE) vm.openCodex(CodexTab.CHARMS) else vm.openMap() }
 
-    Box(Modifier.fillMaxSize()) {
-        Starfield(Modifier.fillMaxSize(), seed = 21, count = 70)
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("‹ Map", color = Palette.Mist, modifier = Modifier.clickable { vm.openMap() }.padding(vertical = 6.dp))
-                Spacer(Modifier.weight(1f))
-                Text("Codex", style = MaterialTheme.typography.headlineSmall, color = Palette.Gold)
+    Column(Modifier.fillMaxSize().background(Palette.Night)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                CodexTab.CHARMS -> CharmsPage(loadout, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) }, onToggle = vm::toggleCharm, onSwap = vm::swapCharm)
+                CodexTab.BESTIARY -> BestiaryPage(stats, beaten, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) })
+                CodexTab.LOGBOOK -> LogbookPage(stats, unlocked, xp, inventory, beaten, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) }, onReset = vm::resetProgress)
+                CodexTab.GUIDE -> GuidePage(inventory, onBack = { vm.openCodex(CodexTab.CHARMS) })
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CodexTab.entries.forEach { t ->
-                    val on = t == tab
-                    Text(
-                        t.label,
-                        color = if (on) Palette.Ink else Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .background(if (on) Palette.Gold else Palette.NightHigh.copy(alpha = 0.85f), RoundedCornerShape(50))
-                            .clickable { vm.openCodex(t) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                }
-            }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 300.dp),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        }
+        if (tab != CodexTab.GUIDE) CodexTabs(tab) { vm.openCodex(it) }
+    }
+}
+
+/** The codex's top bar: back to the chart, the page's title and count, and help. */
+@Composable
+internal fun CodexHeader(title: String, subtitle: String, onBack: () -> Unit, onHelp: (() -> Unit)?, backLabel: String = "‹ Chart") {
+    Row(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).height(56.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(backLabel, color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.width(76.dp).clickable(onClick = onBack).padding(vertical = 12.dp))
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, fontFamily = com.starwright.game.ui.theme.Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Palette.GoldPale)
+            Text(subtitle, color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        Box(Modifier.width(76.dp), contentAlignment = Alignment.CenterEnd) {
+            if (onHelp != null) Box(
+                Modifier.size(40.dp).background(Palette.NightHigh, androidx.compose.foundation.shape.CircleShape).border(1.dp, Palette.Mist.copy(alpha = 0.4f), androidx.compose.foundation.shape.CircleShape).clickable(onClick = onHelp),
+                contentAlignment = Alignment.Center,
+            ) { Text("?", color = Palette.GoldPale, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
+        }
+    }
+}
+
+private val TAB_ICONS = mapOf(
+    CodexTab.CHARMS to "M12 1.8V4 M12 4a8.5 8.5 0 1 0 .01 0Z M12 8.2l1.2 2.6 2.6 1.2-2.6 1.2-1.2 2.6-1.2-2.6-2.6-1.2 2.6-1.2Z",
+    CodexTab.BESTIARY to "M5 20.5c0-8.5 2.6-14.5 7-14.5s7 6 7 14.5l-2.3-1.6-2.4 1.6-2.3-1.6-2.3 1.6-2.4-1.6Z M10 12.4h.01 M14 12.4h.01",
+    CodexTab.LOGBOOK to "M3 5.5c3-1 6-1 9 1 3-2 6-2 9-1V19c-3-1-6-1-9 1-3-2-6-2-9-1Z M12 6.5V20",
+)
+
+/** Charms, Bestiary and Logbook along the bottom. */
+@Composable
+private fun CodexTabs(tab: CodexTab, onPick: (CodexTab) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(Palette.NightHigh, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+            .border(1.dp, Palette.Gold.copy(alpha = 0.25f), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(CodexTab.CHARMS, CodexTab.BESTIARY, CodexTab.LOGBOOK).forEach { t ->
+            val on = t == tab
+            val color = if (on) Palette.Gold else Palette.Mist
+            Column(
+                Modifier.weight(1f).height(56.dp).background(if (on) Palette.Gold.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(16.dp)).clickable { onPick(t) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                when (tab) {
-                    CodexTab.RECORDS -> records(stats)
-                    CodexTab.ACHIEVEMENTS -> items(Achievement.entries) { a -> AchievementCard(a, unlocked[a] ?: -1, stats) }
-                    CodexTab.CHARMS -> {
-                        header("Wear up to ${Loadout.SLOTS} charms. Tap one you own to put it on or take it off. (${loadout.equipped.size}/${Loadout.SLOTS} worn)")
-                        // A charm that has been upgraded is listed as its upgrade only.
-                        val shown = Charm.entries.filter { c -> com.starwright.game.logic.Charms.upgrades[c]?.let { it !in loadout.owned } ?: true }
-                        items(shown) { c -> CharmCard(c, c in loadout.owned, c in loadout.equipped) { vm.toggleCharm(c) } }
-                    }
-                    CodexTab.ITEMS -> items(Item.entries) { i -> ItemCard(i, inventory[i]) }
-                    CodexTab.STARS -> items(StarKind.entries) { k -> StarCard(k) }
-                    CodexTab.HAZARDS -> items(Hazard.entries) { h -> HazardCard(h) }
-                    CodexTab.BESTIARY -> items(Campaign.battles) { e ->
-                        BestiaryCard(e, e.id in stats.seen, stats.defeated[e.id] ?: 0)
+                Canvas(Modifier.size(24.dp)) {
+                    scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+                        drawPath(medallionPath(TAB_ICONS.getValue(t)), color, style = androidx.compose.ui.graphics.drawscope.Stroke(1.8f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                     }
                 }
+                Text(t.label, color = color, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
 }
 
+/** Items, star tiles and hazards: the rules reference, behind the help button. */
+@Composable
+private fun GuidePage(inventory: com.starwright.game.logic.Inventory, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        CodexHeader("Guide", "Items, star tiles and hazards", onBack, null, backLabel = "‹ Codex")
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 300.dp),
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            header("ITEMS")
+            items(Item.entries) { i -> ItemCard(i, inventory[i]) }
+            header("STAR TILES")
+            items(StarKind.entries) { k -> StarCard(k) }
+            header("HAZARDS · A HAZARD MOVE MARKS ITS TILES A TURN AHEAD: USE THEM TO DODGE IT")
+            items(Hazard.entries) { h -> HazardCard(h) }
+        }
+    }
+}
+
 private fun LazyGridScope.header(text: String) = item(span = { GridItemSpan(maxLineSpan) }) {
-    Text(text, color = Palette.Mist, modifier = Modifier.padding(4.dp))
+    Text(text, color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
 }
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, highlight: Color = Palette.Dusk, content: @Composable () -> Unit) {
+internal fun Card(modifier: Modifier = Modifier, highlight: Color = Palette.Dusk, content: @Composable () -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
@@ -195,7 +245,7 @@ private fun RecordList(title: String, list: List<WordRecord>) {
  * and any charm a tier awards. [reached] is the highest tier index reached, or -1.
  */
 @Composable
-private fun AchievementCard(a: Achievement, reached: Int, stats: com.starwright.game.logic.Stats) {
+internal fun AchievementCard(a: Achievement, reached: Int, stats: com.starwright.game.logic.Stats) {
     val done = reached == a.goals.lastIndex
     val color = Palette.tier(reached, a.isLadder)
     Card(Modifier.alpha(if (reached >= 0) 1f else 0.8f), color) {
@@ -238,14 +288,8 @@ private fun AchievementCard(a: Achievement, reached: Int, stats: com.starwright.
     }
 }
 
-/** A round medallion icon for a charm. */
-fun DrawScope.drawCharmIcon(charm: Charm, owned: Boolean) {
-    val r = size.minDimension / 2
-    drawCircle(if (owned) Palette.Gold else Palette.Dusk, radius = r)
-    drawCircle(Palette.NightHigh, radius = r * 0.8f)
-    val k = Charm.entries.indexOf(charm)
-    drawPath(starPath(center.x, center.y, r * 0.55f, r * 0.2f, points = 4 + k % 4), if (owned) Palette.GoldPale else Palette.Mist.copy(alpha = 0.4f))
-}
+/** A charm's medallion, small (chips, cards, banners). */
+fun DrawScope.drawCharmIcon(charm: Charm, owned: Boolean) = drawMedallion(charm, owned)
 
 @Composable
 private fun CharmCard(charm: Charm, owned: Boolean, worn: Boolean, onToggle: () -> Unit) {
@@ -286,7 +330,7 @@ private fun ItemCard(item: Item, count: Int) {
 private fun StarCard(kind: StarKind) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LetterTile(Tile(-1, 'S', star = kind), 56.dp, null, false, false) {}
+            LetterTile(Tile(-1, 'S', star = kind), width = 56.dp, enabled = false)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { Title(kind.label, Palette.Gold); Body(kind.effect) }
         }
@@ -312,7 +356,7 @@ private fun HazardCard(hazard: Hazard) {
     }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LetterTile(Tile(-1, 'R', hazard = hazard, hazardTurns = 2), 56.dp, null, false, false) {}
+            LetterTile(Tile(-1, 'R', hazard = hazard, hazardTurns = 2), width = 56.dp, enabled = false)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { Title(hazard.label, Palette.Rose); Body(hazard.effect) }
         }

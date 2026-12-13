@@ -1,5 +1,8 @@
 package com.starwright.game.ui.battle
 
+import androidx.compose.ui.graphics.drawscope.inset
+import com.starwright.game.ui.art.drawCreature
+
 import androidx.compose.animation.core.Animatable
 import com.starwright.game.ui.battle.fx.FxAnchors
 import com.starwright.game.ui.adaptive.SplitMode
@@ -61,7 +64,6 @@ import com.starwright.game.logic.Speaker
 import com.starwright.game.ui.Scene
 import com.starwright.game.ui.SceneKind
 import com.starwright.game.ui.art.drawEnemy
-import com.starwright.game.ui.art.drawHero
 import com.starwright.game.ui.art.rememberIdlePhase
 import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.theme.Palette
@@ -146,7 +148,9 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
             },
     ) {
         val sceneRect = anchors.scene
-        val anchored = maxWidth >= 600.dp && maxHeight >= 600.dp && sceneRect.height > 0f
+        // On every screen the box stays with the characters: under the stage when it's above the board, at its foot
+        // when it's beside it. Only before the stage has been measured does it fall back to the bottom of the screen.
+        val anchored = sceneRect.height > 0f
         val speakerX = when (line.speaker) {
             Speaker.WREN -> anchors.hero.x
             Speaker.ENEMY -> anchors.enemy.x
@@ -157,8 +161,8 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
                 DialogueBox(line, enemy, stage, shown, onSkip, pointerX = null, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
             }
             anchors.sceneMode == SplitMode.STACKED || anchors.sceneMode == SplitMode.TABLETOP -> {
-                // Scene above the board: the box hangs just below the health bars.
-                val top = with(density) { (sceneRect.bottom - 10.dp.toPx()).toDp() }
+                // Scene above the board: the box hangs from the foot of the stage, right under the characters.
+                val top = with(density) { (sceneRect.bottom - 14.dp.toPx()).toDp() }
                 Box(Modifier.fillMaxWidth().padding(top = top, start = 16.dp, end = 16.dp), contentAlignment = Alignment.TopCenter) {
                     DialogueBox(line, enemy, stage, shown, onSkip, pointerX = speakerX, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
                 }
@@ -193,7 +197,7 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
     var left by remember { mutableFloatStateOf(0f) }
     Row(
         modifier
-            .heightIn(min = 120.dp)
+            .heightIn(min = 96.dp)
             .onGloballyPositioned { left = it.boundsInRoot().left }
             .drawBehind {
                 // A small pointer on the top edge, aimed at the speaker.
@@ -206,19 +210,25 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
             }
             .background(Palette.NightHigh.copy(alpha = 0.96f), RoundedCornerShape(20.dp))
             .border(1.5.dp, nameColor.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
-            .padding(14.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(
+        val creature = com.starwright.game.ui.art.rememberCreature(enemy)
+        val clock = com.starwright.game.ui.art.rememberFrameClock()
+        if (line.speaker == Speaker.WREN) {
+            com.starwright.game.ui.art.wren.WrenFigure(Modifier.size(64.dp).background(Palette.Night, RoundedCornerShape(14.dp)), headOnly = true)
+        } else Canvas(
             Modifier
-                .size(76.dp)
+                .size(64.dp)
                 .background(Palette.Night, RoundedCornerShape(14.dp)),
         ) {
             when (line.speaker) {
-                Speaker.WREN -> drawHero(t)
                 // The portrait matches the battle: a finale in its second phase shows its second look.
-                Speaker.ENEMY -> drawEnemy(enemy.look, t, enemy.role == com.starwright.game.logic.Role.ELITE, stage)
-                Speaker.NARRATOR -> {
+                Speaker.ENEMY -> if (creature != null) {
+                    val pad = size.minDimension * 0.08f
+                    inset(pad) { drawCreature(creature, enemy, clock.value, t, stage) }
+                } else drawEnemy(enemy.look, t, enemy.role == com.starwright.game.logic.Role.ELITE, stage)
+                else -> {
                     val r = size.minDimension * 0.28f
                     drawPath(starPath(center.x, center.y, r, r * 0.35f), Palette.GoldPale.copy(alpha = 0.6f + 0.4f * blink))
                 }
@@ -246,8 +256,8 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
                 line.text.take(shown),
                 color = if (line.speaker == Speaker.NARRATOR) Palette.Mist else Color.White,
                 fontStyle = if (line.speaker == Speaker.NARRATOR) FontStyle.Italic else FontStyle.Normal,
-                fontSize = 17.sp,
-                lineHeight = 23.sp,
+                fontSize = 16.sp,
+                lineHeight = 21.sp,
             )
             Text(
                 if (shown < line.text.length) " " else "▾",

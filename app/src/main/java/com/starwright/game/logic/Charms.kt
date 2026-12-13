@@ -166,6 +166,12 @@ data class Loadout(val owned: Set<Charm> = emptySet(), val equipped: List<Charm>
         else -> this
     }
 
+    /** Puts [incoming] (owned, not worn) on the cord in [outgoing]'s slot. */
+    fun swap(outgoing: Charm, incoming: Charm): Loadout {
+        if (outgoing !in equipped || incoming !in owned || incoming in equipped) return this
+        return copy(equipped = equipped.map { if (it == outgoing) incoming else it })
+    }
+
     fun encode(): String = owned.joinToString(",") { it.name } + "|" + equipped.joinToString(",") { it.name }
 
     companion object {
