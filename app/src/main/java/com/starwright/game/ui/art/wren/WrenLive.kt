@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 class WrenLive {
     private class Band(val v: Int, val at: Float)
     private class Charge(val c: Float, val tier: Int, val from: Float, val at: Float)
-    private class Shot(val id: String, val at: Float, val word: String)
+    private class Shot(val id: String, val at: Float, val word: String, val stars: IntArray)
     private class Toggle(val on: Boolean, val at: Float)
 
     private val bands = mutableListOf(Band(0, -1e12f))
@@ -58,12 +58,15 @@ class WrenLive {
         ails.values.forEach { it += Toggle(false, now); it.trim() }
     }
 
-    fun play(id: String, at: Float, word: String = "") { shots += Shot(id, at, word); shots.sortBy { it.at }; shots.trim(4) }
+    fun play(id: String, at: Float, word: String = "", stars: IntArray = NO_STARS) { shots += Shot(id, at, word, stars); shots.sortBy { it.at }; shots.trim(4) }
 
-    /** Casts [word] at tier [tier]: the charge is spent and the tier's choreography plays. */
-    fun cast(tier: Int, word: String, now: Float) {
+    /**
+     * Casts [word] at tier [tier]: the charge is spent and choreography [form] plays (the tier's first unless given).
+     * [stars] are the letters' star kinds ([com.starwright.game.logic.StarKind] ordinals, -1 for a plain letter).
+     */
+    fun cast(tier: Int, word: String, now: Float, form: String = FORMS[tier.coerceIn(0, 5)][0], stars: IntArray = NO_STARS) {
         aim(-1, now)
-        play(CAST_IDS[tier.coerceIn(0, 5)], now, word)
+        play(castId(tier, form), now, word, stars)
     }
 
     /** Length of a clip as played here (ms), so callers can queue what follows it. */
@@ -114,7 +117,7 @@ class WrenLive {
                 var w = Ease.s(clamp(tt / 140, 0f, 1f))
                 if (!cl.holdEnd) w = min(w, Ease.s(clamp((end - tt) / 260, 0f, 1f)))
                 pose = mixPose(pose, cp, w)
-                layers += Layer(cl, tc, sh.word)
+                layers += Layer(cl, tc, sh.word, sh.stars)
             }
         }
         val we = wards.lastAt(t) { it.at }

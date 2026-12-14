@@ -41,6 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -168,8 +175,11 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
     LaunchedEffect(stage.strike?.id) {
         val s = stage.strike ?: return@LaunchedEffect
         val now = AnimClock.now()
-        live.cast(s.tier, s.word, now)
-        var after = now + live.lengthOf(com.starwright.game.ui.art.wren.CAST_IDS[s.tier.coerceIn(0, 5)]) - 500
+        val form = com.starwright.game.ui.battle.fx.StrikeTiming.form(s)
+        // Star letters show their element as they fly.
+        val stars = IntArray(s.letters.size) { s.letters[it].star?.ordinal ?: -1 }
+        live.cast(s.tier, s.word, now, form, stars)
+        var after = now + live.lengthOf(com.starwright.game.ui.art.wren.castId(s.tier, form)) - 500
         // Under Barbs each cast pricks her hand once, as the word leaves.
         if (s.thornDamage > 0) { live.play("prick", after); after += live.lengthOf("prick") - 150 }
         if (s.wardGained > 0) live.play("moonshawl", after, "Ward ${s.wardGained}")
@@ -248,6 +258,8 @@ internal fun BattleStage(
     val clock = rememberFrameClock()
     val idle = rememberIdlePhase()
     val gfx = remember { Gfx() }
+    // What Wren's cast does to the stage (shake, dim, the foe reeling), as her rig drew it last frame.
+    val sfx = remember { com.starwright.game.ui.art.wren.StageFx() }
     // The strip's lights follow the chapter's progress, and a win lights the next one up.
     val lights = remember(state.enemy.id) { Animatable(cleared.toFloat()) }
     LaunchedEffect(cleared) { lights.animateTo(cleared.toFloat(), tween(if (cleared >= (info?.stops?.size ?: 99)) 2600 else 1400, easing = FastOutSlowInEasing)) }
@@ -261,14 +273,17 @@ internal fun BattleStage(
         if (toast != null) { kotlinx.coroutines.delay(2400); toast = null }
     }
 
-    BoxWithConstraints(modifier.background(Palette.Night)) {
+    BoxWithConstraints(modifier.background(Palette.Night).clipToBounds()) {
         val w = with(density) { maxWidth.toPx() }
         val h = with(density) { maxHeight.toPx() }
         val enemyX = w * 0.72f
         val heroX = w * 0.26f
-        val cam0 = info?.let { StripArt.camera(it, w, h, 0f) }
-        val ground = cam0?.let { it.toScreenY(info.groundY) } ?: h * 0.83f
         val rigScale = minOf(h * 0.0037f, w * 0.0031f)
+        // The strip is drawn a little past the stage's top and bottom so the shake never shows its edges.
+        val pad = 16 * com.starwright.game.ui.art.wren.PX * 0.75f * rigScale
+        fun camAt(i: com.starwright.game.ui.art.svg.StripInfo, x: Float) = StripArt.camera(i, w, h + 2 * pad, x).let { StripArt.Camera(it.scale, it.tx, it.ty - pad) }
+        val cam0 = info?.let { camAt(it, 0f) }
+        val ground = cam0?.let { it.toScreenY(info.groundY) } ?: h * 0.83f
         val distance = enemyX - heroX
         val walking = walk.value < 1f
         val base = rememberPoses(state, stage, strikeMs, enemyMs, distance, walking = walkFrom != null)
@@ -278,16 +293,22 @@ internal fun BattleStage(
         val walkDx = when {
             !walking -> 0f
             info != null && camTarget != null && camFrom != null ->
-                StripArt.camera(info, w, h, camFrom + (camTarget - camFrom) * walk.value).tx - StripArt.camera(info, w, h, camTarget).tx
+                camAt(info, camFrom + (camTarget - camFrom) * walk.value).tx - camAt(info, camTarget).tx
             // No painted strip yet: the foe simply comes in from the right as Wren walks.
             else -> (1f - walk.value) * w * 0.6f
         }
         val tell = rememberAimTell(aim)
         val boss = state.enemy.boss
         val enemySize = minOf(h * (if (boss) 0.58f else 0.48f), w * 0.46f)
+        val enemyDx = base.enemyDx + walkDx + tell.dread * with(density) { 12.dp.toPx() } + tell.tremble.x * tell.dread * with(density) { 2.5f.dp.toPx() }
+        val enemyDy = base.enemyDy + tell.tremble.y * tell.dread * with(density) { 1.5f.dp.toPx() }
+        // The foe's near edge in Wren's units, where her letters aim.
+        val edge = (enemyX + enemyDx - enemySize * 0.32f - heroX) / rigScale
+        // The cast shakes the stage: the scenery, the foe and Wren, but not the bars over them.
+        val shaken = Modifier.graphicsLayer { clock.value; translationX = sfx.shakeX * rigScale; translationY = sfx.shakeY * 0.75f * rigScale }
 
-        // Backdrop and Wren share one canvas so she stands in the scene.
-        Canvas(Modifier.fillMaxSize()) {
+        // The backdrop, the night a cast brings on, and the marks it leaves on the ground (under the foe).
+        Canvas(Modifier.fillMaxSize().then(shaken)) {
             val now = clock.value
             drawIntoCanvas { c ->
                 val n = c.nativeCanvas
@@ -295,16 +316,28 @@ internal fun BattleStage(
                     val target = camTarget
                     val from = camFrom ?: target
                     val camX = from + (target - from) * walk.value
-                    StripArt.draw(n, strip, StripArt.camera(info, w, h, camX), now, StripArt.tokens(info, lights.value))
+                    StripArt.draw(n, strip, camAt(info, camX), now, StripArt.tokens(info, lights.value))
                 } else {
-                    WrenRig.backdrop(gfx.on(n), w, h, ground + 4 * rigScale, now, state.enemy.id.hashCode())
+                    WrenRig.backdrop(gfx.on(n), w, h + pad, ground + 4 * rigScale, now, state.enemy.id.hashCode())
                 }
             }
+            val big = Size(w + 4 * pad, h + 4 * pad); val corner = Offset(-2 * pad, -2 * pad)
+            if (sfx.veil > 0.005f) {
+                val v = sfx.veil
+                drawRect(Brush.verticalGradient(0f to Color(0xFF05040F).copy(alpha = 0.95f * v), 1f to Color(0xFF0B0920).copy(alpha = 0.75f * v), startY = 0f, endY = ground), corner, Size(big.width, ground + 2 * pad))
+                for (k in 0 until 40) {
+                    val x = com.starwright.game.ui.art.wren.hash(k, 61) * w; val y = com.starwright.game.ui.art.wren.hash(k, 62) * ground * 0.8f
+                    val tw = 0.55f + 0.45f * kotlin.math.sin(now * 0.004f + k * 1.7f)
+                    drawCircle(Color(0xFFFFF4D6).copy(alpha = v * tw), radius = (0.6f + com.starwright.game.ui.art.wren.hash(k, 63) * 1.1f) * rigScale * 0.7f, center = Offset(x, y))
+                }
+            }
+            if (sfx.dim > 0.005f) drawRect(Color(0xFF0C0A1E).copy(alpha = sfx.dim), corner, big)
+            drawIntoCanvas { c -> WrenRig.drawGround(gfx.on(c.nativeCanvas), heroX, ground, rigScale, live.source, now, edge) }
         }
         // Star fusions: the darkened sky and whatever rises behind the foe (a harvest moon, the tide) go under the
         // combatants; the rest of each fusion is drawn over everything by the effects layer.
         val origin = remember { floatArrayOf(0f, 0f) }
-        Canvas(Modifier.fillMaxSize().onGloballyPositioned { val p = it.positionInRoot(); origin[0] = p.x; origin[1] = p.y; anchors.stageTop = p.y }) {
+        Canvas(Modifier.fillMaxSize().onGloballyPositioned { val p = it.positionInRoot(); origin[0] = p.x; origin[1] = p.y; anchors.stageTop = p.y }.then(shaken)) {
             stage.strike?.let { drawStarBeats(it, strikeMs, anchors, behind = true, origin = Offset(origin[0], origin[1])) }
         }
 
@@ -313,8 +346,6 @@ internal fun BattleStage(
             val f by rememberInfiniteTransition(label = "flicker").animateFloat(0.6f, 1f, infiniteRepeatable(tween(140, easing = LinearEasing), RepeatMode.Reverse), label = "f")
             f
         } else 1f
-        val enemyDx = base.enemyDx + walkDx + tell.dread * with(density) { 12.dp.toPx() } + tell.tremble.x * tell.dread * with(density) { 2.5f.dp.toPx() }
-        val enemyDy = base.enemyDy + tell.tremble.y * tell.dread * with(density) { 1.5f.dp.toPx() }
         val enemyDp = with(density) { enemySize.toDp() }
         Box(
             Modifier
@@ -322,18 +353,51 @@ internal fun BattleStage(
                 .size(enemyDp)
                 .onGloballyPositioned { val b = it.boundsInRoot(); anchors.enemy = b.center; anchors.enemySize = b.height }
                 .graphicsLayer {
-                    translationX = enemyDx; translationY = enemyDy
+                    clock.value
+                    // It reels from each hit, squashes under a heavy one and is pulled about by Galaxy (Wren's units).
+                    translationX = enemyDx + (sfx.shakeX + sfx.foeDx + sfx.foeX) * rigScale
+                    translationY = enemyDy + (sfx.shakeY * 0.75f + sfx.foeY) * rigScale
                     val s = 1f - 0.07f * tell.dread
-                    scaleX = s; scaleY = s
+                    scaleX = s * (1 + (1 - sfx.squash) * 0.6f); scaleY = s * sfx.squash
                     transformOrigin = TransformOrigin(0.5f, 1f)
-                    alpha = base.enemyAlpha * flick
+                    alpha = base.enemyAlpha * flick * sfx.foeAlpha
                 },
         ) {
-            Canvas(Modifier.fillMaxSize().holdForInfo(card = { InfoText.enemy(state.enemy, state.enemyHp) })) {
-                drawCreature(creature, state.enemy, clock.value, idle, state.stage)
-                if (creature == null && !state.enemy.companion) drawWounds(state.enemyVitality, idle)
-                drawFear(tell.dread, idle)
-                if (base.enemyFlash > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.5f * base.enemyFlash), Color.Transparent), center = center, radius = size.minDimension / 2))
+            Canvas(
+                Modifier.fillMaxSize()
+                    // Scorching darkens only the creature itself, so it is drawn on its own layer while it shows.
+                    .graphicsLayer { clock.value; compositingStrategy = if (sfx.char > 0.005f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+                    .holdForInfo(card = { InfoText.enemy(state.enemy, state.enemyHp) }),
+            ) {
+                fun body() {
+                    drawCreature(creature, state.enemy, clock.value, idle, state.stage)
+                    if (creature == null && !state.enemy.companion) drawWounds(state.enemyVitality, idle)
+                    drawFear(tell.dread, idle)
+                }
+                val ang = Math.toDegrees(sfx.stretchAng.toDouble()).toFloat()
+                withTransform({
+                    // Galaxy stretches it toward the hole, then twists it in.
+                    if (sfx.stretchA != 1f || sfx.stretchE != 1f || sfx.twist != 0f) {
+                        rotate(ang + Math.toDegrees(sfx.twist.toDouble()).toFloat(), center)
+                        scale(sfx.stretchA, sfx.stretchE, center)
+                        rotate(-ang, center)
+                    }
+                }) {
+                    val cut = sfx.cut * com.starwright.game.ui.art.wren.PX * rigScale
+                    if (cut > 0.05f) {
+                        // Quickdraw's cut: the two halves slide apart along it, then knit back.
+                        val ux = 0.764f; val uy = -0.645f; val r = size.maxDimension * 2
+                        fun half(sign: Float) = Path().apply {
+                            moveTo(center.x - ux * r, center.y - uy * r); lineTo(center.x + ux * r, center.y + uy * r)
+                            lineTo(center.x + ux * r - uy * r * sign, center.y + uy * r + ux * r * sign); lineTo(center.x - ux * r - uy * r * sign, center.y - uy * r + ux * r * sign); close()
+                        }
+                        clipPath(half(1f)) { translate(-ux * cut, -uy * cut) { body() } }
+                        clipPath(half(-1f)) { translate(ux * cut * 0.33f, uy * cut * 0.33f) { body() } }
+                    } else body()
+                }
+                if (sfx.char > 0.005f) drawRect(Color(0xFF260A02).copy(alpha = 0.55f * sfx.char), blendMode = BlendMode.SrcAtop)
+                val fl = maxOf(base.enemyFlash, sfx.foeFlash)
+                if (fl > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.6f * fl), Color.Transparent), center = center, radius = size.minDimension / 2))
             }
             HitPopup(state.enemyHit, skipId = remember(state.enemy.id) { state.enemyHit?.id }, modifier = Modifier.align(Alignment.Center))
             aim?.takeIf { it.lethal }?.let { a ->
@@ -342,14 +406,14 @@ internal fun BattleStage(
         }
 
         // Wren, drawn by her rig over the backdrop; call-outs and the screen flash come with her casts.
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().then(shaken)) {
             val now = clock.value
-            val edge = (enemyX + enemyDx - enemySize * 0.32f - heroX) / rigScale
             drawIntoCanvas { c ->
                 val g = gfx.on(c.nativeCanvas)
                 val fx = WrenRig.draw(g, heroX, ground, rigScale, live.source, now, edge)
+                sfx.set(fx.stage)
                 WrenRig.drawCallouts(g, fx.callouts, w / 2, h * 0.2f, h * 0.085f)
-                if (fx.screen > 0.005f) drawRect(Color.White.copy(alpha = fx.screen))
+                if (fx.screen > 0.005f) drawRect(Color.White.copy(alpha = fx.screen), Offset(-2 * pad, -2 * pad), Size(w + 4 * pad, h + 4 * pad))
             }
         }
         // Wren's hit area (hold for her card) and anchors for effects and dialogue.

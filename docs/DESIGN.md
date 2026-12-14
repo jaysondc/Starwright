@@ -424,14 +424,24 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   (Supernova, 8.7 s). Hits make her flinch or stagger; Moonlit and Dewlit tiles play Moonshawl and Dewfall; under
   Barbs each cast pricks her hand once; Scorch, Daze, Mute and Barbs lay their own effects over her; battles open with
   her arrival, she walks between fights, and they end with a quiet victory, her defeat or her running away.
-- Attacks: the word's letters rise from the board and play the attack board's choreography for the tier, the one
-  Wren's cast is timed to: **Flick** (Plain: a short line, flicked one at a time), **Orbit** (Bright: a ring around
-  her that flies at the foe whole, shrinking as it spins), **Constellation** (Brilliant: the letters become stars,
-  the lines light one by one, then a single laser), **Halo barrage** (Radiant: a spinning halo drops around the foe,
-  widens and snaps shut in a flash), **Twin orbits** (Stellar: two counter-spinning rings drop over the foe as an X
-  and crush to a point) and **Supernova** (the letters fold into a sun that leaves a crater, smoke and scorched
-  earth). Plates fly at the design canvas's size. A Z crackles with lightning as it lands. Impact particles,
-  shockwaves, camera shake, screen flash and call-outs (Bright → Supernova) scale with damage and the foe's size.
+- Attacks: the word's letters rise from the board and play one of the attack board's three choreographies for the
+  tier, picked per strike, each with its own timing (Wren's cast is fitted to it and the damage lands on its main hit):
+  - Plain: **Flick** (a short line, flicked one at a time, spinning), **Scoop**, **Bat**
+  - Bright: **Orbit** (a ring around her that flies at the foe whole, shrinking as it spins), **Volley** (lobbed one
+    by one, each turning a full turn), **Ribbon**
+  - Brilliant: **Constellation** (the letters become stars, the lines light one by one, then a beam), **Drill**,
+    **Starwing**
+  - Radiant: **Halo barrage** (a spinning halo drops around the foe, widens and crushes shut in a flash), **Star
+    forge**, **Chart cut**
+  - Stellar: **Twin orbits** (two tilted rings close over the foe and burst), **Meteor shower** (the letters fall as
+    meteors, scorching the ground), **Quickdraw** (Wren dashes through and the foe is cut in two)
+  - Supernova: **Supernova** (the letters fold into a sun over Wren that's hurled into the foe, leaving a crater,
+    cracks, smoke and a scorched foe), **Name the sky**, **Galaxy** (a black hole stretches the foe in and bursts)
+
+  Every hit on the board lands here: a ring, a star and sparks on the foe, which flashes and reels back, and a stage
+  shake that grows with the tier; the big casts also squash or char the foe, dim the sky and white out the screen.
+  Plates fly at the design canvas's size. A Z crackles with lightning as it lands. Call-outs name the strength
+  (Bright → Supernova).
 - Star tiles each play a signature over the foe after the hit: **Lit** pours light in and flares into a second sun,
   **Moonlit** sends a crescent back to close into a ward around Wren, **Tidal** rolls a wave over the foe in spray,
   **Comet** glints in the sky and streaks down for its second strike, **Kindled** spirals embers in and sets the foe
@@ -473,9 +483,8 @@ word on the board for each attack tier, Plain to Supernova, and spells it for yo
 star tiles and hazards (on selected tiles), the board, animations (attacks by tier and star tile, enemy moves and
 Wren's clips, none affecting the battle), and scenes, items and charms.
 
-The **Animation tester** runs on a throwaway battle against any enemy: every attack strength, the attack board's two
-alternate choreographies for each strength (Scoop and Bat, Volley and Ribbon, Drill and Starwing, Star forge and Chart
-cut, Meteor shower and Quickdraw, Name the sky and Galaxy; the battle keeps its six), every star tile, every star
+The **Animation tester** runs on a throwaway battle against any enemy: every attack strength, any of the three
+choreographies for each strength (or the battle's random pick), every star tile, every star
 fusion and Seven skies (by name, or pick any star kinds and cast, at any strength), every enemy move at a small board,
 Wren's clips, her charge by tier, her health moods, the ward and each ailment, the title card, the walk to the next
 fight, and the win and loss. Nothing in it is saved.
