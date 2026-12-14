@@ -191,6 +191,9 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
         if (h.kind == HitKind.DAMAGE && stage.strike == null && !state.isOver) live.hit(h.amount * 100 >= state.heroMaxHp * 15, now)
     }
     LaunchedEffect(state.ward > 0) { live.ward(state.ward > 0, AnimClock.now()) }
+    // A won fight leaves her pleased, not panting, however low she got.
+    val won = state.phase == Phase.VICTORY || stage.scene?.kind == SceneKind.VICTORY
+    LaunchedEffect(won) { live.content(won, AnimClock.now()) }
     LaunchedEffect(state.scorch > 0, state.dazed, state.muted > 0, state.barbTurns > 0) {
         val now = AnimClock.now()
         live.setAilment("scorched", state.scorch > 0, now)

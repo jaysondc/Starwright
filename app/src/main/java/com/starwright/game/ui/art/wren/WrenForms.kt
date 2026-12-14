@@ -252,25 +252,26 @@ internal fun Gfx.starwing(env: Env, c: CastShape, t: Float, layer: String, word:
 
 /**
  * Star forge: one by one the letters slam into a glowing block, each showing on it as it lands. The block spins down
- * into a slug, drops into a barrel of light at Wren's side and is racked into place with a click; a held breath, then
- * she fires it straight through the foe.
+ * into a slug, drops into a barrel of light at Wren's side and is racked into place with a click. The barrel spools up
+ * with lightning on a held breath, then fires it like a railgun: the slug goes clean through the foe and off the stage,
+ * and the beam it leaves spirals as it fades.
  */
 internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word: String) {
     if (layer != "front") return
     val n = word.length; val g0 = c.ph[0]; val tI = c.tI
     val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
-    // The shot is quick: everything before it is the forging and the held breath.
-    val tF = tI - 150; val ct = tF - g0; val cp = ramp(t, g0, tF)
+    // The shot is all but instant: everything before it is the forging and the held breath.
+    val tF = tI - 70; val ct = tF - g0; val cp = ramp(t, g0, tF)
     val fc = foeAt(env); val br0 = V(rx + 24, -58f)
     val dl = hypot(fc.x - br0.x, fc.y - br0.y).coerceAtLeast(1f); val ux = (fc.x - br0.x) / dl; val uy = (fc.y - br0.y) / dl
     val aim = atan2(uy, ux)
     fun along(r: Float) = V(br0.x + ux * r, br0.y + uy * r)
-    val mz = along(50f); val ld = along(16f); val seat = along(30f); val imp = V(env.edgeX + 6, fc.y)
+    val mz = along(50f); val ld = along(16f); val seat = along(30f)
     val ft = V(rx + 44, -156f); val spc = V(ld.x + 4, ld.y - 56)
     fun win(a: Float, b: Float) = cl01((cp - a) / (b - a))
     val qS = win(0.46f, 0.76f); val qD = win(0.76f, 0.83f); val qB = win(0.84f, 0.88f); val qF = win(0.88f, 0.91f); val qH = win(0.91f, 1f)
-    val shot = ramp(t, tF, tI); val dI = t - tI
-    val kick = if (t >= tF) -10 * exp(-(t - tF) / 150) else if (qF > 0) -6 * (1 - qF * qF * qF) else if (qB > 0) -6 * Ease.o(qB) else 0f
+    val dI = t - tI
+    val kick = if (t >= tF) -16 * exp(-(t - tF) / 160) else if (qF > 0) -6 * (1 - qF * qF * qF) else if (qB > 0) -6 * Ease.o(qB) else 0f
     // The barrel of light.
     val bo = ramp(t, g0 + ct * 0.7f, g0 + ct * 0.76f) * (1 - ramp(t, tI + 100, tI + 400))
     if (bo > 0.01f) {
@@ -295,21 +296,18 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
         if (d >= 110 && d < 330) { ringA(ft.x, ft.y, 9 + (d - 110) / 7, WC.goldPale, 1 - (d - 110) / 220, 2.2f); env.fx.shake += 2.5f * exp(-(d - 110) / 80) }
     }
     // The block, then the slug.
-    if (t >= g0 && dI < 80) {
+    if (t >= g0 && t < tF) {
         var p0 = ft; var rot = 0f; var base = (1.05f + 0.2f * count / n) * Ease.o(ramp(t, g0, g0 + 220))
-        var sx = 1f; var sy = 1f; var op = 1f
         if (qS > 0) { p0 = lpV(ft, spc, Ease.io(qS)); rot = (3 * TAU + aim) * Ease.io(qS); base = lerp(1.25f, 0.95f, Ease.io(cl01(qS / 0.4f))) }
         if (qD > 0) { p0 = lpV(spc, ld, qD * qD); rot = aim; base = 0.95f }
         if (qB > 0) p0 = V(ld.x + ux * kick, ld.y + uy * kick)
         if (qF > 0) { val s = lpV(ld, seat, Ease.o(qF)); p0 = V(s.x + ux * kick, s.y + uy * kick) }
         if (qH > 0 && t < tF) { val j = 0.8f * qH; val bk = (t / 30).toInt(); p0 = V(seat.x + (hash(bk, 3) - 0.5f) * j, seat.y + (hash(bk, 5) - 0.5f) * j) }
-        if (t >= tF) { p0 = lpV(seat, imp, shot); rot = aim; sx = 1.3f; sy = 0.82f }
-        if (dI >= 0) { val q = cl01(dI / 70); p0 = imp; sx = 1.3f - 0.5f * q; sy = 0.82f + 0.4f * q; op = 1 - q }
         val m = Ease.io(cl01(qS / 0.35f))
-        val hot = if (t >= tF) 1f else if (qH > 0) 0.5f + 0.5f * qH else 0.6f * count / n
+        val hot = if (qH > 0) 0.5f + 0.5f * qH else 0.6f * count / n
         val bw = lerp(max(26f, n * 7.5f + 8), 24f, m); val bh = lerp(16f, 10f, m)
-        glow(p0.x, p0.y, bw * 0.9f, col, (0.35f + 0.45f * hot) * op)
-        save(); translate(p0.x, p0.y); rotate(rot); scale(base * sx, base * sy); alpha *= op
+        glow(p0.x, p0.y, bw * 0.9f, col, 0.35f + 0.45f * hot)
+        save(); translate(p0.x, p0.y); rotate(rot); scale(base)
         val body = rrect(-bw / 2, -bh / 2, bw, bh, lerp(3.6f, bh / 2, m))
         fill(body, radial(-bw * 0.2f, -bh * 0.3f, bw * 0.8f, 0f to WC.white, 0.55f to WC.goldPale, 1f to 0xFFE6C784.toInt()))
         stroke(rrect(-bw / 2, -bh / 2, bw, bh, lerp(3.6f, bh / 2, m)), WC.gold, 1.4f)
@@ -332,52 +330,122 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
         ringA(br.x, br.y, 6 + dd2 / 7, col, 1 - dd2 / 220, 2.2f)
         env.fx.shake += 3 * exp(-dd2 / 80)
     }
-    // A held breath: rings pulse along the barrel, and a faint sight line flickers to the foe.
+    // A held breath: the barrel spools up. Rings pulse along it with lightning between them, the muzzle gathers light
+    // and a sight line locks onto the foe.
     if (qH > 0 && t < tF) {
+        val cs = ArrayList<V>(3)
         for (k in 0..2) {
             val off = lerp(1.25f, 0.55f, Ease.io(qH)) * (k - 1) * 16; val cx = seat.x + ux * off; val cy = seat.y + uy * off
+            cs += V(cx, cy)
             val pulse = 0.5f + 0.5f * sin(t * 0.03f + k * 2)
             save(); translate(cx, cy); rotate(aim)
             stroke(ellipse(0f, 0f, 3.5f, 14 + 3 * pulse), rgba(col, (0.35f + 0.5f * pulse) * Ease.o(qH)), 2f)
             restore()
         }
-        lineA(mz.x, mz.y, fc.x, fc.y, col, 0.5f * qH * (if (hash((t / 50).toInt(), 9) > 0.25f) 1f else 0.3f), 1f)
-    }
-    // Fire.
-    val d0 = t - tF
-    if (d0 >= 0) {
-        if (d0 < 160) {
-            val r = 18 + 30 * Ease.o(d0 / 160)
-            fill(star4(mz.x + ux * 10, mz.y + uy * 10, r, r * 0.25f, aim), rgba(WC.goldPale, 1 - d0 / 160))
-            glow(mz.x, mz.y, 30f, WC.flame, 1 - d0 / 160)
+        val bk = (t / 45).toInt()
+        for (k in 0..1) jagA(cs[k].x, cs[k].y - 9, cs[k + 1].x, cs[k + 1].y + 9, 4, 3f, bk * 3 + k, WC.white, 0.75f * qH * (if (hash(bk + k, 17) > 0.3f) 1f else 0f), 1.1f)
+        glow(mz.x, mz.y, 8 + 16 * qH, col, 0.65f * qH)
+        lineA(mz.x, mz.y, fc.x, fc.y, col, (0.25f + 0.45f * qH) * (if (hash(bk, 9) > 0.2f) 1f else 0.4f), 1.2f)
+        ringA(fc.x, fc.y, 30 - 16 * Ease.o(qH), col, 0.7f * qH, 1.4f)
+        for (k in 0 until 4) {
+            val a = k * PIf / 2 + PIf / 4; val r0 = 30 - 16 * Ease.o(qH)
+            lineA(fc.x + cos(a) * r0, fc.y + sin(a) * r0, fc.x + cos(a) * (r0 + 6), fc.y + sin(a) * (r0 + 6), col, 0.8f * qH, 1.4f)
         }
-        if (d0 < 180) env.fx.flash = max(env.fx.flash, 0.45f * (1 - d0 / 180))
-        env.fx.shake += 6 * exp(-d0 / 120)
+    }
+    // Fire. Distances run along the shot from the barrel's back: the slug crosses to the foe in [tF]..[tI], goes in
+    // at its near side, out the far side, and on off the stage.
+    val d0 = t - tF
+    val sIn = dl - 30; val sOut = dl + 34; val sFar = dl + 700
+    val vS = (sIn - 30) / (tI - tF)
+    val sHead = if (d0 < 0) 30f else min(sFar, 30 + vS * d0)
+    if (d0 >= 0) {
+        // The muzzle blast: a white star, vents of fire to either side and a shock ring.
+        if (d0 < 200) {
+            val q = d0 / 200; val r = 22 + 44 * Ease.o(q)
+            glow(mz.x, mz.y, 44f, WC.flame, 1 - q)
+            fill(star4(mz.x + ux * 8, mz.y + uy * 8, r, r * 0.2f, aim), rgba(WC.white, 1 - q))
+            for (sd in -1..1 step 2) {
+                val px = -uy * sd; val py = ux * sd; val ln = 10 + 26 * Ease.o(q)
+                lineA(mz.x, mz.y, mz.x + px * ln, mz.y + py * ln, WC.goldPale, 1 - q, 3 * (1 - q) + 0.6f)
+            }
+        }
+        if (d0 < 380) ringA(mz.x, mz.y, 8 + 70 * Ease.o(d0 / 380), WC.goldPale, 0.8f * (1 - d0 / 380), 3f)
+        if (d0 < 160) env.fx.flash = max(env.fx.flash, 0.55f * (1 - d0 / 160))
+        env.fx.shake += 7 * exp(-d0 / 140)
         for (k in 0..2) {
             val q = ramp(d0, 40f + k * 60, 940f + k * 60)
             if (q > 0 && q < 1) glow(mz.x + 4 + k * 7 + 10 * q, mz.y - 4 - 34 * q - k * 3, 7 + 12 * q, 0xFF6D6A85.toInt(), 0.6f * (1 - q))
         }
-        val k1 = 1 - cl01(dI / 260)
-        if (k1 > 0) {
-            val sp = lpV(seat, imp, shot); val tq = V(sp.x - ux * 30, sp.y - uy * 30)
-            lineA(mz.x, mz.y, tq.x, tq.y, col, 0.45f * k1, 8f)
-            lineA(mz.x, mz.y, tq.x, tq.y, WC.white, k1, 2f)
+        // The beam it leaves: thick and white the instant it fires, thinning as it fades.
+        val life = 1 - cl01(d0 / 700)
+        if (life > 0 && sHead > 50) {
+            val a = along(50f); val b = along(sHead)
+            val boom = 1 + 1.4f * (1 - cl01(d0 / 120)); val k = life * life
+            lineA(a.x, a.y, b.x, b.y, col, 0.45f * life, (16 * k + 3) * boom)
+            lineA(a.x, a.y, b.x, b.y, WC.goldPale, 0.85f * life, (6 * k + 1.2f) * boom)
+            lineA(a.x, a.y, b.x, b.y, WC.white, life, (2.4f * k + 0.8f) * boom)
+            // A spiral winds round it and opens out as it fades.
+            val q = cl01(d0 / 750); val r = 3 + 15 * Ease.o(q)
+            for (strand in 0..1) {
+                val p = begin(); var sd = 50f
+                while (sd < sHead) {
+                    val o = sin(sd * 0.16f - d0 * 0.012f + strand * PIf) * r
+                    val x = br0.x + ux * sd - uy * o; val y = br0.y + uy * sd + ux * o
+                    if (sd == 50f) p.moveTo(x, y) else p.lineTo(x, y)
+                    sd += 3f
+                }
+                stroke(p, rgba(if (strand == 0) col else WC.goldPale, 0.9f * (1 - q)), 1.6f)
+            }
+            // Shock rings strung along it, each born as the slug passes.
+            var sr = 74f
+            while (sr < sHead) {
+                val q2 = (d0 - (sr - 30) / vS) / 600
+                if (q2 in 0f..1f) {
+                    val c0 = along(sr)
+                    save(); translate(c0.x, c0.y); rotate(aim)
+                    stroke(ellipse(0f, 0f, 2 + 3 * q2, 6 + 22 * Ease.o(q2)), rgba(WC.white, 0.55f * (1 - q2)), 1.6f)
+                    restore()
+                }
+                sr += 44f
+            }
         }
-    }
-    if (dI in 0f..340f) {
-        val q = dI / 340; val x0 = fc.x + ux * 30; val y0 = fc.y + uy * 30
-        for (k in 0 until 7) {
-            val a = aim + (k - 3) / 3f * 0.6f; val ln = 14 + (60 + 40 * hash(k, 60)) * Ease.o(q)
-            lineA(x0 + cos(a) * ln * 0.35f, y0 + sin(a) * ln * 0.35f, x0 + cos(a) * ln, y0 + sin(a) * ln, if (k % 2 == 1) WC.goldPale else col, 1 - q, 3 * (1 - q) + 0.8f)
+        // The slug itself, a white-hot streak.
+        if (sHead < sFar && d0 < 400) {
+            val h = along(sHead); val tl = along(max(50f, sHead - 60))
+            lineA(tl.x, tl.y, h.x, h.y, col, 0.6f, 12f)
+            lineA(tl.x, tl.y, h.x, h.y, WC.white, 1f, 5f)
+            glow(h.x, h.y, 22f, WC.white, 0.9f)
         }
     }
     if (dI >= 0) {
-        // The slug punches the foe flat for a moment.
-        if (dI < 260) { env.fx.flash = max(env.fx.flash, 0.5f * (1 - dI / 260)); env.fx.squash = min(env.fx.squash, 1 - 0.22f * sin(PIf * dI / 260)) }
-        env.fx.shake += 7 * exp(-dI / 180)
+        val ent = along(sIn); val ex = along(sOut)
+        // In at the near side: a white burst and a ring.
+        if (dI < 220) { val q = dI / 220; val r = 26 + 46 * Ease.o(q); fill(star4(ent.x, ent.y, r, r * 0.18f, 0f), rgba(WC.white, 1 - q)) }
+        if (dI < 420) ringA(ent.x, ent.y, 10 + 60 * Ease.o(dI / 420), col, 1 - dI / 420, 4 * (1 - dI / 420) + 1)
+        // The hole it punches glows and closes.
+        if (dI < 500) { val q = dI / 500; glow(fc.x, fc.y, 26 * (1 - q) + 6, col, 0.9f * (1 - q)); fill(circle(fc.x, fc.y, 5.5f * (1 - Ease.i(q))), rgba(WC.white, 1 - q)) }
+        // Out the far side: a cone of sparks falling away and a blown-out shock.
+        val dx = dI - 15
+        if (dx in 0f..520f) {
+            val q = dx / 520
+            for (k in 0 until 14) {
+                val a = aim + (hash(k, 71) - 0.5f) * 1.1f; val dist = (30 + 110 * hash(k, 72)) * Ease.o(q); val ln = (10 + 26 * hash(k, 73)) * (1 - q)
+                val x1 = ex.x + cos(a) * dist; val y1 = ex.y + sin(a) * dist + 60 * q * q
+                lineA(x1 - cos(a) * ln, y1 - sin(a) * ln, x1, y1, if (k % 3 == 0) WC.white else if (k % 3 == 1) WC.goldPale else col, 1 - q, 2.8f * (1 - q) + 0.6f)
+            }
+            save(); translate(ex.x, ex.y); rotate(aim)
+            stroke(ellipse(14 * Ease.o(q), 0f, 6 + 26 * Ease.o(q), 14 + 46 * Ease.o(q)), rgba(WC.white, 0.8f * (1 - q)), 3 * (1 - q) + 0.8f)
+            restore()
+            if (dx < 160) fill(star4(ex.x, ex.y, 20 + 30 * Ease.o(dx / 160), 4f, 0f), rgba(WC.goldPale, 1 - dx / 160))
+        }
+        // The foe is punched flat and scorched for a moment.
+        if (dI < 320) env.fx.flash = max(env.fx.flash, 0.75f * (1 - dI / 320))
+        if (dI < 240) env.fx.squash = min(env.fx.squash, 1 - 0.26f * sin(PIf * dI / 240))
+        env.fx.shake += 11 * exp(-dI / 240)
+        env.fx.char = max(env.fx.char, 0.3f * (1 - cl01(dI / 800)))
     }
-    env.fx.dim = max(env.fx.dim, if (t < tF) 0.25f * Q.io(qH) else 0.25f * (1 - cl01(d0 / 300)))
-    env.fx.hit(t, tI); env.fx.amp = 12f
+    env.fx.dim = max(env.fx.dim, if (t < tF) 0.35f * Q.io(qH) else 0.35f * (1 - cl01(d0 / 600)))
+    env.fx.hit(t, tI); env.fx.amp = 18f; env.fx.decay = 260f
     zapIfZ(env, word, dI)
 }
 

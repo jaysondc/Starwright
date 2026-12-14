@@ -418,8 +418,9 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   under a **Finish** tag (or the overkill grade and its star), and Cast reads "Finish:" or "Overkill:".
 - **Wren** is drawn by a rig (`ui/art/wren/`, ported from the Wren animation sheet): composed at rest (open, bright
   eyes and a level mouth; the real smile is saved for victory), she dances when she casts strong words. Her idle
-  follows her health (Composed above 60%, Strained, then Fading under 30%, crossfading), and a word being spelled
-  gathers light by its tier. Each tier has its own cast, in gather, charge, release and impact phases the game waits
+  follows her health (Composed above 60%, Strained, then Fading under 30%, crossfading) until the fight is won, when
+  she settles into a pleased idle however low she got, and a word being spelled gathers light by its tier. Casts end
+  with her standing tall and smiling, never sinking to a knee. Each tier has its own cast, in gather, charge, release and impact phases the game waits
   on: Glance (Plain), Bearing (Bright), Meridian (Brilliant), Solstice (Radiant), Ecliptic (Stellar) and Zenith
   (Supernova, 8.7 s). Hits make her flinch or stagger; Moonlit and Dewlit tiles play Moonshawl and Dewfall; under
   Barbs each cast pricks her hand once; Scorch, Daze, Mute and Barbs lay their own effects over her; battles open with
@@ -432,7 +433,8 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   - Brilliant: **Constellation** (the letters become stars, the lines light one by one, then a beam), **Drill**,
     **Starwing**
   - Radiant: **Halo barrage** (a spinning halo drops around the foe, widens and crushes shut in a flash), **Star
-    forge**, **Chart cut**
+    forge** (the letters are forged into a slug and fired like a railgun, clean through the foe and off the stage,
+    leaving a spiralling beam), **Chart cut**
   - Stellar: **Twin orbits** (two tilted rings close over the foe and burst), **Meteor shower** (the letters fall as
     meteors, scorching the ground), **Quickdraw** (Wren dashes through and the foe is cut in two)
   - Supernova: **Supernova** (the letters fold into a sun over Wren that's hurled into the foe, leaving a crater,
