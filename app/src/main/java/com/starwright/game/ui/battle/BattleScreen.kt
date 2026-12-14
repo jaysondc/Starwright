@@ -271,10 +271,10 @@ internal fun rememberPoses(state: BattleState, stage: Stage, strikeMs: Float, en
         // Endings: the defeated side fades or falls.
         val companion = state.enemy.companion
         // Endings: a defeated enemy fades upward; a companion drifts over to Wren instead; an escaping enemy flies off;
-        // otherwise a lost battle leaves Wren slumped.
+        // otherwise a lost battle leaves Wren slumped. Between the killing blow and the ending the foe stays up, reeling
+        // from the hit, so its dissolve starts from where it stood.
         if (endingKind == SceneKind.VICTORY && !companion) p = p.copy(enemyAlpha = 1f - ending.value, enemyDy = -ending.value * 20.dp.toPx())
         if (endingKind == SceneKind.VICTORY && companion) p = p.copy(enemyDx = -distance * 0.55f * ending.value, enemyDy = -ending.value * 30.dp.toPx())
-        if (state.isOver && endingKind == null && state.phase == Phase.VICTORY && !companion) p = p.copy(enemyAlpha = 0f)
         if (endingKind == SceneKind.DEFEAT && state.escaped) p = p.copy(enemyDx = ending.value * distance * 0.8f, enemyDy = -ending.value * 160.dp.toPx(), enemyAlpha = 1f - ending.value)
         if (endingKind == SceneKind.DEFEAT && !state.escaped) p = p.copy(heroTilt = -14f * ending.value, heroDy = ending.value * 16.dp.toPx(), heroAlpha = 1f - 0.45f * ending.value)
         if (fleeing) p = fleePose(p, flee.value, distance)

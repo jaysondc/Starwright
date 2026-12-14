@@ -9,7 +9,7 @@ debug **Animation tester**.
 
 | Item | Game |
 |---|---|
-| Composed, Strained, Fading idles; 0.5 s crossfade between bands | Built |
+| Composed, Strained, Fading idles; 0.5 s crossfade between bands | Built. After a win she crossfades to a pleased idle (`content`) whatever her health (**added**) |
 | Gather by tier (staff lifts, star swells, glyph circle from Brilliant, eyes close at Stellar, glow at Supernova) | Built |
 | Casts: Glance, Bearing, Meridian, Solstice, Ecliptic, Zenith, with the sheet's phase timings | Built |
 | Flinch (under 15%), Stagger (15% and up) | Built |
@@ -19,7 +19,7 @@ debug **Animation tester**.
 | Still (charms and familiar do nothing) | Built in the rig and the tester; **no game state triggers it** (no move stills charms yet) |
 | Arrival, Quiet victory, Defeat (holds), Run away | Built |
 | Travel (walks while the map pans between battles) | **Added** (`walkOn`, played during the walk to the next fight) |
-| Expressions: calm, focus, closed, open, glow, chant, breathing, wince, startled, daze, smile | Built. The resting face is now open-eyed with a level mouth (the sheet's half-lidded rest read as tired) |
+| Expressions: calm, focus, closed, open, glow, chant, breathing, wince, startled, daze, smile | Built. The resting face is now open-eyed with a level mouth (the sheet's half-lidded rest read as tired). Supernova's glow is lidded and gold, not a wide oval, and the casts' follow-throughs stand tall with a small smile instead of kneeling with closed eyes (the sheet's spent finish read as tired) |
 
 ## Wren's attacks (UI polish mockup)
 
@@ -54,6 +54,11 @@ fitted to them, and the damage lands on the board's main hit. The tester's **Let
 - Not carried over: the staff's own turn per choreography, Quickdraw's camera pan, Name the sky's hole punched through
   the foe, and Galaxy's lightning core for a Z. The staff isn't hidden or levelled (Quickdraw, Star forge fires from a
   barrel of light at Wren's side instead).
+- Star forge fires like a railgun (**changed** from the board's slug that stops in the foe): the barrel spools up with
+  lightning, the slug goes clean through the foe and off the stage, and its beam spirals and throws shock rings as it
+  fades, with a burst going in, a cone of sparks out the far side and a glowing hole that closes.
+- A killing blow leaves the foe standing, reeling, until its dissolve starts (it used to vanish at the hit and
+  reappear for the dissolve).
 - Letter plates fly at the canvas's size (about 1.6× the old ones).
 - Rare letters: the Z crackles with lightning on impact (**added**).
 - Star tile signatures, all seven **added** (they play over the foe after the hit): Lit (light pours in, a second

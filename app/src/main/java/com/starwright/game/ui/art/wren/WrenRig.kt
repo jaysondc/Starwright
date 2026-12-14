@@ -409,15 +409,20 @@ private fun Gfx.eye(x: Float, y: Float, state: String, blink: Float, side: Int, 
     val lidded = state == "open" || state == "wide" || state == "glow" || state == "calm" || state == "focus"
     if (lidded && blink > 0.85f) { line(-2.8f, 0.8f, 2.8f, 0.8f, WC.ink, 1.3f); restore(); return }
     when (state) {
-        "open", "wide", "glow" -> {
+        "open", "wide" -> {
             val k = if (state == "wide") 1.18f else 1f
-            var fillC = WC.ink
-            if (state == "glow") { glow(0f, 0f, 6f, mixHex(tierCol, WC.gold, 0.4f), 0.55f); fillC = WC.goldPale }
-            fill(ellipse(0f, 0f, 2.7f * k, 3.5f * k * open), fillC)
+            fill(ellipse(0f, 0f, 2.7f * k, 3.5f * k * open), WC.ink)
+            if (open > 0.5f) fill(circle(1f, -1.4f, 0.95f * k), WC.white)
+        }
+        // Lit from within but steady: lidded like her focus, gold where the ink would be, the tier's colour at its heart.
+        "glow" -> {
+            glow(0f, 0.6f, 6f, mixHex(tierCol, WC.gold, 0.5f), 0.6f)
+            val p = begin(); ellipseArc(0f, -0.7f, 2.8f, 3.3f * open, 0f, PIf); p.close(); fill(p, WC.gold)
             if (open > 0.5f) {
-                val g = state == "glow"
-                fill(circle(if (g) 0f else 1f, if (g) 0.3f else -1.4f, if (g) 1.3f else 0.95f * k), if (g) mixHex(tierCol, WC.ink, 0.2f) else WC.white)
+                fill(circle(0.2f, 0.8f, 1.25f), mixHex(tierCol, WC.ink, 0.35f))
+                fill(circle(0.75f, 0.1f, 0.55f), WC.white)
             }
+            line(-3.3f, -0.7f + side * 0.3f, 3.3f, -0.7f - side * 0.3f, WC.ink, 1.4f)
         }
         "calm" -> {
             // Open and bright, as on the design canvas: a full oval and a catch-light, with one small lash at the outer corner.
@@ -993,6 +998,13 @@ private fun buildClips() {
         keys = listOf(k(0), k(3300))
         proc = { p, t, _ -> blinkAt(p, t, 2100f, 260f); p["glow"] *= 0.85f + 0.15f * sin(t * 0.004f); p.mouth = if (mod(t, 1100f) < 550) "o" else "flat" }
     }
+    // After a win: easy and pleased whatever her health, so she never looks worn out over the spoils.
+    clip("content") {
+        cam = CAM; dur = 4600f
+        base = m("look" to 0.1, "head" to -0.03, "mouth" to "soft", "blush" to 0.45, "glow" to 1.1)
+        keys = listOf(k(0), k(4600))
+        proc = { p, t, _ -> blinkAt(p, t, 1500f); blinkAt(p, t, 3900f); p["look"] += 0.06f * sin(t / 4600 * TAU) }
+    }
     clip("fading") {
         cam = CAM; dur = 3300f
         base = m("kneel" to 0.62, "lean" to 0.12, "head" to 0.3, "hx" to 26, "hy" to -26, "sa" to 0.05, "sg" to 0.26, "bx" to -15, "by" to -16, "eyes" to "closed", "mouth" to "o", "sweat" to 0.6, "blush" to 0.08, "glow" to 0.3, "motes" to 0.25, "bob" to 0.2, "pant" to 1.3)
@@ -1038,8 +1050,8 @@ private fun buildClips() {
         k(1700, "eyes" to "focus"),
         k(1860, "x" to 8, "kneel" to 0.5, "lean" to 0.22, "hx" to 34, "hy" to -30, "sa" to TAUd + 2.0f, "sg" to 0.32, "bx" to -34, "by" to -52, "toe" to 0, "flare" to 0.55, "lift" to 0.3, "eyes" to "calm", e = "o"),
         k(2600),
-        k(2720, "kneel" to 0.62, "sq" to 0.97, e = "o"),
-        k(3200, plus(RECOVER, "sa" to TAUd + 0.085f, "turn" to 1)),
+        k(2900, "kneel" to 0.12, "lean" to 0.05, "head" to -0.04, "hx" to 31, "hy" to -42, "sg" to 0.32, "flare" to 0.2, "mouth" to "soft", e = "o"),
+        k(3200, plus(RECOVER, "sa" to TAUd + 0.085f, "turn" to 1, "mouth" to "soft")),
         k(3900, "turn" to 1),
     ))
     castClip(4, listOf(
@@ -1052,8 +1064,8 @@ private fun buildClips() {
         k(1600, "hx" to 17, "hy" to -72, "sa" to 2 * TAUd + 0.04f, "sg" to 0.22, "eyes" to "closed", "lift" to 0.8),
         k(1760, "x" to 8, "lean" to 0.16, "toe" to 0, "hx" to 34, "hy" to -44, "sa" to 2 * TAUd + 1.2f, "sg" to 0.3, "bx" to -34, "by" to -46, "eyes" to "open", "flare" to 0.4, "lift" to 0.4, e = "o"),
         k(2600),
-        k(2900, "head" to 0.15, "eyes" to "closed"),
-        k(3450, plus(RECOVER, "sa" to 2 * TAUd + 0.085f, "turn" to 2)),
+        k(2900, "head" to -0.05, "lean" to 0.06, "eyes" to "calm", "mouth" to "soft", "flare" to 0.2),
+        k(3450, plus(RECOVER, "sa" to 2 * TAUd + 0.085f, "turn" to 2, "mouth" to "soft")),
         k(4100, "turn" to 2),
     ))
     castClip(5, listOf(
@@ -1068,9 +1080,9 @@ private fun buildClips() {
         k(4150, "x" to 4, "hx" to 34, "hy" to -50, "sa" to 1.25, "sg" to 0.3, "lean" to 0.1, "bx" to -34, "by" to -46, e = "o"),
         k(5000, "y" to 0, "toe" to 0.4, e = "io"),
         k(5900),
-        k(6050, "kneel" to 0.65, "lean" to 0.12, "head" to 0.3, "hx" to 28, "hy" to -30, "sa" to 0.12, "sg" to 0.3, "bx" to -16, "by" to -14, "eyes" to "closed", "toe" to 0, "lift" to 0.2, "charge" to 0, "tint" to 0, "x" to 0, e = "o"),
-        k(7600),
-        k(8300, plus(RECOVER, "turn" to 2)),
+        k(6050, "kneel" to 0.06, "lean" to -0.02, "head" to -0.06, "hx" to 29, "hy" to -36, "sa" to 0.1, "sg" to 0.32, "bx" to -19, "by" to -34, "eyes" to "calm", "mouth" to "soft", "blush" to 0.45, "toe" to 0, "lift" to 0.25, "charge" to 0, "tint" to 0, "flare" to 0.25, "x" to 0, e = "o"),
+        k(7600, "head" to -0.03, "flare" to 0.1),
+        k(8300, plus(RECOVER, "turn" to 2, "blush" to 0.3)),
         k(9300, "turn" to 2),
     )) { cam = Cam(250f, 0.4f, 0.84f) }
 
@@ -1221,8 +1233,9 @@ private fun buildClips() {
     clip("victory") {
         cam = Cam(212f, 0.42f, 0.84f); dur = 3100f
         keys = listOf(k(0), k(250, "hx" to 24, "hy" to -50, "sg" to 0.5, "eyes" to "calm"), k(850, "sa" to 0.085f + TAUd, e = "io"),
-            k(1100, "hx" to 17, "hy" to -73, "sg" to 0.26, "sa" to TAUd, "bx" to -31, "by" to -62, "toe" to 0.6, e = "o"), k(1300, "eyes" to "happy", "mouth" to "soft", "blush" to 0.5),
-            k(2200), k(2600, plus(RECOVER, "sa" to 0.085f + TAUd, "blush" to 0.3)), k(3100))
+            k(1100, "hx" to 17, "hy" to -73, "sg" to 0.26, "sa" to TAUd, "bx" to -31, "by" to -62, "toe" to 0.6, e = "o"), k(1300, "eyes" to "happy", "mouth" to "smile", "blush" to 0.55),
+            k(1850, "eyes" to "happy"), k(1950, "eyes" to "calm", "mouth" to "smile", "head" to -0.05),
+            k(2200), k(2600, plus(RECOVER, "sa" to 0.085f + TAUd, "mouth" to "soft", "blush" to 0.45, "head" to -0.03)), k(3100))
         fxFront = { g, env, t, _ ->
             val s = toW(env.sk, env.sk.SC)
             g.burst(s.x, s.y, ramp(t, 1100f, 1600f), 9, 26f, WC.gold, 3)

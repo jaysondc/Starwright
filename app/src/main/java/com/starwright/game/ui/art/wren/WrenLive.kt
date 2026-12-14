@@ -20,6 +20,7 @@ class WrenLive {
     private val shots = mutableListOf<Shot>()
     private val ails = HashMap<String, MutableList<Toggle>>()
     private val wards = mutableListOf(Toggle(false, -1e12f))
+    private val contents = mutableListOf(Toggle(false, -1e12f))
     var hp = 1f; private set
     var aimTier = -1; private set
 
@@ -55,6 +56,7 @@ class WrenLive {
         charges += Charge(0f, 0, 0f, now); charges.trim()
         aimTier = -1
         wards += Toggle(false, now); wards.trim()
+        contents += Toggle(false, now); contents.trim()
         ails.values.forEach { it += Toggle(false, now); it.trim() }
     }
 
@@ -79,6 +81,12 @@ class WrenLive {
         wards += Toggle(on, now); wards.trim()
     }
 
+    /** The fight is won: her idle settles into a pleased one, whatever her health, until it's turned off. */
+    fun content(on: Boolean, now: Float) {
+        if (contents.last().on == on) return
+        contents += Toggle(on, now); contents.trim()
+    }
+
     fun setAilment(id: String, on: Boolean, now: Float) {
         val list = ails.getOrPut(id) { mutableListOf() }
         if ((list.lastOrNull()?.on ?: false) == on) return
@@ -97,6 +105,11 @@ class WrenLive {
         fun idle(v: Int) = CLIPS.getValue(IDLES[v])
         var pose = evalClip(idle(b.v), mod(t, idle(b.v).dur), t)
         if (prev != null && t - b.at < 500) pose = mixPose(evalClip(idle(prev.v), mod(t, idle(prev.v).dur), t), pose, Ease.s((t - b.at) / 500))
+        contents.lastAt(t) { it.at }?.let { c ->
+            val k = Ease.s(clamp((t - c.at) / 500, 0f, 1f))
+            val w = if (c.on) k else 1 - k
+            if (w > 0f) { val cl = CLIPS.getValue("content"); pose = mixPose(pose, evalClip(cl, mod(t, cl.dur), t), w) }
+        }
         val layers = ArrayList<Layer>()
         val ce = charges.lastAt(t) { it.at }
         if (ce != null) {
