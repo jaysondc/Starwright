@@ -23,24 +23,38 @@ debug **Animation tester**.
 
 ## Wren's attacks (UI polish mockup)
 
-The sheet times each cast to one choreography per tier; the battle plays those six.
+All 18 of the board's choreographies are in the game, three per tier, and a battle picks one per strike (from the
+strike's id, so a replay looks the same). Each plays with the board's own phase timings, Wren's cast keyframes are
+fitted to them, and the damage lands on the board's main hit. The tester's **Letter choreography** buttons force one;
+**Random** goes back to the battle's pick. Reworked on 2026-12-13 to match the board:
 
-| Tier | Battle | Alternates on the board (animation tester only) |
-|---|---|---|
-| Plain | Flick | Scoop, Bat: **added** |
-| Bright | **Orbit** (was a fixed arc) | Volley: in the rig (the tester now really plays it; it fell back to the old orbit); Ribbon: **added** |
-| Brilliant | **Constellation** (was a fixed arc) | Drill, Starwing: **added** |
-| Radiant | **Halo barrage** (was an orbit) | Star forge, Chart cut: **added** |
-| Stellar | **Twin orbits** (was an orbit) | Meteor shower: in the rig; Quickdraw: **added** |
-| Supernova | Supernova, now with the crater, smoke and scorched earth | Name the sky, Galaxy: **added** |
+| Tier | Choreographies |
+|---|---|
+| Plain | Flick, Scoop, Bat |
+| Bright | Orbit, Volley, Ribbon |
+| Brilliant | Constellation, Drill, Starwing |
+| Radiant | Halo barrage, Star forge, Chart cut |
+| Stellar | Twin orbits, Meteor shower, Quickdraw |
+| Supernova | Supernova, Name the sky, Galaxy |
 
-The alternates play over the tier's own sheet-timed cast, so their beats are fitted to that tier's phases: the
-impact still lands when the game deals the damage. Quickdraw moves Wren herself (she dashes past the foe and blinks
-back after the cut). What the rig can't do: the foe's sprite isn't cut in two (Quickdraw) or stretched into the hole
-(Galaxy), since the enemy is drawn outside the rig; and the staff isn't hidden or levelled (Quickdraw, Star forge,
-which fires from a barrel of light at Wren's side instead).
-
-- Letter plates now fly at the canvas's size (about 1.6× the old ones); impact bursts scale with the foe's size.
+- Ported from the board (`ui/art/wren/WrenCasts.kt`): Flick, Orbit, Volley, Constellation, Halo barrage, Twin orbits,
+  Meteor shower and Supernova, with the board's letter spins (a flick turns most of a full turn in flight, a volley a
+  full turn). The rest (`WrenForms.kt`) kept their drawing and got the board's hits.
+- Hits (`StageFx.kt`): every hit on the board is a hit here, one per letter where the letters land one by one. Each
+  puts a ring, a white star and sparks on the foe, flashes it and shakes the stage harder by tier. The foe reels back,
+  and the bigger casts squash it, char it, dim and veil the sky, and white out the screen. The old generic burst, the
+  tier shake and the knock-back in the battle screen are gone, so nothing doubles up.
+- Supernova: the sun swells over Wren with letters wheeling round it and folding in, rocks lift off the ground, and
+  then it's hurled into the foe: a white-out, two shock rings, smoke, embers, a scorched foe and a glowing crater with
+  cracks running across the ground.
+- Quickdraw cuts the foe in two along the slash; Galaxy stretches and twists the foe into the hole and swallows it
+  before the burst.
+- The board's stage has more sky than a phone's: heights above Wren's head are squeezed to fit under the health bars.
+  Supernova's sun still rises past the stage's top, as on the board.
+- Not carried over: the staff's own turn per choreography, Quickdraw's camera pan, Name the sky's hole punched through
+  the foe, and Galaxy's lightning core for a Z. The staff isn't hidden or levelled (Quickdraw, Star forge fires from a
+  barrel of light at Wren's side instead).
+- Letter plates fly at the canvas's size (about 1.6× the old ones).
 - Rare letters: the Z crackles with lightning on impact (**added**).
 - Star tile signatures, all seven **added** (they play over the foe after the hit): Lit (light pours in, a second
   sun), Moonlit (a crescent flies back and closes into a ward), Tidal (a wave crashes over the foe), Comet (a glint in

@@ -240,32 +240,15 @@ private fun DrawScope.drawLetterImpact(letter: StrikeLetter, at: Offset, q: Floa
 
 private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, measurer: TextMeasurer) {
     val enemy = anchors.enemy
-    val heroTip = anchors.hero + Offset(anchors.heroSize * 0.3f, -anchors.heroSize * 0.32f)
     val impact = StrikeTiming.impactMs(e)
-    val seed = (e.id % 100_000).toInt()
 
-    // The main impact, sized to the foe on screen (bigger stages, bigger bursts) and to the design canvas's scale.
-    val tier = e.tier
+    // The hits themselves (rings, stars, sparks, the foe's reel and the stage's shake and flash) are drawn by Wren's rig
+    // with the cast. Sizes here follow the foe on screen and the design canvas's scale.
     val dt = t - impact
     val big = 1.25f * (anchors.enemySize / 136.dp.toPx()).coerceIn(1f, 2f)
-    if (dt in 0f..900f) {
+    if (dt in 0f..900f && e.tideSkips > 0) {
         val q = dt / 900f
-        val rnd = Random(seed)
-        val count = (10 + e.damage / 2).coerceAtMost(70)
-        for (k in 0 until count) {
-            val ang = rnd.nextFloat() * TAU
-            val speed = (60 + rnd.nextFloat() * (80 + tier * 40)).dp.toPx() * big
-            val d = Offset(cos(ang), sin(ang)) * (speed * (1 - (1 - q).pow(2)))
-            val c = if (k % 3 == 0) Palette.GoldPale else if (k % 3 == 1) Palette.Gold else Color.White
-            if (k % 4 == 0) drawPath(starPath(enemy.x + d.x, enemy.y + d.y, 7.dp.toPx() * big * (1 - q), 2.5f.dp.toPx() * big * (1 - q)), c.copy(alpha = 1 - q))
-            else drawCircle(c.copy(alpha = 1 - q), radius = (2.5f + tier * 0.6f).dp.toPx() * big * (1 - q * 0.5f), center = enemy + d)
-        }
-        for (ring in 0..minOf(2, tier)) {
-            val rq = ((dt - ring * 90) / 600f).coerceIn(0f, 1f)
-            if (rq in 0.001f..0.999f) drawCircle(Color.White.copy(alpha = (1 - rq) * 0.7f), radius = (30 + tier * 22).dp.toPx() * big * rq * 2.2f, center = enemy, style = Stroke(width = (6 - ring * 1.5f).dp.toPx() * big * (1 - rq) + 1))
-        }
-        if (tier >= 4 && dt < 260) drawRect(Color.White.copy(alpha = 0.55f * (1 - dt / 260f)))
-        if (e.tideSkips > 0) drawCircle(Color(0xFF7FC8FF).copy(alpha = 0.6f * (1 - q)), radius = anchors.enemySize * (0.3f + q), center = enemy, style = Stroke(width = 10.dp.toPx() * (1 - q)))
+        drawCircle(Color(0xFF7FC8FF).copy(alpha = 0.6f * (1 - q)), radius = anchors.enemySize * (0.3f + q), center = enemy, style = Stroke(width = 10.dp.toPx() * (1 - q)))
     }
 
     // Overkill: the grade's name stamps down under the call-out, with a burst in the forged star's color.

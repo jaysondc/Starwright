@@ -6,6 +6,7 @@ import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -115,8 +116,10 @@ fun charge(k: Int, cIn: Float? = null): Map<String, Any> {
 class Cam(val units: Float, val rx: Float, val ry: Float)
 class Key(val t: Float, val pose: Pose, val ease: (Float) -> Float)
 class Callout(val text: String, val color: Int, val a: Float, val s: Float)
-/** A clip playing at [t] ms; a cast carries its [word]. */
-class Layer(val clip: Clip, val t: Float, val word: String = "")
+/** A clip playing at [t] ms; a cast carries its [word] and the star kind of each letter ([StarKind] ordinals, -1 for none). */
+class Layer(val clip: Clip, val t: Float, val word: String = "", val stars: IntArray = NO_STARS)
+
+internal val NO_STARS = IntArray(0)
 
 /** How a cast's letters gather: in a line, an arc, an orbit, or folded into a sun. */
 class CastShape(val tierIdx: Int, val form: String, val ph: FloatArray) {
@@ -143,6 +146,8 @@ class Clip(
     val respawn: Float? = null,
     val cast: CastShape? = null,
     var overlay: Clip? = null,
+    /** Marks on the ground under the foe (a crater, scorch, shadows), drawn before the foe is. */
+    val fxGround: ((Gfx, Env, Float, Layer) -> Unit)? = null,
 ) {
     val end: Float get() = playEnd ?: full.last().t
 }
@@ -164,6 +169,7 @@ private class Def {
     var holdEnd = false
     var respawn: Float? = null
     var cast: CastShape? = null
+    var fxGround: ((Gfx, Env, Float, Layer) -> Unit)? = null
 }
 
 private fun k(t: Number, over: Map<String, Any>, e: String = "io") = Triple(t.toFloat(), over, e)
@@ -178,7 +184,7 @@ private fun clip(id: String, block: Def.() -> Unit): Clip {
     val full = d.keys.map { (t, over, e) -> prev = prev.copy().apply(over); Key(t, prev, Ease.of(e)) }
     val c = Clip(
         id, d.cam, full, d.dur ?: full.last().t, d.proc, d.mod, d.fxBack, d.fxFront, d.shake, d.flash, d.screen, d.callout,
-        d.playEnd, d.holdEnd, d.respawn, d.cast,
+        d.playEnd, d.holdEnd, d.respawn, d.cast, fxGround = d.fxGround,
     )
     CLIPS[id] = c
     return c
@@ -627,77 +633,78 @@ private fun Gfx.starTrail(env: Env) {
 /** Cast letters are drawn this much bigger than the 14-unit plate, the size of the attack boards on the design canvas. */
 const val LETTER_K = 1.6f
 
-/** One letter tile in flight. */
+/** The star kinds' colors, by [com.starwright.game.logic.StarKind] ordinal (as the info cards show them). */
+internal val STAR_COLORS = intArrayOf(0xFFFFD36B.toInt(), 0xFFDDE6FF.toInt(), 0xFF7FC4FF.toInt(), 0xFFFF9A5C.toInt(), 0xFFFF7A4A.toInt(), 0xFFBDF4FF.toInt(), 0xFF9CF0C8.toInt())
+private const val LIT = 0; private const val MOON = 1; private const val KINDLED = 4; private const val FROST = 5
+
+// The word being cast while its letters draw: each letter's star kind, how long since the gather ended, and the letter
+// [face] last named, so [tile] can dress a star letter in its element without every choreography passing it along.
+private var castStars: IntArray = NO_STARS
+private var castSinceGather = 0f
+private var faceIdx = -1
+
+/** One letter tile in flight. A star letter wears its star: a colored rim and glow (Lit bigger, Moonlit spinning, Frostlit an ice diamond, Kindled burning). */
 fun Gfx.tile(x: Float, y: Float, ch: String, s: Float, rot: Float, a: Float, glowCol: Int?, glowA: Float) {
+    val star = if (faceIdx in castStars.indices) castStars[faceIdx] else -1
+    faceIdx = -1
     if (a <= 0.01f || s <= 0.02f) return
-    save(); translate(x, y); rotate(rot); scale(s * LETTER_K, s * LETTER_K); alpha *= a
-    if (glowCol != null && glowA > 0) glow(0f, 0f, 15f, glowCol, glowA)
-    fill(rrect(-7f, -7f, 14f, 14f, 3.6f), radial(-1.2f, -1.7f, 12f, 0f to 0xFFFFFDF6.toInt(), 0.58f to 0xFFF1E7CC.toInt(), 1f to 0xFFDCCBA2.toInt()))
+    var k = s * LETTER_K; var r = rot
+    if (star == LIT) k *= 1.35f
+    if (star == MOON) r += max(0f, castSinceGather) * 0.0157f
+    if (star == FROST) r += PIf / 4
+    save(); translate(x, y); rotate(r); scale(k, k); alpha *= a
+    if (star >= 0) {
+        val sc = STAR_COLORS[star]
+        glow(0f, 0f, 19f, sc, 0.75f)
+        if (star == KINDLED) glow(0f, -2f, 14f, 0xFFFF8A4C.toInt(), 0.5f + 0.3f * sin(castSinceGather * 0.03f))
+    } else if (glowCol != null && glowA > 0) glow(0f, 0f, 15f, glowCol, glowA)
+    val plate = rrect(-7f, -7f, 14f, 14f, 3.6f)
+    if (star == FROST) fill(plate, linear(-5f, -7f, 5f, 7f, 0f to 0xFFF4FBFF.toInt(), 1f to 0xFFBFE6FF.toInt()))
+    else fill(plate, radial(-1.2f, -1.7f, 12f, 0f to 0xFFFFFDF6.toInt(), 0.58f to 0xFFF1E7CC.toInt(), 1f to 0xFFDCCBA2.toInt()))
+    if (star >= 0) stroke(rrect(-7f, -7f, 14f, 14f, 3.6f), STAR_COLORS[star], 1.5f)
+    if (star == FROST) rotate(-PIf / 4)
     text(ch, 0f, 0.8f, if (ch.length > 1) 8f else 10f, WC.ink, WrenFonts.heading, 700)
     restore()
 }
 
 /** The word's letters: they rise from the board, hold a formation through the charge, fly at the release. */
-private fun Gfx.letters(env: Env, c: CastShape, t: Float, layer: String, word: String) {
-    // Each tier plays the choreography Wren's animation sheet is timed to (Flick, Orbit, Constellation, Halo barrage,
-    // Twin orbits, Supernova); the animation tester can pick the attack board's alternates.
-    val form = FORM_OVERRIDE[c.tierIdx] ?: c.form
+private fun Gfx.letters(env: Env, c: CastShape, t: Float, layer: String, word: String, stars: IntArray) {
+    if (layer == "front") { env.fx.tier = c.tierIdx; env.fx.color = TIERS[c.tierIdx].color }
+    castStars = stars; castSinceGather = t - c.ph[0]
+    try { choreograph(env, c, t, layer, word) } finally { castStars = NO_STARS; faceIdx = -1 }
+}
+
+private fun Gfx.choreograph(env: Env, c: CastShape, t: Float, layer: String, word: String) {
+    val form = c.form
+    if (layer == "ground") {
+        when (form) {
+            "sun" -> novaGround(env, c, t)
+            "meteor" -> meteorGround(env, c, t, word)
+            "name" -> nameGround(env, c, t)
+            "galaxy" -> galaxyGround(env, c, t)
+        }
+        return
+    }
     when (form) {
-        "sun" -> { sun(env, c, t, layer, word); return }
-        "twin" -> { twinOrbits(env, c, t, layer, word); return }
-        "orbit" -> { orbitRing(env, c, t, layer, word); return }
-        "constellation" -> { constellation(env, c, t, layer, word); return }
-        "halo" -> { halo(env, c, t, layer, word); return }
-        "meteor" -> { meteor(env, c, t, layer, word); return }
-        "scoop" -> { scoop(env, c, t, layer, word); return }
-        "bat" -> { bat(env, c, t, layer, word); return }
-        "ribbon" -> { ribbon(env, c, t, layer, word); return }
-        "drill" -> { drill(env, c, t, layer, word); return }
-        "wing" -> { starwing(env, c, t, layer, word); return }
-        "forge" -> { starForge(env, c, t, layer, word); return }
-        "cut" -> { chartCut(env, c, t, layer, word); return }
-        "quick" -> { quickdraw(env, c, t, layer, word); return }
-        "name" -> { nameTheSky(env, c, t, layer, word); return }
-        "galaxy" -> { galaxy(env, c, t, layer, word); return }
+        "line" -> flick(env, c, t, layer, word)
+        "scoop" -> scoop(env, c, t, layer, word)
+        "bat" -> bat(env, c, t, layer, word)
+        "orbit" -> orbit(env, c, t, layer, word)
+        "arc" -> volley(env, c, t, layer, word)
+        "ribbon" -> ribbon(env, c, t, layer, word)
+        "constellation" -> constellation(env, c, t, layer, word)
+        "drill" -> drill(env, c, t, layer, word)
+        "wing" -> starwing(env, c, t, layer, word)
+        "halo" -> halo(env, c, t, layer, word)
+        "forge" -> starForge(env, c, t, layer, word)
+        "cut" -> chartCut(env, c, t, layer, word)
+        "twin" -> twin(env, c, t, layer, word)
+        "meteor" -> meteor(env, c, t, layer, word)
+        "quick" -> quickdraw(env, c, t, layer, word)
+        "sun" -> nova(env, c, t, layer, word)
+        "name" -> nameTheSky(env, c, t, layer, word)
+        "galaxy" -> galaxy(env, c, t, layer, word)
     }
-    val n = word.length; val G = c.ph[0]; val CHg = c.ph[1]; val R = c.ph[2]
-    val tR = c.tR; val tI = c.tI; val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val edge = env.edgeX
-    // Formations grow with the word so the bigger plates don't pile up; a line squeezes to stay short of the foe.
-    val plate = 14f * LETTER_K
-    val lineStep = clamp((edge - rx - 70f) / max(1, n), 15f, plate + 1f)
-    val arcR = clamp(10f * (n - 1), 56f, 84f)
-    val orbitR = clamp(8.5f * n, 50f, 72f)
-    for (i in 0 until n) {
-        var depth = 1f
-        val pos: V = when (form) {
-            "line" -> V(46f + i * lineStep, -62 - sin(t * 0.008f + i) * 1.4f)
-            "arc" -> {
-                val a = PIf * (1.15f + 0.7f * (if (n == 1) 0.5f else i / (n - 1f)))
-                V(4 + cos(a) * arcR, -90 + sin(a) * arcR * 0.62f + sin(t * 0.006f + i) * 1.5f)
-            }
-            else -> {
-                val spin = (t / 1000) * 1.3f + 2.4f * ramp(t, G, tR).pow(2) * (CHg / 1000)
-                val a = i * TAU / n + spin
-                depth = sin(a)
-                V(cos(a) * orbitR, -60 + depth * 14)
-            }
-        }
-        val back = form == "orbit" && depth < 0 && t < tR
-        if ((layer == "back") != back) continue
-        val gs = min(70f, G / (2 * n)); val g0 = i * gs
-        val gu = Ease.o(ramp(t, g0, g0 + G * 0.65f))
-        var x = lerp(-34f + i * 8, pos.x + rx, gu); var y = lerp(70f, pos.y, gu)
-        var a = if (gu > 0) 1f else 0f; var rot = (1 - gu) * 1.2f
-        if (t >= tR) {
-            val l0 = tR + i * 45; val u = Ease.i(ramp(t, l0, l0 + min(R * 0.75f, 420f)))
-            x = lerp(x, edge + 26, u); y = lerp(y, -62f, u) - sin(u * PIf) * 16
-            rot = u * 2; if (u >= 1) a = 0f
-        }
-        val crowd = if (form == "line") clamp(lineStep / plate, 0.72f, 1f) else 1f
-        val s = (if (form == "orbit") 0.82f + 0.18f * depth else 1f) * crowd
-        tile(x, y, face(word, i), s, rot, a, col, 0.1f + 0.55f * ramp(t, G, tR))
-    }
-    if (layer == "front") impactAtEdge(env, t, tI, col, word)
 }
 
 /** Where letter [i] of [n] is as it rises from the board to [to] during the gather: x, y, alpha and spin. */
@@ -707,13 +714,10 @@ internal fun gatherAt(i: Int, n: Int, G: Float, t: Float, to: V): FloatArray {
     return floatArrayOf(lerp(-34f + i * 8, to.x, gu), lerp(70f, to.y, gu), if (gu > 0) 1f else 0f, (1 - gu) * 1.2f)
 }
 
-/**
- * Alternate letter choreographies by tier, for the animation tester: the attack board offers three per strength, and
- * the battle uses the one Wren's animation sheet is timed to.
- */
+/** The animation tester's pick of choreography by tier; without one, each strike picks one of its tier's three. */
 val FORM_OVERRIDE = HashMap<Int, String>()
 
-/** The attack board's three choreographies for each tier (the first is the battle's own). */
+/** The attack board's three choreographies for each tier (the first is the one Wren's animation sheet is timed to). */
 val FORMS: List<List<String>> = listOf(
     listOf("line", "scoop", "bat"),
     listOf("orbit", "arc", "ribbon"),
@@ -723,193 +727,11 @@ val FORMS: List<List<String>> = listOf(
     listOf("sun", "name", "galaxy"),
 )
 
-/**
- * Twin orbits: two rings spin against each other above Wren, drop over the foe as a crossed X, widen, then crush to a
- * point in a blinding blast.
- */
-private fun Gfx.twinOrbits(env: Env, c: CastShape, t: Float, layer: String, word: String) {
-    val n = word.length; val G = c.ph[0]; val CHg = c.ph[1]; val R = c.ph[2]; val tR = c.tR; val tI = c.tI
-    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
-    val foe = foeAt(env)
-    val sail = Ease.io(ramp(t, tR, tR + R * 0.45f))
-    val drop = Ease.o(ramp(t, tR + R * 0.4f, tR + R * 0.62f))
-    val widen = Ease.o(ramp(t, tR + R * 0.62f, tR + R * 0.84f))
-    val crush = Ease.i(ramp(t, tR + R * 0.84f, tI))
-    val cx = lerp(rx, foe.x, sail); val cy = lerp(lerp(-128f, -150f, sail), foe.y, drop)
-    val r0 = clamp(9f * n, 44f, 66f)
-    val r = r0 * (1 + 0.45f * widen) * (1 - crush)
-    val spin = (t / 1000) * 2f + 5f * ramp(t, G, tR).pow(2) * (CHg / 1000) + 8f * ramp(t, tR, tI)
-    // Tilted like an armillary sphere at the charge; crossed into an X once they drop over the foe.
-    val tilt = lerp(0.35f, 0.78f, drop)
-    for (i in 0 until n) {
-        val ring = if (i % 2 == 0) 1 else -1
-        val k = i / 2; val m = (n + (if (ring > 0) 1 else 0)) / 2
-        val a = k * TAU / max(1, m) + spin * ring + (if (ring < 0) 0.4f else 0f)
-        val lx = cos(a) * r; val ly = sin(a) * r * 0.28f
-        val th = tilt * ring
-        val px = cx + lx * cos(th) - ly * sin(th); val py = cy + lx * sin(th) + ly * cos(th)
-        val back = sin(a) < 0 && t < tI
-        if ((layer == "back") != back) continue
-        val g = gatherAt(i, n, G, t, V(px, py))
-        tile(g[0], g[1], face(word, i), 0.88f, g[3] + th, if (t >= tI) 0f else g[2], col, 0.2f + 0.5f * ramp(t, G, tR))
-    }
-    if (layer == "front") {
-        val u = ramp(t, tI, tI + 340)
-        if (u > 0 && u < 1) glow(foe.x, foe.y, 130 * (0.5f + u), WC.white, 0.95f * (1 - u))
-        impactAtEdge(env, t, tI, col, word)
-    }
-}
-
 /** Where the foe's middle is, in Wren's units: a little past its near edge. */
 internal fun foeAt(env: Env) = V(env.edgeX + 30f, -62f)
 
-/** Orbit: the letters circle Wren faster and faster, then the whole ring flies at the foe, shrinking as it spins. */
-private fun Gfx.orbitRing(env: Env, c: CastShape, t: Float, layer: String, word: String) {
-    val n = word.length; val G = c.ph[0]; val CHg = c.ph[1]; val tR = c.tR; val tI = c.tI
-    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
-    val r0 = clamp(8.5f * n, 50f, 72f)
-    val fly = Ease.i(ramp(t, tR, tI))
-    val cx = lerp(rx, env.edgeX + 18, fly); val cy = -60f - sin(fly * PIf) * 18
-    val r = r0 * (1 - 0.72f * fly)
-    val spin = (t / 1000) * 1.3f + 2.4f * ramp(t, G, tR).pow(2) * (CHg / 1000) + 7f * fly
-    for (i in 0 until n) {
-        val a = i * TAU / n + spin
-        val depth = sin(a)
-        val back = depth < 0 && fly < 0.5f
-        if ((layer == "back") != back) continue
-        val g = gatherAt(i, n, G, t, V(cx + cos(a) * r, cy + depth * 14 * (1 - fly)))
-        val s = (0.82f + 0.18f * depth) * (1 - 0.35f * fly)
-        tile(g[0], g[1], face(word, i), s, g[3] + fly * 3, if (t >= tI) 0f else g[2], col, 0.1f + 0.55f * ramp(t, G, tR))
-    }
-    if (layer == "front") impactAtEdge(env, t, tI, col, word)
-}
-
-/**
- * Constellation: the letters take their places as stars over Wren and the lines between them light up one by one;
- * a held breath, then the figure fires a single laser blast.
- */
-private fun Gfx.constellation(env: Env, c: CastShape, t: Float, layer: String, word: String) {
-    if (layer != "front") return
-    val n = word.length; val G = c.ph[0]; val CHg = c.ph[1]; val tR = c.tR; val tI = c.tI
-    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
-    val span = clamp(env.edgeX - rx - 60f, 60f, 150f)
-    val pts = List(n) { i ->
-        val u = if (n == 1) 0.5f else i / (n - 1f)
-        V(rx - 10 + u * span + (hash(i, 41) - 0.5f) * 14, -122 + sin(i * 1.9f + 0.6f) * 20 + (hash(i, 43) - 0.5f) * 10)
-    }
-    val fade = 1 - ramp(t, tR, tI + 120)
-    for (i in 0 until n - 1) {
-        val l0 = G + CHg * 0.75f * i / max(1, n - 1); val u = Ease.o(ramp(t, l0, l0 + 160))
-        if (u <= 0 || fade <= 0) continue
-        val a = pts[i]; val b = pts[i + 1]
-        line(a.x, a.y, lerp(a.x, b.x, u), lerp(a.y, b.y, u), rgba(col, 0.85f * fade), 1.8f)
-    }
-    val heart = V(pts.sumOf { it.x.toDouble() }.toFloat() / n, pts.sumOf { it.y.toDouble() }.toFloat() / n)
-    if (t >= tR && t < tI + 280) {
-        val k = if (t < tI) Ease.o(ramp(t, tR, tI)) else 1f; val f = 1 - ramp(t, tI, tI + 280)
-        val foe = foeAt(env)
-        val ex = lerp(heart.x, foe.x, k); val ey = lerp(heart.y, foe.y, k)
-        glow(heart.x, heart.y, 30f, col, 0.7f * f)
-        line(heart.x, heart.y, ex, ey, rgba(col, 0.55f * f), 11f)
-        line(heart.x, heart.y, ex, ey, rgba(WC.white, 0.95f * f), 3.5f)
-    }
-    for (i in 0 until n) {
-        val g = gatherAt(i, n, G, t, pts[i])
-        val a = g[2] * (1 - ramp(t, tR, tI))
-        if (t > G) sparkle(pts[i].x + 13, pts[i].y - 13, 2.4f, WC.goldPale, 0.7f * a * (0.5f + 0.5f * sin(t * 0.01f + i)), t * 0.002f)
-        tile(g[0], g[1], face(word, i), 0.86f, g[3], a, col, 0.25f + 0.5f * ramp(t, G, tR))
-    }
-    impactAtEdge(env, t, tI, col, word)
-}
-
-/**
- * Halo barrage: the letters form a halo over Wren and spin up to a blur. It sails over and drops around the foe,
- * spins there, widens for a beat, then snaps shut in a blinding flash.
- */
-private fun Gfx.halo(env: Env, c: CastShape, t: Float, layer: String, word: String) {
-    val n = word.length; val G = c.ph[0]; val CHg = c.ph[1]; val R = c.ph[2]; val tR = c.tR; val tI = c.tI
-    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
-    val foe = foeAt(env)
-    val sail = Ease.io(ramp(t, tR, tR + R * 0.45f))
-    val drop = Ease.o(ramp(t, tR + R * 0.4f, tR + R * 0.6f))
-    val widen = Ease.o(ramp(t, tR + R * 0.6f, tR + R * 0.85f))
-    val snap = Ease.i(ramp(t, tR + R * 0.85f, tI))
-    val cx = lerp(rx, foe.x, sail); val cy = lerp(lerp(-134f, -150f, sail), foe.y, drop)
-    val r0 = clamp(7f * n, 40f, 60f)
-    val r = r0 * (1 + 0.4f * widen) * (1 - snap)
-    val spin = (t / 1000) * 2f + 5f * ramp(t, G, tR).pow(2) * (CHg / 1000) + 9f * ramp(t, tR, tI)
-    val blur = ramp(t, G + CHg * 0.5f, tR) * (1 - ramp(t, tI - 60, tI))
-    for (i in 0 until n) {
-        val a = i * TAU / n + spin
-        val depth = sin(a)
-        val back = depth < 0 && t < tI
-        if ((layer == "back") != back) continue
-        val g = gatherAt(i, n, G, t, V(cx + cos(a) * r, cy + depth * r * 0.26f))
-        if (blur > 0.02f) for (k in 1..2) {
-            val ga = a - k * 0.2f
-            tile(cx + cos(ga) * r, cy + sin(ga) * r * 0.26f, face(word, i), 0.9f, 0f, 0.28f * blur / k * g[2], col, 0f)
-        }
-        tile(g[0], g[1], face(word, i), 0.9f, g[3], if (t >= tI) 0f else g[2], col, 0.2f + 0.5f * ramp(t, G, tR))
-    }
-    if (layer == "front") {
-        val u = ramp(t, tI, tI + 320)
-        if (u > 0 && u < 1) glow(foe.x, foe.y, 110 * (0.5f + u), WC.white, 0.95f * (1 - u))
-        impactAtEdge(env, t, tI, col, word)
-    }
-}
-
-/**
- * Meteor shower: the letters shoot up out of sight, their landing spots darken on the ground around the foe, and
- * they rain straight down one by one, each exploding where it lands.
- */
-private fun Gfx.meteor(env: Env, c: CastShape, t: Float, layer: String, word: String) {
-    if (layer != "front") return
-    val n = word.length; val G = c.ph[0]; val R = c.ph[2]; val tR = c.tR; val tI = c.tI
-    val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
-    val arcR = clamp(10f * (n - 1), 56f, 84f)
-    val foe = foeAt(env)
-    val rainFrom = tR + R * 0.45f
-    for (i in 0 until n) {
-        val u = if (n == 1) 0.5f else i / (n - 1f)
-        val a = PIf * (1.15f + 0.7f * u)
-        val g = gatherAt(i, n, G, t, V(4 + rx + cos(a) * arcR, -90 + sin(a) * arcR * 0.62f + sin(t * 0.006f + i) * 1.5f))
-        val up0 = tR + i * min(40f, R * 0.25f / n)
-        val up = Ease.i(ramp(t, up0, up0 + 220))
-        val land = V(foe.x + (u - 0.5f) * 84f + (hash(i, 51) - 0.5f) * 10, -6f - hash(i, 53) * 34)
-        val landT = rainFrom + (tI - rainFrom) * (if (n == 1) 1f else u)
-        val fall = ramp(t, landT - 170, landT)
-        if (t > tR && t < landT) { val k = ramp(t, tR, landT); fill(ellipse(land.x, 4f, 5f + 9 * k, 1.6f + 2.6f * k), rgba(WC.night, 0.6f * k)) }
-        when {
-            t < up0 -> tile(g[0], g[1], face(word, i), 1f, g[3], g[2], col, 0.1f + 0.55f * ramp(t, G, tR))
-            up < 1f -> tile(g[0], lerp(g[1], -340f, up), face(word, i), 1f, up * 2, 1f, col, 0.6f)
-            fall > 0f && fall < 1f -> {
-                val y = lerp(-340f, land.y, Ease.i(fall))
-                line(land.x, y - 46, land.x, y, rgba(col, 0.7f), 6f)
-                line(land.x, y - 30, land.x, y, rgba(WC.white, 0.9f), 2f)
-                tile(land.x, y, face(word, i), 1f, 0f, 1f, col, 0.7f)
-            }
-        }
-        val bu = ramp(t, landT, landT + 450)
-        if (bu > 0 && bu < 1) {
-            glow(land.x, land.y, 34 * (1 - bu * 0.3f), col, 0.85f * (1 - bu))
-            burst(land.x, land.y, bu, 7, 26f, col, 60 + i)
-            groundRing(land.x, 4f, bu, 28f, col, 0.8f)
-        }
-    }
-    impactAtEdge(env, t, tI, col, word)
-}
-
 /** The face of letter [i]: Qu for Q. */
-internal fun face(word: String, i: Int): String { val ch = word[i]; return if (ch == 'Q') "Qu" else ch.toString() }
-
-internal fun Gfx.impactAtEdge(env: Env, t: Float, tI: Float, col: Int, word: String = "") {
-    val u = ramp(t, tI, tI + 450)
-    if (u <= 0 || u >= 1) return
-    glow(env.edgeX, -62f, 46 * (1 - u * 0.3f), col, 0.75f * (1 - u))
-    burst(env.edgeX - 6, -62f, u, 10, 34f, col, 7)
-    // Rare letters do their own thing: a Z crackles with lightning as it lands.
-    if ('Z' in word.uppercase()) zap(foeAt(env), u, (t / 60).toInt())
-}
+internal fun face(word: String, i: Int): String { faceIdx = i; val ch = word[i]; return if (ch == 'Q') "Qu" else ch.toString() }
 
 /** Forked lightning crackling around [at], re-drawn every few frames. */
 internal fun Gfx.zap(at: V, u: Float, frame: Int) {
@@ -925,58 +747,6 @@ internal fun Gfx.zap(at: V, u: Float, frame: Int) {
         }
         stroke(p, rgba(0xFFBFE6FF.toInt(), 0.95f * (1 - u)), 2.2f)
         stroke(p, rgba(WC.white, 1 - u), 1f)
-    }
-}
-
-/** Supernova: the letters climb overhead and pull in light until they become a sun, which then drifts at the foe. */
-private fun Gfx.sun(env: Env, c: CastShape, t: Float, layer: String, word: String) {
-    if (layer != "front") return
-    val n = word.length; val G = c.ph[0]; val tR = c.tR; val tI = c.tI
-    val col = TIERS[5].color; val rx = env.sk.rx
-    val home = V(rx, -168f)
-    val grow = Ease.io(ramp(t, G, tR))
-    val travel = Ease.io(ramp(t, tR, tI))
-    val cx = lerp(home.x, env.edgeX + 10, travel); val cy = lerp(home.y, -80f, travel)
-    val rad = (5 + 34 * grow) * (if (t < tI) 1 else 0)
-    for (i in 0 until n) {
-        val g0 = i * min(70f, G / (2 * n)); val gu = Ease.o(ramp(t, g0, g0 + G * 0.7f))
-        val ang = i * TAU / n + t * 0.0012f
-        val ring = V(home.x + cos(ang) * 54, home.y + sin(ang) * 18)
-        val fold = Ease.i(ramp(t, G + 300 + i * 120, G + 1500 + i * 120))
-        val x = lerp(lerp(-34f + i * 8, ring.x, gu), cx, fold); val y = lerp(lerp(70f, ring.y, gu), cy, fold)
-        tile(x, y, face(word, i), 1 - fold * 0.9f, (1 - gu) * 1.2f + fold * 3, if (gu > 0 && fold < 1) 1f else 0f, col, 0.4f)
-    }
-    if (rad > 0.5f) {
-        if (t > G && t < tR) {
-            for (i in 0 until 10) {
-                val u = mod(t / 900 + hash(i, 3), 1f); val a = hash(i, 4) * TAU; val d = 120 * (1 - u) + rad
-                val px = cx + cos(a) * d; val py = cy + sin(a) * d * 0.7f
-                line(px, py, px + (cx - px) * 0.18f, py + (cy - py) * 0.18f, rgba(WC.goldPale, 0.55f * u), 1.4f)
-            }
-        }
-        glow(cx, cy, rad * 2.6f, 0xFFFF9A5C.toInt(), 0.45f)
-        fill(circle(cx, cy, rad), radial(cx, cy, rad, 0f to WC.white, 0.45f to 0xFFFFF4D6.toInt(), 0.78f to 0xFFF2C14E.toInt(), 0.94f to rgba(0xFFFF9A5C.toInt(), 0.95f), 1f to rgba(0xFFFF6B7A.toInt(), 0f)))
-    }
-    val u = ramp(t, tI, tI + 900)
-    if (u > 0 && u < 1) {
-        glow(env.edgeX, -70f, 120 * (0.5f + u), 0xFFFFF4D6.toInt(), 0.8f * (1 - u))
-        burst(env.edgeX - 10, -70f, u, 16, 70f, col, 9)
-        groundRing(env.edgeX - 20, 6f, u, 140f, 0xFFFF9A5C.toInt(), 1f)
-    }
-    // It leaves a crater, smoke and scorched earth that fade through the impact phase.
-    val q = ramp(t, tI, tI + c.ph[3])
-    if (q > 0 && q < 1) {
-        val gx = env.edgeX + 20; val fade = 1 - q * q
-        fill(ellipse(gx, 5f, 96f, 13f), rgba(0xFF1A1020.toInt(), 0.55f * fade))
-        fill(ellipse(gx, 5f, 50f, 7.5f), rgba(0xFF07040C.toInt(), 0.75f * fade))
-        for (k in 0 until 5) {
-            val e = 0.5f + 0.5f * sin(t * 0.02f + k * 1.7f)
-            fill(circle(gx + (hash(k, 63) - 0.5f) * 70, 4f + (hash(k, 64) - 0.5f) * 6, 1.6f), rgba(WC.ember, 0.9f * fade * e))
-        }
-        for (k in 0 until 7) {
-            val v = ramp(t, tI + k * 140, tI + k * 140 + 1700)
-            if (v > 0 && v < 1) fill(circle(gx + (hash(k, 61) - 0.5f) * 90 + sin(v * 4 + k) * 7, -8 - v * 100, 8 + v * 20), rgba(0xFF6E6A80.toInt(), 0.38f * (1 - v)))
-        }
     }
 }
 
@@ -1129,20 +899,83 @@ val CAST_PHASES: List<FloatArray> = listOf(
     floatArrayOf(700f, 3200f, 2000f, 2800f),
 )
 
-private fun castClip(id: String, kTier: Int, form: String, keys: List<Triple<Float, Map<String, Any>, String>>, extra: Def.() -> Unit = {}): Clip {
-    val shape = CastShape(kTier, form, CAST_PHASES[kTier])
-    val tI = shape.tI
-    return clip(id) {
-        cam = CAM_CAST; dur = shape.tEnd + 600; this.keys = keys; cast = shape
-        fxBack = { g, env, t, l -> g.letters(env, shape, t, "back", l.word) }
-        fxFront = { g, env, t, l -> g.letters(env, shape, t, "front", l.word) }
-        // An alternate choreography may move Wren herself (Quickdraw dashes her past the foe).
-        mod = { p, t, _ -> formPose(FORM_OVERRIDE[kTier] ?: form, shape, p, t) }
-        shake = { t -> if (t > tI && t < tI + 260) kTier * 0.7f * (1 - (t - tI) / 260) else 0f }
-        if (kTier > 0) callout = { t ->
-            if (t >= tI && t < tI + 820) Callout(TIERS[kTier].name + "!", TIERS[kTier].color, 1 - ramp(t, tI + 520, tI + 820), 0.6f + 0.4f * Ease.b(ramp(t, tI, tI + 220))) else null
+/**
+ * Each choreography's gather, charge, release and impact (ms), from the attack board. A tier's first choreography has
+ * the tier's own phases ([CAST_PHASES]).
+ */
+val FORM_PHASES: Map<String, FloatArray> = mapOf(
+    "line" to floatArrayOf(300f, 240f, 380f, 450f), "scoop" to floatArrayOf(300f, 280f, 420f, 450f), "bat" to floatArrayOf(300f, 280f, 360f, 450f),
+    "orbit" to floatArrayOf(400f, 700f, 420f, 550f), "arc" to floatArrayOf(400f, 520f, 560f, 550f), "ribbon" to floatArrayOf(400f, 580f, 340f, 550f),
+    "constellation" to floatArrayOf(500f, 1000f, 220f, 650f), "drill" to floatArrayOf(450f, 1000f, 260f, 650f), "wing" to floatArrayOf(450f, 950f, 240f, 700f),
+    "halo" to floatArrayOf(500f, 1200f, 900f, 700f), "forge" to floatArrayOf(450f, 1700f, 150f, 850f), "cut" to floatArrayOf(450f, 800f, 600f, 650f),
+    "twin" to floatArrayOf(500f, 1100f, 1000f, 900f), "meteor" to floatArrayOf(500f, 800f, 930f, 900f), "quick" to floatArrayOf(450f, 1100f, 140f, 1500f),
+    "sun" to floatArrayOf(700f, 3200f, 2000f, 2800f), "name" to floatArrayOf(600f, 3800f, 1800f, 2400f), "galaxy" to floatArrayOf(600f, 2400f, 2600f, 2400f),
+)
+
+/** The phases of choreography [form] at tier [tier]. */
+fun castPhases(tier: Int, form: String): FloatArray = FORM_PHASES[form] ?: CAST_PHASES[tier.coerceIn(0, 5)]
+
+/** The clip that plays choreography [form] at tier [tier]: the tier's own id for its first choreography. */
+fun castId(tier: Int, form: String): String { val k = tier.coerceIn(0, 5); return if (form == FORMS[k][0]) CAST_IDS[k] else CAST_IDS[k] + "." + form }
+
+/**
+ * When choreography [form]'s main hit lands, in ms from the start of the cast: where the battle shows the damage. Most
+ * land as the release ends; Quickdraw's cut lands a beat after Wren has passed the foe, Galaxy's blast after the hole
+ * has collapsed, a constellation's beam as soon as it fires, and Name the sky's beam on its last pulse.
+ */
+fun castImpact(tier: Int, form: String): Float {
+    val p = castPhases(tier, form); val rs = p[0] + p[1]; val re = rs + p[2]
+    return when (form) {
+        "quick" -> re + 450
+        "galaxy" -> re + 800
+        "constellation" -> rs + 30
+        "name" -> rs + p[2] * 0.74f
+        else -> re
+    }
+}
+
+/**
+ * The choreography a cast plays: one of the tier's three, picked from the strike's [id] so it stays put for the whole
+ * strike (and the view model times the turn by the same one). The animation tester can fix it with [FORM_OVERRIDE].
+ */
+fun pickForm(tier: Int, id: Long): String {
+    val k = tier.coerceIn(0, 5)
+    FORM_OVERRIDE[k]?.let { return it }
+    val h = (id * -7046029254386353131L) ushr 33
+    return FORMS[k][(h % FORMS[k].size).toInt()]
+}
+
+/** Maps [t] on a clip timed to phases [from] onto the same moment of phases [to]: each phase stretches to fit. */
+private fun warp(t: Float, from: FloatArray, to: FloatArray): Float {
+    var a = 0f; var b = 0f
+    for (j in from.indices) {
+        if (t < a + from[j]) return b + (t - a) / from[j] * to[j]
+        a += from[j]; b += to[j]
+    }
+    return b + (t - a)
+}
+
+/**
+ * A tier's cast, once for each of its choreographies: Wren's keyframes are timed to the tier's phases, and each
+ * alternate stretches them to its own.
+ */
+private fun castClip(kTier: Int, keys: List<Triple<Float, Map<String, Any>, String>>, extra: Def.() -> Unit = {}) {
+    FORMS[kTier].forEach { form ->
+        val shape = CastShape(kTier, form, castPhases(kTier, form))
+        val tI = castImpact(kTier, form)
+        val warped = keys.map { (t, over, e) -> Triple(warp(t, CAST_PHASES[kTier], shape.ph), over, e) }
+        clip(castId(kTier, form)) {
+            cam = CAM_CAST; dur = shape.tEnd + 600; this.keys = warped; cast = shape
+            fxGround = { g, env, t, l -> g.letters(env, shape, t, "ground", l.word, l.stars) }
+            fxBack = { g, env, t, l -> g.letters(env, shape, t, "back", l.word, l.stars) }
+            fxFront = { g, env, t, l -> g.letters(env, shape, t, "front", l.word, l.stars) }
+            // A choreography may move Wren herself (Quickdraw dashes her past the foe).
+            mod = { p, t, _ -> formPose(form, shape, p, t) }
+            if (kTier > 0) callout = { t ->
+                if (t >= tI && t < tI + 820) Callout(TIERS[kTier].name + "!", TIERS[kTier].color, 1 - ramp(t, tI + 520, tI + 820), 0.6f + 0.4f * Ease.b(ramp(t, tI, tI + 220))) else null
+            }
+            extra()
         }
-        extra()
     }
 }
 
@@ -1168,7 +1001,7 @@ private fun buildClips() {
     }
 
     // ---- casts ----
-    castClip("plain", 0, "line", listOf(
+    castClip(0, listOf(
         k(0),
         k(300, plus(charge(0), "sa" to -0.14, "lean" to -0.04)),
         k(540, "sq" to 0.97),
@@ -1176,7 +1009,7 @@ private fun buildClips() {
         k(900, RECOVER),
         k(1970),
     )) { proc = { p, t, _ -> blinkAt(p, t, 1180f, 300f) } }
-    castClip("bright", 1, "orbit", listOf(
+    castClip(1, listOf(
         k(0),
         k(400, charge(1)),
         k(760, "lean" to -0.07, "look" to -0.25, "toe" to 0.55, "turn" to -0.06, "flare" to 0.25),
@@ -1186,7 +1019,7 @@ private fun buildClips() {
         k(2000, RECOVER),
         k(2670),
     ))
-    castClip("brilliant", 2, "constellation", listOf(
+    castClip(2, listOf(
         k(0),
         k(500, plus(charge(2), "hx" to 16, "hy" to -52, "sa" to 0, "sg" to 0.3, "bh" to 1, "bsg" to 0.36, "toe" to 0.7, "eyes" to "closed")),
         k(1100, "turn" to 1, "flare" to 0.2, e = "io"),
@@ -1197,7 +1030,7 @@ private fun buildClips() {
         k(2300, plus(RECOVER, "turn" to 1)),
         k(2970, "turn" to 1),
     ))
-    castClip("radiant", 3, "halo", listOf(
+    castClip(3, listOf(
         k(0),
         k(500, plus(charge(3), "x" to -4, "hx" to 24, "hy" to -50, "sa" to PIf / 2, "sg" to 0.5, "bx" to -32, "by" to -62, "eyes" to "closed")),
         k(1050, "sa" to PIf / 2 + TAUd, e = "l"),
@@ -1208,12 +1041,8 @@ private fun buildClips() {
         k(2720, "kneel" to 0.62, "sq" to 0.97, e = "o"),
         k(3200, plus(RECOVER, "sa" to TAUd + 0.085f, "turn" to 1)),
         k(3900, "turn" to 1),
-    )) {
-        // The halo snaps shut on the foe in a blinding flash.
-        val tI = CastShape(3, "halo", CAST_PHASES[3]).tI
-        screen = { t -> if (t >= tI && t < tI + 260) 0.5f * (1 - (t - tI) / 260) else 0f }
-    }
-    castClip("stellar", 4, "twin", listOf(
+    ))
+    castClip(4, listOf(
         k(0),
         k(500, plus(charge(4), "kneel" to 0.35, "sq" to 0.94, "hx" to 20, "hy" to -40, "sa" to 0.05, "sg" to 0.4, "eyes" to "closed")),
         k(620, "kneel" to 0, "sq" to 1.08, "y" to -6, e = "o"),
@@ -1227,7 +1056,7 @@ private fun buildClips() {
         k(3450, plus(RECOVER, "sa" to 2 * TAUd + 0.085f, "turn" to 2)),
         k(4100, "turn" to 2),
     ))
-    castClip("supernova", 5, "sun", listOf(
+    castClip(5, listOf(
         k(0),
         k(700, plus(charge(5, 0.6f), "hx" to 26, "hy" to -34, "sa" to 0.085, "sg" to 0.32, "head" to 0.18, "eyes" to "closed", "mouth" to "chant", "lift" to 0.3, "toe" to 0, "look" to 0)),
         k(1300, "hx" to 17, "hy" to -73, "sa" to 0.02, "sg" to 0.24, "head" to -0.04, "toe" to 0.8, "bx" to -33, "by" to -64, "turn" to 0.5, "lift" to 0.8, "charge" to 0.75, e = "io"),
@@ -1243,11 +1072,7 @@ private fun buildClips() {
         k(7600),
         k(8300, plus(RECOVER, "turn" to 2)),
         k(9300, "turn" to 2),
-    )) {
-        cam = Cam(250f, 0.4f, 0.84f)
-        shake = { t -> if (t > 3900 && t < 5900) 0.6f + 1.6f * ramp(t, 3900f, 5900f) else if (t >= 5900 && t < 6500) 4 * (1 - (t - 5900) / 600) else 0f }
-        screen = { t -> if (t >= 5900 && t < 6300) 0.75f * (1 - (t - 5900) / 400) else 0f }
-    }
+    )) { cam = Cam(250f, 0.4f, 0.84f) }
 
     // ---- reactions ----
     clip("flinch") {
@@ -1433,12 +1258,12 @@ private fun buildClips() {
 // ---- scenes -------------------------------------------------------------------------------
 
 /** What a drawing pass can reach: the figure's history, the clock, and where the foe stands. */
-class Env(val hist: List<Sk>, val sk: Sk, val tA: Float, val S: Float, val src: Source, val edgeX: Float) {
+class Env(val hist: List<Sk>, val sk: Sk, val tA: Float, val S: Float, val src: Source, val edgeX: Float, val fx: StageFx = StageFx()) {
     fun skAt(l: Layer, t: Float): Sk { val ta = tA - (l.t - t); return solve(src.frame(ta).pose, ta) }
 }
 
-/** What the scene asks of the world around Wren this frame. */
-class SceneFx(val shake: Float, val flash: Float, val screen: Float, val callouts: List<Callout>, val sk: Sk)
+/** What the scene asks of the world around Wren this frame; [stage] is what her casts do to the stage and the foe. */
+class SceneFx(val shake: Float, val flash: Float, val screen: Float, val callouts: List<Callout>, val sk: Sk, val stage: StageFx)
 
 object WrenRig {
     init { buildClips() }
@@ -1450,7 +1275,7 @@ object WrenRig {
      * Shake, screen flash and call-outs are returned for the caller to apply to the whole scene.
      */
     fun draw(g: Gfx, ox: Float, oy: Float, scale: Float, src: Source, tA: Float, edgeX: Float, headOnly: Boolean = false, shadow: Boolean = true): SceneFx {
-        lastEdgeX = edgeX
+        lastEdgeX = edgeX; stageHead = oy / scale
         val fr = src.frame(tA)
         val hist = ArrayList<Sk>(HN + 1)
         hist += solve(fr.pose, tA)
@@ -1467,7 +1292,7 @@ object WrenRig {
             c.callout?.invoke(l.t)?.let { callouts += it }
         }
         g.save(); g.translate(ox, oy); g.scale(scale, scale)
-        val env = Env(hist, sk, tA, scale, src, edgeX)
+        val env = Env(hist, sk, tA, scale, src, edgeX, StageFx())
         if (!headOnly) {
             if (shadow) g.shadow(sk)
             g.chargeBack(env)
@@ -1478,9 +1303,30 @@ object WrenRig {
         if (!headOnly) {
             g.starTrail(env)
             fr.layers.forEach { l -> l.clip.fxFront?.invoke(g, env, l.t, l) }
+            // Each hit marks the foe, and the foe reels from the latest.
+            val fx = env.fx
+            if (fx.nHits > 0) {
+                val foe = foeAt(env)
+                for (k in 0 until fx.nHits) g.hitMark(foe, fx.hits[k], fx.color, fx.tier, k)
+            }
         }
         g.restore()
-        return SceneFx(shake, flash, screen, callouts, sk)
+        env.fx.settle(tA)
+        return SceneFx(shake, flash, max(screen, env.fx.flash), callouts, sk, env.fx)
+    }
+
+    /**
+     * The marks Wren's casts leave on the ground under the foe (a crater, scorch, shadows where meteors will land),
+     * for the caller to draw before the foe; arguments as for [draw].
+     */
+    fun drawGround(g: Gfx, ox: Float, oy: Float, scale: Float, src: Source, tA: Float, edgeX: Float) {
+        val fr = src.frame(tA)
+        if (fr.layers.none { it.clip.fxGround != null }) return
+        val sk = solve(fr.pose, tA)
+        g.save(); g.translate(ox, oy); g.scale(scale, scale)
+        val env = Env(listOf(sk), sk, tA, scale, src, edgeX)
+        fr.layers.forEach { l -> l.clip.fxGround?.invoke(g, env, l.t, l) }
+        g.restore()
     }
 
     /** The call-outs of a cast, drawn centered at ([cx], [cy]) at [size] pixels. */

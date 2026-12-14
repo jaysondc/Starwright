@@ -171,16 +171,17 @@ fun AnimLabScreen(vm: GameViewModel) {
                             ButtonFlow { list.forEach { (w, d) -> DebugButton("$w · $d", tierColor(tier).copy(alpha = 0.35f)) { strike(w, d) } } }
                         }
                     }
-                    Collapsible("Letter choreography", section("forms"), { toggle("forms") }, summary = "The attack board's three choreographies for each strength") {
+                    Collapsible("Letter choreography", section("forms"), { toggle("forms") }, summary = "The attack board's three choreographies for each strength; a battle picks one per strike") {
                         var forms by remember { mutableStateOf(com.starwright.game.ui.art.wren.FORM_OVERRIDE.toMap()) }
                         com.starwright.game.ui.art.wren.FORMS.forEachIndexed { tier, options ->
-                            if (options.size < 2) return@forEachIndexed
                             Caption(TIER_LABELS[tier])
                             ButtonFlow {
-                                options.forEachIndexed { k, form ->
-                                    val on = (forms[tier] ?: options.first()) == form
-                                    DebugButton(FORM_NAMES[form] ?: form, if (on) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) {
-                                        if (k == 0) com.starwright.game.ui.art.wren.FORM_OVERRIDE.remove(tier) else com.starwright.game.ui.art.wren.FORM_OVERRIDE[tier] = form
+                                DebugButton("Random", if (forms[tier] == null) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) {
+                                    com.starwright.game.ui.art.wren.FORM_OVERRIDE.remove(tier); forms = com.starwright.game.ui.art.wren.FORM_OVERRIDE.toMap()
+                                }
+                                options.forEach { form ->
+                                    DebugButton(FORM_NAMES[form] ?: form, if (forms[tier] == form) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) {
+                                        com.starwright.game.ui.art.wren.FORM_OVERRIDE[tier] = form
                                         forms = com.starwright.game.ui.art.wren.FORM_OVERRIDE.toMap()
                                     }
                                 }

@@ -156,7 +156,7 @@ fun BattleScreen(vm: GameViewModel) {
     val enemyClock = rememberFxClock(stage.enemyAct?.id, stage.enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0)
     // Casts shake through Wren's rig (only the stage); an enemy hit jolts the whole screen.
     val shake = with(density) {
-        val s = stage.strike?.let { shakeAt(strikeClock.value, StrikeTiming.impactMs(it), it.tier * 1.5f.dp.toPx()) + com.starwright.game.ui.battle.fx.StarBeats.shakeOffset(it, strikeClock.value, 1.dp.toPx()) } ?: Offset.Zero
+        val s = stage.strike?.let { com.starwright.game.ui.battle.fx.StarBeats.shakeOffset(it, strikeClock.value, 1.dp.toPx()) } ?: Offset.Zero
         val e = stage.enemyAct?.let { ev ->
             EnemyTiming.hitTimes(ev.move, EnemyTiming.of(ev.move)).fold(Offset.Zero) { acc, h -> acc + if (ev.hits.isNotEmpty()) shakeAt(enemyClock.value, h, 4.dp.toPx()) else Offset.Zero }
         } ?: Offset.Zero
@@ -259,20 +259,12 @@ internal fun rememberPoses(state: BattleState, stage: Stage, strikeMs: Float, en
 
     return with(density) {
         var p = Poses(enemyDx = (1 - entrance.value) * 320.dp.toPx(), enemyAlpha = entrance.value)
-        // The enemy reels from the word that just landed, and shudders a little as each glyph arrives.
+        // The enemy's reel, flash and squash at each hit come from Wren's rig with the cast ([StageFx]).
         stage.strike?.let { s ->
             val impact = StrikeTiming.impactMs(s)
-            val dt = strikeMs - impact
-            val tier = s.tier
-            val knock = if (dt >= 0) (14 + tier * 7).dp.toPx() * exp(-dt / 160f) * kotlin.math.cos(dt / 45f) else 0f
-            val nudge = s.letters.indices.sumOf { i ->
-                val d = strikeMs - StrikeTiming.arrivalMs(s, i)
-                if (d in 0f..140f) (4.dp.toPx() * (1 - d / 140f)).toDouble() else 0.0
-            }.toFloat()
-            val flash = if (dt in 0f..220f) 1 - dt / 220f else 0f
             // Wren leans into the cast while the letters fly.
             val lean = if (strikeMs < impact) minOf(1f, strikeMs / 200f) * 8.dp.toPx() else 8.dp.toPx() * exp(-(strikeMs - impact) / 200f)
-            p = p.copy(enemyDx = p.enemyDx + knock + nudge, enemyFlash = flash, heroDx = lean)
+            p = p.copy(heroDx = lean)
         }
         // The enemy winds up and lunges for attacks; for board moves it rears up to cast.
         stage.enemyAct?.let { e -> p = enemyActPose(p, e, enemyMs, distance) }

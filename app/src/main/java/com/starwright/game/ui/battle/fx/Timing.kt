@@ -16,11 +16,17 @@ import com.starwright.game.logic.StrikeEvent
 object StrikeTiming {
     const val ECHO_MS = 650
 
-    /** The cast's gather, charge, release and impact phases (ms), from Wren's animation sheet. */
-    fun phases(event: StrikeEvent): FloatArray = com.starwright.game.ui.art.wren.CAST_PHASES[event.tier.coerceIn(0, 5)]
+    /** Which of its tier's three choreographies the strike plays (fixed by its id). */
+    fun form(event: StrikeEvent): String = com.starwright.game.ui.art.wren.pickForm(event.tier, event.id)
 
-    /** When the word's letters land on the enemy: after Wren gathers, charges and releases. */
-    fun impactMs(event: StrikeEvent): Int = phases(event).let { (it[0] + it[1] + it[2]).toInt() }
+    /** The cast's gather, charge, release and impact phases (ms), from the attack board. */
+    fun phases(event: StrikeEvent): FloatArray = com.starwright.game.ui.art.wren.castPhases(event.tier, form(event))
+
+    /** When the word's main hit lands on the enemy: usually as the release ends (see [com.starwright.game.ui.art.wren.castImpact]). */
+    fun impactMs(event: StrikeEvent): Int = com.starwright.game.ui.art.wren.castImpact(event.tier, form(event)).toInt()
+
+    /** When the cast itself is over, its impact phase played out. */
+    private fun castEndMs(event: StrikeEvent): Int = maxOf(phases(event).sum().toInt(), impactMs(event) + 450)
 
     /** Every letter lands with the impact now that the letters fly together. */
     @Suppress("UNUSED_PARAMETER")
@@ -55,7 +61,7 @@ object StrikeTiming {
     fun totalMs(event: StrikeEvent): Int {
         val kinds = StarBeats.kinds(event).size
         val base = maxOf(
-            impactMs(event) + phases(event)[3].toInt() + event.echoes.size * ECHO_MS,
+            castEndMs(event) + event.echoes.size * ECHO_MS,
             if (kinds == 1) impactMs(event) + SIGNATURE_MS else 0,
             StarBeats.endMs(event),
         )
