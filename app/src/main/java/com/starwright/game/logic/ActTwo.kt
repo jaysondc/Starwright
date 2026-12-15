@@ -64,7 +64,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "antlered_hush", name = "The Antlered Hush", maxHp = 184, look = EnemyLook.ANTLERED_HUSH,
-                pattern = listOf(Mute(2, 7), Strike(14, 16), Root(2, 2, 8), WindUp, Strike(13, 15), Shroud(2, 8)),
+                pattern = listOf(Mute(2, 7), Strike(14, 16), Root(2, 2, 6), WindUp, Strike(13, 15), Shroud(2, 6)),
                 blurb = "A stag of moss and moonlight. Where it walks, the whole wood holds its breath.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 35, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,
@@ -142,7 +142,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "hoarfang", name = "Hoarfang", maxHp = 129, look = EnemyLook.FROST_LYNX,
-                pattern = listOf(Flurry(2, 6, 8), Tether(2, 8), WindUp, Strike(11, 13)),
+                pattern = listOf(Flurry(2, 6, 8), Tether(2, 5), WindUp, Strike(11, 13)),
                 blurb = "The fen's oldest lynx. Nothing hurries it, and nothing makes it skip a step.",
                 drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.LANTERN_OIL to 30),
                 role = Role.ELITE,
@@ -150,7 +150,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "rime_widow", name = "The Rime Widow", maxHp = 202, look = EnemyLook.RIME_WIDOW,
-                pattern = listOf(Tether(2, 8), Strike(12, 14), Mute(2, 5), Flurry(2, 6, 8), Tether(2, 7), Siphon(11)),
+                pattern = listOf(Tether(2, 5), Strike(12, 14), Mute(2, 5), Flurry(2, 6, 8), Tether(1, 6), Siphon(11)),
                 blurb = "A spider of ice who spins her web between your letters.",
                 drops = drops(Item.QUIET_BELL to 30, Item.LANTERN_OIL to 35, Item.DEWDROP to 35, count = 2),
                 role = Role.BOSS,
@@ -228,14 +228,14 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "sir_thistle", name = "Sir Thistle", maxHp = 141, look = EnemyLook.BRAMBLE_KNIGHT,
-                pattern = listOf(Barbs(6), Strike(19, 22), Brace(6), Thorn(2, 13)),
+                pattern = listOf(Barbs(6), Strike(19, 22), Brace(6), Thorn(2, 10)),
                 blurb = "The thicket's last true knight. His armor bites anyone who strikes it.",
                 drops = drops(Item.DEWDROP to 35, Item.STARSEED to 35, Item.QUIET_BELL to 30),
                 role = Role.ELITE,
             ),
             EnemyDef(
                 id = "briar_duke", name = "The Briar Duke", maxHp = 219, look = EnemyLook.BRIAR_DUKE,
-                pattern = listOf(Barbs(4), Strike(17, 19), Thorn(2, 10), Root(2, 2, 8), Barbs(5, 6), Strike(17, 21)),
+                pattern = listOf(Barbs(4), Strike(17, 19), Thorn(2, 8), Root(2, 2, 6), Barbs(5, 6), Strike(17, 21)),
                 blurb = "Lord of the thicket, robed in rose-briars. Every word you throw at him costs you a little blood.",
                 drops = drops(Item.DEWDROP to 40, Item.QUIET_BELL to 30, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,
@@ -347,7 +347,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "ore_wight", name = "The Ore Wight", maxHp = 157, look = EnemyLook.MINE_WIGHT,
-                pattern = listOf(Pilfer(8, stars = 2), Strike(17, 20), Hollow(2, 11), Siphon(16)),
+                pattern = listOf(Pilfer(8, stars = 2), Strike(17, 20), Hollow(2, 8), Siphon(16)),
                 blurb = "A wight in a crust of iron ore. Only long words crack it.",
                 drops = drops(Item.STARSEED to 40, Item.QUIET_BELL to 30, Item.DEWDROP to 30),
                 role = Role.ELITE,

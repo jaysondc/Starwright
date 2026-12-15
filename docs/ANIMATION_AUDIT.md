@@ -83,7 +83,8 @@ fitted to them, and the damage lands on the board's main hit. The tester's **Let
 
 | Item | Game |
 |---|---|
-| Plate states: idle, in the word, dropping in, marked for a hazard | Built |
+| Plate states: idle, in the word, dropping in | Built |
+| Plate state: marked for a hazard | **Removed**: hazards no longer show their tiles a turn ahead (EXPANSION.md §3b) |
 | Plate state: hinted | Not built (there's no hint feature) |
 | Rim metal by letter power | **Removed on request**: one brass rim for every plain plate, the pips alone show power |
 | Star tile glyphs, hazard plates, word bar tiers, buttons and chips | Built |

@@ -35,8 +35,6 @@ class BattleSaveTest {
             luck = Luck().pick(Luck.DROPS, listOf(Item.DEWDROP to 1, Item.EMBER_VIAL to 1), { it.name }, Random(2)).second,
             eventCounter = 42,
         )
-        // Moving the pattern on changes the next move, so its marks are redone (a strike marks nothing).
-        state = BattleEngine.mark(state, Random(1))
         val back = BattleSave.decode(BattleSave.encode(state), ::lookup)!!
         val clean = { s: BattleState -> s.copy(board = Board(s.board.tiles.mapIndexed { i, t -> t.copy(id = i.toLong()) }, Board.SIZE.toLong())) }
         assertEquals(clean(state), back)

@@ -25,7 +25,7 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 - **Turn:** Cast → the word's letters lift off the board and become Wren's attack → used tiles refill → the enemy takes
   its move.
 - **Enemy intent:** the next move is shown under the enemy's health bar; enemies repeat their moves in order. A hazard
-  move marks the tiles it will hit a turn ahead (see Hazards).
+  move names how many tiles it will hit, not which ones (see Hazards).
 - **Spelling:** tap tiles, or drag across them (back over the last one takes it off). A dotted gold line follows the
   word.
 - **Hold for info:** hold (¼ second) or hover over any tile, item, button, enemy, health bar or the damage badge. Hints are
@@ -115,10 +115,11 @@ on a finishing word shows the grade and how much more the next one needs.
 Every hazard fades after a countdown of your turns, shown on the tile: 3 unless the move says otherwise (roots set
 their own). Using or replacing the tile, or Lantern Oil, ends it sooner (rooted tiles can only be cleansed).
 
-**Marked tiles.** When a hazard move is next, its tiles are marked a turn ahead with a dashed rose ring and a small
-picture of the hazard, and the intent reads "Root 2 marked tiles". A marked tile used in the word is replaced, so the
-hazard misses it ("Dodged 1 · 1 tile hit"); the move's hit still lands. Marks follow their tiles when shuffled and
-stay put for New letters. See EXPANSION.md §3b for the rebalance that came with it.
+**No marked tiles.** The intent says what's coming ("Root 2 tiles"), but the tiles are picked when the enemy acts,
+from the board Wren's word leaves behind. Clean plain tiles go first, star tiles only when nothing else is left. So a
+hazard can be planned for (keep a Lantern Oil, spend Blight's neighbours, save the big word for after a Root) but not
+dodged by spelling through it. Marking tiles a turn ahead was tried and removed: spending the marked tiles cancelled
+most hazards. See EXPANSION.md §3b.
 
 | Hazard | Effect |
 |---|---|

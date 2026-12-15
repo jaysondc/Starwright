@@ -822,7 +822,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun debugEdit(change: (BattleState) -> BattleState) {
         if (_stage.value.busy && _stage.value.scene == null) return
-        _battle.value?.let { setBattle(BattleEngine.mark(change(it), random)) }
+        _battle.value?.let { setBattle(change(it)) }
     }
 
     fun debugHeroHp(hp: Int) = debugEdit { it.copy(heroHp = hp.coerceIn(1, it.heroMaxHp)) }
@@ -950,10 +950,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Puts a saved battle on screen: same board, health, turn and scene; a pending enemy turn plays out. */
-    private fun enterSaved(saved: BattleState, index: Int, meta: Map<String, String>) {
+    private fun enterSaved(state: BattleState, index: Int, meta: Map<String, String>) {
         job?.cancel()
-        // Saves from before hazards were telegraphed have no marks yet.
-        val state = if (saved.phase == Phase.PLAYER_TURN) BattleEngine.mark(saved, random) else saved
         settled = state
         _battle.value = state
         _screen.value = Screen.Battle(index)

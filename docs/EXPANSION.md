@@ -21,7 +21,8 @@ Tough means the later fights demand long words, item timing and a loadout chosen
 loss is always the player's to learn from. Every system below follows these rules:
 
 1. **Shown before it happens.** Intent shows the enemy's next move. Moves that change the fight (Wind Up,
-   Spellbind, phase changes) show a *gathering* warning one turn earlier.
+   Spellbind, phase changes) show a *gathering* warning one turn earlier. A hazard's intent says how many tiles
+   it hits, not which: showing the tiles let players spend them and cancel the hazard (§3b).
 2. **No one-shots.** After Guard, no single enemy hit can take more than 40% of Wren's max HP. (The original
    caps a hit at half max health plus armor.)
 3. **Every hazard has counters.** Hazards fade on their own (§6). Each one can also be answered by at least two
@@ -168,30 +169,31 @@ assumes), so fights run about a turn longer than the turn counts above, and real
 charms, Lantern Oil and Dewdrops. On the 5 × 4 board the same bot loses about a quarter less (Act II bosses 50%,
 finales won 95% of the time without items). Rerun the report after changing any enemy.
 
-**Telegraphed hazards (built with the redesign).** A move that puts hazards on tiles (Hollow, Root, Drift, Shroud,
-Thorn, Blight, Tether) marks its tiles when it becomes the enemy's next move, and the hazard lands only on marked tiles
-Wren didn't use: a used tile is replaced, so it's dodged. The move's own hit still lands. Marks follow their tiles
-when shuffled and stay on their places for New letters (fresh letters don't dodge). A move changed after the marks
-went up (a Tidal tile, a debug tool) picks its tiles when it acts, as before. The bot now prefers marked tiles when
-placing a word and counts each dodge as worth 2 damage (a hazard tile costs the search player about 1.2 damage a
-turn for its two turns). With 64 runs a battle, the average moved by under a point of HP lost, but a few
-hazard-heavy fights got clearly easier, so their hazard hits went up to win the difference back:
+**Hazards aren't telegraphed (built; marks tried and removed).** The redesign marked a hazard move's tiles a turn
+ahead (Hollow, Root, Drift, Shroud, Thorn, Blight, Tether), and a marked tile used in the word dodged the hazard. In
+play that was too easy: a player who spent the marked tiles cancelled most hazards, and the move shrank to its hit.
+Now the intent names the move and how many tiles it hits ("Root 2 tiles"), and the tiles are picked when the enemy
+acts, from the board the word leaves behind (clean plain tiles first, star tiles last). Hazards are planned around
+(Lantern Oil, spending Blight's neighbours, saving the big word) rather than dodged.
 
-| Enemy | Change | HP lost, before → marks → tuned |
+The eight hazard hits raised to pay for dodging went back to their old values. The bot no longer scores dodges.
+With 64 runs a battle:
+
+| Enemy | Hazard hits now | HP lost: marks, raised hits (old report) · hidden, raised hits · hidden, now |
 |---|---|---|
-| The Rime Widow (ch13 boss) | Tether 2 (+5) → (+8), Tether 1 (+6) → Tether 2 (+7) | 67% → 54% → 64% |
-| Hoarfang (ch13 elite) | Tether 2 (+5) → (+8) | 43% → 36% → 41% |
-| The Briar Duke (ch15 boss) | Thorn 2 (+8) → (+10), Root 2 (+6) → (+8) | 77% → 70% → 74% |
-| The Cinder Matriarch (ch5 boss) | Thorn 2 (+3) → (+6) | 71% → 65% → 69% |
-| The Ore Wight (ch18 elite) | Hollow 2 (+8) → (+11) | 55% → 49% → 53% |
-| Hedgerow Badger (ch8) | Thorn 2 (+5) → (+7) | 36% → 31% → 35% |
-| The Antlered Hush (ch11 boss) | Root 2 (+6) → (+8), Shroud 2 (+6) → (+8) | 72% → 67% → 71% |
-| Sir Thistle (ch15 elite) | Thorn 2 (+10) → (+13) | 47% → 42% → 45% |
+| The Rime Widow (ch13 boss) | Tether 2 (+5), Tether 1 (+6) | 64% · 72% · 63% |
+| Hoarfang (ch13 elite) | Tether 2 (+5) | 41% · 46% · 41% |
+| The Briar Duke (ch15 boss) | Thorn 2 (+8), Root 2 (+6) | 74% · 77% · 73% |
+| The Cinder Matriarch (ch5 boss) | Thorn 2 (+3) | 69% · 74% · 71% |
+| The Ore Wight (ch18 elite) | Hollow 2 (+8) | 53% · 58% · 53% |
+| Hedgerow Badger (ch8) | Thorn 2 (+5) | 35% · 40% · 36% |
+| The Antlered Hush (ch11 boss) | Root 2 (+6), Shroud 2 (+6) | 71% · 73% · 69% |
+| Sir Thistle (ch15 elite) | Thorn 2 (+10) | 45% · 48% · 45% |
 
-Tether lost the most, since using either tile of a marked pair breaks the whole tether. Roles overall are where they
-were (regulars 28%, elites 51%, bosses 69%); other single fights moved by up to 5 points either way, which is the
-marks changing the dice, not the difficulty. A player who reads the marks dodges more than the bot does, so
-hazards are a little kinder to good spellers, as intended.
+Keeping the raised hits with hidden hazards would have made these fights 3–9 points harder than intended; reverted,
+they cost the bot what they cost it with marks. Roles overall: regulars 28%, elites 50%, bosses 69%, finales 80%
+(on target). The bot only dodged when a marked tile happened to fit its best word, so it understates how much a human
+gained from marks; for players, hazards are now harder than they were with marks.
 
 **Novice check** (chapter 5, novice dealing about 10 with early levels): regulars take about 5 turns and cost
 about 65% HP, which is survivable. Bosses are out of reach without replays (XP), items or Story difficulty.
@@ -374,6 +376,8 @@ Act I has been playtested.
 
 ### 6a. Hazards (tile states)
 
+**Planned change:** Shadowed, Luring, Rimed and Frozen replace Shrouded and Tethered (§16b).
+
 **Fairness change:** every hazard fades after **3 of your turns** (Rooted keeps its own count). Today
 hollowed, drifting, shrouded and thorned tiles last until used or replaced. A small number on the tile counts
 down. (Benchmark counterpart: every hostile tile state expires after N rounds.)
@@ -416,6 +420,8 @@ One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** 
 ## 7. Star tiles and overkill
 
 ### 7a. Star tiles
+
+**Planned change:** these become **celestial tiles**, with new names (§16c).
 
 | Star | Power | Effect when used | Forged by |
 |---|---|---|---|
@@ -705,13 +711,134 @@ character. Once a character proves fun in runs, it could get a campaign side sto
 | 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | **built: Act I is complete (10 chapters, 47 battles, 31 enemy looks).** Chapters 8–10 add tide-proof owls, Echo enemies, the two-phase Dusk Warden, Echo Shell, Glass Needle and the first upgrade (Starling Wing). Earlier notes: Built: multi-chapter campaign (progress, map tabs, optional elites), every Act I move and trait, Scorch and Daze, Clarity Salt, Starseed, the 40% hit cap, and chapters 2–6 complete (16 drawings, stories, Twin Bell, Gardener's Gloves, Moon Shell, Tinder Box with enemy burns, Hourglass). The ch6 elite is the Barrow Brock (badger art) rather than a hound. Chapter 7 built too: Wick's companion trial (Snuff, an 8-turn escape timer, recruit-not-dissolve), the familiar system and Wick. Next: chapters 8–10 and the two-phase finale |
 | 4 | Act II | **built: Act II is complete (10 chapters, 46 battles, 24 new drawings).** Mute, Blight, Tether, Barbs, Babble, star theft, Deaf-to; the tide-rhythm Bell Below, the Rook Parliament sequence (stages generalized from phases), the two-phase Night Mother; Kindled/Frostlit/Dewlit stars, the Quiet Bell, Pip, 6 base charms and 4 upgrades; call-outs scaled by chapter; per-act map tabs; the stage-aware dialogue portrait |
 | 4b | 4 × 4 board | **built**: 4 × 4 is the standard board, 5 × 4 an option for new battles (Debug screen until there's a settings screen). Enemy HP rescaled to the 4 × 4 reference curve (§3b), hazards a fifth smaller, Mend/Regrowth/Brace ×0.8, letter rules for 16 tiles, `tools/balance_sim.py` gained the search model and `--board` |
-| 4c | Redesign, chapter 1 slice | **built** on `redesign-ch1`: the UI polish canvas's battle screen (letter plates, word bar, the painted strip as the stage), Wren's animation rig (idles by health, six cast choreographies, reactions, ailments, battle beats), the chapter 1 strip and creature portraits as SVG assets, the battle-to-battle walk and the relight, the Star Chart map, and the Charms / Bestiary / Logbook codex. Telegraphed hazards and the rebalance above. Fredoka and Nunito |
+| 4c | Redesign, chapter 1 slice | **built** on `redesign-ch1`: the UI polish canvas's battle screen (letter plates, word bar, the painted strip as the stage), Wren's animation rig (idles by health, six cast choreographies, reactions, ailments, battle beats), the chapter 1 strip and creature portraits as SVG assets, the battle-to-battle walk and the relight, the Star Chart map, and the Charms / Bestiary / Logbook codex. Telegraphed hazards (since removed, §3b) and the rebalance above. Fredoka and Nunito |
+| 4d | Board redesign (§16) | static board and shuffle preview, four new hazards, celestial tile names. **Decided, not built.** Proposed before phase 5, because Act III's hazards build on fixed positions |
 | 5 | Act III | Still, Smolder, Spellbind, Enrage; puzzle, glass-cannon, mirror and finale bosses |
 | 6 | Run mode MVP: one act, map, persistent HP, letter bag, rewards | `LetterSource` refactor first |
 | 7 | Characters in Run mode; Eclipse levels; Daily Run | |
 
 **Save format.** Every phase adds fields. `BattleSave`, `Board.encode` (new star kinds), `Stats` and the
 loadout need version tags and tolerant decoding, as they have now.
+
+---
+
+## 16. Board redesign: static tiles, new hazards, celestial tiles (planned, not built)
+
+Decided on 2026-12-14, after hazards stopped being telegraphed (§3b). The aim is hazards that put pressure on the
+board and on Wren, and get in the way of spelling less. **Decided** marks what's settled. **Proposed** marks a
+starting point that can still change. Until this is built, the rest of this document and [DESIGN.md](DESIGN.md) use
+the old names and rules.
+
+### 16a. Static board
+
+**Decided**
+- Tiles stay where they are. The free Shuffle, which really moves them, goes away.
+- Spelling stays any-order: a word can use any tiles, wherever they sit. Position matters only for tile effects,
+  never for which words can be spelled.
+- A **shuffle preview** replaces Shuffle. It rearranges the board temporarily, to help spot words, and has to be
+  undone before a word can be cast.
+- It must be obvious that the real board hasn't moved, and how the word will affect it.
+- Every tile keeps its own modifiers and rules in the preview. A rooted tile can't be selected there either. Each
+  preview tile *is* one real tile, so with two copies of a letter it's always clear which one is in the word.
+
+**Why:** with any-order spelling and a free, unlimited shuffle, players can reroll positions until they suit them.
+Effects that depend on position would be meaningless, or would reward pressing Shuffle over and over.
+
+**Proposed**
+- **Look:** the preview is a sketch of the board (dashed outlines, darker backdrop, a "Preview" label), so it never
+  depends on color alone. A small map of the real board lights up the squares the word uses.
+- **Going back:** Cast reads "Back to board" during the preview. Tiles fly back to their squares and the word stays
+  selected, so the player sees where it really sits before casting.
+- **Cost:** free and unlimited. Pressing again rearranges the preview again.
+- **Position effects** (what a tile will hit or clear around it) are outlined only on the real board.
+- Using an item that targets tiles returns to the real board first.
+- First use shows a one-line tip: "Preview only. Your tiles stay where they are."
+- New letters is unchanged: it costs the turn and replaces plain tiles in their squares.
+
+"Touching" below means up, down, left or right, as Blight already works (proposed).
+
+### 16b. Hazards: Shrouded and Tethered are replaced
+
+Shrouded only annoyed the player a little, and Tethered limited which words could be spelled. Four hazards take
+their place (rules **decided**):
+
+| Hazard | Rule | Replaces | The choice it creates |
+|---|---|---|---|
+| **Shadowed** | at the end of Wren's turn, any celestial tile touching an unused shadowed tile goes out (becomes plain) | Shroud | spend the celestial tile now, or use the shadowed tile to save it |
+| **Luring** | using it costs Wren 2 HP on the first turn, 4 on the second, 8 on the third; still unused after that, it bursts | Shroud | pay a little now, or a lot later |
+| **Rimed** | when used, it shatters and Hollows the tiles touching it that weren't in the same word | Tether | spell its neighbors into the word, use it beside weak letters, or wait it out |
+| **Frozen** | lands on a celestial tile, which does nothing until it thaws; using a tile touching it thaws it | Tether | thaw it with one word, cash it in with the next |
+
+Luring lines up with the 3-turn countdown every hazard already shows: 3 left costs 2, 2 left costs 4, 1 left costs 8.
+A Luring move lays **one tile** (decided), not Shroud's usual two. Every enemy listed for it below repeats the move at
+most every third turn, so one tile is used or bursts before the next one lands.
+
+**Proposed details**
+- Shadowed, Rimed and Frozen fade after 3 turns like other hazards. Lantern Oil cleanses all four.
+- The burst deals 8, the same as the last step.
+- A frozen tile can still be spelled with; it just gives no bonus or effect. Thawing happens after the word lands, so
+  using a frozen tile and its neighbor together doesn't thaw it in time.
+- Frozen is the one hazard that looks for celestial tiles; with none on the board, only the move's hit lands. The others
+  still take plain tiles first.
+
+**Who uses them (proposed).** Shroud's 21 enemies and Tether's 7:
+
+| Hazard | Enemies |
+|---|---|
+| Luring | Act I before chapter 7: the Lampless King, Bog Lantern, the Marsh Mother, Fair Lantern, the Candlemonger, Mill Wisp, the Barrowwight. New players often have no celestial tiles for Shadowed to threaten |
+| Shadowed | Wick (its trial never hurts Wren, which rules out Luring), then chapter 8 on: Night Owlet, Old Hoot, Moonhorn, Gorge Shade, the Gorge Choir, the Dusk Warden, the Hush Matron, the Antlered Hush, Moth Acolyte, the Censer Moth, the Moth Abbess, the Rook Parliament, Spire Acolyte |
+| Rimed | Frost Lynx, Rimeling, Silt Rimeling, Hoarfang, the Rime Widow |
+| Frozen | the Rime Widow, as her second frost move |
+| To decide | what replaces Tether for the Rook Parliament's Speaker and the Night Mother |
+
+### 16c. Celestial tiles: new names
+
+**Decided.** Powered tiles are called **celestial tiles**, not star tiles, because Star is now one of them. Effects and
+forging don't change (§7a).
+
+| Old name | New name | Effect |
+|---|---|---|
+| Lit | **Star** | +2 power |
+| Moonlit | **Halo** | wards Wren |
+| Tidal | **Moon** | the enemy skips its shown move |
+| Comet | **Meteor** | the word strikes again for half |
+| Kindled | **Flare** | burns the enemy |
+| Frostlit | **Comet** | the enemy's next hit is halved |
+| Dewlit | **Nebula** | heals Wren |
+| Aurora (not built) | **Aurora** | wildcard |
+| Nova (not built) | **Nova** | +4 power, the word +50%, and its cleanse (§7a) |
+
+- **Two names change meaning.** Comet was the second strike and becomes the frost tile. Moon was the ward
+  (`StarKind.MOON`) and becomes the move skip. Rename the code's kinds in the same change, or the two will get mixed up.
+- **Related names to revisit:** the Moon Shell and Moon Mantle charms (they give ward, now Halo's job), the Comet Rider
+  achievement (it counts what is now Meteor) and the fusion attacks named after old tiles (Moonshot, Winter moon,
+  Harvest moon).
+- New glyphs wait for the later, more elaborate tile redesign.
+
+### 16d. Open questions
+
+1. **Luring by act.** 2 / 4 / 8 suits Act I, where a normal hit is about 8–11. Do later acts scale it, as Thorned is
+   planned to?
+2. **Shorter countdowns.** The Hourglass charm and Story difficulty make hazards fade sooner. Neither should make a
+   Luring tile burst sooner.
+3. **Owl's Eye Monocle** (§9) keeps shrouded tiles visible, so it needs a new effect. One idea: celestial tiles touching
+   a shadowed tile last one more turn.
+4. **Where new celestial tiles land.** They go on a random square the word used. With fixed positions that matters
+   more, so should the player see or choose the square?
+
+**Ideas a static board makes possible (not decided):** a bonus for using a whole row or column in one word; a tile that
+clears its row; a long word that clears hazards touching it; fixed bonus squares; enemy moves with shapes ("Root a
+column"); and a turn's immunity to Blight for fresh tiles, so that spending Blight's neighbors stops the spread.
+
+### 16e. Building it
+
+- **Saves:** battles saved with shrouded (`S`) or tethered (`K`) tiles must still load, with those tiles as plain ones.
+  Use new codes for the new hazards.
+- **Balance bot:** it ignores position today. It has to weigh Shadowed, Rimed and Frozen neighbors and Luring's clock,
+  or BalanceReport will misjudge these fights.
+- **Retune:** these hazards should press harder than Shroud did, so the hits that come with them may need to drop. Rerun
+  BalanceReport and compare with §3b.
+- **Text:** the codex, bestiary, keywords, intents, charms and items, plus DESIGN.md once it's built.
 
 ---
 

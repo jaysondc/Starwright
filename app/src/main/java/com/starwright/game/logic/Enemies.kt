@@ -67,11 +67,8 @@ fun EnemyMove.intent(): String = when (this) {
     EnemyMove.Rest -> "Hushed"
 }
 
-/** A full sentence explaining the move, for the hold-for-info card. Tile hazards add how their marks work. */
-fun EnemyMove.explain(): String = explainMove() +
-    if (BattleEngine.telegraphCount(this) > 0) " Its tiles are marked a turn ahead: use a marked tile in your word and the hazard misses it." else ""
-
-private fun EnemyMove.explainMove(): String = when (this) {
+/** A full sentence explaining the move, for the hold-for-info card. */
+fun EnemyMove.explain(): String = when (this) {
     is EnemyMove.Strike -> "Hits Wren for $min–$max damage."
     is EnemyMove.Flurry -> "Hits Wren $hits times for $min–$max each."
     is EnemyMove.Hollow -> "Hollows $tiles tiles: they're worth 0 power until used or cleared" +

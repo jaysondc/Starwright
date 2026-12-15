@@ -95,8 +95,6 @@ object BattleSave {
         add("highTide=${state.highTide}")
         add("lastLight=${state.lastLightUsed}")
         add("stolenStars=${state.stolenStars.joinToString(",") { it.name }}")
-        // Tile ids are made fresh on loading, so marks are saved by position; they're for the move that's next.
-        if (state.markedFor != null) add("marked=${state.markedPositions.joinToString(",")}")
     }.joinToString("\n")
 
     /** Reads a saved battle; [enemyById] finds the enemy. Returns null for anything unreadable. */
@@ -160,10 +158,6 @@ object BattleSave {
             highTide = m["highTide"]?.let { it == "true" } ?: enemy.traits.tideRhythm,
             lastLightUsed = m["lastLight"] == "true",
             stolenStars = m["stolenStars"].orEmpty().split(",").mapNotNull { n -> StarKind.entries.firstOrNull { it.name == n } },
-        ).let { s ->
-            val marked = m["marked"]?.split(",")?.mapNotNull { it.toIntOrNull() }?.filter { it in board.tiles.indices }?.distinct()
-            if (marked.isNullOrEmpty() || BattleEngine.telegraphCount(s.nextMove) == 0) s
-            else s.copy(marked = marked.map { board[it].id }, markedFor = s.nextMove)
-        }
+        )
     }
 }
