@@ -7,7 +7,14 @@ sealed interface EnemyMove {
     data class Hollow(val tiles: Int, val damage: Int) : EnemyMove
     data class Root(val tiles: Int, val turns: Int, val damage: Int) : EnemyMove
     data class Drift(val tiles: Int, val damage: Int) : EnemyMove
-    data class Shroud(val tiles: Int, val damage: Int) : EnemyMove
+    /** Shadows [tiles] tiles: at the end of Wren's turn, celestial tiles touching an unused one go out. */
+    data class Shadow(val tiles: Int, val damage: Int) : EnemyMove
+    /** Puts a lure on one tile: using it costs HP, twice as much each turn, and it bursts if it's never used. */
+    data class Lure(val damage: Int) : EnemyMove
+    /** Rimes [tiles] tiles: a used one shatters and hollows the tiles around it. */
+    data class Rime(val tiles: Int, val damage: Int) : EnemyMove
+    /** Freezes up to [tiles] celestial tiles: they do nothing until they thaw. */
+    data class Freeze(val tiles: Int, val damage: Int) : EnemyMove
     data class Thorn(val tiles: Int, val damage: Int) : EnemyMove
     data class Brace(val amount: Int) : EnemyMove
     data class Siphon(val amount: Int) : EnemyMove
@@ -31,8 +38,6 @@ sealed interface EnemyMove {
     data class Mute(val turns: Int, val damage: Int = 0) : EnemyMove
     /** Blights [tiles] tiles: worth 0 power, and the blight spreads to a neighbor at the end of Wren's turn. */
     data class Blight(val tiles: Int, val damage: Int = 0) : EnemyMove
-    /** Tethers [pairs] pairs of tiles: each tile can only be used in a word together with its partner. */
-    data class Tether(val pairs: Int, val damage: Int = 0) : EnemyMove
     /** For [Enemies.BARBS_TURNS] of Wren's turns, every word she casts costs her [amount] HP. */
     data class Barbs(val amount: Int, val damage: Int = 0) : EnemyMove
     /** Turns [tiles] plain vowels into consonants, or consonants into vowels when vowels are few. */
@@ -48,7 +53,10 @@ fun EnemyMove.intent(): String = when (this) {
     is EnemyMove.Hollow -> "Hollow $tiles tiles" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Root -> "Root $tiles tiles" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Drift -> "Drift $tiles tiles" + if (damage > 0) " · $damage" else ""
-    is EnemyMove.Shroud -> "Shroud $tiles tiles" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Shadow -> "Shadow $tiles tiles" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Lure -> "Lure 1 tile" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Rime -> "Rime $tiles tiles" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Freeze -> "Freeze $tiles tile${if (tiles == 1) "" else "s"}" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Thorn -> "Thorn $tiles tiles" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Brace -> "Brace $amount"
     is EnemyMove.Siphon -> "Siphon $amount"
@@ -61,7 +69,6 @@ fun EnemyMove.intent(): String = when (this) {
     is EnemyMove.Snuff -> "Snuff $stars star${if (stars == 1) "" else "s"}" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Mute -> "Mute $turns" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Blight -> "Blight $tiles tiles" + if (damage > 0) " · $damage" else ""
-    is EnemyMove.Tether -> "Tether $pairs pair${if (pairs == 1) "" else "s"}" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Barbs -> "Barbs $amount" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Babble -> "Babble $tiles" + if (damage > 0) " · $damage" else ""
     EnemyMove.Rest -> "Hushed"
@@ -77,7 +84,13 @@ fun EnemyMove.explain(): String = when (this) {
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Drift -> "Sets $tiles tiles adrift: their letters change at the start of each of your turns" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Shroud -> "Shrouds $tiles tiles so their letters are hidden until selected" +
+    is EnemyMove.Shadow -> "Shadows $tiles tiles: at the end of your turn, celestial tiles touching one you didn't use go out" +
+        if (damage > 0) ", and hits Wren for $damage." else "."
+    is EnemyMove.Lure -> "Puts a lure on 1 tile: using it costs Wren HP, twice as much each turn, and it bursts if it's never used" +
+        if (damage > 0) ", and hits Wren for $damage." else "."
+    is EnemyMove.Rime -> "Rimes $tiles tiles: using one hollows the tiles touching it that aren't in the word" +
+        if (damage > 0) ", and hits Wren for $damage." else "."
+    is EnemyMove.Freeze -> "Freezes $tiles celestial tile${if (tiles == 1) "" else "s"}: no bonus until you use a tile touching it" +
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Thorn -> "Grows thorns on $tiles tiles: using one costs Wren ${Board.THORN_DAMAGE} HP" +
         if (damage > 0) ", and hits Wren for $damage." else "."
@@ -97,8 +110,6 @@ fun EnemyMove.explain(): String = when (this) {
         if (damage > 0) ", and hits her for $damage." else "."
     is EnemyMove.Blight -> "Blights $tiles tiles: they're worth 0 power, and the blight spreads at the end of your turn unless used" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Tether -> "Tethers $pairs pair${if (pairs == 1) "" else "s"} of tiles: a tethered tile can only be used with its partner" +
-        if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Barbs -> "Grows barbs: for ${Enemies.BARBS_TURNS} turns, every word you cast costs Wren $amount HP" +
         if (damage > 0) ", and hits her for $damage." else "."
     is EnemyMove.Babble -> "Babbles: $tiles plain tiles swap vowels for consonants (or the reverse when vowels are few)" +
@@ -112,7 +123,10 @@ val EnemyMove.fixedDamage: Int
         is EnemyMove.Hollow -> damage
         is EnemyMove.Root -> damage
         is EnemyMove.Drift -> damage
-        is EnemyMove.Shroud -> damage
+        is EnemyMove.Shadow -> damage
+        is EnemyMove.Lure -> damage
+        is EnemyMove.Rime -> damage
+        is EnemyMove.Freeze -> damage
         is EnemyMove.Thorn -> damage
         is EnemyMove.Scorch -> damage
         is EnemyMove.Daze -> damage
@@ -120,7 +134,6 @@ val EnemyMove.fixedDamage: Int
         is EnemyMove.Snuff -> damage
         is EnemyMove.Mute -> damage
         is EnemyMove.Blight -> damage
-        is EnemyMove.Tether -> damage
         is EnemyMove.Barbs -> damage
         is EnemyMove.Babble -> damage
         else -> 0
@@ -300,7 +313,7 @@ object Campaign {
                 id = "lampless_king", name = "The Lampless King", maxHp = 66, look = EnemyLook.KING,
                 pattern = listOf(
                     EnemyMove.Strike(8, 11),
-                    EnemyMove.Shroud(2, 4),
+                    EnemyMove.Lure(4),
                     EnemyMove.Siphon(8),
                     EnemyMove.Hollow(2, 2),
                     EnemyMove.Root(2, 2, 2),

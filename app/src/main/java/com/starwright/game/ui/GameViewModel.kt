@@ -856,9 +856,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun debugHazard(hazard: Hazard) = debugEdit { s ->
-        // A tether needs a pair: with fewer than two tiles selected, two free tiles are picked.
-        val wanted = if (hazard == Hazard.TETHERED) 2 else 1
-        val targets = s.selection.takeIf { it.size >= wanted } ?: s.board.tiles.indices.filter { s.board[it].hazard == null }.shuffled(random).take(wanted)
+        val free = if (hazard == Hazard.FROZEN) BattleEngine.pickTargets(s.board, 1, random, hazard) else s.board.tiles.indices.filter { s.board[it].hazard == null }.shuffled(random).take(1)
+        val targets = s.selection.ifEmpty { free }.filter { hazard != Hazard.FROZEN || s.board[it].lit }
         s.copy(board = s.board.withHazard(targets, hazard, hazardTurns = if (hazard == Hazard.ROOTED) 2 else Board.HAZARD_TURNS), selection = emptyList())
     }
 

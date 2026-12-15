@@ -10,11 +10,16 @@ enum class Hazard(val label: String, val effect: String, val endsWhen: String) {
     HOLLOWED("Hollowed", "The tile is worth 0 power.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     ROOTED("Rooted", "The tile can't be selected.", "Fades after its countdown, or Lantern Oil."),
     DRIFTING("Drifting", "Its letter changes at the start of each of your turns.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    SHROUDED("Shrouded", "The letter is hidden until you select the tile.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     THORNED("Thorned", "Using it in a word costs Wren ${Board.THORN_DAMAGE} HP.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     BLIGHTED("Blighted", "Worth 0 power. At the end of your turn, the blight spreads to a plain tile next to it.", "Fades after its countdown (a spread tile fades with the one it came from), or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    TETHERED("Tethered", "Tied to a partner tile: a word can use it only if it uses the partner too.", "Fades after its countdown, or ends when either tile is used, replaced or cleansed with Lantern Oil."),
+    SHADOWED("Shadowed", "At the end of your turn, celestial tiles touching it go out, unless you used it.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
+    LURING("Luring", "Using it costs Wren HP, twice as much each turn. Left unused, it bursts for its last price.", "Bursts when its countdown ends, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
+    RIMED("Rimed", "When used, it shatters and hollows the tiles touching it that aren't in the word.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
+    FROZEN("Frozen", "Lands on a celestial tile, which gives no bonus until it thaws. Using a tile touching it thaws it.", "Fades after its countdown, or ends when a tile touching it is used, or with Lantern Oil."),
 }
+
+/** The tiles a word changes without using them: stars that shadows put out, tiles that shattering rime hollows, stars that thaw. */
+data class Reach(val goingOut: Set<Int> = emptySet(), val hollowing: Set<Int> = emptySet(), val thawing: Set<Int> = emptySet())
 
 data class Tile(
     val id: Long,
@@ -23,16 +28,17 @@ data class Tile(
     val hazard: Hazard? = null,
     /** How many of your turns its hazard has left; it fades when this runs out. */
     val hazardTurns: Int = 0,
-    /** A tethered tile's partner (its id), or -1. */
-    val link: Long = -1,
 ) {
     val lit: Boolean get() = star != null
+
+    /** The celestial tile whose bonus and effect it gives right now: none while it's frozen. */
+    val shining: StarKind? get() = star.takeIf { hazard != Hazard.FROZEN }
 
     /** Hollowed and blighted tiles are worth nothing. */
     val drained: Boolean get() = hazard == Hazard.HOLLOWED || hazard == Hazard.BLIGHTED
 
     val power: Int
-        get() = if (drained) 0 else Letters.power(letter) + (star?.bonus ?: 0)
+        get() = if (drained) 0 else Letters.power(letter) + (shining?.bonus ?: 0)
 
     val selectable: Boolean get() = hazard != Hazard.ROOTED
 }
@@ -108,14 +114,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
             val letter = drawBalanced(slots.filterNotNull(), random, shape)
             slots[position] = Tile(id = id++, letter = letter, star = starSlots[position])
         }
-        return Board(slots.map { it!! }, id).untieOrphans()
-    }
-
-    /** A tethered tile whose partner is gone (used or replaced) is free again. */
-    fun untieOrphans(): Board {
-        val ids = tiles.map { it.id }.toSet()
-        if (tiles.none { it.hazard == Hazard.TETHERED && it.link !in ids }) return this
-        return copy(tiles = tiles.map { t -> if (t.hazard == Hazard.TETHERED && t.link !in ids) t.copy(hazard = null, hazardTurns = 0, link = -1) else t })
+        return Board(slots.map { it!! }, id)
     }
 
     /**
@@ -124,7 +123,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
      */
     fun reshaped(shape: BoardShape, random: Random, playable: (Board) -> Boolean = { true }): Board {
         if (shape == this.shape) return this
-        val stars = tiles.filter { it.lit }.take(shape.size).map { it.copy(hazard = null, hazardTurns = 0, link = -1) }
+        val stars = tiles.filter { it.lit }.take(shape.size).map { it.copy(hazard = null, hazardTurns = 0) }
         val slots = stars + List(shape.size - stars.size) { Tile(id = -1, letter = 'E') }
         return Board(slots, nextId).refill((stars.size until shape.size).toList(), random, playable = playable).shuffled(random)
     }
@@ -145,39 +144,15 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
 
     fun positionOf(id: Long): Int = tiles.indexOfFirst { it.id == id }
 
-    /**
-     * Puts [hazard] on the tiles at [positions] for [hazardTurns] of your turns. Tethers pair the positions in order
-     * (first with second, third with fourth); an odd one out is left alone.
-     */
-    fun withHazard(positions: Collection<Int>, hazard: Hazard, hazardTurns: Int = HAZARD_TURNS): Board {
-        if (hazard == Hazard.TETHERED) {
-            val pairs = positions.toList().chunked(2).filter { it.size == 2 }
-            val partner = pairs.flatMap { (a, b) -> listOf(a to tiles[b].id, b to tiles[a].id) }.toMap()
-            return copy(tiles = tiles.mapIndexed { i, t ->
-                partner[i]?.let { t.copy(hazard = hazard, hazardTurns = hazardTurns.coerceAtLeast(1), link = it) } ?: t
-            })
-        }
-        // A new hazard on a tethered tile breaks its tether, so free the partner too.
-        val broken = positions.mapNotNull { p -> tiles[p].takeIf { it.hazard == Hazard.TETHERED }?.link }.toSet()
-        return copy(tiles = tiles.mapIndexed { i, t ->
-            when {
-                i in positions -> t.copy(hazard = hazard, hazardTurns = hazardTurns.coerceAtLeast(1), link = -1)
-                t.id in broken -> t.copy(hazard = null, hazardTurns = 0, link = -1)
-                else -> t
-            }
-        })
-    }
+    /** Puts [hazard] on the tiles at [positions] for [hazardTurns] of your turns. */
+    fun withHazard(positions: Collection<Int>, hazard: Hazard, hazardTurns: Int = HAZARD_TURNS): Board =
+        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = hazard, hazardTurns = hazardTurns.coerceAtLeast(1)) else t })
 
-    fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, hazardTurns = 0, link = -1) })
+    fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, hazardTurns = 0) })
 
-    /** Cleanses just the tiles at [positions]; a tethered tile's partner is freed with it. */
-    fun clearHazards(positions: Collection<Int>): Board {
-        val partners = positions.mapNotNull { p -> tiles.getOrNull(p)?.takeIf { it.hazard == Hazard.TETHERED }?.link }.toSet()
-        return copy(tiles = tiles.mapIndexed { i, t -> if (i in positions || t.id in partners) t.copy(hazard = null, hazardTurns = 0, link = -1) else t })
-    }
-
-    /** The position of a tethered tile's partner, or null. */
-    fun partnerOf(position: Int): Int? = tiles[position].takeIf { it.hazard == Hazard.TETHERED }?.let { t -> positionOf(t.link).takeIf { it >= 0 } }
+    /** Cleanses just the tiles at [positions]. */
+    fun clearHazards(positions: Collection<Int>): Board =
+        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = null, hazardTurns = 0) else t })
 
     /** The tiles next to [position] (up, down, left, right). */
     fun neighbors(position: Int): List<Int> {
@@ -205,10 +180,27 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         return this to null
     }
 
+    /** What using the tiles at [used] does to the tiles around them; with none used, what the end of the turn does. */
+    fun reach(used: Collection<Int>): Reach {
+        val rest = tiles.indices.filter { it !in used }
+        val rime = used.filter { tiles[it].hazard == Hazard.RIMED }
+        return Reach(
+            goingOut = rest.filter { p -> tiles[p].lit && neighbors(p).any { it !in used && tiles[it].hazard == Hazard.SHADOWED } }.toSet(),
+            hollowing = rest.filter { p -> tiles[p].hazard == null && neighbors(p).any { it in rime } }.toSet(),
+            thawing = rest.filter { p -> tiles[p].hazard == Hazard.FROZEN && neighbors(p).any { it in used } }.toSet(),
+        )
+    }
+
     val hazardPositions: List<Int> get() = tiles.indices.filter { tiles[it].hazard != null }
 
-    fun withStar(position: Int, kind: StarKind?): Board =
-        copy(tiles = tiles.mapIndexed { i, t -> if (i == position) t.copy(star = kind) else t })
+    /** Makes the tile at [position] a [kind] tile, or a plain one; with no star left there's nothing to keep frozen. */
+    fun withStar(position: Int, kind: StarKind?): Board = copy(tiles = tiles.mapIndexed { i, t ->
+        when {
+            i != position -> t
+            kind == null && t.hazard == Hazard.FROZEN -> t.copy(star = null, hazard = null, hazardTurns = 0)
+            else -> t.copy(star = kind)
+        }
+    })
 
     /** Kept for tests and debug tools: makes a tile lit. */
     fun light(position: Int): Board = withStar(position, StarKind.STAR)
@@ -220,10 +212,10 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     fun tickHazards(): Board = copy(tiles = tiles.map { t ->
         when {
             t.hazard == null -> t
-            t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0, link = -1)
+            t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0)
             else -> t.copy(hazardTurns = t.hazardTurns - 1)
         }
-    }).untieOrphans()
+    })
 
     /** Gives every drifting tile a new letter of the same kind (vowel stays vowel). */
     fun drift(random: Random): Board = copy(tiles = tiles.map { t ->
@@ -265,6 +257,8 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         const val THORN_DAMAGE = 2
         /** How many of your turns a hazard lasts unless its move says otherwise (roots set their own). */
         const val HAZARD_TURNS = 3
+        /** What a fresh luring tile costs in Act I; one more each act (see [BattleEngine.lureCost]). */
+        const val LURE_COST = 2
         /** How many draws a board gets to become playable before the last one is accepted anyway. */
         const val PLAYABLE_TRIES = 6
         private val RARE = setOf('Q', 'Z', 'X', 'J')

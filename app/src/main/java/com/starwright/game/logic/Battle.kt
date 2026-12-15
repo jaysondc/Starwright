@@ -28,8 +28,8 @@ data class WordPreview(
     val grade: OverkillGrade? = null,
     /** The bonus-word theme the word hits, if any. */
     val theme: WordTheme? = null,
-    /** The word uses a tethered tile without its partner, so it can't be cast. */
-    val tetherBroken: Boolean = false,
+    /** HP the word costs Wren before her ward: thorns, barbs and luring tiles. */
+    val cost: Int = 0,
     /** A Moon tile in the word pulls a tide-rhythm enemy's tide out before the word lands. */
     val ebb: Boolean = false,
     /** Its call-out tier (see [Callouts]). */
@@ -265,11 +265,48 @@ object BattleEngine {
         is EnemyMove.Hollow -> move.tiles
         is EnemyMove.Root -> move.tiles
         is EnemyMove.Drift -> move.tiles
-        is EnemyMove.Shroud -> move.tiles
+        is EnemyMove.Shadow -> move.tiles
+        is EnemyMove.Lure -> 1
+        is EnemyMove.Rime -> move.tiles
+        is EnemyMove.Freeze -> move.tiles
         is EnemyMove.Thorn -> move.tiles
         is EnemyMove.Blight -> move.tiles
-        is EnemyMove.Tether -> move.pairs * 2
         else -> 0
+    }
+
+    /**
+     * What a luring tile costs with [turnsLeft] on its countdown: it starts at 2, 3 or 4 HP by act and doubles each
+     * turn. An unused one bursts for the last price. The Hourglass halves it instead of shortening the countdown.
+     */
+    fun lureCost(state: BattleState, turnsLeft: Int): Int {
+        val base = Board.LURE_COST + (Campaign.chapterOf(state.enemy)?.act?.ordinal ?: 0)
+        val full = base shl (Board.HAZARD_TURNS - turnsLeft.coerceIn(1, Board.HAZARD_TURNS))
+        return if (Charm.HOURGLASS in state.charms) (full + 1) / 2 else full
+    }
+
+    /** What the luring tiles on their last turn will cost when this turn ends, leaving out the ones in [used]. */
+    fun lureBurst(state: BattleState, used: Collection<Int> = state.selection): Int =
+        state.board.tiles.indices.count { it !in used && state.board[it].hazard == Hazard.LURING && state.board[it].hazardTurns <= 1 } * lureCost(state, 1)
+
+    /** The Hourglass shortens hazards by a turn, all but the luring ones (see [lureCost]). */
+    private fun hazardTurns(state: BattleState, hazard: Hazard, turns: Int = Board.HAZARD_TURNS): Int =
+        if (Charm.HOURGLASS in state.charms && hazard != Hazard.LURING) (turns - 1).coerceAtLeast(1) else turns
+
+    private fun lureRaw(state: BattleState): Int = state.selectedTiles.filter { it.hazard == Hazard.LURING }.sumOf { lureCost(state, it.hazardTurns) }
+    private fun thornRaw(state: BattleState): Int =
+        if (Charm.GLOVES in state.charms) 0 else state.selectedTiles.count { it.hazard == Hazard.THORNED } * Board.THORN_DAMAGE
+    private fun barbRaw(state: BattleState): Int = if (state.barbTurns > 0) state.barbs else 0
+
+    /**
+     * The end of Wren's turn, for the tiles still on [board]: the blight spreads (unless she wears the Gardener's
+     * Gloves), shadows put out the stars they touch, the stars around the word thaw, every countdown drops, and the
+     * rime the word shattered hollows what it touched.
+     */
+    private fun endTurn(state: BattleState, board: Board, reach: Reach, random: Random): Board {
+        val spread = if (Charm.GLOVES in state.charms) board else board.spreadBlight(random).first
+        val dimmed = reach.goingOut.fold(spread) { b, p -> b.withStar(p, null) }
+        val ticked = dimmed.clearHazards(reach.thawing).tickHazards()
+        return ticked.withHazard(reach.hollowing.filter { ticked[it].hazard == null }, Hazard.HOLLOWED, hazardTurns(state, Hazard.HOLLOWED))
     }
 
     // ---- Spelling -------------------------------------------------------------------------
@@ -295,7 +332,7 @@ object BattleEngine {
         val themed = Themes.boost(state.enemy, info)
         val traits = state.traits
         // At high tide, a Moon tile in the word pulls the tide out first: the word lands at low tide.
-        val ebb = traits.tideRhythm && state.highTide && tiles.any { it.star == StarKind.MOON }
+        val ebb = traits.tideRhythm && state.highTide && tiles.any { it.shining == StarKind.MOON }
         val hide = if (ebb) state.baseHide else state.thickHide
         val parts = Damage.parts(
             tiles, word.length, info, state.charms, state.emberReady, state.wordsCast == 0, state.brace, state.focusPct, themed,
@@ -304,22 +341,20 @@ object BattleEngine {
             muffled = traits.deafTo?.let { info.valid && info.onlyType(it) } == true,
             lowTide = state.lowTide || ebb,
         )
-        // A tethered tile can only go with its partner.
-        val tetherBroken = state.selection.any { p -> state.board.partnerOf(p)?.let { it !in state.selection } == true }
-        val valid = info.valid && !tetherBroken
+        val valid = info.valid
         val main = if (word.isEmpty()) 0 else parts.total
-        val echoes = List(tiles.count { it.star == StarKind.METEOR }) { (main + 1) / 2 }
+        val echoes = List(tiles.count { it.shining == StarKind.METEOR }) { (main + 1) / 2 }
         val total = main + echoes.sum()
         val lethal = valid && total >= state.enemyHp
         val grade = if (lethal) Overkill.grade(total - state.enemyHp, state.enemy.maxHp) else null
         // Moon tiles wash the enemy's shown move out of its plan (two with the Compass), unless it's tide-proof; a
         // steadfast enemy only weakens. Against a tide rhythm at high tide they pull the tide out instead.
-        val tideTiles = tiles.count { it.star == StarKind.MOON }
+        val tideTiles = tiles.count { it.shining == StarKind.MOON }
         val perTide = if (Charm.COMPASS in state.charms) Charms.COMPASS_SKIPS else 1
         val moonSkips = if (ebb || traits.moonProof || traits.steadfast) 0 else tideTiles * perTide
         return WordPreview(
             word, valid, main, parts, info, echoes, Damage.starsForged(word.length, state.charms, info), lethal, grade, themed?.first,
-            tetherBroken = tetherBroken, ebb = ebb, tier = if (valid) Callouts.tier(total, Callouts.scalePct(state.enemy)) else 0,
+            cost = thornRaw(state) + barbRaw(state) + lureRaw(state), ebb = ebb, tier = if (valid) Callouts.tier(total, Callouts.scalePct(state.enemy)) else 0,
             moonSkips = moonSkips,
         )
     }
@@ -338,27 +373,28 @@ object BattleEngine {
         val overkill = maxOf(0, total - state.enemyHp)
 
         // Celestial tile effects.
-        val wardGained = tiles.count { it.star == StarKind.HALO } * Stars.haloWard(Campaign.chapterOf(state.enemy)?.number ?: 1)
-        val tideTiles = tiles.count { it.star == StarKind.MOON }
+        val wardGained = tiles.count { it.shining == StarKind.HALO } * Stars.haloWard(Campaign.chapterOf(state.enemy)?.number ?: 1)
+        val tideTiles = tiles.count { it.shining == StarKind.MOON }
         // Moon tiles wash the enemy's shown move out of its plan, and any wind-up with it (see [preview]).
         val traits = state.traits
         val washing = if (preview.ebb) 0 else tideTiles
         val moonSkips = preview.moonSkips
         val washed = if (moonSkips > 0) listOf(state.nextMove) + (1 until moonSkips).map { state.pattern[(state.moveIndex + it) % state.pattern.size] } else emptyList()
         val washedCharge = moonSkips > 0 && state.windUp
-        val chilled = tiles.any { it.star == StarKind.COMET }
+        val chilled = tiles.any { it.shining == StarKind.COMET }
         val weakened = state.weakened || chilled || (washing > 0 && traits.steadfast && !traits.moonProof)
         // Charm, star and hazard effects on Wren.
         val prism = if (Charm.PRISM in state.charms && preview.info.adjective) Charms.PRISM_HEAL else 0
-        val dew = tiles.count { it.star == StarKind.NEBULA } * Stars.nebulaHeal(state.heroMaxHp)
+        val dew = tiles.count { it.shining == StarKind.NEBULA } * Stars.nebulaHeal(state.heroMaxHp)
         val healed = minOf(prism + dew, state.heroMaxHp - state.heroHp)
-        val thornRaw = if (Charm.GLOVES in state.charms) 0 else tiles.count { it.hazard == Hazard.THORNED } * Board.THORN_DAMAGE
-        val barbRaw = if (state.barbTurns > 0) state.barbs else 0
+        // Lures left unused on their last turn burst, unless the word wins.
+        val burst = if (won) 0 else lureBurst(state)
+        val costs = preview.cost + burst
         var ward = state.ward + wardGained
-        val thornAbsorbed = minOf(ward, thornRaw + barbRaw)
+        val thornAbsorbed = minOf(ward, costs)
         ward -= thornAbsorbed
-        val stung = if (state.invincible) 0 else thornRaw + barbRaw - thornAbsorbed
-        // Thorns and barbs sting but can't finish Wren off.
+        val stung = if (state.invincible) 0 else costs - thornAbsorbed
+        // Thorns, barbs and lures sting but can't finish Wren off.
         val heroHp = maxOf(1, minOf(state.heroMaxHp, state.heroHp + healed) - stung)
         val thorn = minOf(stung, state.heroHp + healed - 1).coerceAtLeast(0)
 
@@ -372,12 +408,13 @@ object BattleEngine {
         val (elited, eliteAt) = if (won && state.enemy.role == Role.ELITE) Overkill.forge(overkilled, StarKind.HALO, random) else overkilled to null
         val (refilled, returnedAt) = if (won) returnStars(elited, state.stolenStars, random) else elited to emptyList()
         val freshlyLit = (state.selection + listOfNotNull(overkillAt, eliteAt) + returnedAt).map { refilled[it] }.filter { it.lit }.map { it.id }.toSet()
-        // The blight spreads at the end of Wren's turn, unless she wears the Gardener's Gloves.
-        val spread = if (won || Charm.GLOVES in state.charms) refilled else refilled.spreadBlight(random).first
+        // What the word does to the tiles around it, read off the board it was spelled on. A win ends every hazard.
+        val reach = if (won) Reach() else state.board.reach(state.selection)
+        val ended = if (won) refilled.clearHazards() else endTurn(state, refilled, reach, random)
         val (drops, rolled) = if (won) rollDrops(state, random) else emptyList<Item>() to state.luck
         // Tinder Box: about one word in four sets the enemy burning, on its own fair die. Flare tiles always do.
         val (lit, luck) = if (!won && Charm.TINDER_BOX in state.charms) rolled.oneIn(Luck.TINDER, Charms.TINDER_CHANCE, random) else false to rolled
-        val kindled = if (won) 0 else tiles.count { it.star == StarKind.FLARE } * maxOf(Stars.FLARE_MIN, total * Stars.FLARE_PCT / 100)
+        val kindled = if (won) 0 else tiles.count { it.shining == StarKind.FLARE } * maxOf(Stars.FLARE_MIN, total * Stars.FLARE_PCT / 100)
         val alight = (if (lit) maxOf(2, total * Charms.TINDER_PCT / 100) else 0) + kindled
         val best = if (state.bestWord == null || total > state.bestWord.damage) BestWord(preview.word, total) else state.bestWord
 
@@ -396,7 +433,17 @@ object BattleEngine {
             if (healed > 0) add("+$healed HP")
             if (alight > 0) add("sets it alight for $alight")
             if (chilled && !won) add("chills it")
-            if (thorn > 0) add(if (barbRaw > 0) "barbs −$thorn" else "thorns −$thorn")
+            if (thorn > 0) add(
+                when {
+                    burst > 0 -> "the lure bursts"
+                    lureRaw(state) > 0 -> "the lure bites"
+                    barbRaw(state) > 0 -> "barbs"
+                    else -> "thorns"
+                } + " −$thorn",
+            )
+            if (reach.goingOut.isNotEmpty()) add("shadows put out ${reach.goingOut.size} celestial tile${if (reach.goingOut.size > 1) "s" else ""}")
+            if (reach.hollowing.isNotEmpty()) add("the rime shatters")
+            if (reach.thawing.isNotEmpty()) add("a star thaws")
             if (forged.isNotEmpty() && !won) add("${forged.size} celestial tile${if (forged.size > 1) "s" else ""} forged")
         }
         // A word that takes the enemy to a stage's threshold moves it on (only forward, and it can skip a stage).
@@ -407,7 +454,7 @@ object BattleEngine {
         val strike = StrikeEvent(
             id = ++counter,
             word = preview.word,
-            letters = tiles.map { StrikeLetter(Letters.face(it.letter), it.letter, it.power, it.star, it.id) },
+            letters = tiles.map { StrikeLetter(Letters.face(it.letter), it.letter, it.power, it.shining, it.id) },
             damage = preview.damage,
             echoes = preview.echoes,
             parts = preview.parts,
@@ -428,6 +475,7 @@ object BattleEngine {
         )
         val enemyHit = Hit(++counter, total, HitKind.DAMAGE)
         val heroHit = when {
+            burst > 0 && thorn > 0 -> Hit(++counter, thorn, HitKind.DAMAGE)
             healed > 0 -> Hit(++counter, healed, HitKind.HEAL)
             wardGained > 0 -> Hit(++counter, wardGained, HitKind.WARD)
             thorn > 0 -> Hit(++counter, thorn, HitKind.DAMAGE)
@@ -436,7 +484,7 @@ object BattleEngine {
         return state.copy(
             enemyHp = enemyHp,
             heroHp = heroHp,
-            board = spread.tickHazards(),
+            board = ended,
             selection = emptyList(),
             moveIndex = if (phaseShift) 0 else state.moveIndex + moonSkips,
             forcedMove = if (moonSkips > 0 || phaseShift) null else state.forcedMove,
@@ -522,9 +570,18 @@ object BattleEngine {
     fun newLetters(state: BattleState, random: Random, playable: (Board) -> Boolean = ANY_BOARD): BattleState {
         if (state.phase != Phase.PLAYER_TURN) return state
         val redrawn = state.board.redrawPlain(random, playable)
-        val spread = if (Charm.GLOVES in state.charms) redrawn else redrawn.spreadBlight(random).first
+        // Only a lure under a celestial tile is still there to burst.
+        val burst = lureBurst(state.copy(board = redrawn), used = emptyList())
+        val absorbed = minOf(state.ward, burst)
+        val hurt = if (state.invincible) 0 else minOf(burst - absorbed, state.heroHp - 1)
+        val id = state.eventCounter + 1
         return state.copy(
-            board = spread.tickHazards(),
+            board = endTurn(state, redrawn, redrawn.reach(emptyList()), random),
+            heroHp = state.heroHp - hurt,
+            ward = state.ward - absorbed,
+            heroHit = if (hurt > 0) Hit(id, hurt, HitKind.DAMAGE) else state.heroHit,
+            eventCounter = if (hurt > 0) id else state.eventCounter,
+            damageTaken = state.damageTaken + hurt,
             hardened = (state.hardened - 1).coerceAtLeast(0),
             muted = (state.muted - 1).coerceAtLeast(0),
             barbTurns = (state.barbTurns - 1).coerceAtLeast(0),
@@ -532,7 +589,7 @@ object BattleEngine {
             familiarCharge = chargeFamiliar(state, won = false),
             selection = emptyList(),
             phase = Phase.ENEMY_TURN,
-            message = "You draw new letters. Celestial tiles stay.",
+            message = "You draw new letters. Celestial tiles stay." + if (hurt > 0) " The lure bursts for $hurt." else "",
             freshlyLit = emptySet(),
             usedNewLetters = true,
         )
@@ -681,9 +738,8 @@ object BattleEngine {
 
         // A hazard picks its tiles as it lands, from the board Wren left behind.
         fun place(tiles: Int, hazard: Hazard, turns: Int = Board.HAZARD_TURNS) {
-            targets = pickTargets(board, tiles, random)
-            // The Hourglass shortens every hazard by a turn.
-            board = board.withHazard(targets, hazard, if (Charm.HOURGLASS in state.charms) (turns - 1).coerceAtLeast(1) else turns)
+            targets = pickTargets(board, tiles, random, hazard)
+            board = board.withHazard(targets, hazard, hazardTurns(state, hazard, turns))
         }
 
         when (move) {
@@ -692,7 +748,14 @@ object BattleEngine {
             is EnemyMove.Hollow -> { place(move.tiles, Hazard.HOLLOWED); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "hollows ${targets.size} tiles" }
             is EnemyMove.Root -> { place(move.tiles, Hazard.ROOTED, move.turns); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "roots ${targets.size} tiles" }
             is EnemyMove.Drift -> { place(move.tiles, Hazard.DRIFTING); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "sets ${targets.size} tiles adrift" }
-            is EnemyMove.Shroud -> { place(move.tiles, Hazard.SHROUDED); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "shrouds ${targets.size} tiles" }
+            is EnemyMove.Shadow -> { place(move.tiles, Hazard.SHADOWED); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "casts shadows on ${targets.size} tiles" }
+            is EnemyMove.Lure -> { place(1, Hazard.LURING); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "sets a lure" }
+            is EnemyMove.Rime -> { place(move.tiles, Hazard.RIMED); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "rimes ${targets.size} tiles" }
+            is EnemyMove.Freeze -> {
+                place(move.tiles, Hazard.FROZEN)
+                rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
+                action = if (targets.isEmpty()) "finds no stars to freeze" else "freezes ${targets.size} celestial tile${if (targets.size == 1) "" else "s"}"
+            }
             is EnemyMove.Thorn -> { place(move.tiles, Hazard.THORNED); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "grows thorns on ${targets.size} tiles" }
             is EnemyMove.Brace -> { brace = move.amount; action = "braces" }
             is EnemyMove.Siphon -> {
@@ -745,12 +808,6 @@ object BattleEngine {
                 action = if (state.salted) "tries to mute Wren, but the salt holds" else "mutes Wren"
             }
             is EnemyMove.Blight -> { place(move.tiles, Hazard.BLIGHTED); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "blights ${targets.size} tiles" }
-            is EnemyMove.Tether -> {
-                place(move.pairs * 2, Hazard.TETHERED)
-                rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
-                val pairs = targets.size / 2
-                action = if (pairs == 0) "finds nothing to tether" else "tethers $pairs pair${if (pairs == 1) "" else "s"} of tiles"
-            }
             is EnemyMove.Barbs -> {
                 barbs = move.amount
                 barbTurns = Enemies.BARBS_TURNS
@@ -910,9 +967,14 @@ object BattleEngine {
     /** Which stars a thief takes first: the most valuable. */
     private val STAR_WORTH = listOf(StarKind.METEOR, StarKind.MOON, StarKind.HALO, StarKind.FLARE, StarKind.COMET, StarKind.NEBULA, StarKind.STAR)
 
-    /** Random tiles with no hazard yet. Plain tiles are picked before celestial tiles, so stars are spared when possible. */
-    internal fun pickTargets(board: Board, count: Int, random: Random): List<Int> {
+    /**
+     * Random tiles with no hazard yet. Plain tiles are picked before celestial tiles, so stars are spared when possible.
+     * Shadows look for plain tiles touching a star first, and frost takes only celestial tiles.
+     */
+    internal fun pickTargets(board: Board, count: Int, random: Random, hazard: Hazard? = null): List<Int> {
         val (plain, starred) = board.tiles.indices.filter { board[it].hazard == null }.partition { !board[it].lit }
-        return (plain.shuffled(random) + starred.shuffled(random)).take(count)
+        if (hazard == Hazard.FROZEN) return starred.shuffled(random).take(count)
+        val order = plain.shuffled(random).let { if (hazard == Hazard.SHADOWED) it.sortedBy { p -> if (board.neighbors(p).any { n -> board[n].lit }) 0 else 1 } else it }
+        return (order + starred.shuffled(random)).take(count)
     }
 }

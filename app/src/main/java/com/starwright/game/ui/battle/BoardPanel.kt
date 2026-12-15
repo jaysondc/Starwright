@@ -88,6 +88,7 @@ import com.starwright.game.logic.WordTheme
 import com.starwright.game.logic.Items
 import com.starwright.game.logic.Letters
 import com.starwright.game.logic.Phase
+import com.starwright.game.logic.Reach
 import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.Tile
 import com.starwright.game.logic.WordPreview
@@ -165,7 +166,7 @@ fun BoardPanel(
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 WordBar(state, preview, free, anchors, actions, stage.pick, k)
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp * k)) {
-                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight(), forging)
+                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight(), forging, preview.lethal)
                     // The grid is square and limited by height, so the controls take whatever width it leaves.
                     val rows = state.board.rows; val cols = state.board.columns
                     val gridH = panelHeight - 58.dp * k - 11.dp - gap
@@ -188,7 +189,7 @@ fun BoardPanel(
         } else {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 WordBar(state, preview, free, anchors, actions, stage.pick, k)
-                TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f), forging)
+                TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f), forging, preview.lethal)
                 ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp * k), verticalAlignment = Alignment.CenterVertically) {
                     SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.width(92.dp * k), k)
@@ -261,7 +262,7 @@ internal fun DrawScope.drawGlyph16(d: String, filled: Boolean, color: Color, top
  * line follows the word.
  */
 @Composable
-fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, actions: BoardActions, modifier: Modifier = Modifier, forging: Map<Int, StarKind> = emptyMap()) {
+fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, actions: BoardActions, modifier: Modifier = Modifier, forging: Map<Int, StarKind> = emptyMap(), lethal: Boolean = false) {
     val density = LocalDensity.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val columns = state.board.columns
@@ -334,7 +335,8 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
             }
             val pickState = stage.pick
             val picks = pickState?.picked
-            val tethers = tetherColors(state.board)
+            // What the word would do to the tiles around it, shown on the real board only.
+            val reach = if (sketch || !enabled || lethal) Reach() else state.board.reach(state.selection)
             state.board.tiles.forEachIndexed { pos, tile ->
                 key(tile.id) {
                     val order = state.selection.indexOf(pos)
@@ -357,7 +359,13 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         launched = tile.id in stage.launched,
                         enabled = enabled && if (pickState != null) (pos in pickState.picked || BattleEngine.canPick(state, pickState.item, pos)) else (tile.selectable || order >= 0),
                         pick = pick,
-                        tether = tethers[tile.id],
+                        price = if (tile.hazard == Hazard.LURING) (tile.hazardTurns downTo 1).map { BattleEngine.lureCost(state, it) } else emptyList(),
+                        mark = when (pos) {
+                            in reach.goingOut -> ReachMark.GOING_OUT
+                            in reach.hollowing -> ReachMark.HOLLOWING
+                            in reach.thawing -> ReachMark.THAWING
+                            else -> null
+                        },
                         sketch = sketch,
                         forging = if (sketch) null else forging[pos],
                         anchors = anchors,
@@ -393,7 +401,10 @@ private fun AnimatedTile(
     anchors: FxAnchors,
     onClick: () -> Unit,
     pick: PickMark = PickMark.NONE,
-    tether: Color? = null,
+    /** What a luring tile costs now, then on each turn it has left. */
+    price: List<Int> = emptyList(),
+    /** What the word being spelled would do to this tile. */
+    mark: ReachMark? = null,
     sketch: Boolean = false,
     forging: StarKind? = null,
 ) {
@@ -425,7 +436,7 @@ private fun AnimatedTile(
             }
             .onGloballyPositioned { anchors.tiles[tile.id] = it.boundsInRoot().center },
     ) {
-        LetterTile(tile, width, height, selectedOrder, fresh, enabled, pick, tether, sketch, forging) {
+        LetterTile(tile, width, height, selectedOrder, fresh, enabled, pick, price, mark, sketch, forging) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             onClick()
         }
@@ -464,22 +475,23 @@ fun LetterTile(
     fresh: Boolean = false,
     enabled: Boolean = true,
     pick: PickMark = PickMark.NONE,
-    tether: Color? = null,
+    /** What a luring tile costs now, then on each turn it has left. */
+    price: List<Int> = emptyList(),
+    /** What the word being spelled would do to this tile. */
+    mark: ReachMark? = null,
     /** Drawn as a sketch: the shuffle preview's copy of the tile. */
     sketch: Boolean = false,
     /** The celestial tile this square would get from the word. */
     forging: StarKind? = null,
     onClick: () -> Unit = {},
 ) {
-    val tieColor = tether ?: tetherColor(tile)
     val density = LocalDensity.current
     val corner = minOf(width, height) * 0.19f
     val shape = RoundedCornerShape(corner)
     val selected = selectedOrder != null
-    val shrouded = tile.hazard == Hazard.SHROUDED && !selected
     val power = Letters.power(tile.letter)
     val star = tile.star
-    val glowT = if (tile.lit) {
+    val glowT = if (tile.shining != null) {
         val t by rememberInfiniteTransition(label = "lit").animateFloat(0f, 1f, infiniteRepeatable(tween(if (fresh) 600 else 1600, easing = LinearEasing), RepeatMode.Reverse), label = "glow")
         t
     } else 0f
@@ -494,7 +506,10 @@ fun LetterTile(
     val look = when {
         tile.hazard == Hazard.ROOTED -> Look(Brush.linearGradient(listOf(Color(0xFF5C6B4A), Color(0xFF3D4A35))), Color(0xFFDDE8C8), Color(0xFF4FA36B), 2.dp, Color(0xFF2B3A25), null)
         tile.hazard == Hazard.HOLLOWED -> Look(HOLLOW, Color(0x8CB9BEDF), rim(1), 2.dp, rimDark(1), null)
-        shrouded -> Look(Brush.linearGradient(listOf(Color(0xFFB9BEDF), Color(0xFF7E879C))), Color(0xFF3A3F5C), Color(0xFF9AA1C6), 2.dp, Color(0xFF5A5F86), null)
+        tile.hazard == Hazard.SHADOWED -> Look(Brush.linearGradient(listOf(Color(0xFF5A5286), Color(0xFF2A2648))), Color(0xFFD9D2FF), Color(0xFF8A7AC8), 2.dp, Color(0xFF1B1834), null)
+        tile.hazard == Hazard.FROZEN -> Look(Brush.linearGradient(listOf(Color(0xFFE6F6FF), Color(0xFF9CC9E4))), Color(0xFF3A6580), Color(0xFFBFE6FF), 3.dp, Color(0xFF5F93B2), null)
+        tile.hazard == Hazard.RIMED -> Look(ivory, Palette.Ink, Color(0xFF8FD0F0), 2.5.dp, Color(0xFF5F93B2), null)
+        tile.hazard == Hazard.LURING -> Look(ivory, Color(0xFFA02A5A), LURE, 2.dp, Color(0xFF8A2A52), LURE)
         tile.hazard == Hazard.BLIGHTED -> Look(Brush.linearGradient(listOf(Color(0xFF6E7A4A), Color(0xFF3E4628))), Color(0xFFD8E0B0), Color(0xFFB8D060), 2.dp, Color(0xFF2B3A25), null)
         tile.hazard == Hazard.DRIFTING -> Look(ivory, Palette.Drift, Palette.Drift, 2.dp, rimDark(1), null)
         star != null -> Look(ivory, Palette.Ink, starTint(star), 2.dp, rimDark(1), starTint(star))
@@ -504,13 +519,12 @@ fun LetterTile(
         pick == PickMark.PICKED -> KeyColors.Star
         pick == PickMark.CHOICE -> KeyColors.Star.copy(alpha = choiceGlow)
         selected -> Palette.Gold
-        tile.hazard == Hazard.TETHERED -> tieColor
         else -> look.ring
     }
-    val ringW = if (selected || pick != PickMark.NONE || tile.hazard == Hazard.TETHERED) 3.dp else look.ringW
+    val ringW = if (selected || pick != PickMark.NONE) 3.dp else look.ringW
     val glow = when {
         selected -> Palette.Gold.copy(alpha = 0.6f)
-        look.glow != null && star != null -> look.glow.copy(alpha = 0.35f + 0.25f * glowT)
+        look.glow != null && tile.shining != null -> look.glow.copy(alpha = 0.35f + 0.25f * glowT)
         look.glow != null -> look.glow.copy(alpha = 0.47f)
         else -> null
     }
@@ -536,46 +550,70 @@ fun LetterTile(
                     style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
             } else Modifier.border(BorderStroke(ringW, ring), shape))
             .clip(shape)
-            .holdForInfo(card = { InfoText.tile(tile, fresh) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}"),
+            .holdForInfo(card = { InfoText.tile(tile, fresh, price) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}"),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height
             // Specks in the ivory.
-            if (tile.hazard == null || tile.hazard == Hazard.THORNED || tile.hazard == Hazard.TETHERED || tile.hazard == Hazard.DRIFTING) {
+            if (tile.hazard == null || tile.hazard == Hazard.THORNED || tile.hazard == Hazard.RIMED || tile.hazard == Hazard.LURING || tile.hazard == Hazard.DRIFTING) {
                 drawCircle(Palette.Ink.copy(alpha = 0.22f), radius = 1.2.dp.toPx(), center = Offset(w * 0.78f, h * 0.24f))
                 drawCircle(Palette.Ink.copy(alpha = 0.16f), radius = 1.dp.toPx(), center = Offset(w * 0.24f, h * 0.74f))
                 drawCircle(Palette.Ink.copy(alpha = 0.12f), radius = 1.dp.toPx(), center = Offset(w * 0.6f, h * 0.82f))
             }
             star?.let { k ->
-                drawCircle(Brush.radialGradient(listOf(starTint(k).copy(alpha = 0.4f), Color.Transparent), center = center, radius = minOf(w, h) * 0.6f), radius = minOf(w, h) * 0.6f)
+                if (tile.shining != null) drawCircle(Brush.radialGradient(listOf(starTint(k).copy(alpha = 0.4f), Color.Transparent), center = center, radius = minOf(w, h) * 0.6f), radius = minOf(w, h) * 0.6f)
                 val side = minOf(w, h) * 0.64f
                 val (d, filled) = starGlyph(k)
                 drawGlyph16(d, filled, Palette.Ink.copy(alpha = 0.16f), Offset((w - side) / 2, (h - side) / 2), side)
             }
-            drawHazardMarks(tile, shrouded, tieColor)
+            drawHazardMarks(tile)
+            mark?.let { drawReachMark(it) }
         }
-        val fs = with(density) { (minOf(width, height * 1.16f) * if (tile.letter == Letters.QU && !shrouded) 0.32f else 0.4f).toSp() }
+        val fs = with(density) { (minOf(width, height * 1.16f) * if (tile.letter == Letters.QU) 0.32f else 0.4f).toSp() }
         Text(
-            text = if (shrouded) "?" else Letters.face(tile.letter),
+            text = Letters.face(tile.letter),
             color = if (sketch) Palette.Ivory else look.ink,
             fontFamily = Fonts.heading,
             fontWeight = FontWeight.SemiBold,
             fontSize = fs,
             modifier = Modifier.alpha(if (selected && !sketch) 0.4f else 1f),
         )
-        if (!shrouded && tile.hazard != Hazard.HOLLOWED) Text(
+        if (tile.hazard != Hazard.HOLLOWED) Text(
             text = "•".repeat(power),
-            color = if (tile.hazard == Hazard.ROOTED) look.ink else Color(0xFF8E7F5A),
+            color = if (tile.hazard == Hazard.ROOTED || tile.hazard == Hazard.SHADOWED) look.ink else Color(0xFF8E7F5A),
             fontSize = with(density) { (minOf(width, height) * 0.13f).toSp() },
             letterSpacing = 1.sp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = width * 0.09f, bottom = height * 0.04f),
         )
         // Every hazard shows how many of your turns it has left.
         if (tile.hazard != null) HazardBadge(tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, minOf(width, height), Modifier.align(Alignment.TopStart))
+        // A lure shows its price: what using it costs this turn.
+        price.firstOrNull()?.let { HazardBadge("−$it HP", Color(0xFFA02A5A), minOf(width, height), Modifier.align(Alignment.BottomStart)) }
         if (forging != null) ForgeMark(forging, minOf(width, height) * 0.36f, Modifier.align(Alignment.TopEnd).padding(minOf(width, height) * 0.05f))
         if (pick == PickMark.PICKED) HazardBadge("✓", KeyColors.Star, minOf(width, height), Modifier.align(Alignment.TopEnd), Palette.Ink)
     }
+}
+
+/** How the word being spelled would change a tile it doesn't use. */
+enum class ReachMark { GOING_OUT, HOLLOWING, THAWING }
+
+private val LURE = Color(0xFFFF7AA8)
+
+/** A dashed inner outline and a small icon in the top corner: a star about to go out, a tile rime will hollow, a star that will thaw. */
+private fun DrawScope.drawReachMark(mark: ReachMark) {
+    val w = size.width
+    val (color, icon) = when (mark) {
+        ReachMark.GOING_OUT -> Color(0xFF7A5CE0) to "M3.5 3.5L12.5 12.5 M12.5 3.5L3.5 12.5"
+        ReachMark.HOLLOWING -> Color(0xFF2E8FC0) to "M8 3.2a4.8 4.8 0 1 0 0.01 0Z"
+        ReachMark.THAWING -> Color(0xFFE08A20) to "M8 5a3 3 0 1 0 0.01 0Z M8 1v2 M8 13v2 M1 8h2 M13 8h2"
+    }
+    val o = w * 0.06f
+    drawRoundRect(color, Offset(o, o), Size(w - 2 * o, size.height - 2 * o), CornerRadius(w * 0.14f), style = Stroke(width = w * 0.04f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(w * 0.09f, w * 0.06f))))
+    val r = w * 0.15f
+    val c = Offset(w - r - w * 0.04f, r + w * 0.04f)
+    drawCircle(color, r, c)
+    drawGlyph16(icon, false, Color.White, c - Offset(r * 0.65f, r * 0.65f), r * 1.3f, stroke = 2.2f)
 }
 
 /** On a square where the word will forge a celestial tile: that tile's glyph in a dark disc, pulsing. */
@@ -626,7 +664,7 @@ private fun BoardMap(state: BattleState, side: Dp, modifier: Modifier = Modifier
 }
 
 /** Hazard markings drawn on a plate. */
-private fun DrawScope.drawHazardMarks(tile: Tile, shrouded: Boolean, tieColor: Color) {
+private fun DrawScope.drawHazardMarks(tile: Tile) {
     val w = size.width; val h = size.height
     when (tile.hazard) {
         Hazard.ROOTED -> {
@@ -646,13 +684,23 @@ private fun DrawScope.drawHazardMarks(tile: Tile, shrouded: Boolean, tieColor: C
             val wave = Path().apply { moveTo(w * 0.1f, y); quadraticTo(w * 0.18f, y - h * 0.05f, w * 0.26f, y); quadraticTo(w * 0.34f, y + h * 0.05f, w * 0.42f, y) }
             drawPath(wave, Palette.Drift, style = Stroke(width = w * 0.025f, cap = StrokeCap.Round))
         }
-        Hazard.SHROUDED -> if (shrouded) for (k in 0..2) drawCircle(Color.White.copy(alpha = 0.1f), radius = w * (0.2f + k * 0.06f), center = Offset(w * (0.3f + k * 0.2f), h * (0.75f - k * 0.1f)))
+        // Darkness seeping off the plate toward its neighbors.
+        Hazard.SHADOWED -> listOf(Offset(w / 2, 0f), Offset(w / 2, h), Offset(0f, h / 2), Offset(w, h / 2)).forEach { at ->
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF0B0820).copy(alpha = 0.75f), Color.Transparent), center = at, radius = w * 0.3f), radius = w * 0.3f, center = at)
+        }
+        // A will-o'-the-wisp over the letter.
+        Hazard.LURING -> drawGlyph16("M8 1.2C9 4.2 12.4 5.6 12.4 9.6A4.4 4.4 0 0 1 3.6 9.6C3.6 7.4 4.8 6.2 5.8 5.2C5.8 6.8 6.6 7.8 7.4 7.8C7.4 5.8 6.8 3.8 8 1.2Z", true, LURE, Offset(w * 0.7f, h * 0.06f), w * 0.24f)
+        // Ice shards growing in from the corners.
+        Hazard.RIMED -> scale(w / 76f, h / 76f, pivot = Offset.Zero) {
+            val ice = svgPath("M0 0H30L20 7L14 20L7 15L0 32Z M76 0V26L69 17L58 12L50 0Z M76 76H44L56 69L61 56L69 60L76 46Z M0 76V50L8 58L18 64L26 76Z")
+            drawPath(ice, Color(0xFF9FDBF5).copy(alpha = 0.75f)); drawPath(ice, Color(0xFF4E9CC4), style = Stroke(width = 1.2f))
+        }
+        // Cracked ice over the whole plate.
+        Hazard.FROZEN -> scale(w / 76f, h / 76f, pivot = Offset.Zero) {
+            drawPath(svgPath("M10 18L24 26L20 44L34 56 M24 26L42 18L60 24 M66 34L54 46L60 64 M54 46L40 42"), Color.White.copy(alpha = 0.9f), style = Stroke(width = 2f, cap = StrokeCap.Round))
+        }
         Hazard.BLIGHTED -> listOf(0.22f to 0.7f, 0.74f to 0.28f, 0.7f to 0.76f, 0.3f to 0.3f).forEachIndexed { k, (x, y) ->
             drawCircle(Color(0xFFC8E070).copy(alpha = 0.55f), radius = w * (0.05f + 0.02f * (k % 2)), center = Offset(w * x, h * y))
-        }
-        Hazard.TETHERED -> {
-            drawCircle(tieColor, radius = w * 0.07f, center = Offset(w * 0.17f, h * 0.82f), style = Stroke(width = w * 0.03f))
-            drawCircle(tieColor, radius = w * 0.07f, center = Offset(w * 0.28f, h * 0.82f), style = Stroke(width = w * 0.03f))
         }
         else -> Unit
     }
@@ -757,7 +805,6 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
             when {
                 preview.word.length < 3 -> Unit
                 preview.valid -> Unit
-                preview.tetherBroken && preview.info.valid -> Text("needs its partner", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 else -> Text("not a word", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             if (state.selection.isNotEmpty()) ClearButton(canAct, actions.onClear, k)
@@ -1035,18 +1082,6 @@ private fun SideButton(text: String, enabled: Boolean, info: () -> InfoCard, onC
         Text(text, color = if (enabled) Palette.GoldPale else Palette.Mist.copy(alpha = 0.45f), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp * k, lineHeight = 14.sp * k, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
-
-/** A lone tethered tile's color (the Codex sample); on the board each pair gets its own, see [tetherColors]. */
-internal fun tetherColor(tile: Tile): Color = TETHER_COLORS[(minOf(tile.id, tile.link).mod(TETHER_COLORS.size.toLong())).toInt()]
-
-/** Each tethered pair on the board gets a different color, so partners are easy to spot. Keyed by tile id. */
-internal fun tetherColors(board: Board): Map<Long, Color> =
-    board.tiles.filter { it.hazard == Hazard.TETHERED }.map { minOf(it.id, it.link) }.distinct().sorted()
-        .withIndex().associate { (i, key) -> key to TETHER_COLORS[i % TETHER_COLORS.size] }
-        .let { byPair -> board.tiles.filter { it.hazard == Hazard.TETHERED }.associate { it.id to byPair.getValue(minOf(it.id, it.link)) } }
-
-private val TETHER_COLORS = listOf(Color(0xFF4FC3F7), Color(0xFFFFB74D), Color(0xFFE26AD8), Color(0xFF8BE36A))
-
 
 /** The small corner icon for each celestial tile kind. */
 fun DrawScope.drawStarIcon(kind: StarKind, c: Offset, r: Float) {

@@ -342,21 +342,23 @@ private fun StarCard(kind: StarKind) {
 @Composable
 private fun HazardCard(hazard: Hazard) {
     val users = Campaign.battles.filter { e ->
-        e.pattern.any { m ->
+        (e.pattern + e.phases.flatMap { it.pattern }).any { m ->
             when (hazard) {
                 Hazard.HOLLOWED -> m is EnemyMove.Hollow
                 Hazard.ROOTED -> m is EnemyMove.Root
                 Hazard.DRIFTING -> m is EnemyMove.Drift
-                Hazard.SHROUDED -> m is EnemyMove.Shroud
+                Hazard.SHADOWED -> m is EnemyMove.Shadow
+                Hazard.LURING -> m is EnemyMove.Lure
+                Hazard.RIMED -> m is EnemyMove.Rime
+                Hazard.FROZEN -> m is EnemyMove.Freeze
                 Hazard.THORNED -> m is EnemyMove.Thorn
                 Hazard.BLIGHTED -> m is EnemyMove.Blight
-                Hazard.TETHERED -> m is EnemyMove.Tether
             }
         }
     }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LetterTile(Tile(-1, 'R', hazard = hazard, hazardTurns = 2), width = 56.dp, enabled = false)
+            LetterTile(Tile(-1, 'R', star = if (hazard == Hazard.FROZEN) StarKind.STAR else null, hazard = hazard, hazardTurns = 2), width = 56.dp, enabled = false)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { Title(hazard.label, Palette.Rose); Body(hazard.effect) }
         }

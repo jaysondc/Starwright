@@ -376,14 +376,16 @@ private fun hazardColor(move: EnemyMove): Color = when (move) {
     is EnemyMove.Hollow -> Color(0xFF6A5ACD)
     is EnemyMove.Root -> Palette.Vine
     is EnemyMove.Drift -> Palette.Drift
-    is EnemyMove.Shroud -> Color(0xFFB0B4C8)
+    is EnemyMove.Shadow -> Color(0xFF8A7AC8)
+    is EnemyMove.Lure -> Color(0xFFFF7AA8)
+    is EnemyMove.Rime -> Color(0xFFA8E4FF)
+    is EnemyMove.Freeze -> Color(0xFFD6F2FF)
     is EnemyMove.Thorn -> Color(0xFFC0563B)
     is EnemyMove.Scorch -> Color(0xFFFF8A4D)
     is EnemyMove.Daze -> Color(0xFFCDB0FF)
     is EnemyMove.Snuff -> Color(0xFF6A6478)
     is EnemyMove.Mute -> Color(0xFFB8C8FF)
     is EnemyMove.Blight -> Color(0xFFB8D060)
-    is EnemyMove.Tether -> Color(0xFF4FC3F7)
     is EnemyMove.Barbs -> Color(0xFFC05070)
     is EnemyMove.Babble -> Color(0xFFCDB0FF)
     is EnemyMove.Pilfer -> Color(0xFFFFD36B)

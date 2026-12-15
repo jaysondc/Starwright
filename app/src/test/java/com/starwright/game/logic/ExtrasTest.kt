@@ -122,9 +122,9 @@ class ExtrasTest {
 
     @Test
     fun newHazardMovesPlaceTiles() {
-        val s = battle(Board.generate(Random(3))).copy(phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Shroud(3, 0))
+        val s = battle(Board.generate(Random(3))).copy(phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Shadow(3, 0))
         val after = BattleEngine.enemyTurn(s, Random(4))
-        assertEquals(3, after.board.tiles.count { it.hazard == Hazard.SHROUDED })
+        assertEquals(3, after.board.tiles.count { it.hazard == Hazard.SHADOWED })
         assertEquals(3, after.lastEnemy!!.targets.size)
         // A forced move doesn't advance the pattern.
         assertEquals(s.moveIndex, after.moveIndex)

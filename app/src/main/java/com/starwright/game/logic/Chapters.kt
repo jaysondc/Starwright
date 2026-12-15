@@ -6,11 +6,12 @@ import com.starwright.game.logic.EnemyMove.Drift
 import com.starwright.game.logic.EnemyMove.Flurry
 import com.starwright.game.logic.EnemyMove.Harden
 import com.starwright.game.logic.EnemyMove.Hollow
+import com.starwright.game.logic.EnemyMove.Lure
 import com.starwright.game.logic.EnemyMove.Mend
 import com.starwright.game.logic.EnemyMove.Pilfer
 import com.starwright.game.logic.EnemyMove.Root
 import com.starwright.game.logic.EnemyMove.Scorch
-import com.starwright.game.logic.EnemyMove.Shroud
+import com.starwright.game.logic.EnemyMove.Shadow
 import com.starwright.game.logic.EnemyMove.Siphon
 import com.starwright.game.logic.EnemyMove.Snuff
 import com.starwright.game.logic.EnemyMove.Strike
@@ -40,7 +41,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "bog_lantern", name = "Bog Lantern", maxHp = 35, look = EnemyLook.BOG_LANTERN,
-                pattern = listOf(Shroud(2, 5), Siphon(10), Strike(8, 11)),
+                pattern = listOf(Lure(5), Siphon(10), Strike(8, 11)),
                 blurb = "A light that leads travelers the wrong way, on purpose.",
                 drops = drops(Item.LANTERN_OIL to 50, Item.DEWDROP to 30, Item.EMBER_VIAL to 20),
             ),
@@ -60,7 +61,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "marsh_mother", name = "The Marsh Mother", maxHp = 79, look = EnemyLook.MARSH_MOTHER,
-                pattern = listOf(Root(2, 2, 4), Strike(6, 9), Shroud(2, 4), Strike(7, 10), Drift(2, 4)),
+                pattern = listOf(Root(2, 2, 4), Strike(6, 9), Lure(4), Strike(7, 10), Drift(2, 4)),
                 blurb = "The reeds grow wherever she walks, and they don't let go.",
                 drops = drops(Item.DEWDROP to 40, Item.LANTERN_OIL to 40, Item.EMBER_VIAL to 20, count = 2),
                 role = Role.BOSS,
@@ -90,7 +91,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "fair_lantern", name = "Fair Lantern", maxHp = 44, look = EnemyLook.BOG_LANTERN,
-                pattern = listOf(Shroud(2, 4), Strike(8, 10), Siphon(9), Strike(8, 10)),
+                pattern = listOf(Lure(4), Strike(8, 10), Siphon(9), Strike(8, 10)),
                 blurb = "A marsh light that followed the crowds to town and never left.",
                 drops = drops(Item.LANTERN_OIL to 50, Item.DEWDROP to 30, Item.EMBER_VIAL to 20),
             ),
@@ -103,7 +104,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "candlemonger", name = "The Candlemonger", maxHp = 114, look = EnemyLook.CANDLEMONGER,
-                pattern = listOf(Strike(8, 10), Shroud(2, 3), Pilfer(5), Mend(8), Thorn(2, 3), Strike(9, 12)),
+                pattern = listOf(Strike(8, 10), Lure(3), Pilfer(5), Mend(8), Thorn(2, 3), Strike(9, 12)),
                 blurb = "He sells light by the inch, and he's the one who put the lanterns out.",
                 drops = drops(Item.DEWDROP to 40, Item.EMBER_VIAL to 35, Item.LANTERN_OIL to 25, count = 2),
                 role = Role.BOSS,
@@ -133,7 +134,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "mill_wisp", name = "Mill Wisp", maxHp = 38, look = EnemyLook.MILL_WISP,
-                pattern = listOf(Strike(10, 14), Shroud(2, 6), Flurry(2, 8, 10)),
+                pattern = listOf(Strike(10, 14), Lure(6), Flurry(2, 8, 10)),
                 blurb = "A scrap of dusk that wandered into the flour and never got clean.",
                 drops = drops(Item.DEWDROP to 45, Item.EMBER_VIAL to 30, Item.STARSEED to 10, Item.LANTERN_OIL to 15),
             ),
@@ -230,7 +231,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "barrowwight", name = "The Barrowwight", maxHp = 140, look = EnemyLook.BARROWWIGHT,
-                pattern = listOf(Daze(8), Harden(2), Siphon(10), Thorn(2, 5), Strike(11, 14), Shroud(2, 5)),
+                pattern = listOf(Daze(8), Harden(2), Siphon(10), Thorn(2, 5), Strike(11, 14), Lure(5)),
                 blurb = "A king who would not stay buried, crowned in old frost.",
                 drops = drops(Item.DEWDROP to 35, Item.CLARITY_SALT to 35, Item.STARSEED to 30, count = 2),
                 role = Role.BOSS,
@@ -252,7 +253,7 @@ object Chapters {
         battles = listOf(
             EnemyDef(
                 id = "wick", name = "Wick", maxHp = 115, look = EnemyLook.WICK,
-                pattern = listOf(Snuff(2), Shroud(2, 0), Hollow(2, 0), Snuff(1), Drift(2, 0), Root(2, 2, 0), Snuff(2), Shroud(2, 0)),
+                pattern = listOf(Snuff(2), Shadow(2, 0), Hollow(2, 0), Snuff(1), Drift(2, 0), Root(2, 2, 0), Snuff(2), Shadow(2, 0)),
                 blurb = "The lighthouse's last flame, a moth that flits from lamp to lamp. Catch it within eight turns and it might stay.",
                 drops = drops(Item.STARSEED to 40, Item.LANTERN_OIL to 30, Item.CLARITY_SALT to 30, count = 2),
                 role = Role.BOSS,
@@ -270,7 +271,7 @@ object Chapters {
         battles = listOf(
             EnemyDef(
                 id = "night_owlet", name = "Night Owlet", maxHp = 49, look = EnemyLook.NIGHT_OWLET,
-                pattern = listOf(Shroud(2, 6), Flurry(2, 8, 10), Strike(13, 16)),
+                pattern = listOf(Shadow(2, 6), Flurry(2, 8, 10), Strike(13, 16)),
                 blurb = "Small, silent and everywhere at once. The tide can't move it.",
                 drops = drops(Item.DEWDROP to 40, Item.LANTERN_OIL to 35, Item.STARSEED to 25),
                 traits = Traits(moonProof = true),
@@ -289,7 +290,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "old_hoot", name = "Old Hoot", maxHp = 101, look = EnemyLook.NIGHT_OWLET,
-                pattern = listOf(Shroud(3, 6), Flurry(3, 4, 7), Daze(9), Strike(13, 16)),
+                pattern = listOf(Shadow(3, 6), Flurry(3, 4, 7), Daze(9), Strike(13, 16)),
                 blurb = "The eldest owlet of the wood. It has seen every word before.",
                 drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.CLARITY_SALT to 30),
                 role = Role.ELITE,
@@ -297,7 +298,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "moonhorn", name = "Moonhorn", maxHp = 158, look = EnemyLook.MOONHORN,
-                pattern = listOf(Shroud(2, 5), Strike(12, 14), Flurry(3, 4, 5), Strike(12, 14), Drift(2, 5)),
+                pattern = listOf(Shadow(2, 5), Strike(12, 14), Flurry(3, 4, 5), Strike(12, 14), Drift(2, 5)),
                 blurb = "A great owl crowned with two crescent moons. No tide can move it.",
                 drops = drops(Item.DEWDROP to 35, Item.STARSEED to 35, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,
@@ -321,7 +322,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "gorge_shade", name = "Gorge Shade", maxHp = 65, look = EnemyLook.BARROW_SHADE,
-                pattern = listOf(Thorn(2, 6), Siphon(13), Shroud(2, 6)),
+                pattern = listOf(Thorn(2, 6), Siphon(13), Shadow(2, 6)),
                 blurb = "A chill that followed the river down from the barrows.",
                 drops = drops(Item.DEWDROP to 40, Item.LANTERN_OIL to 35, Item.CLARITY_SALT to 25),
             ),
@@ -341,7 +342,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "gorge_choir", name = "The Gorge Choir", maxHp = 166, look = EnemyLook.GORGE_CHOIR,
-                pattern = listOf(Daze(4), Flurry(3, 2, 4), Shroud(2, 3), Strike(6, 8), Drift(2, 3), Siphon(6)),
+                pattern = listOf(Daze(4), Flurry(3, 2, 4), Shadow(2, 3), Strike(6, 8), Drift(2, 3), Siphon(6)),
                 blurb = "Three voices carved into one cliff, singing every word you say right back at you.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 35, Item.EMBER_VIAL to 30, count = 2),
                 role = Role.BOSS,
@@ -385,7 +386,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "dusk_warden", name = "The Dusk Warden", maxHp = 225, look = EnemyLook.DUSK_WARDEN,
-                pattern = listOf(Strike(12, 14), Shroud(2, 5), Siphon(9), WindUp, Strike(10, 13)),
+                pattern = listOf(Strike(12, 14), Shadow(2, 5), Siphon(9), WindUp, Strike(10, 13)),
                 blurb = "Keeper of the gate between evening and night. At half its strength, it shows its true face.",
                 drops = drops(Item.DEWDROP to 35, Item.CLARITY_SALT to 35, Item.STARSEED to 30, count = 2),
                 role = Role.FINALE,

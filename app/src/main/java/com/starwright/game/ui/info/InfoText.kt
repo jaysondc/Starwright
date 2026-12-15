@@ -41,33 +41,38 @@ object InfoText {
         Hazard.HOLLOWED -> Keyword.HOLLOWED
         Hazard.ROOTED -> Keyword.ROOTED
         Hazard.DRIFTING -> Keyword.DRIFTING
-        Hazard.SHROUDED -> Keyword.SHROUDED
+        Hazard.SHADOWED -> Keyword.SHADOWED
+        Hazard.LURING -> Keyword.LURING
+        Hazard.RIMED -> Keyword.RIMED
+        Hazard.FROZEN -> Keyword.FROZEN
         Hazard.THORNED -> Keyword.THORNED
         Hazard.BLIGHTED -> Keyword.BLIGHTED
-        Hazard.TETHERED -> Keyword.TETHERED
     }
 
     private fun key(k: Keyword) = "{${k.label}}"
 
-    fun tile(tile: Tile, freshlyLit: Boolean): InfoCard {
-        val hidden = tile.hazard == Hazard.SHROUDED
+    /** [lurePrices] are what a luring tile costs this turn and then on each turn it has left. */
+    fun tile(tile: Tile, freshlyLit: Boolean, lurePrices: List<Int> = emptyList()): InfoCard {
         val lines = buildList {
-            if (hidden) add("{Shrouded}: select it to see the letter.")
-            else add("*${tile.power}* {Power}" + if (tile.star != null) " (*${Letters.power(tile.letter)}* + *${tile.star.bonus}*)." else ".")
-            if (tile.letter == Letters.QU && !hidden) add("Counts as *2* letters.")
+            add("*${tile.power}* {Power}" + (tile.shining?.takeIf { !tile.drained }?.let { " (*${Letters.power(tile.letter)}* + *${it.bonus}*)." } ?: "."))
+            if (tile.letter == Letters.QU) add("Counts as *2* letters.")
             tile.star?.let { add("${key(starKeyword(it))} {celestial tile}." + if (freshlyLit) " Just forged." else "") }
-            tile.hazard?.takeIf { !hidden }?.let { hz ->
-                add(key(hazardKeyword(hz)) + ": fades in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
-                if (hz == Hazard.TETHERED) add("Use it only together with its partner (the same color).")
+            tile.hazard?.let { hz ->
+                add(key(hazardKeyword(hz)) + ": ${if (hz == Hazard.LURING) "bursts" else "fades"} in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
+                if (hz == Hazard.SHADOWED) add("Celestial tiles touching it go out at the end of your turn. Use it to save them.")
+                if (hz == Hazard.LURING) lurePrices.takeIf { it.isNotEmpty() }?.let { p ->
+                    add("Using it costs *${p.first()}* HP now" + (if (p.size > 1) ", then " + p.drop(1).joinToString(", ") { "*$it*" } else "") + ". If it bursts: *${p.last()}*.")
+                }
+                if (hz == Hazard.RIMED) add("Using it hollows the tiles touching it that aren't in the word.")
+                if (hz == Hazard.FROZEN) add("No bonus until it thaws. Use a tile touching it, and it shines for the next word.")
                 if (hz == Hazard.BLIGHTED) add("Spreads to a neighbor at the end of your turn. Use it to stop that.")
             }
         }
         val title = when {
-            hidden -> "Hidden tile"
             tile.letter == Letters.QU -> "Qu"
             else -> tile.letter.toString()
         }
-        return InfoCard(title, lines, subject = if (tile.letter == Letters.QU && !hidden) Keyword.QU else null)
+        return InfoCard(title, lines, subject = if (tile.letter == Letters.QU) Keyword.QU else null)
     }
 
     private fun itemLine(item: Item, state: BattleState?): String = when (item) {
@@ -114,6 +119,7 @@ object InfoText {
             preview.info.partsOfSpeech.takeIf { it.isNotEmpty() }?.let { types ->
                 add(types.joinToString(" · ") { "{${it.replaceFirstChar(Char::uppercase)}}" })
             }
+            if (preview.cost > 0) add("Costs Wren *${preview.cost}* HP. {Ward} soaks it, and it can't knock her out.")
             if (preview.forges.isNotEmpty()) add("Forges " + preview.forges.joinToString(" + ") { key(starKeyword(it)) } + ".")
         },
     )
@@ -124,7 +130,6 @@ object InfoText {
             when {
                 preview.valid && preview.lethal -> add("Finishes $enemyName with *${preview.totalDamage}*.")
                 preview.valid -> add("Strike $enemyName for *${preview.totalDamage}*. {Ends turn}.")
-                preview.tetherBroken -> add("A {Tethered} tile needs its partner in the word too.")
                 preview.word.length >= 3 -> add("${preview.word} isn't in the word list.")
                 else -> add("Spell a word of *3*+ letters. {Ends turn}.")
             }
@@ -161,7 +166,10 @@ object InfoText {
             is EnemyMove.Hollow -> "{Hollowed|Hollows} *${move.tiles}* tiles.${hits(move.damage)}"
             is EnemyMove.Root -> "{Rooted|Roots} *${move.tiles}* tiles for *${move.turns}* turns.${hits(move.damage)}"
             is EnemyMove.Drift -> "Sets *${move.tiles}* tiles {Drifting}.${hits(move.damage)}"
-            is EnemyMove.Shroud -> "{Shrouded|Shrouds} *${move.tiles}* tiles.${hits(move.damage)}"
+            is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: {celestial tiles} touching them go out.${hits(move.damage)}"
+            is EnemyMove.Lure -> "Makes *1* tile {Luring}: it costs more HP each turn, then bursts.${hits(move.damage)}"
+            is EnemyMove.Rime -> "{Rimed|Rimes} *${move.tiles}* tiles: using one hollows the tiles around it.${hits(move.damage)}"
+            is EnemyMove.Freeze -> "{Frozen|Freezes} *${move.tiles}* {celestial tile|celestial tile${if (move.tiles == 1) "" else "s"}}.${hits(move.damage)}"
             is EnemyMove.Thorn -> "{Thorned|Thorns} *${move.tiles}* tiles.${hits(move.damage)}"
             is EnemyMove.Brace -> "{Brace|Braces}: your next word deals *${move.amount}* less."
             is EnemyMove.Siphon -> "Drains *${move.amount}* HP and {heals} itself."
@@ -174,7 +182,6 @@ object InfoText {
             is EnemyMove.Snuff -> "{Snuff|Puts out} *${move.stars}* {celestial tiles}.${hits(move.damage)}"
             is EnemyMove.Mute -> "{Muted|Mutes} Wren: no items for *${move.turns}* turns ({Clarity Salt} still works).${hits(move.damage)}"
             is EnemyMove.Blight -> "{Blighted|Blights} *${move.tiles}* tiles: *0* {Power}, and it spreads.${hits(move.damage)}"
-            is EnemyMove.Tether -> "{Tethered|Tethers} *${move.pairs}* pair${if (move.pairs == 1) "" else "s"} of tiles: each needs its partner.${hits(move.damage)}"
             is EnemyMove.Barbs -> "{Barbs}: for *${com.starwright.game.logic.Enemies.BARBS_TURNS}* turns, each word costs Wren *${move.amount}* HP.${hits(move.damage)}"
             is EnemyMove.Babble -> "{Babble|Babbles}: *${move.tiles}* plain tiles swap vowels and consonants.${hits(move.damage)}"
             EnemyMove.Rest -> "{Hushed}: it lets its move pass."
@@ -187,7 +194,10 @@ object InfoText {
             is EnemyMove.Hollow -> Keyword.HOLLOWED
             is EnemyMove.Root -> Keyword.ROOTED
             is EnemyMove.Drift -> Keyword.DRIFTING
-            is EnemyMove.Shroud -> Keyword.SHROUDED
+            is EnemyMove.Shadow -> Keyword.SHADOWED
+            is EnemyMove.Lure -> Keyword.LURING
+            is EnemyMove.Rime -> Keyword.RIMED
+            is EnemyMove.Freeze -> Keyword.FROZEN
             is EnemyMove.Thorn -> Keyword.THORNED
             is EnemyMove.Brace -> Keyword.BRACE
             EnemyMove.WindUp -> Keyword.WIND_UP
@@ -198,7 +208,6 @@ object InfoText {
             is EnemyMove.Snuff -> Keyword.SNUFF
             is EnemyMove.Mute -> Keyword.MUTED
             is EnemyMove.Blight -> Keyword.BLIGHTED
-            is EnemyMove.Tether -> Keyword.TETHERED
             is EnemyMove.Barbs -> Keyword.BARBS
             is EnemyMove.Babble -> Keyword.BABBLE
             EnemyMove.Rest -> Keyword.HUSHED

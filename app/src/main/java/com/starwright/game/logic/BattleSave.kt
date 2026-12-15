@@ -7,24 +7,11 @@ package com.starwright.game.logic
 object BattleSave {
 
     private val STAR_CODES = Board.STAR_CODES
+    /** Older saves also have S (shrouded) and K (tethered); those hazards are gone, so their tiles load plain. Don't reuse the codes. */
     private val HAZARD_CODES = mapOf(
-        Hazard.HOLLOWED to 'H', Hazard.ROOTED to 'R', Hazard.DRIFTING to 'D', Hazard.SHROUDED to 'S', Hazard.THORNED to 'T',
-        Hazard.BLIGHTED to 'B', Hazard.TETHERED to 'K',
+        Hazard.HOLLOWED to 'H', Hazard.ROOTED to 'R', Hazard.DRIFTING to 'D', Hazard.THORNED to 'T',
+        Hazard.BLIGHTED to 'B', Hazard.SHADOWED to 'W', Hazard.LURING to 'L', Hazard.RIMED to 'I', Hazard.FROZEN to 'F',
     )
-
-    /** Tethered pairs as `position:position`, comma-separated. */
-    private fun encodeTethers(board: Board): String = board.tiles.indices
-        .mapNotNull { p -> board.partnerOf(p)?.takeIf { it > p }?.let { "$p:$it" } }
-        .joinToString(",")
-
-    private fun decodeTethers(board: Board, text: String?): Board {
-        val pairs = text.orEmpty().split(",").mapNotNull { pair ->
-            pair.split(":").takeIf { it.size == 2 }?.let { (a, b) -> a.toIntOrNull()?.let { x -> b.toIntOrNull()?.let { y -> x to y } } }
-        }.filter { (a, b) -> a in board.tiles.indices && b in board.tiles.indices && a != b }
-        val link = pairs.flatMap { (a, b) -> listOf(a to board[b].id, b to board[a].id) }.toMap()
-        // Tethered tiles keep their partner; any without one (an older or damaged save) are free.
-        return board.copy(tiles = board.tiles.mapIndexed { i, t -> link[i]?.let { t.copy(link = it) } ?: t }).untieOrphans()
-    }
 
     /** Four characters per tile: letter, star, hazard, the hazard's countdown. The tile count gives the shape. */
     fun encodeBoard(board: Board): String = board.tiles.joinToString("") { t ->
@@ -52,7 +39,6 @@ object BattleSave {
         add("heroMaxHp=${state.heroMaxHp}")
         add("inventory=${state.inventory.encode()}")
         add("board=${encodeBoard(state.board)}")
-        add("tethers=${encodeTethers(state.board)}")
         add("charms=${state.charms.joinToString(",") { it.name }}")
         add("selection=${state.selection.joinToString(",")}")
         add("moveIndex=${state.moveIndex}")
@@ -109,7 +95,7 @@ object BattleSave {
         val m = text.lines().mapNotNull { line -> line.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
         fun int(k: String) = m[k]?.toIntOrNull()
         val enemy = m["enemy"]?.let(enemyById) ?: return null
-        val board = m["board"]?.let(::decodeBoard)?.let { decodeTethers(it, m["tethers"]) } ?: return null
+        val board = m["board"]?.let(::decodeBoard) ?: return null
         val heroMaxHp = int("heroMaxHp") ?: return null
         val phase = Phase.entries.firstOrNull { it.name == m["phase"] } ?: return null
         val selection = m["selection"].orEmpty().split(",").mapNotNull { it.toIntOrNull() }

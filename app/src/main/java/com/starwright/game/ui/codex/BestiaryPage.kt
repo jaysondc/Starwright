@@ -75,7 +75,7 @@ private val NOTES = mapOf(
     "cinder_jackal" to "Lots of little bites. Thorned tiles cost me 2 HP each, so step around them.",
     "lampless_king" to "Six moves, then he starts over. His Siphon heals him, so don't let it drag on.",
     "reedling" to "Roots again. Keep a Lantern Oil for it.",
-    "bog_lantern" to "Shrouded letters stay hidden until I tap them. Peek before you commit.",
+    "bog_lantern" to "Its lure costs a little now, or a lot later. Spend that tile early.",
     "mire_toad" to "When it braces, a small word. Save the long one for after.",
     "old_snapjaw" to "Three-letter words barely tickle him. Go long, and brace for the hit after his Wind Up.",
     "marsh_mother" to "She heals a little every turn. Keep hitting and don't give her room to breathe.",
@@ -90,7 +90,10 @@ private fun noteFor(e: EnemyDef): String = NOTES[e.id] ?: when {
     e.traits.escapeTurn > 0 -> "It runs if I'm slow. Spell big, and early."
     e.weakness != null -> "${e.weakness.label} words hurt it twice as much."
     e.pattern.any { it is EnemyMove.Blight } -> "Blight spreads from any tile I leave unused. Spend those first."
-    e.pattern.any { it is EnemyMove.Tether } -> "Tied tiles go together or not at all. Spell the pair, or oil one to free both."
+    e.pattern.any { it is EnemyMove.Freeze } -> "A frozen star does nothing. Spell with the tile beside it, then use the star next time."
+    e.pattern.any { it is EnemyMove.Rime } -> "Rime shatters when I use it. Spell its neighbors into the same word, or wait it out."
+    e.pattern.any { it is EnemyMove.Lure } -> "A lure costs a little now, or a lot later. Spend that tile early."
+    e.pattern.any { it is EnemyMove.Shadow } -> "Shadows put out the stars beside them. Spend the star, or spend the shadow."
     e.pattern.any { it is EnemyMove.Root } -> "Rooted tiles won't budge for a few turns. Lantern Oil pulls them up."
     e.pattern.any { it is EnemyMove.Hollow } -> "Hollowed tiles are worth nothing. Tuck them into a short word."
     e.pattern.any { it is EnemyMove.Brace } -> "When it braces, a small word. Save the long one for after."

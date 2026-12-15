@@ -25,7 +25,7 @@ class HazardTest {
     @Test
     fun theIntentCountsTilesButNothingIsPickedAhead() {
         assertEquals(2, BattleEngine.hazardTiles(EnemyMove.Root(2, 2, 3)))
-        assertEquals(4, BattleEngine.hazardTiles(EnemyMove.Tether(2, 5)))
+        assertEquals(1, BattleEngine.hazardTiles(EnemyMove.Lure(5)))
         assertEquals(0, BattleEngine.hazardTiles(EnemyMove.Strike(1, 1)))
         // Before the enemy acts the board is clean.
         assertTrue(rooting().board.tiles.none { it.hazard != null })
@@ -52,7 +52,7 @@ class HazardTest {
     fun hazardsPickFromTheBoardLeftBehind() {
         // Every tile but two already carries a hazard when the enemy acts: the roots go on the two clean ones.
         val s = rooting()
-        val crowded = s.copy(board = s.board.withHazard((2 until s.board.size).toList(), Hazard.SHROUDED))
+        val crowded = s.copy(board = s.board.withHazard((2 until s.board.size).toList(), Hazard.SHADOWED))
         val after = BattleEngine.enemyTurn(crowded.copy(phase = Phase.ENEMY_TURN), Random(4))
         assertEquals(setOf(0, 1), after.lastEnemy!!.targets.toSet())
     }
