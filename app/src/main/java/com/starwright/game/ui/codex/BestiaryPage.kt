@@ -71,10 +71,10 @@ private val NOTES = mapOf(
     "gloomwisp" to "It only bites. A safe place to try out long words.",
     "murk_moth" to "Hollowed tiles are worth nothing. Tuck them into a short word to clear them out.",
     "brine_lurker" to "Drifting letters change every turn. Use the good ones while they last.",
-    "rust_owl" to "It roots the tiles it marks, so spend those first. When it braces, cast something small and save the big word.",
+    "rust_owl" to "Rooted tiles won't budge for a few turns; Lantern Oil pulls them up. When it braces, cast something small and save the big word.",
     "cinder_jackal" to "Lots of little bites. Thorned tiles cost me 2 HP each, so step around them.",
     "lampless_king" to "Six moves, then he starts over. His Siphon heals him, so don't let it drag on.",
-    "reedling" to "Roots again. Spend the marked tiles first.",
+    "reedling" to "Roots again. Keep a Lantern Oil for it.",
     "bog_lantern" to "Shrouded letters stay hidden until I tap them. Peek before you commit.",
     "mire_toad" to "When it braces, a small word. Save the long one for after.",
     "old_snapjaw" to "Three-letter words barely tickle him. Go long, and brace for the hit after his Wind Up.",
@@ -89,7 +89,9 @@ private fun noteFor(e: EnemyDef): String = NOTES[e.id] ?: when {
     e.traits.regrowth > 0 -> "It heals after every turn. Keep the pressure on."
     e.traits.escapeTurn > 0 -> "It runs if I'm slow. Spell big, and early."
     e.weakness != null -> "${e.weakness.label} words hurt it twice as much."
-    e.pattern.any { it is EnemyMove.Root || it is EnemyMove.Tether || it is EnemyMove.Blight } -> "It marks the tiles it's after a turn early. Spend those first."
+    e.pattern.any { it is EnemyMove.Blight } -> "Blight spreads from any tile I leave unused. Spend those first."
+    e.pattern.any { it is EnemyMove.Tether } -> "Tied tiles go together or not at all. Spell the pair, or oil one to free both."
+    e.pattern.any { it is EnemyMove.Root } -> "Rooted tiles won't budge for a few turns. Lantern Oil pulls them up."
     e.pattern.any { it is EnemyMove.Hollow } -> "Hollowed tiles are worth nothing. Tuck them into a short word."
     e.pattern.any { it is EnemyMove.Brace } -> "When it braces, a small word. Save the long one for after."
     e.pattern.any { it is EnemyMove.Siphon || it is EnemyMove.Mend } -> "It heals itself. Don't let the fight drag on."

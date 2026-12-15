@@ -114,7 +114,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
-import com.starwright.game.logic.EnemyMove
 import com.starwright.game.ui.theme.Fonts
 
 class BoardActions(
@@ -274,8 +273,6 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
         val stepX = with(density) { (tileW + gap).toPx() }
         val stepY = with(density) { (tileH + gap).toPx() }
         val tilePx = with(density) { tileW.toPx() } to with(density) { tileH.toPx() }
-        val markedIds = state.marked.toSet()
-        val markIcon = state.markedFor
         val currentState = androidx.compose.runtime.rememberUpdatedState(state)
         val currentEnabled = androidx.compose.runtime.rememberUpdatedState(enabled && stage.pick == null)
 
@@ -346,8 +343,6 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         enabled = enabled && if (pickState != null) (pos in pickState.picked || BattleEngine.canPick(state, pickState.item, pos)) else (tile.selectable || order >= 0),
                         pick = pick,
                         tether = tethers[tile.id],
-                        marked = tile.id in markedIds && !stage.busy,
-                        markFor = markIcon,
                         anchors = anchors,
                         onClick = { actions.onTile(pos) },
                     )
@@ -382,8 +377,6 @@ private fun AnimatedTile(
     onClick: () -> Unit,
     pick: PickMark = PickMark.NONE,
     tether: Color? = null,
-    marked: Boolean = false,
-    markFor: EnemyMove? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     // New tiles start above the grid and fall into place, staggered by column.
@@ -413,7 +406,7 @@ private fun AnimatedTile(
             }
             .onGloballyPositioned { anchors.tiles[tile.id] = it.boundsInRoot().center },
     ) {
-        LetterTile(tile, width, height, selectedOrder, fresh, enabled, pick, tether, marked, markFor) {
+        LetterTile(tile, width, height, selectedOrder, fresh, enabled, pick, tether) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             onClick()
         }
@@ -441,8 +434,7 @@ enum class PickMark { NONE, CHOICE, PICKED, DIMMED }
 
 /**
  * One letter plate: an ivory face in a brass rim with pips for the letter's worth, an
- * engraved glyph on star tiles, and a plate of its own for each hazard. A tile marked for the enemy's next hazard
- * wears a dashed rose ring.
+ * engraved glyph on star tiles, and a plate of its own for each hazard.
  */
 @Composable
 fun LetterTile(
@@ -454,8 +446,6 @@ fun LetterTile(
     enabled: Boolean = true,
     pick: PickMark = PickMark.NONE,
     tether: Color? = null,
-    marked: Boolean = false,
-    markFor: EnemyMove? = null,
     onClick: () -> Unit = {},
 ) {
     val tieColor = tether ?: tetherColor(tile)
@@ -468,10 +458,6 @@ fun LetterTile(
     val star = tile.star
     val glowT = if (tile.lit) {
         val t by rememberInfiniteTransition(label = "lit").animateFloat(0f, 1f, infiniteRepeatable(tween(if (fresh) 600 else 1600, easing = LinearEasing), RepeatMode.Reverse), label = "glow")
-        t
-    } else 0f
-    val telegraph = if (marked) {
-        val t by rememberInfiniteTransition(label = "mark").animateFloat(0.3f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "tg")
         t
     } else 0f
     val choiceGlow = if (pick == PickMark.CHOICE) {
@@ -518,13 +504,6 @@ fun LetterTile(
                     val spread = (if (selected) 9 else 6).dp.toPx()
                     drawRoundRect(Brush.radialGradient(listOf(g, Color.Transparent), center = center, radius = size.maxDimension * 0.75f), topLeft = Offset(-spread, -spread), size = Size(size.width + spread * 2, size.height + spread * 2), cornerRadius = CornerRadius(cr.x + spread))
                 }
-                if (marked) {
-                    val o = 5.dp.toPx()
-                    drawRoundRect(
-                        Palette.Rose.copy(alpha = telegraph), topLeft = Offset(-o, -o), size = Size(size.width + 2 * o, size.height + 2 * o), cornerRadius = CornerRadius(cr.x + o),
-                        style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
-                    )
-                }
             }
             .background(look.face, shape)
             .border(BorderStroke(ringW, ring), shape)
@@ -564,26 +543,9 @@ fun LetterTile(
             letterSpacing = 1.sp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = width * 0.09f, bottom = height * 0.04f),
         )
-        if (marked && markFor != null) Canvas(Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = 4.dp).size(16.dp)) { drawMarkIcon(markFor) }
         // Every hazard shows how many of your turns it has left.
         if (tile.hazard != null) HazardBadge(tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, minOf(width, height), Modifier.align(Alignment.TopStart))
         if (pick == PickMark.PICKED) HazardBadge("✓", KeyColors.Lit, minOf(width, height), Modifier.align(Alignment.TopEnd), Palette.Ink)
-    }
-}
-
-/** The little picture on a marked tile: what the coming hazard will do to it. */
-private fun DrawScope.drawMarkIcon(move: EnemyMove) {
-    val u = size.minDimension / 16f
-    val c = Color(0xFFB3243C)
-    val stroke = Stroke(width = 1.7f * u, cap = StrokeCap.Round)
-    when (move) {
-        is EnemyMove.Root -> scale(u, u, pivot = Offset.Zero) { drawPath(svgPath("M8 15 V8 M8 9 C 8 5, 4 4, 2 5 C 3 8, 6 9, 8 9 M8 8 C 8 4, 12 3, 14 4 C 13 7, 10 8, 8 8"), c, style = Stroke(width = 1.7f, cap = StrokeCap.Round)) }
-        is EnemyMove.Hollow -> drawCircle(c, radius = 4.5f * u, center = Offset(8 * u, 8 * u), style = stroke)
-        is EnemyMove.Drift -> drawPath(Path().apply { moveTo(1 * u, 8 * u); quadraticTo(4 * u, 4 * u, 8 * u, 8 * u); quadraticTo(12 * u, 12 * u, 15 * u, 8 * u) }, c, style = stroke)
-        is EnemyMove.Shroud -> drawPath(Path().apply { moveTo(3 * u, 11 * u); quadraticTo(3 * u, 6 * u, 7 * u, 6 * u); quadraticTo(9 * u, 3 * u, 12 * u, 6 * u); quadraticTo(15 * u, 7 * u, 13 * u, 11 * u); close() }, c, style = stroke)
-        is EnemyMove.Thorn -> for (k in 0..2) drawPath(Path().apply { moveTo((2 + k * 5) * u, 14 * u); lineTo((4 + k * 5) * u, 4 * u); lineTo((6 + k * 5) * u, 14 * u) }, c, style = stroke)
-        is EnemyMove.Tether -> { drawCircle(c, radius = 3.2f * u, center = Offset(5.5f * u, 8 * u), style = stroke); drawCircle(c, radius = 3.2f * u, center = Offset(10.5f * u, 8 * u), style = stroke) }
-        else -> drawCircle(c, radius = 3f * u, center = Offset(8 * u, 8 * u))
     }
 }
 

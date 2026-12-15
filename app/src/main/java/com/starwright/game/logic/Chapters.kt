@@ -188,7 +188,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "cinder_matriarch", name = "The Cinder Matriarch", maxHp = 131, look = EnemyLook.CINDER_MATRIARCH,
-                pattern = listOf(Scorch(5), Flurry(2, 4, 5), Strike(7, 9), Thorn(2, 6), Scorch(4, 3), Strike(6, 8)),
+                pattern = listOf(Scorch(5), Flurry(2, 4, 5), Strike(7, 9), Thorn(2, 3), Scorch(4, 3), Strike(6, 8)),
                 blurb = "Mother of every ember on the heath. Bring salt.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 35, Item.EMBER_VIAL to 30, count = 2),
                 role = Role.BOSS,
@@ -277,7 +277,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "hedgerow_badger", name = "Hedgerow Badger", maxHp = 74, look = EnemyLook.THORNBACK,
-                pattern = listOf(Thorn(2, 7), Strike(12, 15), Strike(11, 12)),
+                pattern = listOf(Thorn(2, 5), Strike(12, 15), Strike(11, 12)),
                 blurb = "A thornback that moved to the woods and only got bigger.",
                 drops = drops(Item.DEWDROP to 45, Item.CLARITY_SALT to 25, Item.EMBER_VIAL to 30),
             ),

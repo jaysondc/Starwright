@@ -16,7 +16,7 @@ import kotlin.random.Random
  *
  * Set `STARWRIGHT_BOARD=5x4` for the roomier board. The bot is `tools/balance_sim.py`'s search model: each turn it
  * finds two words (favoring short ones, obscure ones rarely) and casts whichever deals more, star tiles, bonus words
- * and traits included, plus a little for each marked tile it uses (that dodges a hazard). Its skill grows from Beginner at chapter 1 to Casual at chapter 10 and past it after; it has
+ * and traits included. Its skill grows from Beginner at chapter 1 to Casual at chapter 10 and past it after; it has
  * the level the campaign gives, charms as a flat +15% (Act I) or +30% (Act II), and no items.
  */
 class BalanceReport {
@@ -50,25 +50,17 @@ class BalanceReport {
         }
     }
 
-    private companion object {
-        /** A hazard tile costs the searcher about 1.2 damage a turn for its two turns (tools/balance_sim.py). */
-        const val DODGE_WORTH = 2
-    }
-
     private fun skill(chapter: Int): Double = if (chapter <= 10) 0.65 + 0.30 * (chapter - 1) / 9 else 0.95 + 0.015 * (chapter - 10)
 
-    /**
-     * Picks tiles for [e]: star tiles first, then tiles marked for the enemy's next hazard (using one dodges it),
-     * then clean ones; thorned, drained and tethered tiles last.
-     */
-    private fun place(board: Board, e: Entry, marked: Set<Int> = emptySet()): List<Int>? {
+    /** Picks tiles for [e]: star tiles first, then clean ones; thorned, drained and tethered tiles last. */
+    private fun place(board: Board, e: Entry): List<Int>? {
         val used = BooleanArray(board.size)
         return e.tiles.map { letter ->
             board.tiles.indices
                 .filter { !used[it] && board[it].selectable && board[it].letter == letter }
                 .maxByOrNull { p ->
                     val t = board[p]
-                    (if (t.lit) 10 else 0) + (if (p in marked) 5 else 0) - (if (t.hazard == Hazard.THORNED) 3 else 0) - (if (t.drained) 4 else 0) -
+                    (if (t.lit) 10 else 0) - (if (t.hazard == Hazard.THORNED) 3 else 0) - (if (t.drained) 4 else 0) -
                         (if (t.hazard == Hazard.TETHERED) 6 else 0)
                 }
                 ?.also { used[it] = true } ?: return null
@@ -88,14 +80,12 @@ class BalanceReport {
             found.forEachIndexed { i, e -> roll -= weights[i]; if (roll < 0) return e }
             return found.last()
         }
-        // Each marked tile the word uses dodges a hazard, which the bot counts as worth [DODGE_WORTH] damage.
-        val marked = state.markedPositions.toSet()
         repeat(6) {
             val options = List(2) { sample() }.mapNotNull { e ->
-                val positions = place(state.board, e, marked) ?: return@mapNotNull null
+                val positions = place(state.board, e) ?: return@mapNotNull null
                 val spelled = positions.fold(state.copy(selection = emptyList())) { s, p -> BattleEngine.toggleTile(s, p) }
                 val preview = BattleEngine.preview(spelled, words)
-                if (preview.valid) spelled to preview.totalDamage + DODGE_WORTH * positions.count { it in marked } else null
+                if (preview.valid) spelled to preview.totalDamage else null
             }
             options.maxByOrNull { it.second }?.let { return it.first }
         }

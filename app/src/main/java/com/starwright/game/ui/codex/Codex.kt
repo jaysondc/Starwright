@@ -164,7 +164,7 @@ private fun GuidePage(inventory: com.starwright.game.logic.Inventory, onBack: ()
             items(Item.entries) { i -> ItemCard(i, inventory[i]) }
             header("STAR TILES")
             items(StarKind.entries) { k -> StarCard(k) }
-            header("HAZARDS · A HAZARD MOVE MARKS ITS TILES A TURN AHEAD: USE THEM TO DODGE IT")
+            header("HAZARDS · EACH FADES AFTER A FEW OF YOUR TURNS")
             items(Hazard.entries) { h -> HazardCard(h) }
         }
     }

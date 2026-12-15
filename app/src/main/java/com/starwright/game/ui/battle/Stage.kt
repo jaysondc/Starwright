@@ -35,9 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -218,22 +216,6 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
 /** How long the camera takes to pan from one fight's stop to the next (matches the view model's walk beat). */
 internal const val WALK_PAN_MS = 1600
 
-/** A short toast over the stage, e.g. when Wren dodged a hazard. */
-private fun dodgeText(state: BattleState): String? {
-    val e = state.lastEnemy ?: return null
-    if (e.dodged <= 0) return null
-    val noun = when (e.move) {
-        is EnemyMove.Root -> "root"; is EnemyMove.Hollow -> "hollow"; is EnemyMove.Drift -> "drift"; is EnemyMove.Shroud -> "shroud"
-        is EnemyMove.Thorn -> "thorn"; is EnemyMove.Blight -> "blight"; is EnemyMove.Tether -> "tether"; else -> "hazard"
-    }
-    val hit = e.targets.size
-    return when {
-        hit == 0 && e.dodged >= 2 -> "Dodged every ${noun}!"
-        hit == 0 -> "Dodged the $noun"
-        else -> "Dodged ${e.dodged} · $hit tile${if (hit == 1) "" else "s"} hit"
-    }
-}
-
 /**
  * The painted stage: the chapter's strip behind (or a plain sky where there's none yet), Wren on the left drawn by her
  * rig, the enemy on the right, both health bars across the top, and the enemy's next move under its bar.
@@ -270,11 +252,6 @@ internal fun BattleStage(
     // the scenery, standing at its own stop.
     val walk = remember(state.enemy.id) { Animatable(if (walkFrom != null) 0f else 1f) }
     LaunchedEffect(state.enemy.id) { if (walkFrom != null) walk.animateTo(1f, tween(WALK_PAN_MS, easing = FastOutSlowInEasing)) }
-    var toast by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(state.lastEnemy?.id) {
-        toast = dodgeText(state)
-        if (toast != null) { kotlinx.coroutines.delay(2400); toast = null }
-    }
 
     BoxWithConstraints(modifier.background(Palette.Night).clipToBounds()) {
         val w = with(density) { maxWidth.toPx() }
@@ -434,15 +411,6 @@ internal fun BattleStage(
 
         // Health across the top; the enemy's next move under its bar.
         HealthOverlay(state, stage, aim, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
-
-        toast?.let { t ->
-            Text(
-                t, color = Palette.GoldPale, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)
-                    .background(Palette.NightHigh, RoundedCornerShape(14.dp)).border(1.5.dp, Color(0xFFFF9AA5), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-        }
     }
 }
 
@@ -494,18 +462,16 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
 }
 
 /**
- * "Next: Root 2 marked tiles", with a small icon for the kind of move. While the spelled word holds a Tidal tile it
+ * "Next: Root 2 tiles", with a small icon for the kind of move. While the spelled word holds a Tidal tile it
  * previews the wash ("~~Strike 6–10~~ → Hollow 2 tiles · 4"), and when that word lands the old move is swept off by a
  * wave and the new one comes in behind it.
  */
 @Composable
 private fun IntentLine(state: BattleState, aim: WordPreview?) {
     val move = state.nextMove
-    val marked = BattleEngine.telegraphCount(move) > 0 && state.marked.isNotEmpty()
-    var text = move.intent() + (if (state.windUp) " ×2" else "")
-    if (marked) text = text.replace(Regex("(\\d+) tiles"), "$1 marked tiles").replace(Regex("(\\d+) pairs?"), "$1 marked pair" + if (state.marked.size > 2) "s" else "")
+    val text = move.intent() + (if (state.windUp) " ×2" else "")
     val compass = com.starwright.game.logic.Charm.COMPASS in state.charms
-    val hazard = marked || move is EnemyMove.Scorch || move is EnemyMove.Daze || move is EnemyMove.Mute || move is EnemyMove.Barbs
+    val hazard = BattleEngine.hazardTiles(move) > 0 || move is EnemyMove.Scorch || move is EnemyMove.Daze || move is EnemyMove.Mute || move is EnemyMove.Barbs
     val color = if (hazard) Color(0xFFFF9AA5) else Palette.GoldPale
     val tide = com.starwright.game.ui.info.KeyColors.Tide
     // The wash a Tidal word would make, unless it finishes the foe or moves it into a new stage (a new pattern).

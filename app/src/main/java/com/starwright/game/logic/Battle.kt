@@ -84,8 +84,6 @@ data class EnemyEvent(
     val absorbed: Int,
     val targets: List<Int>,
     val healed: Int,
-    /** Marked tiles Wren used in her word, so the hazard missed them. */
-    val dodged: Int = 0,
 )
 
 data class BattleState(
@@ -171,16 +169,7 @@ data class BattleState(
     val lastLightUsed: Boolean = false,
     /** Star tiles the enemy took; they're forged back onto the board when it's beaten. */
     val stolenStars: List<StarKind> = emptyList(),
-    /**
-     * Tiles (by id) the enemy's next hazard move will hit, shown a turn ahead. A marked tile used in a word is
-     * replaced, so the hazard misses it. [markedFor] is the move they were marked for.
-     */
-    val marked: List<Long> = emptyList(),
-    val markedFor: EnemyMove? = null,
 ) {
-    /** Board positions of the marked tiles still on the board. */
-    val markedPositions: List<Int> get() = marked.map { board.positionOf(it) }.filter { it >= 0 }
-
     /** The stage the enemy is in, if it has passed into one. */
     val currentPhase: EnemyPhase? get() = if (stage > 0) enemy.phases.getOrNull(stage - 1) else null
     val stage2: Boolean get() = stage > 0
@@ -263,13 +252,16 @@ object BattleEngine {
             luck = luck,
             highTide = enemy.traits.tideRhythm,
             message = "${enemy.name} emerges from the dark.",
-        ).let { mark(it, random) }
+        )
     }
 
-    // ---- Telegraphed hazards --------------------------------------------------------------
+    // ---- Hazards --------------------------------------------------------------------------
 
-    /** How many tiles a move puts a hazard on (0 for moves that don't): these are marked a turn ahead. */
-    fun telegraphCount(move: EnemyMove): Int = when (move) {
+    /**
+     * How many tiles a move puts a hazard on (0 for moves that don't). The intent names the move, but not its tiles:
+     * they're picked when the enemy acts, so a hazard can't be dodged by spending the tiles it's about to hit.
+     */
+    fun hazardTiles(move: EnemyMove): Int = when (move) {
         is EnemyMove.Hollow -> move.tiles
         is EnemyMove.Root -> move.tiles
         is EnemyMove.Drift -> move.tiles
@@ -278,19 +270,6 @@ object BattleEngine {
         is EnemyMove.Blight -> move.tiles
         is EnemyMove.Tether -> move.pairs * 2
         else -> 0
-    }
-
-    /**
-     * Marks the tiles the enemy's next move will hit, if it's a hazard move. Marks already made for that move stay
-     * (so shuffling or loading doesn't move them); anything else clears them.
-     */
-    fun mark(state: BattleState, random: Random): BattleState {
-        val move = state.nextMove
-        val count = if (state.isOver) 0 else telegraphCount(move)
-        if (count == 0) return if (state.marked.isEmpty() && state.markedFor == null) state else state.copy(marked = emptyList(), markedFor = null)
-        if (state.markedFor == move && state.marked.isNotEmpty() && state.markedPositions.size == state.marked.size) return state
-        val ids = pickTargets(state.board, count, random).map { state.board[it].id }
-        return state.copy(marked = ids, markedFor = move)
     }
 
     // ---- Spelling -------------------------------------------------------------------------
@@ -546,10 +525,7 @@ object BattleEngine {
         if (state.phase != Phase.PLAYER_TURN) return state
         val redrawn = state.board.redrawPlain(random, playable)
         val spread = if (Charm.GLOVES in state.charms) redrawn else redrawn.spreadBlight(random).first
-        // Fresh letters don't dodge a hazard: the marks stay on the same places.
-        val marked = state.markedPositions.map { spread[it].id }
         return state.copy(
-            marked = marked,
             board = spread.tickHazards(),
             hardened = (state.hardened - 1).coerceAtLeast(0),
             muted = (state.muted - 1).coerceAtLeast(0),
@@ -705,15 +681,9 @@ object BattleEngine {
         var stolenStars = state.stolenStars
         val action: String
 
-        // Tiles marked for this move are hit unless Wren used them (a used tile is gone); a move that wasn't marked
-        // (a tide or a debug tool changed it after the marks went up) picks its tiles now.
-        val telegraphed = state.markedFor == move && state.marked.isNotEmpty()
-        var dodged = 0
+        // A hazard picks its tiles as it lands, from the board Wren left behind.
         fun place(tiles: Int, hazard: Hazard, turns: Int = Board.HAZARD_TURNS) {
-            targets = if (telegraphed) {
-                state.marked.map { board.positionOf(it) }.filter { it >= 0 && board[it].hazard == null }.take(tiles)
-            } else pickTargets(board, tiles, random)
-            if (telegraphed) dodged = state.marked.size - targets.size
+            targets = pickTargets(board, tiles, random)
             // The Hourglass shortens every hazard by a turn.
             board = board.withHazard(targets, hazard, if (Charm.HOURGLASS in state.charms) (turns - 1).coerceAtLeast(1) else turns)
         }
@@ -876,7 +846,6 @@ object BattleEngine {
         val message = buildString {
             if (burn > 0) append("$name burns for $burn. ")
             append("$name $action")
-            if (dodged > 0) append(" ($dodged dodged)")
             if (damage > 0) append(" for $damage")
             if (absorbed > 0) append(" ($absorbed warded)")
             if (move is EnemyMove.Brace) append(". Your next word deals ${move.amount} less")
@@ -900,9 +869,9 @@ object BattleEngine {
             burn > 0 -> Hit(++counter, burn, HitKind.DAMAGE)
             else -> state.enemyHit
         }
-        val event = EnemyEvent(++counter, move, hits, damage, absorbed, targets, enemyHeal, dodged)
+        val event = EnemyEvent(++counter, move, hits, damage, absorbed, targets, enemyHeal)
 
-        val next = state.copy(
+        return state.copy(
             heroHp = heroHp,
             enemyHp = state.enemyHp + enemyHeal,
             board = finalBoard,
@@ -937,10 +906,7 @@ object BattleEngine {
             hushed = hushed,
             highTide = if (traits.tideRhythm) !state.highTide else state.highTide,
             lastLightUsed = state.lastLightUsed || lastLight,
-            marked = emptyList(),
-            markedFor = null,
         )
-        return mark(next, random)
     }
 
     /** Which stars a thief takes first: the most valuable. */
