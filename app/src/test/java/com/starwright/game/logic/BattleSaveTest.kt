@@ -17,8 +17,11 @@ class BattleSaveTest {
             .withStar(0, StarKind.METEOR)
             .withStar(3, StarKind.HALO)
             .withHazard(listOf(5), Hazard.ROOTED, hazardTurns = 2)
-            .withHazard(listOf(6), Hazard.SHROUDED)
+            .withHazard(listOf(6), Hazard.SHADOWED)
             .withHazard(listOf(7), Hazard.THORNED)
+            .withHazard(listOf(8), Hazard.LURING, hazardTurns = 1)
+            .withHazard(listOf(9), Hazard.RIMED)
+            .withHazard(listOf(3), Hazard.FROZEN)
         val back = BattleSave.decodeBoard(BattleSave.encodeBoard(board))!!
         assertEquals(board.tiles.map { listOf(it.letter, it.star, it.hazard, it.hazardTurns) }, back.tiles.map { listOf(it.letter, it.star, it.hazard, it.hazardTurns) })
     }
@@ -66,5 +69,20 @@ class BattleSaveTest {
         val board = Board.decode("ALBMCTDCEKFFGDH-I-J-K-L-M-N-O-P-")!!
         assertEquals(StarKind.entries.toList(), board.tiles.mapNotNull { it.star })
         assertEquals(mapOf(Achievement.METEOR_RIDER to 2), Achievement.decode("COMET_RIDER:2"))
+    }
+
+    /** Shrouded (S) and tethered (K) tiles are gone from the game; a battle saved with them goes on without them. */
+    @Test
+    fun savesWithShroudedOrTetheredTilesLoadThemPlain() {
+        val state = BattleEngine.start(enemies[0], Random(3))
+        val board = "A-S2BLS1C-K3D-K3E-R2F--0G--0H--0I--0J--0K--0L--0M--0N--0O--0P--0"
+        val old = BattleSave.encode(state).lines().joinToString("\n") { if (it.startsWith("board=")) "board=$board\ntethers=2:3" else it }
+        val back = BattleSave.decode(old, ::lookup)!!
+        assertEquals("ABCDEFGHIJKLMNOP", back.board.tiles.joinToString("") { it.letter.toString() })
+        assertEquals(listOf(4), back.board.hazardPositions)
+        assertEquals(StarKind.STAR, back.board[1].star)
+        assertEquals(0, back.board[2].hazardTurns)
+        // It plays on: the tiles that were tied can be used apart.
+        assertEquals("C", BattleEngine.toggleTile(back, 2).word)
     }
 }

@@ -82,9 +82,9 @@ internal val PRESET_BOARDS = mapOf(
 /** One of each enemy move, for forcing the next move and for the animation tools. */
 internal val SAMPLE_MOVES = listOf(
     EnemyMove.Strike(4, 6), EnemyMove.Flurry(3, 2, 3), EnemyMove.Hollow(3, 2), EnemyMove.Root(2, 2, 2),
-    EnemyMove.Drift(3, 1), EnemyMove.Shroud(3, 1), EnemyMove.Thorn(2, 1), EnemyMove.Brace(5), EnemyMove.Siphon(5),
+    EnemyMove.Drift(3, 1), EnemyMove.Shadow(2, 1), EnemyMove.Lure(1), EnemyMove.Rime(2, 1), EnemyMove.Freeze(1, 1), EnemyMove.Thorn(2, 1), EnemyMove.Brace(5), EnemyMove.Siphon(5),
     EnemyMove.WindUp, EnemyMove.Scorch(6), EnemyMove.Daze(3), EnemyMove.Mend(8), EnemyMove.Harden(2), EnemyMove.Pilfer(),
-    EnemyMove.Snuff(1), EnemyMove.Mute(2), EnemyMove.Blight(2), EnemyMove.Tether(1), EnemyMove.Barbs(3), EnemyMove.Babble(3),
+    EnemyMove.Snuff(1), EnemyMove.Mute(2), EnemyMove.Blight(2), EnemyMove.Barbs(3), EnemyMove.Babble(3),
     EnemyMove.Pilfer(stars = 1),
 )
 

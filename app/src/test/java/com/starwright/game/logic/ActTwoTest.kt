@@ -100,27 +100,6 @@ class ActTwoTest {
     }
 
     @Test
-    fun tetheredTilesGoTogether() {
-        val tied = battle().copy(board = boardOf("STAR").withHazard(listOf(0, 10), Hazard.TETHERED, 3))
-        assertEquals(10, tied.board.partnerOf(0))
-        assertEquals(0, tied.board.partnerOf(10))
-        // Without its partner the word can't be cast.
-        val alone = spell(tied, "STAR")
-        val preview = BattleEngine.preview(alone, words)
-        assertTrue(preview.tetherBroken)
-        assertFalse(preview.valid)
-        assertSame(alone, BattleEngine.cast(alone, words, Random(1)))
-        // With both in the word it goes, and the tether ends with the tiles.
-        val pair = battle().copy(board = boardOf("STAR").withHazard(listOf(0, 1), Hazard.TETHERED, 3))
-        assertTrue(BattleEngine.preview(spell(pair, "STAR"), words).valid)
-        assertTrue(BattleEngine.cast(spell(pair, "STAR"), words, Random(1)).board.tiles.none { it.hazard == Hazard.TETHERED })
-        // Lantern Oil on either frees both, and so does replacing one of them.
-        val oiled = BattleEngine.useItem(tied, Item.LANTERN_OIL, listOf(0))
-        assertTrue(oiled.board.tiles.none { it.hazard != null })
-        assertNull(tied.board.refill(listOf(0), Random(1))[10].hazard)
-    }
-
-    @Test
     fun barbsStingEachWordForTwoTurns() {
         val barbed = enemyDoes(battle(), Barbs(3))
         assertEquals(3, barbed.barbs)
@@ -350,12 +329,12 @@ class ActTwoTest {
 
     @Test
     fun actTwoBattleStateIsSaved() {
-        val board = boardOf("STAR").withHazard(listOf(2, 7), Hazard.TETHERED, 3).withHazard(listOf(9), Hazard.BLIGHTED, 2).withStar(12, StarKind.FLARE)
+        val board = boardOf("STAR").withHazard(listOf(2, 7), Hazard.RIMED, 3).withHazard(listOf(9), Hazard.BLIGHTED, 2).withStar(12, StarKind.FLARE)
         val s = battle(byId("bell_below"), board).copy(
             muted = 2, barbs = 3, barbTurns = 1, hushed = true, highTide = false, lastLightUsed = true, stolenStars = listOf(StarKind.METEOR),
         )
         val back = BattleSave.decode(BattleSave.encode(s)) { Campaign.byId(it) }!!
-        assertEquals(7, back.board.partnerOf(2))
+        assertEquals(Hazard.RIMED, back.board[7].hazard)
         assertEquals(Hazard.BLIGHTED, back.board[9].hazard)
         assertEquals(StarKind.FLARE, back.board[12].star)
         assertEquals(2, back.muted)

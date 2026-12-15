@@ -61,7 +61,7 @@ class BalanceReport {
                 .maxByOrNull { p ->
                     val t = board[p]
                     (if (t.lit) 10 else 0) - (if (t.hazard == Hazard.THORNED) 3 else 0) - (if (t.drained) 4 else 0) -
-                        (if (t.hazard == Hazard.TETHERED) 6 else 0)
+                        (if (t.hazard == Hazard.RIMED) 1 else 0)
                 }
                 ?.also { used[it] = true } ?: return null
         }
