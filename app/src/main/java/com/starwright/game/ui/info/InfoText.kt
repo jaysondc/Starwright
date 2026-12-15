@@ -388,7 +388,7 @@ object InfoText {
         Charm.GLOVES -> "{Thorned} tiles don't hurt Wren."
         Charm.MOON_SHELL -> "Start each battle with {Ward} for *${Charms.MOON_SHELL_PCT}%* of max HP."
         Charm.TINDER_BOX -> "*1* word in *${Charms.TINDER_CHANCE}* sets the enemy {Scorched|alight}: *${Charms.TINDER_PCT}%* of the word's {damage}, halving."
-        Charm.HOURGLASS -> "{Hazards} last *1* turn less (never under *1*)."
+        Charm.HOURGLASS -> "{Hazards} last *1* turn less (never under *1*). {Luring} tiles cost half instead."
         Charm.ECHO_SHELL -> "A word starting with the last letter of your previous word deals *+${Charms.ECHO_SHELL_PCT}%* {damage}."
         Charm.GLASS_NEEDLE -> "Words of exactly *4* letters deal *+${Charms.GLASS_NEEDLE_FLAT}* {damage}."
         Charm.STARLING_WING -> "Your first word each battle *+${Charms.FEATHER_PCT}%*, your second *+${Charms.WING_SECOND_PCT}%* {damage}. Replaces the Starling Feather."

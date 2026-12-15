@@ -132,7 +132,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "rimeling", name = "Rimeling", maxHp = 67, look = EnemyLook.RIMELING,
-                pattern = listOf(Rime(2, 8), Strike(20, 24), Hollow(2, 10)),
+                pattern = listOf(Rime(2, 12), Strike(23, 27), Hollow(2, 14)),
                 blurb = "A little frost spirit that skates the fen and leaves ice on every letter it likes.",
                 drops = drops(Item.LANTERN_OIL to 40, Item.DEWDROP to 40, Item.STARSEED to 20),
             ),
@@ -144,7 +144,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "hoarfang", name = "Hoarfang", maxHp = 129, look = EnemyLook.FROST_LYNX,
-                pattern = listOf(Flurry(2, 6, 8), Rime(3, 5), WindUp, Strike(11, 13)),
+                pattern = listOf(Flurry(2, 8, 10), Rime(3, 9), WindUp, Strike(14, 17)),
                 blurb = "The fen's oldest lynx. Nothing hurries it, and nothing makes it skip a step.",
                 drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.LANTERN_OIL to 30),
                 role = Role.ELITE,
@@ -152,7 +152,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "rime_widow", name = "The Rime Widow", maxHp = 202, look = EnemyLook.RIME_WIDOW,
-                pattern = listOf(Rime(3, 5), Strike(12, 14), Mute(2, 5), Flurry(2, 6, 8), Freeze(1, 6), Siphon(11)),
+                pattern = listOf(Rime(3, 8), Strike(15, 18), Mute(2, 8), Flurry(2, 8, 10), Freeze(1, 10), Siphon(13)),
                 blurb = "A spider of ice who spins her frost across your letters.",
                 drops = drops(Item.QUIET_BELL to 30, Item.LANTERN_OIL to 35, Item.DEWDROP to 35, count = 2),
                 role = Role.BOSS,
@@ -181,7 +181,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "silt_rimeling", name = "Silt Rimeling", maxHp = 70, look = EnemyLook.RIMELING,
-                pattern = listOf(Rime(2, 8), Strike(18, 21), Strike(16, 19)),
+                pattern = listOf(Rime(2, 12), Strike(21, 25), Strike(19, 22)),
                 blurb = "A rimeling that sank into the bellhall and grew a coat of silt.",
                 drops = drops(Item.LANTERN_OIL to 40, Item.DEWDROP to 35, Item.QUIET_BELL to 25),
             ),
@@ -444,7 +444,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "night_mother", name = "The Night Mother", maxHp = 338, look = EnemyLook.NIGHT_MOTHER,
-                pattern = listOf(Mute(2, 7), Strike(17, 19), Blight(2, 7), Siphon(14), Lure(7), Strike(18, 20)),
+                pattern = listOf(Mute(2, 7), Strike(18, 20), Blight(2, 7), Siphon(15), Lure(9), Strike(19, 21)),
                 blurb = "The midnight itself, wearing a crown of dead stars. She won't hear deeds; at half her strength, she stops hearing names.",
                 drops = drops(Item.DEWDROP to 35, Item.CLARITY_SALT to 35, Item.QUIET_BELL to 30, count = 2),
                 role = Role.FINALE,
