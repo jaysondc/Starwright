@@ -27,7 +27,7 @@ class RulesTest {
     private fun battleOn(board: Board, enemy: EnemyDef = wisp, inventory: Inventory = Inventory.STARTING) =
         BattleEngine.start(enemy, Random(1), inventory).copy(board = board)
 
-    private fun spell(state: BattleState, positions: IntRange): BattleState =
+    private fun spell(state: BattleState, positions: Iterable<Int>): BattleState =
         positions.fold(state) { s, p -> BattleEngine.toggleTile(s, p) }
 
     // ---- Letters and damage ---------------------------------------------------------------
@@ -115,12 +115,42 @@ class RulesTest {
     }
 
     @Test
-    fun shuffleOnlyMovesTiles() {
+    fun aShufflePreviewShowsEveryTileOnceInANewOrder() {
         val board = Board.generate(Random(3)).light(2).withHazard(listOf(5), Hazard.ROOTED, 2)
-        val shuffled = board.shuffled(Random(4))
-        assertNotEquals(board.tiles, shuffled.tiles)
-        // Same tiles, same letters, same lit flags and hazards: only positions change.
-        assertEquals(board.tiles.toSet(), shuffled.tiles.toSet())
+        val home = board.tiles.indices.toList()
+        var order: List<Int>? = null
+        repeat(200) { seed ->
+            val next = BattleEngine.previewOrder(board, Random(seed), order)
+            assertEquals(home, next.sorted())
+            assertNotEquals(home, next)
+            assertNotEquals(order, next)
+            order = next
+        }
+    }
+
+    @Test
+    fun aNewTileLandsInTheSquareItReplacesAndTheRestStayPut() {
+        val state = spell(battleOn(boardOf("STAR")), 0..3)
+        val after = BattleEngine.cast(state, words, Random(5))
+        (4 until state.board.size).forEach { assertEquals(state.board[it], after.board[it]) }
+        (0..3).forEach { assertNotEquals(state.board[it].id, after.board[it].id) }
+    }
+
+    @Test
+    fun forgedTilesLandFromTheLastLetterBack() {
+        assertEquals(
+            mapOf(2 to StarKind.METEOR, 9 to StarKind.STAR),
+            Board.forgeSquares(listOf(5, 1, 9, 2), listOf(StarKind.METEOR, StarKind.STAR)),
+        )
+        // Spelled from scattered squares, the Halo lands where the last letter was, whatever the dice say.
+        val scrambled = boardOf("NRETNAL")
+        repeat(20) { seed ->
+            val state = spell(battleOn(scrambled), listOf(6, 5, 4, 3, 2, 1, 0))
+            assertEquals("LANTERN", state.word)
+            val after = BattleEngine.cast(state, words, Random(seed))
+            assertEquals(StarKind.HALO, after.board[0].star)
+            assertEquals(1, after.board.tiles.count { it.lit })
+        }
     }
 
     @Test
@@ -218,15 +248,6 @@ class RulesTest {
     fun rootedTilesCannotBeSelected() {
         val state = battleOn(boardOf("STAR").withHazard(listOf(0), Hazard.ROOTED, 2))
         assertTrue(BattleEngine.toggleTile(state, 0).selection.isEmpty())
-    }
-
-    @Test
-    fun shuffleIsFreeAndKeepsTheWord() {
-        val state = spell(battleOn(boardOf("STAR")), 0..3)
-        val after = BattleEngine.shuffle(state, Random(5))
-        assertEquals(Phase.PLAYER_TURN, after.phase)
-        assertEquals("STAR", after.word)
-        assertNotEquals(state.board.tiles, after.board.tiles)
     }
 
     @Test

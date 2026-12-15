@@ -507,17 +507,15 @@ object BattleEngine {
         return b to at
     }
 
-    /** Rearranges the same tiles. Free: the turn carries on, and the word being spelled is kept. */
-    fun shuffle(state: BattleState, random: Random): BattleState {
-        if (state.phase != Phase.PLAYER_TURN) return state
-        val ids = state.selection.map { state.board[it].id }
-        val board = state.board.shuffled(random)
-        return state.copy(
-            board = board,
-            selection = ids.map { board.positionOf(it) },
-            message = "You shuffle the letters.",
-            freshlyLit = emptySet(),
-        )
+    /**
+     * A shuffle preview: which square's tile to show in each place. It's only a way of looking at [board], which never
+     * changes, so it isn't part of the battle. Always a new arrangement: neither the board's own nor [current].
+     */
+    fun previewOrder(board: Board, random: Random, current: List<Int>? = null): List<Int> {
+        val home = board.tiles.indices.toList()
+        var order = home.shuffled(random)
+        while (order == home || order == current) order = home.shuffled(random)
+        return order
     }
 
     /** Swaps every plain tile for a fresh letter; celestial tiles and rooted tiles stay. Costs the turn. */

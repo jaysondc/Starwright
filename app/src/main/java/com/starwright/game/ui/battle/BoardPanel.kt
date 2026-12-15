@@ -110,6 +110,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
@@ -147,6 +148,8 @@ fun BoardPanel(
     // While Lantern Oil waits for its tiles, only the pick, its own button and cancel respond.
     val picking = stage.pick != null
     val free = canAct && !picking
+    // The squares where the word's celestial tiles would land, marked before the cast.
+    val forging = if (preview.valid) Board.forgeSquares(state.selection, preview.forges) else emptyMap()
     BoxWithConstraints(
         modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
@@ -162,7 +165,7 @@ fun BoardPanel(
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 WordBar(state, preview, free, anchors, actions, stage.pick, k)
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp * k)) {
-                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight())
+                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight(), forging)
                     // The grid is square and limited by height, so the controls take whatever width it leaves.
                     val rows = state.board.rows; val cols = state.board.columns
                     val gridH = panelHeight - 58.dp * k - 11.dp - gap
@@ -174,9 +177,9 @@ fun BoardPanel(
                         verticalArrangement = Arrangement.spacedBy(gap * 1.25f, Alignment.CenterVertically),
                     ) {
                         ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
-                        CastButton(state, preview, free, actions, Modifier.fillMaxWidth(), picking, k)
+                        CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.fillMaxWidth(), picking, k)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            SideButton("Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.weight(1f), k)
+                            SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.weight(1f), k)
                             SideButton("New letters", free, { InfoText.newLetters(state.enemy.name) }, actions.onNewLetters, Modifier.weight(1f), k)
                         }
                     }
@@ -185,11 +188,11 @@ fun BoardPanel(
         } else {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 WordBar(state, preview, free, anchors, actions, stage.pick, k)
-                TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f))
+                TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f), forging)
                 ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp * k), verticalAlignment = Alignment.CenterVertically) {
-                    SideButton("Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.width(92.dp * k), k)
-                    CastButton(state, preview, free, actions, Modifier.weight(1f), picking, k)
+                    SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.width(92.dp * k), k)
+                    CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.weight(1f), picking, k)
                     SideButton("New letters", free, { InfoText.newLetters(state.enemy.name) }, actions.onNewLetters, Modifier.width(92.dp * k), k)
                 }
             }
@@ -252,12 +255,13 @@ internal fun DrawScope.drawGlyph16(d: String, filled: Boolean, color: Color, top
 }
 
 /**
- * Tiles are laid out by identity, so a shuffled tile slides to its new place, a new tile drops in from above, and a
- * cast tile lifts off the board. Drag across tiles to spell (back over the last one to take it off); a dotted gold
+ * Tiles are laid out by identity, so a tile slides to its place in a shuffle preview and back, a new tile drops in from
+ * above, and a cast tile lifts off the board. A preview is drawn as a sketch on a darker backdrop: only the places change,
+ * and [actions] always hear the tile's real square. [forging] marks where the word's celestial tiles would land. Drag across tiles to spell (back over the last one to take it off); a dotted gold
  * line follows the word.
  */
 @Composable
-fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, actions: BoardActions, modifier: Modifier = Modifier) {
+fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, actions: BoardActions, modifier: Modifier = Modifier, forging: Map<Int, StarKind> = emptyMap()) {
     val density = LocalDensity.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val columns = state.board.columns
@@ -273,12 +277,20 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
         val stepX = with(density) { (tileW + gap).toPx() }
         val stepY = with(density) { (tileH + gap).toPx() }
         val tilePx = with(density) { tileW.toPx() } to with(density) { tileH.toPx() }
+        // The tile shown in each place, and the place each tile is shown in.
+        val shown = stage.shuffled?.takeIf { it.size == state.board.size }
+        val sketch = shown != null
+        val places = state.board.tiles.indices.map { shown?.indexOf(it) ?: it }
+        // The preview sits a little smaller than the board, which leaves room for its label.
+        val sheet by animateFloatAsState(if (sketch) 0.94f else 1f, spring(stiffness = Spring.StiffnessMediumLow), label = "sheet")
+        val currentShown = androidx.compose.runtime.rememberUpdatedState(shown)
         val currentState = androidx.compose.runtime.rememberUpdatedState(state)
         val currentEnabled = androidx.compose.runtime.rememberUpdatedState(enabled && stage.pick == null)
 
         Box(
             Modifier
                 .size(gridW, gridH)
+                .graphicsLayer { scaleX = sheet; scaleY = sheet; transformOrigin = TransformOrigin(0.5f, 1f) }
                 .pointerInput(columns, rows, stepX, stepY) {
                     var last = -1
                     fun at(p: Offset): Int? {
@@ -287,7 +299,8 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         val lx = p.x - c * stepX; val ly = p.y - r * stepY
                         // Only the middle of a plate counts, so a diagonal drag doesn't clip a corner.
                         if (lx < tilePx.first * 0.14f || lx > tilePx.first * 0.86f || ly < tilePx.second * 0.14f || ly > tilePx.second * 0.86f) return null
-                        return r * columns + c
+                        val place = r * columns + c
+                        return currentShown.value?.getOrNull(place) ?: place
                     }
                     detectDragGestures(
                         onDragStart = { p ->
@@ -310,6 +323,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                     )
                 },
         ) {
+            if (sketch) SketchBackdrop(stage.shuffleTip, Modifier.matchParentSize())
             for (pos in 0 until state.board.size) {
                 Box(
                     Modifier
@@ -324,6 +338,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
             state.board.tiles.forEachIndexed { pos, tile ->
                 key(tile.id) {
                     val order = state.selection.indexOf(pos)
+                    val place = places[pos]
                     val pick = when {
                         picks == null -> PickMark.NONE
                         pos in picks -> PickMark.PICKED
@@ -332,8 +347,8 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                     }
                     AnimatedTile(
                         tile = tile,
-                        target = IntOffset(((pos % columns) * stepX).roundToInt(), ((pos / columns) * stepY).roundToInt()),
-                        column = pos % columns,
+                        target = IntOffset(((place % columns) * stepX).roundToInt(), ((place / columns) * stepY).roundToInt()),
+                        column = place % columns,
                         dropFrom = stepY * (rows + 0.5f),
                         width = tileW,
                         height = tileH,
@@ -343,6 +358,8 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         enabled = enabled && if (pickState != null) (pos in pickState.picked || BattleEngine.canPick(state, pickState.item, pos)) else (tile.selectable || order >= 0),
                         pick = pick,
                         tether = tethers[tile.id],
+                        sketch = sketch,
+                        forging = if (sketch) null else forging[pos],
                         anchors = anchors,
                         onClick = { actions.onTile(pos) },
                     )
@@ -350,7 +367,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
             }
             // The word's path across the board.
             if (state.selection.size >= 2) Canvas(Modifier.matchParentSize()) {
-                val pts = state.selection.map { p -> Offset((p % columns) * stepX + tilePx.first / 2, (p / columns) * stepY + tilePx.second / 2) }
+                val pts = state.selection.map { places[it] }.map { p -> Offset((p % columns) * stepX + tilePx.first / 2, (p / columns) * stepY + tilePx.second / 2) }
                 val path = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) } }
                 drawPath(
                     path, Palette.Gold.copy(alpha = 0.85f),
@@ -377,6 +394,8 @@ private fun AnimatedTile(
     onClick: () -> Unit,
     pick: PickMark = PickMark.NONE,
     tether: Color? = null,
+    sketch: Boolean = false,
+    forging: StarKind? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     // New tiles start above the grid and fall into place, staggered by column.
@@ -406,7 +425,7 @@ private fun AnimatedTile(
             }
             .onGloballyPositioned { anchors.tiles[tile.id] = it.boundsInRoot().center },
     ) {
-        LetterTile(tile, width, height, selectedOrder, fresh, enabled, pick, tether) {
+        LetterTile(tile, width, height, selectedOrder, fresh, enabled, pick, tether, sketch, forging) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             onClick()
         }
@@ -446,6 +465,10 @@ fun LetterTile(
     enabled: Boolean = true,
     pick: PickMark = PickMark.NONE,
     tether: Color? = null,
+    /** Drawn as a sketch: the shuffle preview's copy of the tile. */
+    sketch: Boolean = false,
+    /** The celestial tile this square would get from the word. */
+    forging: StarKind? = null,
     onClick: () -> Unit = {},
 ) {
     val tieColor = tether ?: tetherColor(tile)
@@ -497,6 +520,7 @@ fun LetterTile(
             .size(width, height)
             .alpha(if (pick == PickMark.DIMMED) 0.35f else 1f)
             .drawBehind {
+                if (sketch) return@drawBehind
                 val cr = CornerRadius(corner.toPx())
                 // The plate's thickness: a darker band under it, deeper while lifted.
                 drawRoundRect(look.under, topLeft = Offset(0f, (if (selected) 7 else 4).dp.toPx()), size = size, cornerRadius = cr)
@@ -505,8 +529,12 @@ fun LetterTile(
                     drawRoundRect(Brush.radialGradient(listOf(g, Color.Transparent), center = center, radius = size.maxDimension * 0.75f), topLeft = Offset(-spread, -spread), size = Size(size.width + spread * 2, size.height + spread * 2), cornerRadius = CornerRadius(cr.x + spread))
                 }
             }
-            .background(look.face, shape)
-            .border(BorderStroke(ringW, ring), shape)
+            .background(look.face, shape, alpha = if (sketch) (if (selected) 0.3f else 0.14f) else 1f)
+            .then(if (sketch) Modifier.drawBehind {
+                val w = (if (selected) 2.5.dp else 1.5.dp).toPx()
+                drawRoundRect(ring.copy(alpha = if (selected) 1f else 0.75f), topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), cornerRadius = CornerRadius(corner.toPx()),
+                    style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
+            } else Modifier.border(BorderStroke(ringW, ring), shape))
             .clip(shape)
             .holdForInfo(card = { InfoText.tile(tile, fresh) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}"),
         contentAlignment = Alignment.Center,
@@ -530,11 +558,11 @@ fun LetterTile(
         val fs = with(density) { (minOf(width, height * 1.16f) * if (tile.letter == Letters.QU && !shrouded) 0.32f else 0.4f).toSp() }
         Text(
             text = if (shrouded) "?" else Letters.face(tile.letter),
-            color = look.ink,
+            color = if (sketch) Palette.Ivory else look.ink,
             fontFamily = Fonts.heading,
             fontWeight = FontWeight.SemiBold,
             fontSize = fs,
-            modifier = Modifier.alpha(if (selected) 0.4f else 1f),
+            modifier = Modifier.alpha(if (selected && !sketch) 0.4f else 1f),
         )
         if (!shrouded && tile.hazard != Hazard.HOLLOWED) Text(
             text = "•".repeat(power),
@@ -545,7 +573,55 @@ fun LetterTile(
         )
         // Every hazard shows how many of your turns it has left.
         if (tile.hazard != null) HazardBadge(tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, minOf(width, height), Modifier.align(Alignment.TopStart))
+        if (forging != null) ForgeMark(forging, minOf(width, height) * 0.36f, Modifier.align(Alignment.TopEnd).padding(minOf(width, height) * 0.05f))
         if (pick == PickMark.PICKED) HazardBadge("✓", KeyColors.Star, minOf(width, height), Modifier.align(Alignment.TopEnd), Palette.Ink)
+    }
+}
+
+/** On a square where the word will forge a celestial tile: that tile's glyph in a dark disc, pulsing. */
+@Composable
+private fun ForgeMark(kind: StarKind, size: Dp, modifier: Modifier) {
+    val t by rememberInfiniteTransition(label = "forge").animateFloat(0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "f")
+    Canvas(modifier.size(size)) {
+        val r = this.size.minDimension / 2
+        drawCircle(Palette.Night, radius = r)
+        drawCircle(starTint(kind).copy(alpha = 0.55f + 0.45f * t), radius = r - 0.75.dp.toPx(), style = Stroke(width = 1.5.dp.toPx()))
+        val side = r * 1.15f
+        val (d, filled) = starGlyph(kind)
+        drawGlyph16(d, filled, starTint(kind), Offset((this.size.width - side) / 2, (this.size.height - side) / 2), side)
+    }
+}
+
+/** Behind the shuffle preview: a darker, dashed sheet that says what it is. */
+@Composable
+private fun SketchBackdrop(tip: Boolean, modifier: Modifier) {
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            val o = 5.dp.toPx()
+            val at = Offset(-o, -o); val sheet = Size(size.width + 2 * o, size.height + 2 * o); val cr = CornerRadius(18.dp.toPx())
+            drawRoundRect(Color(0xFF060918).copy(alpha = 0.82f), at, sheet, cr)
+            drawRoundRect(Palette.Teal.copy(alpha = 0.7f), at, sheet, cr, style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))))
+        }
+        Text(
+            if (tip) "Preview only. Your tiles stay where they are." else "Preview",
+            color = Palette.Ink, fontSize = 11.sp, lineHeight = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-20).dp).background(Palette.Teal, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp),
+        )
+    }
+}
+
+/** A small map of the real board, with the squares the word uses lit. */
+@Composable
+private fun BoardMap(state: BattleState, side: Dp, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(side * state.board.columns / state.board.rows, side)) {
+        val cols = state.board.columns
+        val step = size.height / state.board.rows
+        val cell = step * 0.78f
+        for (pos in 0 until state.board.size) {
+            val at = Offset((pos % cols) * step + (step - cell) / 2, (pos / cols) * step + (step - cell) / 2)
+            val used = pos in state.selection
+            drawRoundRect(if (used) Palette.Gold else Palette.Mist.copy(alpha = 0.3f), at, Size(cell, cell), CornerRadius(cell * 0.25f))
+        }
     }
 }
 
@@ -887,8 +963,25 @@ private fun FamiliarPill(charm: com.starwright.game.logic.Charm, charge: Int, mo
 // ---- Turn buttons --------------------------------------------------------------------------
 
 @Composable
-private fun CastButton(state: BattleState, preview: WordPreview, canAct: Boolean, actions: BoardActions, modifier: Modifier, picking: Boolean = false, k: Float = 1f) {
+private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boolean, canAct: Boolean, actions: BoardActions, modifier: Modifier, picking: Boolean = false, k: Float = 1f) {
     val haptics = LocalHapticFeedback.current
+    if (shuffled) {
+        // Nothing can be cast from a preview; the map shows where the word's tiles really are.
+        val shape = RoundedCornerShape(27.dp * k)
+        Row(
+            modifier
+                .height(54.dp * k)
+                .background(Palette.NightHigh, shape)
+                .border(2.dp, Palette.Teal, shape)
+                .holdForInfo(card = InfoText::backToBoard, onTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); actions.onCast() }, tapEnabled = canAct, tapLabel = "Back to board"),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BoardMap(state, 40.dp * k)
+            Spacer(Modifier.width(10.dp * k))
+            Text("Back to board", color = Palette.Teal, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 17.sp * k, maxLines = 1)
+        }
+        return
+    }
     val enabled = canAct && preview.valid
     val label = when {
         state.phase == Phase.ENEMY_TURN -> "${state.enemy.name}…"

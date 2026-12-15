@@ -106,6 +106,10 @@ data class Stage(
     val rewards: Rewards = Rewards(),
     /** An item waiting for the player to pick its tiles (Lantern Oil, Starseed); null when not picking. */
     val pick: ItemPick? = null,
+    /** The shuffle preview: which square's tile each place shows. Null while the real board is up. */
+    val shuffled: List<Int>? = null,
+    /** The first shuffle preview ever explains itself. */
+    val shuffleTip: Boolean = false,
 )
 
 /** The tiles picked so far for [item]. */
@@ -533,11 +537,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun tapWordLetter(index: Int) { if (canAct) _battle.value?.let { setBattle(BattleEngine.removeLetter(it, index)) } }
     fun clearWord() { if (canAct) _battle.value?.let { setBattle(BattleEngine.clearSelection(it)) } }
 
+    /** Shows the tiles in a new order, to help spot words. The board itself doesn't change. */
     fun shuffle() {
         if (!canAct) return
-        _battle.value?.let { setBattle(BattleEngine.shuffle(it, random)) }
+        val state = _battle.value ?: return
+        val first = !prefs.getBoolean(KEY_SHUFFLE_TIP, false)
+        if (first) prefs.edit { putBoolean(KEY_SHUFFLE_TIP, true) }
+        _stage.update { it.copy(shuffled = BattleEngine.previewOrder(state.board, random, it.shuffled), shuffleTip = it.shuffleTip || first) }
         updateStats { it.copy(shuffles = it.shuffles + 1) }
     }
+
+    /** Ends the shuffle preview: the tiles go back to their squares, with the word still selected. */
+    fun backToBoard() { _stage.update { it.copy(shuffled = null, shuffleTip = false) } }
 
     fun useItem(item: Item) {
         // A picking item's own button finishes (or cancels) the pick.
@@ -549,17 +560,22 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val before = _battle.value ?: return
         // Items that need tiles (Starseed, or Lantern Oil with more hazards than it can cleanse) wait for a pick.
         if (BattleEngine.canUse(before, item) && BattleEngine.needsPick(before, item)) {
+            backToBoard()
             _stage.update { it.copy(pick = ItemPick(item)) }
             return
         }
         val after = BattleEngine.useItem(before, item)
         if (after === before) return
+        // Whatever changes tiles is seen happening on the real board.
+        if (after.board != before.board) backToBoard()
         setBattle(after)
         updateStats { it.copy(itemsUsed = it.itemsUsed + 1) }
     }
 
     fun cast() {
         if (!canAct) return
+        // Nothing is cast from a preview: the player sees where the word really sits first.
+        if (_stage.value.shuffled != null) { backToBoard(); return }
         val words = _words.value ?: return
         val before = _battle.value ?: return
         val after = BattleEngine.cast(before, words, random, playable)
@@ -598,6 +614,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newLetters() {
         if (!canAct) return
+        backToBoard()
         val after = BattleEngine.newLetters(_battle.value ?: return, random, playable)
         setBattle(after)
         updateStats { it.copy(newLetters = it.newLetters + 1) }
@@ -752,6 +769,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             putInt(KEY_XP, 0)
             putString(KEY_INVENTORY, Inventory.STARTING.encode())
             remove(KEY_BOARD)
+            remove(KEY_SHUFFLE_TIP)
             remove(KEY_BATTLE)
             remove(KEY_BATTLE_STAGE)
         }
@@ -1006,6 +1024,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_BEATEN = "beaten"
         const val KEY_INVENTORY = "inventory"
         const val KEY_BOARD = "board"
+        /** Set once the shuffle preview has explained itself. */
+        const val KEY_SHUFFLE_TIP = "shuffle_tip"
         const val KEY_BOARD_SHAPE = "board_shape"
         const val KEY_LOADOUT = "loadout"
         const val KEY_STATS = "stats"

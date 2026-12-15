@@ -46,7 +46,7 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 
 | Button | Cost | Effect |
 |---|---|---|
-| Shuffle | Free | Rearranges the same tiles; the word being spelled is kept. Bottom row, beside New letters |
+| Shuffle | Free | A **preview** only: shows the tiles in a new order to help spot words, and the board itself never moves. Press again for another order; letters can be picked there. Cast reads "Back to board" until the preview ends, with a small map of the real board lighting the word's squares. Picking tiles for an item, or an item that changes tiles, ends it too. Bottom row, beside New letters |
 | Clear ✕ | Free | Puts the word's letters back |
 | New letters | Your turn | Replaces every plain tile; star and rooted tiles stay |
 
@@ -79,7 +79,9 @@ Percentage boosts include Ember Vial, charms, Focus and bonus words.
 
 ### Celestial tiles
 
-Forged on random replacement tiles by long words. They survive Shuffle and New letters and carry into the next battle.
+Forged by long words, on fixed squares: the first on the **last letter's square**, the next on the letter before it, and so on
+back. The board marks those squares before the cast. (A star from an overkill or an elite lands at random.) They survive
+New letters and carry into the next battle.
 Enemy hazards target plain tiles first.
 
 | Star | Forged by | Effect when used |
@@ -411,7 +413,8 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 
 ## Feel
 
-- Tiles: spring pop, ring of light and a haptic tick on select; slide when shuffled; drop in when refilled.
+- Tiles: spring pop, ring of light and a haptic tick on select; slide to their places in a shuffle preview and home again (the preview is a sketch:
+  dashed tiles on a darker sheet, a little smaller, labelled "Preview"); drop in when refilled.
 - Before casting, a real word shows its strength. The word bar, the damage badge (which names the call-out from
   Brilliant up) and the Cast button glow and pulse in the damage tier's color, faster for stronger words, with a
   haptic tick at each new tier. Wren raises her staff, and its star swells and gathers orbiting motes. The enemy's

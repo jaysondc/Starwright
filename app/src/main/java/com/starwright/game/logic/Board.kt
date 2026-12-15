@@ -84,7 +84,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     val vowelCount: Int get() = tiles.count { Letters.isVowel(it.letter) }
 
     /**
-     * Replaces the tiles at [positions] with fresh letters; the first new tiles become the given [stars].
+     * Replaces the tiles at [positions] with fresh letters, with the given [stars] where [forgeSquares] puts them.
      * If the result fails [playable], the new letters are drawn again (a few times at most).
      */
     fun refill(positions: Collection<Int>, random: Random, stars: List<StarKind> = emptyList(), playable: (Board) -> Boolean = { true }): Board {
@@ -103,7 +103,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         val slots: MutableList<Tile?> = tiles.mapIndexed { i, t -> if (i in replace) null else t }.toMutableList()
         var id = nextId
         val order = replace.shuffled(random)
-        val starSlots = order.shuffled(random).zip(stars).toMap()
+        val starSlots = forgeSquares(positions, stars)
         for (position in order) {
             val letter = drawBalanced(slots.filterNotNull(), random, shape)
             slots[position] = Tile(id = id++, letter = letter, star = starSlots[position])
@@ -129,8 +129,8 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         return Board(slots, nextId).refill((stars.size until shape.size).toList(), random, playable = playable).shuffled(random)
     }
 
-    /** Moves the same tiles to new places. Nothing changes but their positions. */
-    fun shuffled(random: Random): Board {
+    /** Moves the same tiles to new places. Only for laying out a new board: in a battle, tiles stay put. */
+    private fun shuffled(random: Random): Board {
         var order = tiles.shuffled(random)
         repeat(4) { if (order == tiles) order = tiles.shuffled(random) }
         return copy(tiles = order)
@@ -273,6 +273,12 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
             StarKind.STAR to 'L', StarKind.HALO to 'M', StarKind.MOON to 'T', StarKind.METEOR to 'C',
             StarKind.FLARE to 'K', StarKind.COMET to 'F', StarKind.NEBULA to 'D',
         )
+
+        /**
+         * Where a word's forged [stars] land: the first on the square of its last letter, the next on the letter before
+         * it, and so on back. [used] is the word's squares in spelling order.
+         */
+        fun forgeSquares(used: Collection<Int>, stars: List<StarKind>): Map<Int, StarKind> = used.toList().asReversed().zip(stars).toMap()
 
         internal fun starOf(code: Char): StarKind? = STAR_CODES.entries.firstOrNull { it.value == code }?.key
 
