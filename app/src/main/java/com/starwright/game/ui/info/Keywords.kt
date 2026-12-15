@@ -48,7 +48,7 @@ object KeyColors {
 enum class Keyword(val label: String, val color: Color, val definition: String? = null, val aliases: List<String> = emptyList()) {
     POWER("Power", KeyColors.Stat, "Each letter's strength, 1 to 5. Rarer letters have more."),
     DAMAGE("damage", KeyColors.Stat),
-    CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forged by words of *6*+ letters. Kept until used, even through {Shuffle} and {New letters}.", listOf("celestial tiles", "celestial tile")),
+    CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forged by words of *6*+ letters. The first lands on the last letter's square. Kept until used, even through {New letters}.", listOf("celestial tiles", "celestial tile")),
     STAR("Star", KeyColors.Star, "*+2* {Power}."),
     HALO("Halo", KeyColors.Halo, "*+1* {Power}. Gain *${Stars.HALO_WARD}* {Ward} (*${Stars.haloWard(11)}* in Act II, *${Stars.haloWard(21)}* in Act III)."),
     MOON("Moon", KeyColors.Moon, "*+1* {Power}. Washes the move the enemy shows out of its plan (a wind-up goes with it): it skips ahead to the move after. Spell the word to see what it does next."),

@@ -131,7 +131,7 @@ fun BattleScreen(vm: GameViewModel) {
     val anchors = remember { FxAnchors() }
     val density = LocalDensity.current
 
-    BackHandler { vm.askLeave() }
+    BackHandler { if (stage.shuffled != null) vm.backToBoard() else vm.askLeave() }
 
     // Lethal and overkill depend on the enemy's health, so it's part of the key too.
     val preview = remember(battle.board, battle.selection, battle.emberReady, battle.brace, battle.charms, battle.wordsCast, battle.enemyHp, words) {

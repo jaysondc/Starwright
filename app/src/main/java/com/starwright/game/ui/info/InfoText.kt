@@ -140,7 +140,9 @@ object InfoText {
         subject = Keyword.CAST,
     )
 
-    fun shuffle(): InfoCard = InfoCard("Shuffle", listOf("Rearranges the letters. {Free}."), subject = Keyword.SHUFFLE)
+    fun shuffle(): InfoCard = InfoCard("Shuffle", listOf("Shows your letters in a new order, to help you spot words. {Free}.", "It's only a preview: your tiles stay where they are, and you go back to the board before you {Cast}."), subject = Keyword.SHUFFLE)
+
+    fun backToBoard(): InfoCard = InfoCard("Back to board", listOf("Ends the {Shuffle} preview. Your word stays selected.", "The lit squares show where its tiles really are."))
 
     fun newLetters(enemyName: String): InfoCard = InfoCard(
         "New letters",
@@ -403,10 +405,10 @@ object InfoText {
         listOf(
             "Spell a word of *3*+ letters from any tiles, then {Cast} it.",
             "Longer words and rarer letters deal more {damage}.",
-            "Words of *6*+ letters forge {celestial tiles}.",
+            "Words of *6*+ letters forge {celestial tiles}, the first on their last letter's square.",
             "Each chapter's {bonus words} deal more. The map shows its theme.",
             "The enemy's next move shows above it. Moves repeat in order.",
-            "{Shuffle} and items are {Free}. {New letters} {Ends turn|ends your turn}.",
+            "{Shuffle} only previews a new order. It and items are {Free}. {New letters} {Ends turn|ends your turn}.",
             "Wear {charms} from the Codex. Wren {heal|heals} fully after each win.",
             "Hold anything for details.",
         ),

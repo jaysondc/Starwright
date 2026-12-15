@@ -2,7 +2,7 @@ package com.starwright.game.logic
 
 /**
  * Celestial tiles: special tiles forged by long words. Each adds power, and some do more when used.
- * They survive Shuffle and New letters and carry into the next battle.
+ * They survive New letters and carry into the next battle.
  */
 enum class StarKind(val label: String, val bonus: Int, val effect: String, val forgedBy: String, val flavor: String) {
     STAR(
