@@ -314,7 +314,7 @@ internal fun BattleStage(
             if (sfx.dim > 0.005f) drawRect(Color(0xFF0C0A1E).copy(alpha = sfx.dim), corner, big)
             drawIntoCanvas { c -> WrenRig.drawGround(gfx.on(c.nativeCanvas), heroX, ground, rigScale, live.source, now, edge) }
         }
-        // Star fusions: the darkened sky and whatever rises behind the foe (a harvest moon, the tide) go under the
+        // Star fusions: the darkened sky and whatever rises behind the foe (a harvest halo, the tide) go under the
         // combatants; the rest of each fusion is drawn over everything by the effects layer.
         val origin = remember { floatArrayOf(0f, 0f) }
         Canvas(Modifier.fillMaxSize().onGloballyPositioned { val p = it.positionInRoot(); origin[0] = p.x; origin[1] = p.y; anchors.stageTop = p.y }.then(shaken)) {
@@ -462,7 +462,7 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
 }
 
 /**
- * "Next: Root 2 tiles", with a small icon for the kind of move. While the spelled word holds a Tidal tile it
+ * "Next: Root 2 tiles", with a small icon for the kind of move. While the spelled word holds a Moon tile it
  * previews the wash ("~~Strike 6–10~~ → Hollow 2 tiles · 4"), and when that word lands the old move is swept off by a
  * wave and the new one comes in behind it.
  */
@@ -473,18 +473,18 @@ private fun IntentLine(state: BattleState, aim: WordPreview?) {
     val compass = com.starwright.game.logic.Charm.COMPASS in state.charms
     val hazard = BattleEngine.hazardTiles(move) > 0 || move is EnemyMove.Scorch || move is EnemyMove.Daze || move is EnemyMove.Mute || move is EnemyMove.Barbs
     val color = if (hazard) Color(0xFFFF9AA5) else Palette.GoldPale
-    val tide = com.starwright.game.ui.info.KeyColors.Tide
-    // The wash a Tidal word would make, unless it finishes the foe or moves it into a new stage (a new pattern).
-    val wash = aim?.takeIf { it.valid && !it.lethal && it.tideSkips > 0 && state.enemy.stageAt(state.enemyHp - it.totalDamage) <= state.stage }
-    val steadied = aim?.takeIf { a -> a.valid && !a.lethal && !a.ebb && a.tideSkips == 0 && state.traits.steadfast && !state.traits.tidalProof && state.selectedTiles.any { it.star == StarKind.TIDE } }
+    val tide = com.starwright.game.ui.info.KeyColors.Moon
+    // The wash a Moon word would make, unless it finishes the foe or moves it into a new stage (a new pattern).
+    val wash = aim?.takeIf { it.valid && !it.lethal && it.moonSkips > 0 && state.enemy.stageAt(state.enemyHp - it.totalDamage) <= state.stage }
+    val steadied = aim?.takeIf { a -> a.valid && !a.lethal && !a.ebb && a.moonSkips == 0 && state.traits.steadfast && !state.traits.moonProof && state.selectedTiles.any { it.star == StarKind.MOON } }
     val line = buildAnnotatedString {
         append("Next: ")
         when {
             wash != null -> {
                 withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = color.copy(alpha = 0.55f))) { append(text) }
                 append(" → ")
-                withStyle(SpanStyle(color = tide)) { append(state.washedTo(wash.tideSkips).intent()) }
-                if (compass) append("  ›  " + state.washedTo(wash.tideSkips, 1).intent())
+                withStyle(SpanStyle(color = tide)) { append(state.washedTo(wash.moonSkips).intent()) }
+                if (compass) append("  ›  " + state.washedTo(wash.moonSkips, 1).intent())
             }
             steadied != null -> {
                 append(text)
@@ -496,13 +496,13 @@ private fun IntentLine(state: BattleState, aim: WordPreview?) {
             }
         }
     }
-    // A Tidal word just landed: the move it washed away is swept off, and the new one slides in behind the wave.
+    // A Moon word just landed: the move it washed away is swept off, and the new one slides in behind the wave.
     val washedBy = state.lastStrike?.takeIf { it.washed.isNotEmpty() }
     val sweep = remember { Animatable(1f) }
     LaunchedEffect(washedBy?.id) { if (washedBy != null) { sweep.snapTo(0f); sweep.animateTo(1f, tween(1400, easing = LinearEasing)) } }
     val q = sweep.value
     val density = LocalDensity.current
-    val iconMove = if (wash != null) state.washedTo(wash.tideSkips) else move
+    val iconMove = if (wash != null) state.washedTo(wash.moonSkips) else move
     Row(
         Modifier.padding(top = 5.dp).holdForInfo(card = { InfoText.intent(state) }),
         verticalAlignment = Alignment.CenterVertically,
@@ -554,7 +554,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawIntentIcon(move
 }
 
 /** Unused-variable guard for the star kind import in some builds. */
-@Suppress("unused") private val keepStarKind = StarKind.LIT
+@Suppress("unused") private val keepStarKind = StarKind.STAR
 @Suppress("unused") private fun keepPhase() = Phase.PLAYER_TURN
 @Suppress("unused") private fun Float.wave() = sin(this)
 @Suppress("unused") private val keepAlpha = Modifier.alpha(1f).fillMaxHeight()

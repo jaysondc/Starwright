@@ -369,15 +369,15 @@ internal fun StatusChips(state: BattleState) {
         if (state.muted > 0) Chip("Muted ${state.muted}", KeyColors.Hazard, InfoText.muted(state.muted))
         if (state.barbTurns > 0) Chip("Barbs ${state.barbs}", KeyColors.Hazard, InfoText.barbs(state.enemy.name, state.barbs, state.barbTurns))
         if (state.enemy.phases.isNotEmpty() && !state.isOver) Chip("Stage ${state.stage + 1}/${state.enemy.phases.size + 1}", Palette.Gold, InfoText.stage(state))
-        if (state.traits.tideRhythm) Chip(if (state.highTide) "High tide" else "Low tide +${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%", KeyColors.Tide, InfoText.tide(state))
+        if (state.traits.tideRhythm) Chip(if (state.highTide) "High tide" else "Low tide +${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%", KeyColors.Moon, InfoText.tide(state))
         state.traits.deafTo?.let { Chip("Deaf: ${it.plural}", KeyColors.Guard, InfoText.deaf(state.enemy.name, it)) }
         if (state.baseHide > 0) Chip("Hide ${state.baseHide}", KeyColors.Guard, InfoText.hide(state))
         if (state.hushed) Chip("Hushed", KeyColors.Guard, InfoText.hushed(state.enemy.name))
-        if (state.weakened) Chip("Next hit ½", KeyColors.Frost, InfoText.weakened(state.enemy.name))
+        if (state.weakened) Chip("Next hit ½", KeyColors.Comet, InfoText.weakened(state.enemy.name))
         if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state.enemy.name, state.echo))
         if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
         if (state.stolenStars.isNotEmpty()) Chip("Stars taken ${state.stolenStars.size}", KeyColors.Hazard, InfoText.stolenStars(state.enemy.name, state.stolenStars))
-        if (state.enemyScorch > 0) Chip("Burning ${state.enemyScorch}", KeyColors.Comet, InfoText.burning(state.enemy.name, state.enemyScorch))
+        if (state.enemyScorch > 0) Chip("Burning ${state.enemyScorch}", KeyColors.Meteor, InfoText.burning(state.enemy.name, state.enemyScorch))
 }
 
 @Composable
@@ -601,7 +601,7 @@ private fun EndHeader(state: BattleState, won: Boolean, compact: Boolean) {
 @Composable
 private fun EndSummary(state: BattleState, won: Boolean) {
     state.bestWord?.let { Text("Best word: ${it.word} (${it.damage})", color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
-    // A graded finish left a star tile on the board for the next battle.
+    // A graded finish left a celestial tile on the board for the next battle.
     if (won) state.finish?.let { grade ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(24.dp)) {

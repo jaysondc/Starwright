@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
-/** Star tiles, charms, word types, stats, achievements and story. */
+/** Celestial tiles, charms, word types, stats, achievements and story. */
 class ExtrasTest {
 
     private val words = WordList.parse(sequenceOf("run:nv", "runs:nv", "storm:nv", "happy:a", "star:n", "quiz:nv", "stars:n", "tars", "lantern:n"))
@@ -72,7 +72,7 @@ class ExtrasTest {
 
     @Test
     fun skyChartForgesAnExtraStar() {
-        assertEquals(listOf(StarKind.LIT, StarKind.LIT), Damage.starsForged(6, listOf(Charm.SKYCHART)))
+        assertEquals(listOf(StarKind.STAR, StarKind.STAR), Damage.starsForged(6, listOf(Charm.SKYCHART)))
         assertTrue(Damage.starsForged(5, listOf(Charm.SKYCHART)).isEmpty())
     }
 
@@ -86,31 +86,31 @@ class ExtrasTest {
         assertEquals(Loadout(), Loadout.decode(null))
     }
 
-    // ---- Star tiles ----------------------------------------------------------------------
+    // ---- Celestial tiles ----------------------------------------------------------------------
 
     @Test
     fun starKindsAreForgedByLength() {
-        assertEquals(listOf(StarKind.LIT), Stars.forgedBy(6))
-        assertEquals(listOf(StarKind.MOON), Stars.forgedBy(7))
-        assertEquals(listOf(StarKind.TIDE, StarKind.LIT), Stars.forgedBy(8))
-        assertEquals(listOf(StarKind.COMET, StarKind.LIT), Stars.forgedBy(10))
+        assertEquals(listOf(StarKind.STAR), Stars.forgedBy(6))
+        assertEquals(listOf(StarKind.HALO), Stars.forgedBy(7))
+        assertEquals(listOf(StarKind.MOON, StarKind.STAR), Stars.forgedBy(8))
+        assertEquals(listOf(StarKind.METEOR, StarKind.STAR), Stars.forgedBy(10))
     }
 
     @Test
-    fun moonWardsAndTideSkipsAndCometEchoes() {
-        val board = boardOf("STAR").withStar(0, StarKind.MOON).withStar(1, StarKind.TIDE).withStar(2, StarKind.COMET)
+    fun haloWardsAndMoonSkipsAndMeteorEchoes() {
+        val board = boardOf("STAR").withStar(0, StarKind.HALO).withStar(1, StarKind.MOON).withStar(2, StarKind.METEOR)
         val s = spell(battle(board), 0..3)
         val p = BattleEngine.preview(s, words)
         assertEquals(1, p.echoes.size)
         val after = BattleEngine.cast(s, words, Random(1))
-        assertEquals(Stars.MOON_WARD, after.ward)
+        assertEquals(Stars.HALO_WARD, after.ward)
         assertEquals(1, after.moveIndex)
         assertEquals(p.damage + p.echoes.sum(), wisp.maxHp - after.enemyHp)
 
         // The ward soaks up the next hit.
         val hit = BattleEngine.enemyTurn(after.copy(forcedMove = EnemyMove.Strike(4, 4)), Random(1))
         assertEquals(BattleEngine.HERO_MAX_HP, hit.heroHp)
-        assertEquals(Stars.MOON_WARD - 4, hit.ward)
+        assertEquals(Stars.HALO_WARD - 4, hit.ward)
     }
 
     @Test
@@ -132,7 +132,7 @@ class ExtrasTest {
 
     @Test
     fun boardSavesStarKinds() {
-        val board = Board.generate(Random(5)).withStar(0, StarKind.COMET).withStar(7, StarKind.MOON)
+        val board = Board.generate(Random(5)).withStar(0, StarKind.METEOR).withStar(7, StarKind.HALO)
         val loaded = Board.decode(board.encode())
         assertNotNull(loaded)
         assertEquals(board.tiles.map { it.letter to it.star }, loaded!!.tiles.map { it.letter to it.star })
@@ -167,8 +167,8 @@ class ExtrasTest {
         assertEquals("Long Haul · Silver", Unlock(Achievement.LONG_HAUL, 1).title)
         assertEquals(Charm.BOOTS, Unlock(Achievement.LONG_HAUL, 0).reward)
         assertEquals(10 to 12, Achievement.LONG_HAUL.progress(stats))
-        assertEquals("Forge 1 comet tile.", Achievement.COMET_RIDER.describe(0))
-        assertEquals("Forge 5 comet tiles.", Achievement.COMET_RIDER.describe(1))
+        assertEquals("Forge 1 meteor tile.", Achievement.METEOR_RIDER.describe(0))
+        assertEquals("Forge 5 meteor tiles.", Achievement.METEOR_RIDER.describe(1))
         assertEquals("Cast 1,500 words.", Achievement.WORDSMITH.describe(2))
     }
 

@@ -16,13 +16,13 @@ import com.starwright.game.ui.theme.Palette
 object KeyColors {
     /** Core numbers: power and damage. */
     val Stat = Palette.Gold
-    val Lit = Color(0xFFFFD36B)
-    val Moon = Color(0xFFDDE6FF)
-    val Tide = Color(0xFF7FC4FF)
-    val Comet = Color(0xFFFF9A5C)
-    val Kindled = Color(0xFFFF7A4A)
-    val Frost = Color(0xFFBDF4FF)
-    val Dew = Color(0xFF9CF0C8)
+    val Star = Color(0xFFFFD36B)
+    val Halo = Color(0xFFDDE6FF)
+    val Moon = Color(0xFF7FC4FF)
+    val Meteor = Color(0xFFFF9A5C)
+    val Flare = Color(0xFFFF7A4A)
+    val Comet = Color(0xFFBDF4FF)
+    val Nebula = Color(0xFF9CF0C8)
     /** Anything bad an enemy does to the board. */
     val Hazard = Palette.Rose
     /** Ward and brace: damage held back. */
@@ -48,17 +48,17 @@ object KeyColors {
 enum class Keyword(val label: String, val color: Color, val definition: String? = null, val aliases: List<String> = emptyList()) {
     POWER("Power", KeyColors.Stat, "Each letter's strength, 1 to 5. Rarer letters have more."),
     DAMAGE("damage", KeyColors.Stat),
-    STAR_TILE("Star tile", KeyColors.Lit, "Forged by words of *6*+ letters. Kept until used, even through {Shuffle} and {New letters}.", listOf("star tiles", "star tile")),
-    LIT("Lit", KeyColors.Lit, "*+2* {Power}."),
-    MOONLIT("Moonlit", KeyColors.Moon, "*+1* {Power}. Gain *${Stars.MOON_WARD}* {Ward} (*${Stars.moonWard(11)}* in Act II, *${Stars.moonWard(21)}* in Act III)."),
-    TIDAL("Tidal", KeyColors.Tide, "*+1* {Power}. Washes the move the enemy shows out of its plan (a wind-up goes with it): it skips ahead to the move after. Spell the word to see what it does next."),
-    COMET("Comet", KeyColors.Comet, "*+2* {Power}. The word strikes again for half."),
-    KINDLED("Kindled", KeyColors.Kindled, "*+1* {Power}. Sets the enemy burning for *${Stars.KINDLED_PCT}%* of the word's {damage}."),
-    FROSTLIT("Frostlit", KeyColors.Frost, "*+1* {Power}. {Chilled|Chills} the enemy: its next hit deals half."),
-    DEWLIT("Dewlit", KeyColors.Dew, "*+1* {Power}. {Heal|Heals} Wren *${Stars.DEW_HEAL_PCT}%* of her max HP."),
+    CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forged by words of *6*+ letters. Kept until used, even through {Shuffle} and {New letters}.", listOf("celestial tiles", "celestial tile")),
+    STAR("Star", KeyColors.Star, "*+2* {Power}."),
+    HALO("Halo", KeyColors.Halo, "*+1* {Power}. Gain *${Stars.HALO_WARD}* {Ward} (*${Stars.haloWard(11)}* in Act II, *${Stars.haloWard(21)}* in Act III)."),
+    MOON("Moon", KeyColors.Moon, "*+1* {Power}. Washes the move the enemy shows out of its plan (a wind-up goes with it): it skips ahead to the move after. Spell the word to see what it does next."),
+    METEOR("Meteor", KeyColors.Meteor, "*+2* {Power}. The word strikes again for half."),
+    FLARE("Flare", KeyColors.Flare, "*+1* {Power}. Sets the enemy burning for *${Stars.FLARE_PCT}%* of the word's {damage}."),
+    COMET("Comet", KeyColors.Comet, "*+1* {Power}. {Chilled|Chills} the enemy: its next hit deals half."),
+    NEBULA("Nebula", KeyColors.Nebula, "*+1* {Power}. {Heal|Heals} Wren *${Stars.NEBULA_HEAL_PCT}%* of her max HP."),
     OVERKILL(
         "Overkill", KeyColors.Stat,
-        "Damage past the enemy's last HP. *25%*+ of its max HP forges a {star tile} for the next battle; more forges better ones.",
+        "Damage past the enemy's last HP. *25%*+ of its max HP forges a {celestial tile} for the next battle; more forges better ones.",
         listOf("Outshine", "Eclipse", "Starfall"),
     ),
     HAZARD("Hazard", KeyColors.Hazard, "A tile spoiled by an enemy. Fades when the number on it runs out (it counts your turns), or with {Lantern Oil}.", listOf("hazards", "hazard")),
@@ -81,9 +81,9 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     VERB("Verb", KeyColors.WordType, aliases = listOf("Verbs", "verb")),
     ADJECTIVE("Adjective", KeyColors.WordType, aliases = listOf("Adjectives", "adjective")),
     DEWDROP("Dewdrop", KeyColors.Heal, aliases = listOf("Dewdrops")),
-    EMBER_VIAL("Ember Vial", KeyColors.Comet),
-    LANTERN_OIL("Lantern Oil", KeyColors.Lit),
-    STARSEED("Starseed", KeyColors.Lit),
+    EMBER_VIAL("Ember Vial", KeyColors.Meteor),
+    LANTERN_OIL("Lantern Oil", KeyColors.Star),
+    STARSEED("Starseed", KeyColors.Star),
     CLARITY_SALT("Clarity Salt", KeyColors.Heal),
     QUIET_BELL("Quiet Bell", KeyColors.Guard),
     SCORCHED("Scorched", KeyColors.Hazard, "Wren takes this much at the start of her turn, then it halves. It can't knock her out.", listOf("Scorch")),
@@ -92,9 +92,9 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     BARBS("Barbs", KeyColors.Hazard, "Each word Wren casts costs her some HP for a couple of turns. It can't knock her out."),
     BABBLE("Babble", KeyColors.Hazard, "Plain tiles swap vowels for consonants, or the reverse when vowels are few."),
     HUSHED("Hushed", KeyColors.Guard, "The enemy skips its next move.", listOf("Hush")),
-    CHILLED("Chilled", KeyColors.Frost, "The enemy's next hit deals half.", listOf("Chill")),
+    CHILLED("Chilled", KeyColors.Comet, "The enemy's next hit deals half.", listOf("Chill")),
     DEAF("Deaf", KeyColors.Guard, "Words that are only that type (noun, verb or adjective) deal half."),
-    TIDE_RHYTHM("Tide rhythm", KeyColors.Tide, "High tide: words under *6* letters deal half. Low tide: words *+25%*. It turns every turn; a {Tidal} tile pulls it out."),
+    TIDE_RHYTHM("Tide rhythm", KeyColors.Moon, "High tide: words under *6* letters deal half. Low tide: words *+25%*. It turns every turn; a {Moon} tile pulls it out."),
     WIND_UP("Wind Up", KeyColors.Cost, "The enemy's next attack deals double."),
     THICK_HIDE("Thick Hide", KeyColors.Guard, "Words shorter than its number deal half.", listOf("Harden", "Hardened")),
     REGROWTH("Regrowth", KeyColors.Heal, "The enemy heals this much after each of its turns."),
@@ -102,7 +102,7 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     ENRAGE("Enrage", KeyColors.Cost, "From that turn on, its hits deal *+50%*."),
     ECHO("Echo", KeyColors.Hazard, "Its next attack adds a share of your last word's damage."),
     PILFER("Pilfer", KeyColors.Hazard, "Takes an item. You get it back when the battle ends."),
-    SNUFF("Snuff", KeyColors.Hazard, "Puts out star tiles: they become plain letters."),
+    SNUFF("Snuff", KeyColors.Hazard, "Puts out celestial tiles: they become plain letters."),
     ESCAPE("Escape", KeyColors.Hazard, "The enemy flies off after a set number of turns, and the battle is lost."),
     FAMILIAR("Familiar", KeyColors.Charm, "A companion worn like a charm. It acts on its own every *4* of your turns.", listOf("familiars")),
     CHARM("Charm", KeyColors.Charm, "Equipment. Wear up to *3*, chosen in the Codex.", listOf("charms", "charm")),
@@ -118,7 +118,7 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     VIGOR("Vigor", KeyColors.Heal, "*+${Levels.VIGOR_HP}* max HP."),
     FOCUS("Focus", KeyColors.Stat, "Every word deals this much more {damage}."),
     GUARD("Guard", KeyColors.Guard, "Each enemy hit deals this much less, never below *1*."),
-    MOONLIGHT("Moonlight", KeyColors.Moon, "{Ward} at the start of every battle."),
+    MOONLIGHT("Moonlight", KeyColors.Halo, "{Ward} at the start of every battle."),
     ;
 
     companion object {

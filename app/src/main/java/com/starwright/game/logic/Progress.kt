@@ -10,7 +10,7 @@ data class Stats(
     val battlesLost: Int = 0,
     val itemsUsed: Int = 0,
     val starsForged: Int = 0,
-    val cometsForged: Int = 0,
+    val meteorsForged: Int = 0,
     val shuffles: Int = 0,
     val newLetters: Int = 0,
     val verbsCast: Int = 0,
@@ -43,7 +43,7 @@ data class Stats(
             wordsCast = wordsCast + 1,
             totalDamage = totalDamage + e.totalDamage,
             starsForged = starsForged + e.forged.size,
-            cometsForged = cometsForged + e.forged.count { it == StarKind.COMET },
+            meteorsForged = meteorsForged + e.forged.count { it == StarKind.METEOR },
             verbsCast = verbsCast + if (e.info.verb) 1 else 0,
             nounsCast = nounsCast + if (e.info.noun) 1 else 0,
             adjectivesCast = adjectivesCast + if (e.info.adjective) 1 else 0,
@@ -78,7 +78,7 @@ data class Stats(
 
     fun encode(): String = buildList {
         add("wc=$wordsCast"); add("td=$totalDamage"); add("bw=$battlesWon"); add("bl=$battlesLost")
-        add("iu=$itemsUsed"); add("sf=$starsForged"); add("cf=$cometsForged"); add("sh=$shuffles"); add("nl=$newLetters")
+        add("iu=$itemsUsed"); add("sf=$starsForged"); add("cf=$meteorsForged"); add("sh=$shuffles"); add("nl=$newLetters")
         add("vc=$verbsCast"); add("nc=$nounsCast"); add("ac=$adjectivesCast"); add("rw=$rareWords")
         add("fw=$flawlessWins"); add("cw=$closeCallWins"); add("qw=$quickWins"); add("sw=$steadyWins")
         add("bd=$bestDamage"); add("mo=$maxOverkill"); add("ok=$overkills"); add("og=$bestOverkillGrade"); add("tw=$themeWords"); add("mi=$maxItemHeld"); add("mc=$maxCharmsEquipped")
@@ -103,7 +103,7 @@ data class Stats(
             }
             return Stats(
                 wordsCast = i("wc"), totalDamage = m["td"]?.toLongOrNull() ?: 0, battlesWon = i("bw"), battlesLost = i("bl"),
-                itemsUsed = i("iu"), starsForged = i("sf"), cometsForged = i("cf"), shuffles = i("sh"), newLetters = i("nl"),
+                itemsUsed = i("iu"), starsForged = i("sf"), meteorsForged = i("cf"), shuffles = i("sh"), newLetters = i("nl"),
                 verbsCast = i("vc"), nounsCast = i("nc"), adjectivesCast = i("ac"), rareWords = i("rw"),
                 flawlessWins = i("fw"), closeCallWins = i("cw"), quickWins = i("qw"), steadyWins = i("sw"),
                 bestDamage = i("bd"), maxOverkill = i("mo"), overkills = i("ok"), themeWords = i("tw"),
@@ -139,8 +139,8 @@ enum class Achievement(
     LAST_BREATH("Last Breath", "Win {n} battle{s} with 5 HP or less.", listOf(1, 3, 10, 25), measure = { it.closeCallWins }),
     QUICK_STUDY("Quick Study", "Win {n} battle{s} within 3 turns.", listOf(1, 5, 15, 40), measure = { it.quickWins }),
     STEADY_HAND("Steady Hand", "Win {n} battle{s} without using New letters.", listOf(5, 15, 40, 100), measure = { it.steadyWins }),
-    STARFORGER("Starforger", "Forge {n} star tiles.", listOf(25, 100, 250, 600), measure = { it.starsForged }),
-    COMET_RIDER("Comet Rider", "Forge {n} comet tile{s}.", listOf(1, 5, 15, 40), measure = { it.cometsForged }),
+    STARFORGER("Starforger", "Forge {n} celestial tiles.", listOf(25, 100, 250, 600), measure = { it.starsForged }),
+    METEOR_RIDER("Meteor Rider", "Forge {n} meteor tile{s}.", listOf(1, 5, 15, 40), measure = { it.meteorsForged }),
     OVERFLOW("Overflow", "Deal {n} more damage than an enemy had left.", listOf(20, 35, 50, 75), measure = { it.maxOverkill }),
     APOTHECARY("Apothecary", "Use {n} items.", listOf(25, 75, 200, 500), measure = { it.itemsUsed }),
     COLLECTOR("Collector", "Carry 5 of one item.", listOf(5), mapOf(0 to Charm.PEBBLE), { it.maxItemHeld }),
@@ -188,12 +188,15 @@ enum class Achievement(
             text.orEmpty().split(",").filter { it.isNotBlank() }.forEach { part ->
                 val name = part.substringBefore(":")
                 val tier = part.substringAfter(":", "").toIntOrNull()
-                val (a, t) = LEGACY[name] ?: (entries.firstOrNull { it.name == name } ?: return@forEach) to 0
+                val (a, t) = LEGACY[name] ?: (named(name) ?: return@forEach) to 0
                 val level = (tier ?: t).coerceIn(a.goals.indices)
                 record[a] = maxOf(record[a] ?: -1, level)
             }
             return record
         }
+
+        /** The achievement saved as [name], under its old name too (Meteor Rider was Comet Rider). */
+        fun named(name: String): Achievement? = if (name == "COMET_RIDER") METEOR_RIDER else entries.firstOrNull { it.name == name }
 
         /** Every tier of every achievement, for debug tools. */
         fun everything(): Map<Achievement, Int> = entries.associateWith { it.goals.lastIndex }

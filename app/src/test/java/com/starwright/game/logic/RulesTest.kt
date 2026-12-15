@@ -14,7 +14,7 @@ class RulesTest {
     private val words = WordList(setOf("cat", "star", "storm", "quest", "lantern", "constellation", "tars", "rats"))
 
     private fun tile(letter: Char, lit: Boolean = false, hazard: Hazard? = null) =
-        Tile(id = 0, letter = letter, star = if (lit) StarKind.LIT else null, hazard = hazard)
+        Tile(id = 0, letter = letter, star = if (lit) StarKind.STAR else null, hazard = hazard)
 
     /** A board whose first tiles spell [text] (Q stands for the Qu tile); the rest are filler. */
     private fun boardOf(text: String): Board {
@@ -241,8 +241,8 @@ class RulesTest {
     fun longWordsForgeLitTiles() {
         val state = spell(battleOn(boardOf("LANTERN")), 0..6)
         val after = BattleEngine.cast(state, words, Random(5))
-        // LANTERN has 7 letters: one moonlit tile.
-        assertEquals(listOf(StarKind.MOON), after.board.tiles.mapNotNull { it.star })
+        // LANTERN has 7 letters: one halo tile.
+        assertEquals(listOf(StarKind.HALO), after.board.tiles.mapNotNull { it.star })
         assertEquals(after.board.tiles.filter { it.lit }.map { it.id }.toSet(), after.freshlyLit)
     }
 

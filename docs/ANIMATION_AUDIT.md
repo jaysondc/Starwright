@@ -13,7 +13,7 @@ debug **Animation tester**.
 | Gather by tier (staff lifts, star swells, glyph circle from Brilliant, eyes close at Stellar, glow at Supernova) | Built |
 | Casts: Glance, Bearing, Meridian, Solstice, Ecliptic, Zenith, with the sheet's phase timings | Built |
 | Flinch (under 15%), Stagger (15% and up) | Built |
-| Moonshawl then ward (Moonlit tile), Dewfall (Dewlit tile) | Built |
+| Moonshawl then ward (Halo tile), Dewfall (Nebula tile) | Built |
 | Barbs: each cast pricks her hand once | **Added** (`prick`, played as the word leaves) |
 | Scorched, Dazed, Muted, Barbs overlays, stacking | Built |
 | Still (charms and familiar do nothing) | Built in the rig and the tester; **no game state triggers it** (no move stills charms yet) |
@@ -61,18 +61,18 @@ fitted to them, and the damage lands on the board's main hit. The tester's **Let
   reappear for the dissolve).
 - Letter plates fly at the canvas's size (about 1.6× the old ones).
 - Rare letters: the Z crackles with lightning on impact (**added**).
-- Star tile signatures, all seven **added** (they play over the foe after the hit): Lit (light pours in, a second
-  sun), Moonlit (a crescent flies back and closes into a ward), Tidal (a wave crashes over the foe), Comet (a glint in
-  the sky, then the second strike streaks down), Kindled (embers spiral in, the foe goes up in flames), Frostlit (ice
-  spikes, a block of ice, then shards), Dewlit (a drop forms, arcs back and heals Wren).
+- Celestial tile signatures, all seven **added** (they play over the foe after the hit): Star (light pours in, a second
+  sun), Halo (a crescent flies back and closes into a ward), Moon (a wave crashes over the foe), Meteor (a glint in
+  the sky, then the second strike streaks down), Flare (embers spiral in, the foe goes up in flames), Comet (ice
+  spikes, a block of ice, then shards), Nebula (a drop forms, arcs back and heals Wren).
 - Star fusions, all 21 and Seven skies **added** (`ui/battle/fx/Fusions.kt`): a word with two kinds of star plays
   their fusion after the impact, with the board's own timing (a 240 ms collision of the two signs, then the fusion;
   each beat starts three quarters of the way through the one before). Kinds pair up in the stars' own order, as the
   board does; a leftover kind plays its signature in its turn. The fusion's name shows in a pill along the bottom of
   the scene ("Fusion · chain 1 of 2" when there are more). The darkened sky and anything that rises behind the foe
-  (Spring tide's moon and sea, Harvest moon, Seven skies' aurora, ground scorch) are drawn under the combatants; the
+  (Spring tide's moon and sea, Harvest halo, Seven skies' aurora, ground scorch) are drawn under the combatants; the
   rest over them; flashes, the frost vignette and shake go with them. Sky effects stay under the health bars.
-- Tidal's "knocks its next move off the intent" **added**: spelling a word with a Tidal tile previews the wash on the
+- Moon's "knocks its next move off the intent" **added**: spelling a word with a Moon tile previews the wash on the
   intent (the shown move struck through, an arrow to the one after), and when the word lands a wave sweeps the old
   move off and the new one comes in behind it.
 - Not carried over from the board: the star letters showing their element while they fly, the persistent status
@@ -87,7 +87,7 @@ fitted to them, and the damage lands on the board's main hit. The tester's **Let
 | Plate state: marked for a hazard | **Removed**: hazards no longer show their tiles a turn ahead (EXPANSION.md §3b) |
 | Plate state: hinted | Not built (there's no hint feature) |
 | Rim metal by letter power | **Removed on request**: one brass rim for every plain plate, the pips alone show power |
-| Star tile glyphs, hazard plates, word bar tiers, buttons and chips | Built |
+| Celestial tile glyphs, hazard plates, word bar tiers, buttons and chips | Built |
 | Enemy rig moves: idle, attack (impact cue), hit, death ending in the rising star | Built |
 
 ## Battle-to-battle transition

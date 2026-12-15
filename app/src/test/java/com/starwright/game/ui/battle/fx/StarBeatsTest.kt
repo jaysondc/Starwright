@@ -1,11 +1,11 @@
 package com.starwright.game.ui.battle.fx
 
 import com.starwright.game.logic.StarKind
-import com.starwright.game.logic.StarKind.COMET
-import com.starwright.game.logic.StarKind.DEW
-import com.starwright.game.logic.StarKind.LIT
+import com.starwright.game.logic.StarKind.METEOR
+import com.starwright.game.logic.StarKind.NEBULA
+import com.starwright.game.logic.StarKind.STAR
+import com.starwright.game.logic.StarKind.HALO
 import com.starwright.game.logic.StarKind.MOON
-import com.starwright.game.logic.StarKind.TIDE
 import com.starwright.game.ui.fakeStrike
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,24 +33,24 @@ class StarBeatsTest {
 
     @Test
     fun aLoneKindKeepsItsSignature() {
-        val e = strike(COMET)
+        val e = strike(METEOR)
         assertTrue(StarBeats.beats(e).isEmpty())
         assertEquals(0, StarBeats.endMs(e))
-        assertNull(StarBeats.cometMs(e))
+        assertNull(StarBeats.meteorMs(e))
         assertTrue(StrikeTiming.totalMs(e) >= StrikeTiming.impactMs(e) + StrikeTiming.SIGNATURE_MS)
         // Two tiles of the same kind are still one kind.
-        assertTrue(StarBeats.beats(strike(LIT, LIT)).isEmpty())
+        assertTrue(StarBeats.beats(strike(STAR, STAR)).isEmpty())
     }
 
     @Test
     fun twoKindsPlayTheirFusionAfterTheImpact() {
-        val e = strike(DEW, LIT)
+        val e = strike(NEBULA, STAR)
         val beats = StarBeats.beats(e)
         assertEquals(1, beats.size)
         val b = beats.single()
         assertEquals(StarBeats.Kind.PAIR, b.kind)
         assertEquals("Rainbow", b.name)
-        assertEquals(listOf(LIT, DEW), b.ids)
+        assertEquals(listOf(STAR, NEBULA), b.ids)
         assertEquals(StrikeTiming.impactMs(e) + StarBeats.leadMs(e), b.t0)
         assertEquals(StarBeats.pairMs(e.tier), b.dur)
         // The view model waits out the whole fusion before the enemy acts.
@@ -59,11 +59,11 @@ class StarBeatsTest {
 
     @Test
     fun kindsPairInOrderAndALeftoverPlaysAlone() {
-        val e = strike(TIDE, MOON, LIT)
+        val e = strike(MOON, HALO, STAR)
         val beats = StarBeats.beats(e)
         assertEquals(listOf(StarBeats.Kind.PAIR, StarBeats.Kind.SINGLE), beats.map { it.kind })
         assertEquals("Eclipse", beats[0].name)
-        assertEquals(listOf(TIDE), beats[1].ids)
+        assertEquals(listOf(MOON), beats[1].ids)
         assertEquals(beats[0].t0 + (beats[0].dur * 0.74f).toInt(), beats[1].t0)
         assertTrue(StrikeTiming.totalMs(e) >= beats[1].t0 + StrikeTiming.SIGNATURE_MS)
     }
@@ -79,17 +79,17 @@ class StarBeatsTest {
     }
 
     @Test
-    fun aFusedCometStrikesInsideItsFusion() {
-        val e = strike(LIT, COMET)
+    fun aFusedMeteorStrikesInsideItsFusion() {
+        val e = strike(STAR, METEOR)
         val b = StarBeats.beats(e).single()
         assertEquals("Sunfall", b.name)
-        assertEquals(b.t0 + 720, StarBeats.cometMs(e))
+        assertEquals(b.t0 + 720, StarBeats.meteorMs(e))
         assertEquals(1, e.echoes.size)
     }
 
     @Test
     fun fusionsShakeTheScreenWhileTheyPlay() {
-        val e = strike(LIT, MOON)
+        val e = strike(STAR, HALO)
         val b = StarBeats.beats(e).single()
         assertEquals(0f, StarBeats.shakeDp(e, b.t0 - 1f), 0f)
         assertTrue(StarBeats.shakeDp(e, b.t0 + 730f) > 1f)
@@ -97,7 +97,7 @@ class StarBeatsTest {
 
     @Test
     fun aFakeStrikePutsOneStarOnEachLetter() {
-        val e = fakeStrike("SEA", 5, listOf(LIT, MOON, TIDE, COMET))!!
-        assertEquals(listOf(LIT, MOON, TIDE), e.letters.map { it.star })
+        val e = fakeStrike("SEA", 5, listOf(STAR, HALO, MOON, METEOR))!!
+        assertEquals(listOf(STAR, HALO, MOON), e.letters.map { it.star })
     }
 }

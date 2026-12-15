@@ -242,7 +242,7 @@ fun DebugScreen(vm: GameViewModel) {
             }
             Collapsible("Animation tester", section("anim"), { vm.debugToggleSection("anim") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Wren's clips, word attacks and enemy moves on a stage") {
                 Text(
-                    "Plays any animation on a stage of its own, with any enemy: every attack strength and star tile, every enemy move, " +
+                    "Plays any animation on a stage of its own, with any enemy: every attack strength and celestial tile, every enemy move, " +
                         "Wren's clips, ailments and health moods, and the walk to the next fight. Nothing is saved.",
                     color = Palette.Mist, fontSize = 13.sp,
                 )
@@ -358,8 +358,8 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                 Collapsible("Enemy's next move", section("moves"), { toggle("moves") }, summary = "Force any move for the next enemy turn") {
                     ButtonFlow { SAMPLE_MOVES.forEach { m -> DebugButton(m.intent()) { vm.debugForceMove(m) } } }
                 }
-                Collapsible("Star tiles & hazards", section("tiles"), { toggle("tiles") }, summary = "On the selected tiles, or a random one") {
-                    Caption("Star tiles")
+                Collapsible("Celestial tiles & hazards", section("tiles"), { toggle("tiles") }, summary = "On the selected tiles, or a random one") {
+                    Caption("Celestial tiles")
                     ButtonFlow {
                         StarKind.entries.forEach { k -> DebugButton(k.label) { vm.debugStar(k) } }
                         DebugButton("Remove star") { vm.debugStar(null) }
@@ -385,7 +385,7 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                             list.forEach { (w, d) -> DebugButton("${TIER_LABELS[tier]} · $w", tierColor(tier).copy(alpha = 0.35f)) { vm.debugTogglePanel(); vm.debugPlayStrike(w, d) } }
                         }
                     }
-                    Caption("Star tile strikes")
+                    Caption("Celestial tile strikes")
                     ButtonFlow { StarKind.entries.forEach { k -> DebugButton(k.label) { vm.debugTogglePanel(); vm.debugPlayStrike("STARLIT", 24, k) } } }
                     Caption("Enemy moves")
                     ButtonFlow { SAMPLE_MOVES.forEach { m -> DebugButton(m.intent()) { vm.debugTogglePanel(); vm.debugPlayEnemyMove(m) } } }

@@ -51,7 +51,7 @@ object StrikeTiming {
     const val GRADE_DELAY_MS = 420
     const val GRADE_MS = 1100
 
-    /** How long a star tile's signature (Lit's second sun, Frostlit's ice and the rest) plays after the impact. */
+    /** How long a celestial tile's signature (Star's second sun, Comet's ice and the rest) plays after the impact. */
     const val SIGNATURE_MS = 1350
 
     /**

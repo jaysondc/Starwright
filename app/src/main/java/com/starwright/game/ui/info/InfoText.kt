@@ -28,13 +28,13 @@ import com.starwright.game.logic.intent
 object InfoText {
 
     fun starKeyword(kind: StarKind): Keyword = when (kind) {
-        StarKind.LIT -> Keyword.LIT
-        StarKind.MOON -> Keyword.MOONLIT
-        StarKind.TIDE -> Keyword.TIDAL
+        StarKind.STAR -> Keyword.STAR
+        StarKind.HALO -> Keyword.HALO
+        StarKind.MOON -> Keyword.MOON
+        StarKind.METEOR -> Keyword.METEOR
+        StarKind.FLARE -> Keyword.FLARE
         StarKind.COMET -> Keyword.COMET
-        StarKind.KINDLED -> Keyword.KINDLED
-        StarKind.FROST -> Keyword.FROSTLIT
-        StarKind.DEW -> Keyword.DEWLIT
+        StarKind.NEBULA -> Keyword.NEBULA
     }
 
     fun hazardKeyword(hazard: Hazard): Keyword = when (hazard) {
@@ -55,7 +55,7 @@ object InfoText {
             if (hidden) add("{Shrouded}: select it to see the letter.")
             else add("*${tile.power}* {Power}" + if (tile.star != null) " (*${Letters.power(tile.letter)}* + *${tile.star.bonus}*)." else ".")
             if (tile.letter == Letters.QU && !hidden) add("Counts as *2* letters.")
-            tile.star?.let { add("${key(starKeyword(it))} {star tile}." + if (freshlyLit) " Just forged." else "") }
+            tile.star?.let { add("${key(starKeyword(it))} {celestial tile}." + if (freshlyLit) " Just forged." else "") }
             tile.hazard?.takeIf { !hidden }?.let { hz ->
                 add(key(hazardKeyword(hz)) + ": fades in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
                 if (hz == Hazard.TETHERED) add("Use it only together with its partner (the same color).")
@@ -75,7 +75,7 @@ object InfoText {
             ?: "{Heal} *${Items.DEWDROP_HEAL_PCT}%* of max HP."
         Item.EMBER_VIAL -> "Your next word deals *+${Items.EMBER_BOOST_PCT}%* {damage}."
         Item.LANTERN_OIL -> "Cleanses up to *${Items.LANTERN_TILES}* {hazard} tiles you pick, {Rooted} ones too."
-        Item.STARSEED -> "Forges a {Lit} {star tile} on a tile you pick."
+        Item.STARSEED -> "Turns a tile you pick into a {Star}, a {celestial tile}."
         Item.CLARITY_SALT -> "Cures {Scorched}, {Dazed} and {Muted}. No new ailments until your next turn."
         Item.QUIET_BELL -> "{Hushed|Hushes} the enemy: it skips its next move ({Steadfast}: its next hit deals half)."
     }
@@ -110,7 +110,7 @@ object InfoText {
             if (p.brace > 0) add("{Brace} *−${p.brace}*.")
             if (p.halved) add("{Thick Hide}: halved.")
             if (p.muffled) add("{Deaf}: it can't hear this word, so it deals half.")
-            if (preview.echoes.isNotEmpty()) add("{Comet}: strikes again for *${preview.echoes.joinToString(" + ")}*.")
+            if (preview.echoes.isNotEmpty()) add("{Meteor}: strikes again for *${preview.echoes.joinToString(" + ")}*.")
             preview.info.partsOfSpeech.takeIf { it.isNotEmpty() }?.let { types ->
                 add(types.joinToString(" · ") { "{${it.replaceFirstChar(Char::uppercase)}}" })
             }
@@ -144,7 +144,7 @@ object InfoText {
 
     fun newLetters(enemyName: String): InfoCard = InfoCard(
         "New letters",
-        listOf("Replaces every plain tile. {Star tiles} and {Rooted} tiles stay.", "{Ends turn}: $enemyName acts next."),
+        listOf("Replaces every plain tile. {Celestial tiles} and {Rooted} tiles stay.", "{Ends turn}: $enemyName acts next."),
         subject = Keyword.NEW_LETTERS,
     )
 
@@ -169,7 +169,7 @@ object InfoText {
             is EnemyMove.Mend -> "{Heal|Heals} itself *${move.amount}*."
             is EnemyMove.Harden -> "{Thick Hide|Hardens}: words under *${com.starwright.game.logic.Enemies.HARDEN_HIDE}* letters deal half for *${move.turns}* turns."
             is EnemyMove.Pilfer -> "{Pilfer|Steals} Wren's most plentiful item.${hits(move.damage)}"
-            is EnemyMove.Snuff -> "{Snuff|Puts out} *${move.stars}* {star tiles}.${hits(move.damage)}"
+            is EnemyMove.Snuff -> "{Snuff|Puts out} *${move.stars}* {celestial tiles}.${hits(move.damage)}"
             is EnemyMove.Mute -> "{Muted|Mutes} Wren: no items for *${move.turns}* turns ({Clarity Salt} still works).${hits(move.damage)}"
             is EnemyMove.Blight -> "{Blighted|Blights} *${move.tiles}* tiles: *0* {Power}, and it spreads.${hits(move.damage)}"
             is EnemyMove.Tether -> "{Tethered|Tethers} *${move.pairs}* pair${if (move.pairs == 1) "" else "s"} of tiles: each needs its partner.${hits(move.damage)}"
@@ -240,7 +240,7 @@ object InfoText {
         listOf(
             if (state.highTide) "Words under *${com.starwright.game.logic.Enemies.HIGH_TIDE_HIDE}* letters deal half." else "Words deal *+${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%*.",
             "The tide turns after every enemy turn.",
-            "A {Tidal} tile in your word pulls the tide out first.",
+            "A {Moon} tile in your word pulls the tide out first.",
         ),
         subject = Keyword.TIDE_RHYTHM,
     )
@@ -368,7 +368,7 @@ object InfoText {
         Charm.DEWCUP -> "{Dewdrops} {heal} *${Charms.DEWCUP_BONUS}* more."
         Charm.THIMBLE -> "Enemy hits deal *1* less (never below *1*)."
         Charm.QUILL -> "{Verbs} deal *+${Charms.QUILL_PCT}%* {damage}."
-        Charm.SKYCHART -> "Words of *6*+ letters forge an extra {Lit} tile."
+        Charm.SKYCHART -> "Words of *6*+ letters forge an extra {Star} tile."
         Charm.PRISM -> "{Adjectives} {heal} Wren *${Charms.PRISM_HEAL}* HP."
         Charm.BOOTS -> "Words of *7*+ letters deal *+${Charms.BOOTS_PCT}%* {damage}."
         Charm.LODESTONE -> "Words with a *4*- or *5*-{Power} letter deal *+${Charms.LODESTONE_FLAT}* {damage}."
@@ -382,12 +382,12 @@ object InfoText {
         Charm.GLASS_NEEDLE -> "Words of exactly *4* letters deal *+${Charms.GLASS_NEEDLE_FLAT}* {damage}."
         Charm.STARLING_WING -> "Your first word each battle *+${Charms.FEATHER_PCT}%*, your second *+${Charms.WING_SECOND_PCT}%* {damage}. Replaces the Starling Feather."
         Charm.WICK -> "{Familiar}: every *${Charms.FAMILIAR_TURNS}* of your turns, cleanses *${Charms.WICK_CLEANSE}* {hazard} tiles, {Rooted} first."
-        Charm.HEARTH_RING -> "{Verbs} of *6*+ letters forge a {Kindled} tile instead of a {Lit} one."
+        Charm.HEARTH_RING -> "{Verbs} of *6*+ letters forge a {Flare} tile instead of a {Star} one."
         Charm.SILVER_THIMBLE -> "Enemy hits deal *${Charms.SILVER_THIMBLE_GUARD}* less (never below *1*). Replaces the Iron Thimble."
-        Charm.FROST_PIN -> "{Nouns} of *6*+ letters forge a {Frostlit} tile instead of a {Lit} one."
-        Charm.DEW_LOCKET -> "{Adjectives} of *6*+ letters forge a {Dewlit} tile instead of a {Lit} one."
+        Charm.FROST_PIN -> "{Nouns} of *6*+ letters forge a {Comet} tile instead of a {Star} one."
+        Charm.DEW_LOCKET -> "{Adjectives} of *6*+ letters forge a {Nebula} tile instead of a {Star} one."
         Charm.PILGRIM_QUILL -> "{Verbs} deal *+${Charms.PILGRIM_QUILL_PCT}%* {damage}. Replaces the Wayfarer's Quill."
-        Charm.COMPASS -> "Each {Tidal} tile washes away *${Charms.COMPASS_SKIPS}* moves. The intent shows the move after next."
+        Charm.COMPASS -> "Each {Moon} tile washes away *${Charms.COMPASS_SKIPS}* moves. The intent shows the move after next."
         Charm.PIP -> "{Familiar}: every *${Charms.FAMILIAR_TURNS}* of your turns, {Hushed|hushes} the enemy: it skips its next move."
         Charm.NAMERS_LOUPE -> "{Nouns} deal *+${Charms.LOUPE_FLAT}* {damage}. Replaces the Namer's Lens."
         Charm.WEDDING_BELLS -> "Words with a double letter deal *+${Charms.WEDDING_BELLS_PCT}%* {damage}. Replaces the Twin Bell."
@@ -403,7 +403,7 @@ object InfoText {
         listOf(
             "Spell a word of *3*+ letters from any tiles, then {Cast} it.",
             "Longer words and rarer letters deal more {damage}.",
-            "Words of *6*+ letters forge {star tiles}.",
+            "Words of *6*+ letters forge {celestial tiles}.",
             "Each chapter's {bonus words} deal more. The map shows its theme.",
             "The enemy's next move shows above it. Moves repeat in order.",
             "{Shuffle} and items are {Free}. {New letters} {Ends turn|ends your turn}.",

@@ -14,8 +14,8 @@ class BattleSaveTest {
     @Test
     fun boardKeepsStarsHazardsAndRoots() {
         val board = Board.generate(Random(4))
-            .withStar(0, StarKind.COMET)
-            .withStar(3, StarKind.MOON)
+            .withStar(0, StarKind.METEOR)
+            .withStar(3, StarKind.HALO)
             .withHazard(listOf(5), Hazard.ROOTED, hazardTurns = 2)
             .withHazard(listOf(6), Hazard.SHROUDED)
             .withHazard(listOf(7), Hazard.THORNED)
@@ -31,7 +31,7 @@ class BattleSaveTest {
             enemyHp = 17, heroHp = 31, moveIndex = 4, brace = 5, emberReady = true, ward = 6, turn = 5,
             selection = listOf(2, 0, 11), message = "Rust Owl braces. Your next word deals 5 less.",
             wordsCast = 4, bestWord = BestWord("LANTERN", 21), damageTaken = 19, usedNewLetters = true,
-            board = state.board.withHazard(listOf(9, 10), Hazard.ROOTED, hazardTurns = 1).withStar(4, StarKind.TIDE),
+            board = state.board.withHazard(listOf(9, 10), Hazard.ROOTED, hazardTurns = 1).withStar(4, StarKind.MOON),
             luck = Luck().pick(Luck.DROPS, listOf(Item.DEWDROP to 1, Item.EMBER_VIAL to 1), { it.name }, Random(2)).second,
             eventCounter = 42,
         )
@@ -52,5 +52,19 @@ class BattleSaveTest {
         assertNull(BattleSave.decode("enemy=nobody\nboard=xyz", ::lookup))
         val good = BattleSave.encode(BattleEngine.start(enemies[0], Random(1)))
         assertNull(BattleSave.decode(good.replace("enemy=gloomwisp", "enemy=missing"), ::lookup))
+    }
+
+    /** The celestial tiles were renamed after these saves: COMET and MOON named other kinds then. */
+    @Test
+    fun savesFromBeforeTheRenameKeepEachTilesEffect() {
+        val state = BattleEngine.start(enemies[0], Random(3))
+        val new = BattleSave.encode(state.copy(stolenStars = listOf(StarKind.METEOR, StarKind.COMET)))
+        fun load(text: String) = BattleSave.decode(text) { state.enemy }!!
+        assertEquals(listOf(StarKind.METEOR, StarKind.COMET), load(new).stolenStars)
+        val old = new.lines().filterNot { it.startsWith("takenStars") }.joinToString("\n") + "\nstolenStars=LIT,MOON,TIDE,COMET,KINDLED,FROST,DEW"
+        assertEquals(StarKind.entries.toList(), load(old).stolenStars)
+        val board = Board.decode("ALBMCTDCEKFFGDH-I-J-K-L-M-N-O-P-")!!
+        assertEquals(StarKind.entries.toList(), board.tiles.mapNotNull { it.star })
+        assertEquals(mapOf(Achievement.METEOR_RIDER to 2), Achievement.decode("COMET_RIDER:2"))
     }
 }

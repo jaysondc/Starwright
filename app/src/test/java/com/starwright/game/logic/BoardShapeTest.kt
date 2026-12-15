@@ -48,11 +48,11 @@ class BoardShapeTest {
     @Test
     fun aCarriedBoardChangesShapeAndKeepsItsStars() {
         val wide = Board.generate(Random(4), BoardShape.WIDE)
-            .withStar(0, StarKind.COMET).withStar(7, StarKind.MOON).withStar(19, StarKind.LIT)
+            .withStar(0, StarKind.METEOR).withStar(7, StarKind.HALO).withStar(19, StarKind.STAR)
             .withHazard(listOf(7, 12), Hazard.HOLLOWED)
         val square = wide.reshaped(BoardShape.SQUARE, Random(5))
         assertEquals(BoardShape.SQUARE, square.shape)
-        assertEquals(listOf(StarKind.LIT, StarKind.MOON, StarKind.COMET), square.tiles.mapNotNull { it.star }.sortedBy { it.ordinal })
+        assertEquals(listOf(StarKind.STAR, StarKind.HALO, StarKind.METEOR), square.tiles.mapNotNull { it.star }.sortedBy { it.ordinal })
         assertTrue(square.tiles.none { it.hazard != null })
         assertEquals(16, square.tiles.map { it.id }.toSet().size)
         assertTrue(square.vowelCount >= BoardShape.SQUARE.minVowels)
@@ -69,7 +69,7 @@ class BoardShapeTest {
     @Test
     fun bothShapesSaveAndLoad() {
         for (shape in BoardShape.entries) {
-            val board = Board.generate(Random(7), shape).withStar(2, StarKind.TIDE).withHazard(listOf(3), Hazard.ROOTED, 2)
+            val board = Board.generate(Random(7), shape).withStar(2, StarKind.MOON).withHazard(listOf(3), Hazard.ROOTED, 2)
             val loaded = Board.decode(board.encode())!!
             assertEquals(shape, loaded.shape)
             assertEquals(board.tiles.map { it.letter to it.star }, loaded.tiles.map { it.letter to it.star })

@@ -5,7 +5,7 @@ spell words from a letter grid to strike the shadow creatures that have put out 
 
 Acts I (Dusk) and II (Midnight) are playable: twenty chapters and 93 battles, from the Dimming Shore to the Midnight
 Spire, with elites, a companion trial, a five-rook sequence boss, a tide-rhythm boss, two-phase finales, 55 enemy looks
-drawn in code, star tiles, hazards, items, charms and familiars, levels, bonus words and achievements. Layouts cover phones, landscape, unfolded foldables, and half-open tabletop and book
+drawn in code, celestial tiles, hazards, items, charms and familiars, levels, bonus words and achievements. Layouts cover phones, landscape, unfolded foldables, and half-open tabletop and book
 postures. See [docs/DESIGN.md](docs/DESIGN.md) for what's built and [docs/EXPANSION.md](docs/EXPANSION.md) for the plan.
 
 ## Build and run

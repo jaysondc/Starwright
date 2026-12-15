@@ -1,7 +1,7 @@
 # Starwright — design notes (v0.13)
 
 Working title. An original word-battle RPG for Android phones and foldables.
-All names, characters, art, enemies, items, charms, star tiles, achievements, dialogue, levels and numbers here are
+All names, characters, art, enemies, items, charms, celestial tiles, achievements, dialogue, levels and numbers here are
 designed for this game. Nothing is taken from any other game's files, data or content. The turn flow and feature
 types (items, equipment, achievements, a codex) follow the conventions of the word-battle genre.
 
@@ -15,7 +15,7 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 - **Board:** 16 letter tiles in a 4 × 4 grid, used in any order (no adjacency rule). `Qu` is one tile, spelling two
   letters (it's the only combined tile). Every enemy is balanced for this board. **5 × 4** (20 tiles) is an option
   for new battles: the same enemies with four more letters, so it plays about a fifth easier. A board carried into
-  a battle of the other size brings its star tiles and fresh letters. Every board (new, refilled or redrawn) must
+  a battle of the other size brings its celestial tiles and fresh letters. Every board (new, refilled or redrawn) must
   spell at least 8 words, one of 5+ letters, from its selectable tiles; otherwise the new letters are drawn again
   (up to 6 draws).
 - **Letters:** drawn by weight (roughly English frequency). A 4 × 4 board holds 5–6 vowels and at most two of any
@@ -29,7 +29,7 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 - **Spelling:** tap tiles, or drag across them (back over the last one takes it off). A dotted gold line follows the
   word.
 - **Hold for info:** hold (¼ second) or hover over any tile, item, button, enemy, health bar or the damage badge. Hints are
-  short, one idea per line, with key terms color-coded by kind (star tiles in their tile colors, hazards in rose, ward and
+  short, one idea per line, with key terms color-coded by kind (celestial tiles in their tile colors, hazards in rose, ward and
   brace in pale blue, healing in mint, free actions in teal, turn-ending actions in coral) and numbers in bold. Terms
   that need explaining get a one-line glossary box under the card (beside it on wide screens). Obvious controls aren't
   explained. **?** shows how to play.
@@ -77,35 +77,35 @@ Percentage boosts include Ember Vial, charms, Focus and bonus words.
 |---|---|---|---|---|---|---|---|
 | Multiplier | 1.0 | 1.25 | 1.5 | 1.85 | 2.25 | 2.7 | 2.7 + 0.5 per extra letter |
 
-### Star tiles
+### Celestial tiles
 
 Forged on random replacement tiles by long words. They survive Shuffle and New letters and carry into the next battle.
 Enemy hazards target plain tiles first.
 
 | Star | Forged by | Effect when used |
 |---|---|---|
-| Lit | 6 letters (and as the second star on 8+) | +2 power |
-| Moonlit | 7 letters | +1 power; wards Wren against the next 6 damage (10 in Act II, 14 in Act III: about half a typical hit there) |
-| Tidal | 8 letters | +1 power; washes the move the enemy shows out of its plan, wind-up and all: it skips ahead to the move after. Spelling a word with one previews it on the intent ("~~Strike 6–10~~ → Hollow 2 tiles · 4"), and when the word lands a wave sweeps the old move off the intent |
-| Comet | 9+ letters | +2 power; the word strikes again for half its damage |
-| Kindled | 6+ letter verbs, with the Hearth Ring | +1 power; sets the enemy burning for 10% of the word's damage (at least 2) |
-| Frostlit | 6+ letter nouns, with the Frost Pin | +1 power; chills the enemy: its next hit deals half |
-| Dewlit | 6+ letter adjectives, with the Dew Locket | +1 power; heals Wren 12% of her max HP |
+| Star | 6 letters (and as the second star on 8+) | +2 power |
+| Halo | 7 letters | +1 power; wards Wren against the next 6 damage (10 in Act II, 14 in Act III: about half a typical hit there) |
+| Moon | 8 letters | +1 power; washes the move the enemy shows out of its plan, wind-up and all: it skips ahead to the move after. Spelling a word with one previews it on the intent ("~~Strike 6–10~~ → Hollow 2 tiles · 4"), and when the word lands a wave sweeps the old move off the intent |
+| Meteor | 9+ letters | +2 power; the word strikes again for half its damage |
+| Flare | 6+ letter verbs, with the Hearth Ring | +1 power; sets the enemy burning for 10% of the word's damage (at least 2) |
+| Comet | 6+ letter nouns, with the Frost Pin | +1 power; chills the enemy: its next hit deals half |
+| Nebula | 6+ letter adjectives, with the Dew Locket | +1 power; heals Wren 12% of her max HP |
 
-The three element charms **redirect** a word type's forging: each one that applies turns the next Lit the word would
-forge into its star, or adds its star to a 7-letter word (which forges a Moonlit and no Lit).
+The three element charms **redirect** a word type's forging: each one that applies turns the next Star the word would
+forge into its star, or adds its star to a 7-letter word (which forges a Halo and no Star).
 
 ### Overkill
 
 A finishing word that goes well past the enemy's last HP is graded against the enemy's **max HP** (and must be at
-least 5 past). Each grade forges a star tile on the board, which carries into the next battle.
+least 5 past). Each grade forges a celestial tile on the board, which carries into the next battle.
 
 | Grade | Excess | Forges |
 |---|---|---|
-| Overkill | 25%+ of max HP | Lit |
-| Outshine | 50%+ | Moonlit |
-| Eclipse | 100%+ | Tidal |
-| Starfall | 150%+ | Comet |
+| Overkill | 25%+ of max HP | Star |
+| Outshine | 50%+ | Halo |
+| Eclipse | 100%+ | Moon |
+| Starfall | 150%+ | Meteor |
 
 The grade is stamped under the damage call-out, named on the result card and counted in Records. Holding Cast
 on a finishing word shows the grade and how much more the next one needs.
@@ -116,7 +116,7 @@ Every hazard fades after a countdown of your turns, shown on the tile: 3 unless 
 their own). Using or replacing the tile, or Lantern Oil, ends it sooner (rooted tiles can only be cleansed).
 
 **No marked tiles.** The intent says what's coming ("Root 2 tiles"), but the tiles are picked when the enemy acts,
-from the board Wren's word leaves behind. Clean plain tiles go first, star tiles only when nothing else is left. So a
+from the board Wren's word leaves behind. Clean plain tiles go first, celestial tiles only when nothing else is left. So a
 hazard can be planned for (keep a Lantern Oil, spend Blight's neighbours, save the big word for after a Root) but not
 dodged by spelling through it. Marking tiles a turn ahead was tried and removed: spending the marked tiles cancelled
 most hazards. See EXPANSION.md §3b.
@@ -142,7 +142,7 @@ battle you lose are given back.
 | Dewdrop | Restores 30% of max HP (15 at 50) | 5 |
 | Ember Vial | Next word +40% damage | 4 |
 | Lantern Oil | Cleanses up to 3 hazard tiles you pick, rooted ones too. With 3 or fewer hazards it takes them all at once; with more, the board enters a pick mode (hazards glow, the rest dim; picking the third cleanses at once, or tap Cleanse) | 4 |
-| Starseed | Forges a lit star on a tile you pick (pick mode; star tiles can't be picked) | 3 |
+| Starseed | Forges a Star on a tile you pick (pick mode; celestial tiles can't be picked) | 3 |
 | Clarity Salt | Cures Scorched, Dazed and Muted; the enemy can't give Wren new ailments until her next turn. Usable only when there's something to cure or one is coming, and even while Muted | 3 |
 | Quiet Bell | Hushes the enemy: it lets its next move pass. A Steadfast enemy's next hit deals half instead | 2 |
 
@@ -159,7 +159,7 @@ and counts only.
 | Dew Cup | Dewdrops heal 8 more | First win vs Brine Lurker |
 | Iron Thimble | Each enemy hit −1 (min 1) | First win vs Rust Owl |
 | Wayfarer's Quill | Verbs +30% damage | First win vs Cinder Jackal |
-| Sky Chart | 6+ letter words forge an extra lit tile | First win vs the Lampless King |
+| Sky Chart | 6+ letter words forge an extra Star tile | First win vs the Lampless King |
 | Painter's Prism | Adjectives heal 3 HP | Achievement: Wordsmith |
 | Long-Road Boots | 7+ letter words +30% | Achievement: Long Haul |
 | Lodestone | Words using a power-4/5 letter +3 damage | Achievement: Rare Air |
@@ -173,12 +173,12 @@ and counts only.
 | Echo Shell | A word starting with the last letter of your previous word +30% | First win vs Moonhorn |
 | Glass Needle | Words of exactly 4 letters +5 | First win vs the Gorge Choir |
 | Starling Wing (upgrade) | Replaces the Starling Feather: first word +100%, second +50% | First win vs the Dusk Warden |
-| Hearth Ring | 6+ letter verbs forge Kindled instead of Lit | First win vs the Antlered Hush |
+| Hearth Ring | 6+ letter verbs forge Flare instead of Star | First win vs the Antlered Hush |
 | Silver Thimble (upgrade) | Replaces the Iron Thimble: each enemy hit −2 (min 1) | First win vs the Mycelial Crown |
-| Frost Pin | 6+ letter nouns forge Frostlit instead of Lit | First win vs the Rime Widow |
-| Dew Locket | 6+ letter adjectives forge Dewlit instead of Lit | First win vs the Bell Below |
+| Frost Pin | 6+ letter nouns forge Comet instead of Star | First win vs the Rime Widow |
+| Dew Locket | 6+ letter adjectives forge Nebula instead of Star | First win vs the Bell Below |
 | Pilgrim's Quill (upgrade) | Replaces the Wayfarer's Quill: verbs +50% | First win vs the Briar Duke |
-| Navigator's Compass | Each Tidal tile washes away 2 of the enemy's moves; the intent shows the move after next too | First win vs the Moth Abbess |
+| Navigator's Compass | Each Moon tile washes away 2 of the enemy's moves; the intent shows the move after next too | First win vs the Moth Abbess |
 | Pip (familiar) | Every 4 of Wren's turns, hushes the enemy (a Steadfast one's next hit deals half) | Win the Rookery |
 | Namer's Loupe (upgrade) | Replaces the Namer's Lens: nouns +6 | First win vs the Foreman of Rust |
 | Wedding Bells (upgrade) | Replaces the Twin Bell: words with a double letter +50% | First win vs the Lake That Drinks Stars |
@@ -255,7 +255,7 @@ Every chapter after the first is three fights, an optional elite and a boss, wit
 ## Chapter 7: The Lighthouse (set piece)
 
 A single **companion trial** against **Wick**, the Lamplighter Moth (115 HP; bonus words: Sky and shore). Wick never
-hurts Wren. Its moves snuff star tiles and lay hazards (Snuff 2 · Shroud 2 · Hollow 2 · Snuff 1 · Drift 2 · Root 2 ·
+hurts Wren. Its moves snuff celestial tiles and lay hazards (Snuff 2 · Shroud 2 · Hollow 2 · Snuff 1 · Drift 2 · Root 2 ·
 Snuff 2 · Shroud 2), and it **escapes after 8 turns**, which loses the battle ("Wick got away"; try again any time).
 The top bar counts down "Escapes in N". Its health is about two-thirds of what the reference player deals in eight turns (the balance bot catches it 85% of the time).
 Winning recruits it: it drifts over to Wren instead of dissolving, and the card says "Wick joins you" with
@@ -315,13 +315,13 @@ holds every enemy to it). Hits run a little softer than the curve, as in Act I, 
 | Tether N (+dmg) | Tethers N pairs of tiles (see Hazards) |
 | Barbs N (+dmg) | For 2 of Wren's turns, every word she casts costs her N HP. Ward soaks it; it can't knock her out |
 | Babble N (+dmg) | N plain tiles swap vowels for consonants (when the board has 7+ vowels), or consonants for vowels (fewer). Never draws a rare letter |
-| Pilfer N stars (+dmg) | Takes the N best star tiles (they become plain); with none on the board it takes an item. Beating it forges the stars back onto the board |
+| Pilfer N stars (+dmg) | Takes the N best celestial tiles (they become plain); with none on the board it takes an item. Beating it forges the stars back onto the board |
 | Snuff N (+dmg) | As before, now with an optional hit (the eels) |
 
 **New traits.** **Deaf to nouns / verbs / adjectives**: words that are *only* that type deal half (a word that is
 also another type, or has no type, gets through). The word bar shows "Deaf to nouns: ½" when it applies. **Tide
 rhythm** (the Bell Below): the fight starts at high tide, when words under 6 letters deal half; the tide turns after
-every enemy turn, and at low tide words deal +25%. A Tidal tile in a word cast at high tide pulls the tide out first
+every enemy turn, and at low tide words deal +25%. A Moon tile in a word cast at high tide pulls the tide out first
 (the word lands at low tide, and the tile washes no move away).
 
 **Sequence boss.** The Rook Parliament is five rooks sharing one health bar in five equal parts (notches on the bar,
@@ -345,7 +345,7 @@ chapter's reference damage (×1.05 at chapter 11, ×1.51 at chapter 20), so a la
 - **Acts and chapters:** chapters are numbered across three acts (Act I, Dusk, holds chapters 1–10; Act II, Midnight, 11–20). Battles have one
   index across the whole campaign; chapter 1 keeps 0–5, so old saves still point at the right battle.
 - **Roles:** regular, elite, boss or finale. A role sets XP and drop chance. A chapter is relit by its regulars and its
-  boss; the **elite** is optional, opens with the boss, and always leaves a moonlit tile when beaten.
+  boss; the **elite** is optional, opens with the boss, and always leaves a Halo tile when beaten.
 - **Unlocking:** a battle opens once every non-elite battle before it in its chapter is beaten; a chapter opens once the
   previous one is relit. Progress is the set of battles won (older saves' "battles cleared" count is read once).
 - **Map:** one chapter at a time, with numbered tabs for the current act (a ✦ on relit chapters, dim when locked), act pills to switch acts, the act and chapter,
@@ -359,7 +359,7 @@ chapter's reference damage (×1.05 at chapter 11, ×1.51 at chapter 20), so a la
 | Scorch N (+dmg) | Wren is Scorched: N at the start of her turn, then it halves. Ward soaks it; it can't knock her out |
 | Daze · dmg | Hits, and Wren's next word deals 40% less |
 | Mend N | Heals itself N |
-| Snuff N | Puts out up to N star tiles (they become plain) |
+| Snuff N | Puts out up to N celestial tiles (they become plain) |
 | Harden N | Thick Hide 5 for N of Wren's turns |
 | Pilfer (+dmg) | Takes Wren's most plentiful item; she gets it back when the battle ends, won, lost or fled |
 
@@ -367,10 +367,10 @@ chapter's reference damage (×1.05 at chapter 11, ×1.51 at chapter 20), so a la
 |---|---|
 | Thick Hide N | Words shorter than N letters deal half |
 | Regrowth N | Heals N after each of its turns |
-| Steadfast | Tidal tiles can't wash away its move; they halve its next hit instead |
+| Steadfast | Moon tiles can't wash away its move; they halve its next hit instead |
 | Enrage N | From turn N, its hits deal +50% |
 | Echo N% | Its next attack adds N% of Wren's last word's damage |
-| Tide-proof | Tidal tiles do nothing to it |
+| Tide-proof | Moon tiles do nothing to it |
 | Escape N | Flies off after N of its turns; the battle is lost (no harm to Wren) |
 
 No single enemy hit can take more than 40% of Wren's max HP (after Guard). Hits are shaped in this order: wind-up ×2,
@@ -390,7 +390,7 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 
 ## Progress
 
-- **Stats and records:** words cast, damage, wins and losses, word types, star tiles forged and more, plus the 10
+- **Stats and records:** words cast, damage, wins and losses, word types, celestial tiles forged and more, plus the 10
   longest and 10 strongest words.
 - **Achievements:** 20, some rewarding charms. They're announced with a banner and listed in the Codex with progress bars.
 - **Title screen:** changes with the campaign. The sky behind it runs from sunset (Act I) through midnight (Act II)
@@ -407,7 +407,7 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   where it's found, what it grows into), and swapping when the cord is full. **Bestiary**: an act at a time, each
   chapter's creatures (met or not), and a page for each with its moves in order and Wren's note. **Logbook**: Wren's
   level, rank and stats, her strongest and longest words, the night's totals, what she spells, how she wins, her top
-  10 words, achievements, the satchel and Reset progress. The **?** opens the guide: items, star tiles and hazards.
+  10 words, achievements, the satchel and Reset progress. The **?** opens the guide: items, celestial tiles and hazards.
 
 ## Feel
 
@@ -423,7 +423,7 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   she settles into a pleased idle however low she got, and a word being spelled gathers light by its tier. Casts end
   with her standing tall and smiling, never sinking to a knee. Each tier has its own cast, in gather, charge, release and impact phases the game waits
   on: Glance (Plain), Bearing (Bright), Meridian (Brilliant), Solstice (Radiant), Ecliptic (Stellar) and Zenith
-  (Supernova, 8.7 s). Hits make her flinch or stagger; Moonlit and Dewlit tiles play Moonshawl and Dewfall; under
+  (Supernova, 8.7 s). Hits make her flinch or stagger; Halo and Nebula tiles play Moonshawl and Dewfall; under
   Barbs each cast pricks her hand once; Scorch, Daze, Mute and Barbs lay their own effects over her; battles open with
   her arrival, she walks between fights, and they end with a quiet victory, her defeat or her running away.
 - Attacks: the word's letters rise from the board and play one of the attack board's three choreographies for the
@@ -445,24 +445,24 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   shake that grows with the tier; the big casts also squash or char the foe, dim the sky and white out the screen.
   Plates fly at the design canvas's size. A Z crackles with lightning as it lands. Call-outs name the strength
   (Bright → Supernova).
-- Star tiles each play a signature over the foe after the hit: **Lit** pours light in and flares into a second sun,
-  **Moonlit** sends a crescent back to close into a ward around Wren, **Tidal** rolls a wave over the foe in spray,
-  **Comet** glints in the sky and streaks down for its second strike, **Kindled** spirals embers in and sets the foe
-  alight, **Frostlit** bursts ice spikes up, locks the foe in a block and shatters it, and **Dewlit** forms a drop on
+- Celestial tiles each play a signature over the foe after the hit: **Star** pours light in and flares into a second sun,
+  **Halo** sends a crescent back to close into a ward around Wren, **Moon** rolls a wave over the foe in spray,
+  **Meteor** glints in the sky and streaks down for its second strike, **Flare** spirals embers in and sets the foe
+  alight, **Comet** bursts ice spikes up, locks the foe in a block and shatters it, and **Nebula** forms a drop on
   the foe that arcs back to heal Wren.
 - Two kinds of star in one word **fuse**: their signs fly in and collide over the foe, a banner names the fusion, and
-  one effect plays that is both stars at once, after the impact. Kinds pair up in the stars' own order (Lit, Moonlit,
-  Tidal, Comet, Kindled, Frostlit, Dewlit); each pair plays in turn, a kind left over plays its signature in its turn,
+  one effect plays that is both stars at once, after the impact. Kinds pair up in the stars' own order (Star, Halo,
+  Moon, Meteor, Flare, Comet, Nebula); each pair plays in turn, a kind left over plays its signature in its turn,
   and all seven play **Seven skies** (an aurora, the seven signs circling the foe and firing one by one, then one
-  prismatic star). The 21 fusions: Eclipse (Lit + Moonlit), Glittering tide (Lit + Tidal), Sunfall (Lit + Comet),
-  Solar flare (Lit + Kindled), Prism (Lit + Frostlit), Rainbow (Lit + Dewlit), Spring tide (Moonlit + Tidal), Moonshot
-  (Moonlit + Comet), Harvest moon (Moonlit + Kindled), Winter moon (Moonlit + Frostlit), Night dew (Moonlit + Dewlit),
-  Splashdown (Tidal + Comet), Steam burst (Tidal + Kindled), Frozen wave (Tidal + Frostlit), Spring rain (Tidal +
-  Dewlit), Fireball (Comet + Kindled), Hailstorm (Comet + Frostlit), Wishing star (Comet + Dewlit), Frostfire (Kindled
-  + Frostlit), Phoenix (Kindled + Dewlit) and Frost bloom (Frostlit + Dewlit). A fused Comet strikes inside its fusion,
+  prismatic star). The 21 fusions: Eclipse (Star + Halo), Glittering tide (Star + Moon), Sunfall (Star + Meteor),
+  Solar flare (Star + Flare), Prism (Star + Comet), Rainbow (Star + Nebula), Spring tide (Halo + Moon), Haloshot
+  (Halo + Meteor), Harvest halo (Halo + Flare), Winter halo (Halo + Comet), Night dew (Halo + Nebula),
+  Splashdown (Moon + Meteor), Steam burst (Moon + Flare), Frozen wave (Moon + Comet), Spring rain (Moon +
+  Nebula), Fireball (Meteor + Flare), Hailstorm (Meteor + Comet), Wishing star (Meteor + Nebula), Frostfire (Flare
+  + Comet), Phoenix (Flare + Nebula) and Frost bloom (Comet + Nebula). A fused Meteor strikes inside its fusion,
   and its number shows when it lands. Each pair takes 1.4 to 2.2 s by strength (Seven skies 4.3 s); the enemy waits
   for it. The rules don't change: every star still does exactly what its card says.
-- **Plates:** ivory letter plates, always square, in one brass rim with pips for a letter's worth; star tiles have
+- **Plates:** ivory letter plates, always square, in one brass rim with pips for a letter's worth; celestial tiles have
   their glyph engraved and glow in their color; each hazard has a plate of its own (rooted green and vined, hollowed
   a dark pit, shrouded grey, drifting blue, thorned in a dashed rose ring). Damage tiers each have an icon and a name,
   not just a color.
@@ -483,11 +483,11 @@ custom health and boards of 16 or 20 letters, the board size for new battles, st
 
 In battle, the 🐞 panel has Win, Lose and Invincible up top, then folding sections: **Words by strength** (finds a
 word on the board for each attack tier, Plain to Supernova, and spells it for you), health, the enemy's next move,
-star tiles and hazards (on selected tiles), the board, animations (attacks by tier and star tile, enemy moves and
+celestial tiles and hazards (on selected tiles), the board, animations (attacks by tier and celestial tile, enemy moves and
 Wren's clips, none affecting the battle), and scenes, items and charms.
 
 The **Animation tester** runs on a throwaway battle against any enemy: every attack strength, any of the three
-choreographies for each strength (or the battle's random pick), every star tile, every star
+choreographies for each strength (or the battle's random pick), every celestial tile, every star
 fusion and Seven skies (by name, or pick any star kinds and cast, at any strength), every enemy move at a small board,
 Wren's clips, her charge by tier, her health moods, the ward and each ailment, the title card, the walk to the next
 fight, and the win and loss. Nothing in it is saved.

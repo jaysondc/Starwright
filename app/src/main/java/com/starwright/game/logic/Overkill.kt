@@ -4,14 +4,14 @@ import kotlin.random.Random
 
 /**
  * How far a finishing word went past the enemy's last HP, measured against the enemy's max HP so a grade
- * means the same thing against a 24-HP wisp and an 80-HP king. Each grade forges a star tile that carries
+ * means the same thing against a 24-HP wisp and an 80-HP king. Each grade forges a celestial tile that carries
  * into the next battle.
  */
 enum class OverkillGrade(val label: String, val minPct: Int, val star: StarKind) {
-    OVERKILL("Overkill", 25, StarKind.LIT),
-    OUTSHINE("Outshine", 50, StarKind.MOON),
-    ECLIPSE("Eclipse", 100, StarKind.TIDE),
-    STARFALL("Starfall", 150, StarKind.COMET),
+    OVERKILL("Overkill", 25, StarKind.STAR),
+    OUTSHINE("Outshine", 50, StarKind.HALO),
+    ECLIPSE("Eclipse", 100, StarKind.MOON),
+    STARFALL("Starfall", 150, StarKind.METEOR),
 }
 
 /**
