@@ -239,7 +239,7 @@ object Chapters {
     )
 
     /**
-     * The set piece: a companion trial. Wick never hurts Wren; it snuffs star tiles and lays hazards, and flies off
+     * The set piece: a companion trial. Wick never hurts Wren; it snuffs celestial tiles and lays hazards, and flies off
      * after eight turns. Beating it in time recruits it as a familiar. Its health is about two-thirds of what the
      * reference player deals in eight turns: the balance bot (BalanceReport) catches it about 85% of the time.
      */
@@ -273,7 +273,7 @@ object Chapters {
                 pattern = listOf(Shroud(2, 6), Flurry(2, 8, 10), Strike(13, 16)),
                 blurb = "Small, silent and everywhere at once. The tide can't move it.",
                 drops = drops(Item.DEWDROP to 40, Item.LANTERN_OIL to 35, Item.STARSEED to 25),
-                traits = Traits(tidalProof = true),
+                traits = Traits(moonProof = true),
             ),
             EnemyDef(
                 id = "hedgerow_badger", name = "Hedgerow Badger", maxHp = 74, look = EnemyLook.THORNBACK,
@@ -293,7 +293,7 @@ object Chapters {
                 blurb = "The eldest owlet of the wood. It has seen every word before.",
                 drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.CLARITY_SALT to 30),
                 role = Role.ELITE,
-                traits = Traits(tidalProof = true),
+                traits = Traits(moonProof = true),
             ),
             EnemyDef(
                 id = "moonhorn", name = "Moonhorn", maxHp = 158, look = EnemyLook.MOONHORN,
@@ -301,7 +301,7 @@ object Chapters {
                 blurb = "A great owl crowned with two crescent moons. No tide can move it.",
                 drops = drops(Item.DEWDROP to 35, Item.STARSEED to 35, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,
-                traits = Traits(tidalProof = true),
+                traits = Traits(moonProof = true),
             ),
         ),
     )

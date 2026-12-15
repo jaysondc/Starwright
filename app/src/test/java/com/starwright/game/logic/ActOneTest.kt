@@ -180,7 +180,7 @@ class ActOneTest {
 
     @Test
     fun steadfastAndTideProofResistTheTide() {
-        val tide = boardOf("STAR").withStar(0, StarKind.TIDE)
+        val tide = boardOf("STAR").withStar(0, StarKind.MOON)
         val steady = wisp.copy(traits = Traits(steadfast = true))
         val cast = BattleEngine.cast(spell(battle(steady, tide), "STAR"), words, Random(1))
         assertEquals(0, cast.moveIndex)
@@ -188,7 +188,7 @@ class ActOneTest {
         val hit = BattleEngine.enemyTurn(cast.copy(forcedMove = EnemyMove.Strike(8, 8)), Random(1))
         assertEquals(4, hit.lastEnemy!!.hits.single())
 
-        val proof = wisp.copy(traits = Traits(tidalProof = true))
+        val proof = wisp.copy(traits = Traits(moonProof = true))
         val washed = BattleEngine.cast(spell(battle(proof, tide), "STAR"), words, Random(1))
         assertEquals(0, washed.moveIndex)
         assertFalse(washed.weakened)
@@ -215,18 +215,18 @@ class ActOneTest {
         val s = battle().copy(inventory = Inventory.STARTING.add(Item.STARSEED))
         assertTrue(BattleEngine.needsPick(s, Item.STARSEED))
         assertEquals(1, BattleEngine.pickLimit(Item.STARSEED))
-        assertFalse(BattleEngine.canPick(s.copy(board = s.board.withStar(3, StarKind.LIT)), Item.STARSEED, 3))
+        assertFalse(BattleEngine.canPick(s.copy(board = s.board.withStar(3, StarKind.STAR)), Item.STARSEED, 3))
         val lit = BattleEngine.useItem(s, Item.STARSEED, listOf(7))
-        assertEquals(StarKind.LIT, lit.board[7].star)
+        assertEquals(StarKind.STAR, lit.board[7].star)
         assertEquals(setOf(lit.board[7].id), lit.freshlyLit)
     }
 
     @Test
-    fun aBeatenEliteLeavesAMoonlitTile() {
+    fun aBeatenEliteLeavesAHaloTile() {
         val snapjaw = ch2.battles.first { it.id == "old_snapjaw" }
         val won = BattleEngine.cast(spell(battle(snapjaw).copy(enemyHp = 1), "STAR"), words, Random(2))
         assertEquals(Phase.VICTORY, won.phase)
-        assertEquals(1, won.board.tiles.count { it.star == StarKind.MOON })
+        assertEquals(1, won.board.tiles.count { it.star == StarKind.HALO })
     }
 
     @Test

@@ -27,7 +27,7 @@ enum class Item(val label: String, val effect: String, val flavor: String, val c
     ),
     STARSEED(
         label = "Starseed",
-        effect = "Forges a lit star on a tile you pick.",
+        effect = "Forges a Star on a tile you pick.",
         flavor = "Plant it in a letter and it remembers the sky.",
         cap = 3,
     ),

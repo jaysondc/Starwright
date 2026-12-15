@@ -148,11 +148,11 @@ private fun CodexTabs(tab: CodexTab, onPick: (CodexTab) -> Unit) {
     }
 }
 
-/** Items, star tiles and hazards: the rules reference, behind the help button. */
+/** Items, celestial tiles and hazards: the rules reference, behind the help button. */
 @Composable
 private fun GuidePage(inventory: com.starwright.game.logic.Inventory, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        CodexHeader("Guide", "Items, star tiles and hazards", onBack, null, backLabel = "‹ Codex")
+        CodexHeader("Guide", "Items, celestial tiles and hazards", onBack, null, backLabel = "‹ Codex")
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 300.dp),
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
@@ -162,7 +162,7 @@ private fun GuidePage(inventory: com.starwright.game.logic.Inventory, onBack: ()
         ) {
             header("ITEMS")
             items(Item.entries) { i -> ItemCard(i, inventory[i]) }
-            header("STAR TILES")
+            header("CELESTIAL TILES")
             items(StarKind.entries) { k -> StarCard(k) }
             header("HAZARDS · EACH FADES AFTER A FEW OF YOUR TURNS")
             items(Hazard.entries) { h -> HazardCard(h) }
@@ -201,7 +201,7 @@ private fun LazyGridScope.records(stats: com.starwright.game.logic.Stats) {
             val rows = listOf(
                 "Words cast" to stats.wordsCast, "Total damage" to stats.totalDamage, "Battles won" to stats.battlesWon,
                 "Battles lost" to stats.battlesLost, "Best hit" to stats.bestDamage, "Longest word" to stats.longestLength,
-                "Star tiles forged" to stats.starsForged, "Items used" to stats.itemsUsed, "Verbs cast" to stats.verbsCast,
+                "Celestial tiles forged" to stats.starsForged, "Items used" to stats.itemsUsed, "Verbs cast" to stats.verbsCast,
                 "Nouns cast" to stats.nounsCast, "Adjectives cast" to stats.adjectivesCast, "Shuffles" to stats.shuffles,
                 "New letters drawn" to stats.newLetters, "Flawless wins" to stats.flawlessWins,
                 "Overkills" to stats.overkills,

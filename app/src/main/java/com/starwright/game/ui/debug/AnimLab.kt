@@ -77,7 +77,7 @@ import kotlin.random.Random
 
 /**
  * The animation tester: a stage of its own with any enemy and a board, and buttons for every word attack strength,
- * star tile strike, enemy move, Wren's clips, ailments and health moods, the title card and the walk to the next
+ * celestial tile strike, enemy move, Wren's clips, ailments and health moods, the title card and the walk to the next
  * fight. It runs on a throwaway battle, so nothing here touches the save.
  */
 @Composable
@@ -113,7 +113,7 @@ fun AnimLabScreen(vm: GameViewModel) {
         state = sandbox(e, shape, random, state.board)
     }
 
-    /** A word with several star tiles, one per letter in order: two kinds fuse, more chain, all seven play the finale. */
+    /** A word with several celestial tiles, one per letter in order: two kinds fuse, more chain, all seven play the finale. */
     fun strikeWith(word: String, damage: Int, stars: List<StarKind>) = play {
         val s = fakeStrike(word, damage, stars) ?: return@play
         stage = Stage(busy = true, strike = s)
@@ -188,7 +188,7 @@ fun AnimLabScreen(vm: GameViewModel) {
                             }
                         }
                     }
-                    Collapsible("Star tile strikes", section("stars"), { toggle("stars") }, summary = "A word led by each kind of star tile") {
+                    Collapsible("Celestial tile strikes", section("stars"), { toggle("stars") }, summary = "A word led by each kind of celestial tile") {
                         ButtonFlow { StarKind.entries.forEach { k -> DebugButton(k.label) { strike("STARLIT", 24, k) } } }
                     }
                     Collapsible("Star fusions", section("fusions"), { toggle("fusions") }, summary = "Two kinds of star fuse; more chain; all seven play Seven skies") {
@@ -307,7 +307,7 @@ private val FORM_NAMES = mapOf(
     "sun" to "Supernova", "name" to "Name the sky", "galaxy" to "Galaxy",
 )
 
-/** A word for each strength that can hold all seven star tiles: (word, damage). Index = tier. */
+/** A word for each strength that can hold all seven celestial tiles: (word, damage). Index = tier. */
 private val FUSION_WORDS = listOf("TWILIGHT" to 6, "MOONRISE" to 12, "STARLIGHT" to 20, "LANTERNS" to 30, "NIGHTFALL" to 45, "STARGAZERS" to 70)
 
 /** A throwaway battle against [enemy], keeping [board] when there is one. */

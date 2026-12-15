@@ -155,16 +155,16 @@ class ActTwoTest {
 
     @Test
     fun starThievesTakeTheBestAndGiveItBack() {
-        val starry = battle().copy(board = boardOf("STAR").withStar(5, StarKind.LIT).withStar(6, StarKind.COMET))
+        val starry = battle().copy(board = boardOf("STAR").withStar(5, StarKind.STAR).withStar(6, StarKind.METEOR))
         val robbed = enemyDoes(starry, Pilfer(stars = 1))
-        assertEquals(listOf(StarKind.COMET), robbed.stolenStars)
+        assertEquals(listOf(StarKind.METEOR), robbed.stolenStars)
         assertNull(robbed.board[6].star)
-        assertEquals(StarKind.LIT, robbed.board[5].star)
+        assertEquals(StarKind.STAR, robbed.board[5].star)
         assertTrue(robbed.inventory == starry.inventory)
         // Beating it forges them back.
         val won = BattleEngine.cast(spell(robbed.copy(enemyHp = 1), "STAR"), words, Random(1))
         assertEquals(Phase.VICTORY, won.phase)
-        assertTrue(won.board.tiles.any { it.star == StarKind.COMET })
+        assertTrue(won.board.tiles.any { it.star == StarKind.METEOR })
         assertTrue(won.stolenStars.isEmpty())
         // With no stars on the board it settles for an item.
         assertTrue(enemyDoes(battle(), Pilfer(stars = 1)).stolen.isNotEmpty())
@@ -200,14 +200,14 @@ class ActTwoTest {
         assertFalse(lowWord.parts.halved)
         assertTrue(Damage.LOW_TIDE to Enemies.LOW_TIDE_PCT in lowWord.parts.boosts)
         assertTrue(enemyDoes(low, Strike(1, 1)).highTide)
-        // At high tide a Tidal tile pulls the tide out for the word instead of washing a move away.
-        val tidal = high.copy(board = boardOf("STAR").withStar(0, StarKind.TIDE))
-        val ebb = BattleEngine.preview(spell(tidal, "STAR"), words)
+        // At high tide a Moon tile pulls the tide out for the word instead of washing a move away.
+        val moon = high.copy(board = boardOf("STAR").withStar(0, StarKind.MOON))
+        val ebb = BattleEngine.preview(spell(moon, "STAR"), words)
         assertTrue(ebb.ebb)
         assertFalse(ebb.parts.halved)
-        val cast = BattleEngine.cast(spell(tidal, "STAR"), words, Random(1))
+        val cast = BattleEngine.cast(spell(moon, "STAR"), words, Random(1))
         assertFalse(cast.highTide)
-        assertEquals(tidal.moveIndex, cast.moveIndex)
+        assertEquals(moon.moveIndex, cast.moveIndex)
     }
 
     @Test
@@ -278,38 +278,38 @@ class ActTwoTest {
         assertEquals(Charm.PIP, Charms.firstClearReward["rook_parliament"])
     }
 
-    // ---- Charms and star tiles -------------------------------------------------------------
+    // ---- Charms and celestial tiles -------------------------------------------------------------
 
     @Test
     fun elementCharmsRedirectForging() {
         val verb = WordInfo(true, verb = true)
-        assertEquals(listOf(StarKind.KINDLED), Damage.starsForged(6, listOf(Charm.HEARTH_RING), verb))
-        assertEquals(listOf(StarKind.MOON, StarKind.KINDLED), Damage.starsForged(7, listOf(Charm.HEARTH_RING), verb))
-        assertEquals(listOf(StarKind.TIDE, StarKind.KINDLED), Damage.starsForged(8, listOf(Charm.HEARTH_RING), verb))
-        assertEquals(listOf(StarKind.LIT), Damage.starsForged(6, listOf(Charm.HEARTH_RING), WordInfo(true, noun = true)))
+        assertEquals(listOf(StarKind.FLARE), Damage.starsForged(6, listOf(Charm.HEARTH_RING), verb))
+        assertEquals(listOf(StarKind.HALO, StarKind.FLARE), Damage.starsForged(7, listOf(Charm.HEARTH_RING), verb))
+        assertEquals(listOf(StarKind.MOON, StarKind.FLARE), Damage.starsForged(8, listOf(Charm.HEARTH_RING), verb))
+        assertEquals(listOf(StarKind.STAR), Damage.starsForged(6, listOf(Charm.HEARTH_RING), WordInfo(true, noun = true)))
         assertEquals(emptyList<StarKind>(), Damage.starsForged(5, listOf(Charm.HEARTH_RING), verb))
         assertEquals(
-            listOf(StarKind.FROST, StarKind.DEW),
+            listOf(StarKind.COMET, StarKind.NEBULA),
             Damage.starsForged(6, listOf(Charm.FROST_PIN, Charm.DEW_LOCKET, Charm.SKYCHART), WordInfo(true, noun = true, adjective = true)),
         )
     }
 
     @Test
     fun elementStarsBurnChillAndHeal() {
-        val kindled = BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.KINDLED)), "STAR"), words, Random(1))
-        assertEquals(Stars.KINDLED_MIN, kindled.enemyScorch)
-        assertTrue(BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.FROST)), "STAR"), words, Random(1)).weakened)
-        val dew = BattleEngine.cast(spell(battle().copy(heroHp = 20, board = boardOf("STAR").withStar(0, StarKind.DEW)), "STAR"), words, Random(1))
-        assertEquals(20 + Stars.dewHeal(50), dew.heroHp)
+        val flare = BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.FLARE)), "STAR"), words, Random(1))
+        assertEquals(Stars.FLARE_MIN, flare.enemyScorch)
+        assertTrue(BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.COMET)), "STAR"), words, Random(1)).weakened)
+        val nebula = BattleEngine.cast(spell(battle().copy(heroHp = 20, board = boardOf("STAR").withStar(0, StarKind.NEBULA)), "STAR"), words, Random(1))
+        assertEquals(20 + Stars.nebulaHeal(50), nebula.heroHp)
         // They survive the carried board's save.
-        val board = boardOf("STAR").withStar(0, StarKind.KINDLED).withStar(1, StarKind.FROST).withStar(2, StarKind.DEW)
+        val board = boardOf("STAR").withStar(0, StarKind.FLARE).withStar(1, StarKind.COMET).withStar(2, StarKind.NEBULA)
         assertEquals(board.tiles.map { it.star }, Board.decode(board.encode())!!.tiles.map { it.star })
     }
 
     @Test
     fun theCompassWashesAwayTwoMoves() {
-        val tidal = battle().copy(charms = listOf(Charm.COMPASS), board = boardOf("STAR").withStar(0, StarKind.TIDE))
-        assertEquals(tidal.moveIndex + 2, BattleEngine.cast(spell(tidal, "STAR"), words, Random(1)).moveIndex)
+        val moon = battle().copy(charms = listOf(Charm.COMPASS), board = boardOf("STAR").withStar(0, StarKind.MOON))
+        assertEquals(moon.moveIndex + 2, BattleEngine.cast(spell(moon, "STAR"), words, Random(1)).moveIndex)
     }
 
     @Test
@@ -350,20 +350,20 @@ class ActTwoTest {
 
     @Test
     fun actTwoBattleStateIsSaved() {
-        val board = boardOf("STAR").withHazard(listOf(2, 7), Hazard.TETHERED, 3).withHazard(listOf(9), Hazard.BLIGHTED, 2).withStar(12, StarKind.KINDLED)
+        val board = boardOf("STAR").withHazard(listOf(2, 7), Hazard.TETHERED, 3).withHazard(listOf(9), Hazard.BLIGHTED, 2).withStar(12, StarKind.FLARE)
         val s = battle(byId("bell_below"), board).copy(
-            muted = 2, barbs = 3, barbTurns = 1, hushed = true, highTide = false, lastLightUsed = true, stolenStars = listOf(StarKind.COMET),
+            muted = 2, barbs = 3, barbTurns = 1, hushed = true, highTide = false, lastLightUsed = true, stolenStars = listOf(StarKind.METEOR),
         )
         val back = BattleSave.decode(BattleSave.encode(s)) { Campaign.byId(it) }!!
         assertEquals(7, back.board.partnerOf(2))
         assertEquals(Hazard.BLIGHTED, back.board[9].hazard)
-        assertEquals(StarKind.KINDLED, back.board[12].star)
+        assertEquals(StarKind.FLARE, back.board[12].star)
         assertEquals(2, back.muted)
         assertEquals(3, back.barbs)
         assertEquals(1, back.barbTurns)
         assertTrue(back.hushed)
         assertFalse(back.highTide)
         assertTrue(back.lastLightUsed)
-        assertEquals(listOf(StarKind.COMET), back.stolenStars)
+        assertEquals(listOf(StarKind.METEOR), back.stolenStars)
     }
 }

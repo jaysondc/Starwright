@@ -22,10 +22,10 @@ sealed interface EnemyMove {
     data class Harden(val turns: Int) : EnemyMove
     /**
      * Takes Wren's most plentiful item (she gets it back when the battle ends). With [stars] > 0 it takes that many
-     * star tiles instead (the best first; they become plain and come back when it's beaten), or an item if there are none.
+     * celestial tiles instead (the best first; they become plain and come back when it's beaten), or an item if there are none.
      */
     data class Pilfer(val damage: Int = 0, val stars: Int = 0) : EnemyMove
-    /** Puts out up to [stars] star tiles: they become plain letters. */
+    /** Puts out up to [stars] celestial tiles: they become plain letters. */
     data class Snuff(val stars: Int, val damage: Int = 0) : EnemyMove
     /** Wren can't use items for [turns] of her turns (Clarity Salt still works, and cures it). */
     data class Mute(val turns: Int, val damage: Int = 0) : EnemyMove
@@ -91,7 +91,7 @@ fun EnemyMove.explain(): String = when (this) {
     is EnemyMove.Harden -> "Hardens for $turns of your turns: words under ${Enemies.HARDEN_HIDE} letters deal half."
     is EnemyMove.Pilfer -> "Steals Wren's most plentiful item; she gets it back when the battle ends" +
         if (damage > 0) ", and hits her for $damage." else "."
-    is EnemyMove.Snuff -> "Puts out $stars star tile${if (stars == 1) "" else "s"}: they become plain letters" +
+    is EnemyMove.Snuff -> "Puts out $stars celestial tile${if (stars == 1) "" else "s"}: they become plain letters" +
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Mute -> "Mutes Wren: she can't use items for $turns of her turns (Clarity Salt still works)" +
         if (damage > 0) ", and hits her for $damage." else "."
@@ -153,26 +153,26 @@ data class Traits(
     val enrageTurn: Int = 0,
     /** After each of Wren's words, its next attack adds this share (in %) of the word's damage. */
     val echoPct: Int = 0,
-    /** Tidal tiles don't wash away its moves. */
-    val tidalProof: Boolean = false,
+    /** Moon tiles don't wash away its moves. */
+    val moonProof: Boolean = false,
     /** It flies off after this many of its turns (0 = never); escaping loses the battle. */
     val escapeTurn: Int = 0,
     /** Words that are only this type deal half (a word that is also another type gets through). */
     val deafTo: WordType? = null,
-    /** High and low tide alternate each turn: Thick Hide at high tide, exposed at low tide. Tidal tiles pull the tide out. */
+    /** High and low tide alternate each turn: Thick Hide at high tide, exposed at low tide. Moon tiles pull the tide out. */
     val tideRhythm: Boolean = false,
 ) {
     /** Short lines for the hint, in hint markup. */
     fun describe(): List<String> = buildList {
         if (thickHide > 0) add("{Thick Hide} *$thickHide*: words under *$thickHide* letters deal half.")
         if (regrowth > 0) add("{Regrowth} *$regrowth*: heals *$regrowth* after each of its turns.")
-        if (steadfast) add("{Steadfast}: can't be made to skip a move; {Tidal} tiles halve its next hit instead.")
+        if (steadfast) add("{Steadfast}: can't be made to skip a move; {Moon} tiles halve its next hit instead.")
         if (enrageTurn > 0) add("{Enrage}: from turn *$enrageTurn*, its hits deal *+${Enemies.ENRAGE_PCT}%*.")
         if (echoPct > 0) add("{Echo}: its next attack adds *$echoPct%* of your last word's damage.")
-        if (tidalProof) add("{Tidal} tiles don't wash away its moves.")
+        if (moonProof) add("{Moon} tiles don't wash away its moves.")
         if (escapeTurn > 0) add("{Escape}: flies off after *$escapeTurn* turns. Win before then.")
         deafTo?.let { add("{Deaf} to ${it.plural}: words that are only ${it.plural} deal half.") }
-        if (tideRhythm) add("{Tide rhythm}: at high tide, words under *${Enemies.HIGH_TIDE_HIDE}* letters deal half; at low tide, words deal *+${Enemies.LOW_TIDE_PCT}%*. The tide turns every turn, and a {Tidal} tile pulls it out.")
+        if (tideRhythm) add("{Tide rhythm}: at high tide, words under *${Enemies.HIGH_TIDE_HIDE}* letters deal half; at low tide, words deal *+${Enemies.LOW_TIDE_PCT}%*. The tide turns every turn, and a {Moon} tile pulls it out.")
     }
 }
 

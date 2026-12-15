@@ -22,7 +22,7 @@ object WordFinder {
                 i++
                 c
             }
-            // Prefer plain tiles, so a star tile is only spent when the word needs that letter twice.
+            // Prefer plain tiles, so a celestial tile is only spent when the word needs that letter twice.
             val pos = board.tiles.indices.filter { !used[it] && board[it].selectable && board[it].letter == letter }
                 .minByOrNull { if (board[it].star != null) 1 else 0 } ?: return null
             used[pos] = true

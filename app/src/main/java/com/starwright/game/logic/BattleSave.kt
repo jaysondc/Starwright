@@ -94,8 +94,14 @@ object BattleSave {
         add("hushed=${state.hushed}")
         add("highTide=${state.highTide}")
         add("lastLight=${state.lastLightUsed}")
-        add("stolenStars=${state.stolenStars.joinToString(",") { it.name }}")
+        add("takenStars=${state.stolenStars.joinToString("") { Board.STAR_CODES.getValue(it).toString() }}")
     }.joinToString("\n")
+
+    /** Saves from before the celestial tiles were renamed listed stolen ones by name; COMET and MOON meant other kinds. */
+    private val OLD_STAR_NAMES = mapOf(
+        "LIT" to StarKind.STAR, "MOON" to StarKind.HALO, "TIDE" to StarKind.MOON, "COMET" to StarKind.METEOR,
+        "KINDLED" to StarKind.FLARE, "FROST" to StarKind.COMET, "DEW" to StarKind.NEBULA,
+    )
 
     /** Reads a saved battle; [enemyById] finds the enemy. Returns null for anything unreadable. */
     fun decode(text: String?, enemyById: (String) -> EnemyDef?): BattleState? {
@@ -157,7 +163,7 @@ object BattleSave {
             hushed = m["hushed"] == "true",
             highTide = m["highTide"]?.let { it == "true" } ?: enemy.traits.tideRhythm,
             lastLightUsed = m["lastLight"] == "true",
-            stolenStars = m["stolenStars"].orEmpty().split(",").mapNotNull { n -> StarKind.entries.firstOrNull { it.name == n } },
+            stolenStars = m["takenStars"]?.mapNotNull(Board::starOf) ?: m["stolenStars"].orEmpty().split(",").mapNotNull { OLD_STAR_NAMES[it] },
         )
     }
 }

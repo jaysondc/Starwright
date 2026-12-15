@@ -8,7 +8,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     DEWCUP("Dew Cup", "Dewdrops heal ${Charms.DEWCUP_BONUS} more.", "It never quite empties.", "Defeat the Brine Lurker for the first time."),
     THIMBLE("Iron Thimble", "Each enemy hit deals 1 less damage (never below 1).", "Small armor for small hands.", "Defeat the Rust Owl for the first time."),
     QUILL("Wayfarer's Quill", "Verbs deal +${Charms.QUILL_PCT}% damage.", "It writes faster than it should.", "Defeat the Cinder Jackal for the first time."),
-    SKYCHART("Sky Chart", "Words of 6+ letters forge one extra lit tile.", "A map of where the light wants to go.", "Defeat the Lampless King for the first time."),
+    SKYCHART("Sky Chart", "Words of 6+ letters forge one extra Star tile.", "A map of where the light wants to go.", "Defeat the Lampless King for the first time."),
     PRISM("Painter's Prism", "Adjectives heal Wren ${Charms.PRISM_HEAL} HP.", "Color is a kind of medicine.", "Achievement: Wordsmith (Bronze)."),
     BOOTS("Long-Road Boots", "Words of 7+ letters deal +${Charms.BOOTS_PCT}% damage.", "Made for the long way round.", "Achievement: Long Haul (Bronze)."),
     LODESTONE("Lodestone", "Words that use a power-4 or power-5 letter deal +${Charms.LODESTONE_FLAT} damage.", "It pulls toward the rare and heavy.", "Achievement: Rare Air (Bronze)."),
@@ -29,7 +29,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         "The feather grew into a wing.", "Defeat the Dusk Warden for the first time.",
     ),
     HEARTH_RING(
-        "Hearth Ring", "Verbs of 6+ letters forge a Kindled tile instead of a Lit one (a 7-letter verb forges one as well as its Moonlit).",
+        "Hearth Ring", "Verbs of 6+ letters forge a Flare tile instead of a Star one (a 7-letter verb forges one as well as its Halo).",
         "Warm enough to set a word alight.", "Defeat the Antlered Hush for the first time.",
     ),
     SILVER_THIMBLE(
@@ -37,11 +37,11 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         "Polished by a thousand near misses.", "Defeat the Mycelial Crown for the first time.",
     ),
     FROST_PIN(
-        "Frost Pin", "Nouns of 6+ letters forge a Frostlit tile instead of a Lit one (a 7-letter noun forges one as well as its Moonlit).",
+        "Frost Pin", "Nouns of 6+ letters forge a Comet tile instead of a Star one (a 7-letter noun forges one as well as its Halo).",
         "Cold to the touch, and it keeps things still.", "Defeat the Rime Widow for the first time.",
     ),
     DEW_LOCKET(
-        "Dew Locket", "Adjectives of 6+ letters forge a Dewlit tile instead of a Lit one (a 7-letter adjective forges one as well as its Moonlit).",
+        "Dew Locket", "Adjectives of 6+ letters forge a Nebula tile instead of a Star one (a 7-letter adjective forges one as well as its Halo).",
         "It holds one drop that never dries.", "Defeat the Bell Below for the first time.",
     ),
     PILGRIM_QUILL(
@@ -49,7 +49,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         "It has written its way across half the sky.", "Defeat the Briar Duke for the first time.",
     ),
     COMPASS(
-        "Navigator's Compass", "Each Tidal tile washes away ${Charms.COMPASS_SKIPS} of the enemy's moves, and the enemy's intent shows the move after next.",
+        "Navigator's Compass", "Each Moon tile washes away ${Charms.COMPASS_SKIPS} of the enemy's moves, and the enemy's intent shows the move after next.",
         "It always points where the night is going.", "Defeat the Moth Abbess for the first time.",
     ),
     PIP(

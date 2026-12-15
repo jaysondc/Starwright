@@ -640,7 +640,7 @@ const val LETTER_K = 1.6f
 
 /** The star kinds' colors, by [com.starwright.game.logic.StarKind] ordinal (as the info cards show them). */
 internal val STAR_COLORS = intArrayOf(0xFFFFD36B.toInt(), 0xFFDDE6FF.toInt(), 0xFF7FC4FF.toInt(), 0xFFFF9A5C.toInt(), 0xFFFF7A4A.toInt(), 0xFFBDF4FF.toInt(), 0xFF9CF0C8.toInt())
-private const val LIT = 0; private const val MOON = 1; private const val KINDLED = 4; private const val FROST = 5
+private const val KIND_STAR = 0; private const val KIND_HALO = 1; private const val KIND_FLARE = 4; private const val KIND_COMET = 5
 
 // The word being cast while its letters draw: each letter's star kind, how long since the gather ended, and the letter
 // [face] last named, so [tile] can dress a star letter in its element without every choreography passing it along.
@@ -648,26 +648,26 @@ private var castStars: IntArray = NO_STARS
 private var castSinceGather = 0f
 private var faceIdx = -1
 
-/** One letter tile in flight. A star letter wears its star: a colored rim and glow (Lit bigger, Moonlit spinning, Frostlit an ice diamond, Kindled burning). */
+/** One letter tile in flight. A star letter wears its star: a colored rim and glow (Star bigger, Halo spinning, Comet an ice diamond, Flare burning). */
 fun Gfx.tile(x: Float, y: Float, ch: String, s: Float, rot: Float, a: Float, glowCol: Int?, glowA: Float) {
     val star = if (faceIdx in castStars.indices) castStars[faceIdx] else -1
     faceIdx = -1
     if (a <= 0.01f || s <= 0.02f) return
     var k = s * LETTER_K; var r = rot
-    if (star == LIT) k *= 1.35f
-    if (star == MOON) r += max(0f, castSinceGather) * 0.0157f
-    if (star == FROST) r += PIf / 4
+    if (star == KIND_STAR) k *= 1.35f
+    if (star == KIND_HALO) r += max(0f, castSinceGather) * 0.0157f
+    if (star == KIND_COMET) r += PIf / 4
     save(); translate(x, y); rotate(r); scale(k, k); alpha *= a
     if (star >= 0) {
         val sc = STAR_COLORS[star]
         glow(0f, 0f, 19f, sc, 0.75f)
-        if (star == KINDLED) glow(0f, -2f, 14f, 0xFFFF8A4C.toInt(), 0.5f + 0.3f * sin(castSinceGather * 0.03f))
+        if (star == KIND_FLARE) glow(0f, -2f, 14f, 0xFFFF8A4C.toInt(), 0.5f + 0.3f * sin(castSinceGather * 0.03f))
     } else if (glowCol != null && glowA > 0) glow(0f, 0f, 15f, glowCol, glowA)
     val plate = rrect(-7f, -7f, 14f, 14f, 3.6f)
-    if (star == FROST) fill(plate, linear(-5f, -7f, 5f, 7f, 0f to 0xFFF4FBFF.toInt(), 1f to 0xFFBFE6FF.toInt()))
+    if (star == KIND_COMET) fill(plate, linear(-5f, -7f, 5f, 7f, 0f to 0xFFF4FBFF.toInt(), 1f to 0xFFBFE6FF.toInt()))
     else fill(plate, radial(-1.2f, -1.7f, 12f, 0f to 0xFFFFFDF6.toInt(), 0.58f to 0xFFF1E7CC.toInt(), 1f to 0xFFDCCBA2.toInt()))
     if (star >= 0) stroke(rrect(-7f, -7f, 14f, 14f, 3.6f), STAR_COLORS[star], 1.5f)
-    if (star == FROST) rotate(-PIf / 4)
+    if (star == KIND_COMET) rotate(-PIf / 4)
     text(ch, 0f, 0.8f, if (ch.length > 1) 8f else 10f, WC.ink, WrenFonts.heading, 700)
     restore()
 }

@@ -103,21 +103,21 @@ object Damage {
     }
 
     /**
-     * Star tiles forged by a word of this length, including the Sky Chart's extra. The element charms redirect a
-     * word type's forging: each one that applies turns the next Lit into its star, or adds its star when the word
-     * forges no Lit (7 letters).
+     * Celestial tiles forged by a word of this length, including the Sky Chart's extra. The element charms redirect a
+     * word type's forging: each one that applies turns the next Star into its star, or adds its star when the word
+     * forges no Star (7 letters).
      */
     fun starsForged(wordLength: Int, charms: List<Charm>, info: WordInfo = WordInfo(false)): List<StarKind> {
         val base = Stars.forgedBy(wordLength)
-        var stars = if (base.isNotEmpty() && Charm.SKYCHART in charms) base + StarKind.LIT else base
+        var stars = if (base.isNotEmpty() && Charm.SKYCHART in charms) base + StarKind.STAR else base
         if (stars.isEmpty() || !info.valid) return stars
         val elements = listOfNotNull(
-            StarKind.KINDLED.takeIf { Charm.HEARTH_RING in charms && info.verb },
-            StarKind.FROST.takeIf { Charm.FROST_PIN in charms && info.noun },
-            StarKind.DEW.takeIf { Charm.DEW_LOCKET in charms && info.adjective },
+            StarKind.FLARE.takeIf { Charm.HEARTH_RING in charms && info.verb },
+            StarKind.COMET.takeIf { Charm.FROST_PIN in charms && info.noun },
+            StarKind.NEBULA.takeIf { Charm.DEW_LOCKET in charms && info.adjective },
         )
         for (element in elements) {
-            val at = stars.indexOf(StarKind.LIT)
+            val at = stars.indexOf(StarKind.STAR)
             stars = if (at >= 0) stars.toMutableList().also { it[at] = element } else stars + element
         }
         return stars

@@ -119,7 +119,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     }
 
     /**
-     * This board in another [shape]: its star tiles come along (hazards don't), placed at random, and the rest are
+     * This board in another [shape]: its celestial tiles come along (hazards don't), placed at random, and the rest are
      * fresh letters. The same board if it's already that shape.
      */
     fun reshaped(shape: BoardShape, random: Random, playable: (Board) -> Boolean = { true }): Board {
@@ -137,7 +137,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     }
 
     /**
-     * Swaps every plain tile for a fresh letter. Star tiles and rooted tiles stay where they are;
+     * Swaps every plain tile for a fresh letter. Celestial tiles and rooted tiles stay where they are;
      * other hazard tiles that aren't stars are replaced, which also clears them.
      */
     fun redrawPlain(random: Random, playable: (Board) -> Boolean = { true }): Board =
@@ -211,7 +211,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         copy(tiles = tiles.mapIndexed { i, t -> if (i == position) t.copy(star = kind) else t })
 
     /** Kept for tests and debug tools: makes a tile lit. */
-    fun light(position: Int): Board = withStar(position, StarKind.LIT)
+    fun light(position: Int): Board = withStar(position, StarKind.STAR)
 
     fun withLetter(position: Int, letter: Char): Board =
         copy(tiles = tiles.mapIndexed { i, t -> if (i == position) t.copy(letter = letter) else t })
@@ -268,22 +268,25 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         /** How many draws a board gets to become playable before the last one is accepted anyway. */
         const val PLAYABLE_TRIES = 6
         private val RARE = setOf('Q', 'Z', 'X', 'J')
+        /** Each kind's letter in saves. The letters come from the kinds' first names (Lit, Moonlit, Tidal…): never change them. */
         internal val STAR_CODES = mapOf(
-            StarKind.LIT to 'L', StarKind.MOON to 'M', StarKind.TIDE to 'T', StarKind.COMET to 'C',
-            StarKind.KINDLED to 'K', StarKind.FROST to 'F', StarKind.DEW to 'D',
+            StarKind.STAR to 'L', StarKind.HALO to 'M', StarKind.MOON to 'T', StarKind.METEOR to 'C',
+            StarKind.FLARE to 'K', StarKind.COMET to 'F', StarKind.NEBULA to 'D',
         )
+
+        internal fun starOf(code: Char): StarKind? = STAR_CODES.entries.firstOrNull { it.value == code }?.key
 
         fun decode(text: String?): Board? {
             if (text == null) return null
             // Older saves (5 × 4 only): one character per tile, lowercase = lit.
             if (text.length == BoardShape.WIDE.size && text.all { it.uppercaseChar() in 'A'..'Z' }) {
-                return Board(text.mapIndexed { i, c -> Tile(i.toLong(), c.uppercaseChar(), if (c.isLowerCase()) StarKind.LIT else null) }, text.length.toLong())
+                return Board(text.mapIndexed { i, c -> Tile(i.toLong(), c.uppercaseChar(), if (c.isLowerCase()) StarKind.STAR else null) }, text.length.toLong())
             }
             val size = BoardShape.ofSize(text.length / 2)?.size?.takeIf { text.length % 2 == 0 } ?: return null
             val tiles = (0 until size).map { i ->
                 val letter = text[i * 2]
                 if (letter !in 'A'..'Z') return null
-                val star = STAR_CODES.entries.firstOrNull { it.value == text[i * 2 + 1] }?.key
+                val star = starOf(text[i * 2 + 1])
                 Tile(i.toLong(), letter, star)
             }
             return Board(tiles, size.toLong())

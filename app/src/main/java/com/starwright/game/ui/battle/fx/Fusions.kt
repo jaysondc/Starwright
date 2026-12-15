@@ -12,13 +12,13 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.starwright.game.logic.StarKind
+import com.starwright.game.logic.StarKind.METEOR
+import com.starwright.game.logic.StarKind.NEBULA
 import com.starwright.game.logic.StarKind.COMET
-import com.starwright.game.logic.StarKind.DEW
-import com.starwright.game.logic.StarKind.FROST
-import com.starwright.game.logic.StarKind.KINDLED
-import com.starwright.game.logic.StarKind.LIT
+import com.starwright.game.logic.StarKind.FLARE
+import com.starwright.game.logic.StarKind.STAR
+import com.starwright.game.logic.StarKind.HALO
 import com.starwright.game.logic.StarKind.MOON
-import com.starwright.game.logic.StarKind.TIDE
 import com.starwright.game.logic.StrikeEvent
 import com.starwright.game.ui.art.wren.Gfx
 import com.starwright.game.ui.art.wren.SvgPaths
@@ -42,9 +42,9 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /*
- * Star fusions, after the attack board on the UI polish mockup. When a word holds two kinds of star tile, their signs
+ * Star fusions, after the attack board on the UI polish mockup. When a word holds two kinds of celestial tile, their signs
  * fly together over the foe, collide, and play one effect that is both stars at once (Eclipse, Prism, Phoenix and the
- * rest). Star kinds pair up in the order the stars are listed (Lit, Moonlit, Tidal, Comet, Kindled, Frostlit, Dewlit);
+ * rest). Star kinds pair up in the order the stars are listed (Star, Halo, Moon, Meteor, Flare, Comet, Nebula);
  * each pair plays its fusion in turn, a kind left over plays its own signature, and a word with all seven plays Seven
  * skies instead. The rules don't change: every star still does what it says.
  */
@@ -73,33 +73,33 @@ object StarBeats {
     const val COLLIDE_MS = 240
 
     /** When each star's effect lands within Seven skies. */
-    val SEVEN_AT: Map<StarKind, Int> = mapOf(LIT to 700, MOON to 1260, TIDE to 1100, COMET to 1460, KINDLED to 1500, FROST to 1700, DEW to 2300)
+    val SEVEN_AT: Map<StarKind, Int> = mapOf(STAR to 700, HALO to 1260, MOON to 1100, METEOR to 1460, FLARE to 1500, COMET to 1700, NEBULA to 2300)
 
     private fun f(name: String, vararg at: Pair<StarKind, Int>, overWren: Boolean = false) = Fusion(name, mapOf(*at), overWren)
 
     /** Every pair of star kinds and the fusion it makes. */
     val FUSIONS: Map<Set<StarKind>, Fusion> = mapOf(
-        setOf(LIT, MOON) to f("Eclipse", LIT to 720, MOON to 1140),
-        setOf(LIT, TIDE) to f("Glittering tide", LIT to 524, TIDE to 524),
-        setOf(LIT, COMET) to f("Sunfall", LIT to 720, COMET to 720),
-        setOf(LIT, KINDLED) to f("Solar flare", LIT to 440, KINDLED to 440),
-        setOf(LIT, FROST) to f("Prism", FROST to 390, LIT to 960),
-        setOf(LIT, DEW) to f("Rainbow", LIT to 360, DEW to 1120),
-        setOf(MOON, TIDE) to f("Spring tide", TIDE to 683, MOON to 1280),
-        setOf(MOON, COMET) to f("Moonshot", COMET to 920, MOON to 1240),
-        setOf(MOON, KINDLED) to f("Harvest moon", KINDLED to 800, MOON to 1240),
-        setOf(MOON, FROST) to f("Winter moon", FROST to 660, MOON to 1240),
-        setOf(MOON, DEW) to f("Night dew", MOON to 880, DEW to 1000, overWren = true),
-        setOf(TIDE, COMET) to f("Splashdown", TIDE to 499, COMET to 499),
-        setOf(TIDE, KINDLED) to f("Steam burst", KINDLED to 340, TIDE to 563),
-        setOf(TIDE, FROST) to f("Frozen wave", FROST to 509, TIDE to 1040),
-        setOf(TIDE, DEW) to f("Spring rain", TIDE to 499, DEW to 1000),
-        setOf(COMET, KINDLED) to f("Fireball", COMET to 760, KINDLED to 760),
-        setOf(COMET, FROST) to f("Hailstorm", FROST to 820, COMET to 840),
-        setOf(COMET, DEW) to f("Wishing star", DEW to 540, COMET to 840),
-        setOf(KINDLED, FROST) to f("Frostfire", KINDLED to 440, FROST to 440),
-        setOf(KINDLED, DEW) to f("Phoenix", KINDLED to 340, DEW to 1120),
-        setOf(FROST, DEW) to f("Frost bloom", FROST to 690, DEW to 1280),
+        setOf(STAR, HALO) to f("Eclipse", STAR to 720, HALO to 1140),
+        setOf(STAR, MOON) to f("Glittering tide", STAR to 524, MOON to 524),
+        setOf(STAR, METEOR) to f("Sunfall", STAR to 720, METEOR to 720),
+        setOf(STAR, FLARE) to f("Solar flare", STAR to 440, FLARE to 440),
+        setOf(STAR, COMET) to f("Prism", COMET to 390, STAR to 960),
+        setOf(STAR, NEBULA) to f("Rainbow", STAR to 360, NEBULA to 1120),
+        setOf(HALO, MOON) to f("Spring tide", MOON to 683, HALO to 1280),
+        setOf(HALO, METEOR) to f("Haloshot", METEOR to 920, HALO to 1240),
+        setOf(HALO, FLARE) to f("Harvest halo", FLARE to 800, HALO to 1240),
+        setOf(HALO, COMET) to f("Winter halo", COMET to 660, HALO to 1240),
+        setOf(HALO, NEBULA) to f("Night dew", HALO to 880, NEBULA to 1000, overWren = true),
+        setOf(MOON, METEOR) to f("Splashdown", MOON to 499, METEOR to 499),
+        setOf(MOON, FLARE) to f("Steam burst", FLARE to 340, MOON to 563),
+        setOf(MOON, COMET) to f("Frozen wave", COMET to 509, MOON to 1040),
+        setOf(MOON, NEBULA) to f("Spring rain", MOON to 499, NEBULA to 1000),
+        setOf(METEOR, FLARE) to f("Fireball", METEOR to 760, FLARE to 760),
+        setOf(METEOR, COMET) to f("Hailstorm", COMET to 820, METEOR to 840),
+        setOf(METEOR, NEBULA) to f("Wishing star", NEBULA to 540, METEOR to 840),
+        setOf(FLARE, COMET) to f("Frostfire", FLARE to 440, COMET to 440),
+        setOf(FLARE, NEBULA) to f("Phoenix", FLARE to 340, NEBULA to 1120),
+        setOf(COMET, NEBULA) to f("Frost bloom", COMET to 690, NEBULA to 1280),
     )
 
     fun fusion(a: StarKind, b: StarKind): Fusion = FUSIONS.getValue(setOf(a, b))
@@ -135,9 +135,9 @@ object StarBeats {
     /** When the word's star beats are over (0 when it has none). */
     fun endMs(e: StrikeEvent): Int = beats(e).maxOfOrNull { it.t0 + it.dur + if (it.kind == Kind.SINGLE) 0 else TAIL_MS } ?: 0
 
-    /** When a fused Comet's second strike lands (its damage number shows then), or null if the comet isn't fused. */
-    fun cometMs(e: StrikeEvent): Int? = beats(e).firstOrNull { it.kind != Kind.SINGLE && COMET in it.ids }?.let { b ->
-        b.t0 + (if (b.kind == Kind.SEVEN) SEVEN_AT.getValue(COMET) else b.fusion!!.at.getValue(COMET))
+    /** When a fused Meteor's second strike lands (its damage number shows then), or null if the meteor isn't fused. */
+    fun meteorMs(e: StrikeEvent): Int? = beats(e).firstOrNull { it.kind != Kind.SINGLE && METEOR in it.ids }?.let { b ->
+        b.t0 + (if (b.kind == Kind.SEVEN) SEVEN_AT.getValue(METEOR) else b.fusion!!.at.getValue(METEOR))
     }
 
     /** How hard the star beats shake the screen at [t] (dp). */
@@ -188,19 +188,19 @@ private const val CREAM = 0xFFFFF4D6.toInt()
 private const val WHITE = 0xFFFFFFFF.toInt()
 private const val INK = 0xFF1A1530.toInt()
 private const val NIGHT = 0xFF0B1026.toInt()
-private const val LIT_C = 0xFFF2C14E.toInt()
-private const val MOON_C = 0xFFCFD6E6.toInt()
-private const val TIDE_C = 0xFF6FD3C7.toInt()
-private const val COMET_C = 0xFF9FF2FF.toInt()
-private const val KINDLED_C = 0xFFFF8A4C.toInt()
-private const val FROST_C = 0xFFBFE6FF.toInt()
-private const val DEW_C = 0xFF8BE9A8.toInt()
+private const val STAR_C = 0xFFF2C14E.toInt()
+private const val HALO_C = 0xFFCFD6E6.toInt()
+private const val MOON_C = 0xFF6FD3C7.toInt()
+private const val METEOR_C = 0xFF9FF2FF.toInt()
+private const val FLARE_C = 0xFFFF8A4C.toInt()
+private const val COMET_C = 0xFFBFE6FF.toInt()
+private const val NEBULA_C = 0xFF8BE9A8.toInt()
 private const val MINT = 0xFFB8F5C9.toInt()
 private const val AMBER = 0xFFFFB347.toInt()
 private val RB = intArrayOf(0xFFFF6B7A.toInt(), 0xFFFF8A4C.toInt(), 0xFFF2C14E.toInt(), 0xFF8BE9A8.toInt(), 0xFF6FD3C7.toInt(), 0xFF7AA8FF.toInt(), 0xFFB48CFF.toInt())
 
 private fun starC(k: StarKind): Int = when (k) {
-    LIT -> LIT_C; MOON -> MOON_C; TIDE -> TIDE_C; COMET -> COMET_C; KINDLED -> KINDLED_C; FROST -> FROST_C; DEW -> DEW_C
+    STAR -> STAR_C; HALO -> HALO_C; MOON -> MOON_C; METEOR -> METEOR_C; FLARE -> FLARE_C; COMET -> COMET_C; NEBULA -> NEBULA_C
 }
 
 private fun cl(v: Float) = clamp(v, 0f, 1f)
@@ -275,12 +275,12 @@ private class Sky(
     // ---- primitives --------------------------------------------------------------------------
 
     fun shader(gr: Gr, x: Float, y: Float, r: Float): Shader = when (gr) {
-        Gr.GLOW -> g.radial(x, y, r, 0f to rgba(CREAM, 0.95f), 1f to rgba(LIT_C, 0f))
-        Gr.BALL -> g.radial(x, y, r, 0f to WHITE, 0.45f to CREAM, 0.78f to LIT_C, 0.94f to rgba(0xFFFF9A5C.toInt(), 0.95f), 1f to rgba(0xFFFF6B7A.toInt(), 0f))
+        Gr.GLOW -> g.radial(x, y, r, 0f to rgba(CREAM, 0.95f), 1f to rgba(STAR_C, 0f))
+        Gr.BALL -> g.radial(x, y, r, 0f to WHITE, 0.45f to CREAM, 0.78f to STAR_C, 0.94f to rgba(0xFFFF9A5C.toInt(), 0.95f), 1f to rgba(0xFFFF6B7A.toInt(), 0f))
         Gr.FIRE -> g.radial(x, y, r, 0f to CREAM, 0.4f to 0xFFFFC46B.toInt(), 0.75f to rgba(0xFFFF7A45.toInt(), 0.8f), 1f to rgba(0xFFFF6B3C.toInt(), 0f))
         Gr.SMOKE -> g.radial(x, y, r, 0f to rgba(0xFF6D6A85.toInt(), 0.85f), 0.7f to rgba(0xFF4A4663.toInt(), 0.5f), 1f to rgba(0xFF3A3650.toInt(), 0f))
         Gr.STEAM -> g.radial(x, y, r, 0f to rgba(WHITE, 0.95f), 0.6f to rgba(0xFFE8EEF7.toInt(), 0.6f), 1f to rgba(0xFFC9D3E6.toInt(), 0f))
-        Gr.MOON_GLOW -> g.radial(x, y, r, 0f to rgba(0xFFE6ECF7.toInt(), 0.8f), 1f to rgba(MOON_C, 0f))
+        Gr.MOON_GLOW -> g.radial(x, y, r, 0f to rgba(0xFFE6ECF7.toInt(), 0.8f), 1f to rgba(HALO_C, 0f))
         Gr.MOON_DISC -> g.radial(x - 0.2f * r, y - 0.3f * r, r, 0f to WHITE, 0.7f to 0xFFE6ECF7.toInt(), 1f to 0xFFB9BEDF.toInt())
         Gr.HARVEST -> g.radial(x - 0.2f * r, y - 0.3f * r, r, 0f to 0xFFFFD08A.toInt(), 0.7f to 0xFFFF9A4C.toInt(), 1f to 0xFFE0642E.toInt())
         Gr.HARVEST_GLOW -> g.radial(x, y, r, 0f to rgba(0xFFFF9A4C.toInt(), 0.7f), 1f to rgba(0xFFFF6B3C.toInt(), 0f))
@@ -288,7 +288,7 @@ private class Sky(
     }
 
     fun ice(x0: Float, y0: Float, x1: Float, y1: Float): Shader =
-        g.linear(x0, y0, x1, y1, 0f to rgba(0xFFF4FBFF.toInt(), 0.85f), 0.5f to rgba(FROST_C, 0.55f), 1f to rgba(0xFF7FC4F0.toInt(), 0.7f))
+        g.linear(x0, y0, x1, y1, 0f to rgba(0xFFF4FBFF.toInt(), 0.85f), 0.5f to rgba(COMET_C, 0.55f), 1f to rgba(0xFF7FC4F0.toInt(), 0.7f))
 
     fun water(x0: Float, x1: Float): Shader = g.linear(x0, 0f, x1, 0f, 0f to 0xFF3FA9A0.toInt(), 0.5f to 0xFFBFF6EF.toInt(), 1f to 0xFF3FA9A0.toInt())
 
@@ -554,7 +554,7 @@ private class Sky(
         return V((1 - t) * (1 - t) * (wx - 40) + 2 * t * (1 - t) * (wx + 70) + t * t * (wx + 150), b - 2 * t * (1 - t) * hh - t * t * hh * 0.55f)
     }
 
-    fun waves(wx: Float, hh: Float) { wave(wx - 60, hh * 0.6f, TIDE_C, 0.5f, false); wave(wx, hh, 0xFF3FA9A0.toInt(), 0.86f, true) }
+    fun waves(wx: Float, hh: Float) { wave(wx - 60, hh * 0.6f, MOON_C, 0.5f, false); wave(wx, hh, 0xFF3FA9A0.toInt(), 0.86f, true) }
 
     /** A low swell of water moving along the ground at [sx]. */
     fun swell(sx: Float, w0: Float, w1: Float, rise: Float, fill: Int, stroke: Int, op: Float) {
@@ -599,7 +599,7 @@ private class Sky(
         }
     }
 
-    fun comet(from: V, to: V, d: Float, dur: Float, size: Float, color: Int, seed: Int, head: Int = CREAM) {
+    fun meteor(from: V, to: V, d: Float, dur: Float, size: Float, color: Int, seed: Int, head: Int = CREAM) {
         if (d < 0 || d >= dur) return
         val p = ein(d / dur); val hx = lerp(from.x, to.x, p); val hy = lerp(from.y, to.y, p)
         streak(hx, hy, to.x - from.x, to.y - from.y, 60 + 90 * size, 6 + 6 * size, color, 0.9f)
@@ -620,7 +620,7 @@ private class Sky(
         g.save(); g.translate(x, y); g.rotate(rotDeg * PI1 / 180); g.scale(sc * 0.72f); g.translate(-8f, -8f)
         val path = SvgPaths.of(d)
         if (filled) g.fill(path, rgba(INK, op))
-        if (!filled || id == LIT || id == COMET) g.stroke(path, rgba(INK, op), 1.8f)
+        if (!filled || id == STAR || id == METEOR) g.stroke(path, rgba(INK, op), 1.8f)
         g.restore()
     }
 
@@ -672,27 +672,27 @@ private class Sky(
 
     fun pair(a: StarKind, b: StarKind, dd: Float) {
         when (a to b) {
-            LIT to MOON -> eclipse(dd)
-            LIT to TIDE -> glitteringTide(dd)
-            LIT to COMET -> sunfall(dd)
-            LIT to KINDLED -> solarFlare(dd)
-            LIT to FROST -> prism(dd)
-            LIT to DEW -> rainbow(dd)
-            MOON to TIDE -> springTide(dd)
-            MOON to COMET -> moonshot(dd)
-            MOON to KINDLED -> harvestMoon(dd)
-            MOON to FROST -> winterMoon(dd)
-            MOON to DEW -> nightDew(dd)
-            TIDE to COMET -> splashdown(dd)
-            TIDE to KINDLED -> steamBurst(dd)
-            TIDE to FROST -> frozenWave(dd)
-            TIDE to DEW -> springRain(dd)
-            COMET to KINDLED -> fireball(dd)
-            COMET to FROST -> hailstorm(dd)
-            COMET to DEW -> wishingStar(dd)
-            KINDLED to FROST -> frostfire(dd)
-            KINDLED to DEW -> phoenix(dd)
-            FROST to DEW -> frostBloom(dd)
+            STAR to HALO -> eclipse(dd)
+            STAR to MOON -> glitteringTide(dd)
+            STAR to METEOR -> sunfall(dd)
+            STAR to FLARE -> solarFlare(dd)
+            STAR to COMET -> prism(dd)
+            STAR to NEBULA -> rainbow(dd)
+            HALO to MOON -> springTide(dd)
+            HALO to METEOR -> haloshot(dd)
+            HALO to FLARE -> harvestHalo(dd)
+            HALO to COMET -> winterHalo(dd)
+            HALO to NEBULA -> nightDew(dd)
+            MOON to METEOR -> splashdown(dd)
+            MOON to FLARE -> steamBurst(dd)
+            MOON to COMET -> frozenWave(dd)
+            MOON to NEBULA -> springRain(dd)
+            METEOR to FLARE -> fireball(dd)
+            METEOR to COMET -> hailstorm(dd)
+            METEOR to NEBULA -> wishingStar(dd)
+            FLARE to COMET -> frostfire(dd)
+            FLARE to NEBULA -> phoenix(dd)
+            COMET to NEBULA -> frostBloom(dd)
             else -> Unit
         }
     }
@@ -707,7 +707,7 @@ private class Sky(
         else {
             val tot = 1 - win(dd, 900f, 1150f); val dt = dd - 480
             disc(P.x, P.y, s1 * 1.02f, NIGHT, tot)
-            ring(P.x, P.y, s1 + 8, LIT_C, 10f, 0.5f * tot)
+            ring(P.x, P.y, s1 + 8, STAR_C, 10f, 0.5f * tot)
             ring(P.x, P.y, s1 + 3, CREAM, 5f, tot)
             val nC = 12 + 2 * ti
             for (q in 0 until nC) {
@@ -721,9 +721,9 @@ private class Sky(
         val ps = win(dd, 600f, 900f)
         if (ps > 0 && ps < 1) for (q in 0 until 5) {
             val p0 = toWren(P, mid(0.47f, 30f + q * 14), cl(ps * 1.25f - q * 0.06f))
-            twinkle(p0.x, p0.y, 6f, 1 - q * 0.15f, if (q % 2 == 1) MOON_C else LIT_C)
+            twinkle(p0.x, p0.y, 6f, 1 - q * 0.15f, if (q % 2 == 1) HALO_C else STAR_C)
         }
-        expRing(W.x, W.y - 6, dd - 900, 500f, 20f, 120f, LIT_C, 5f)
+        expRing(W.x, W.y - 6, dd - 900, 500f, 20f, 120f, STAR_C, 5f)
     }
 
     /** Glittering tide: a sunlit wave full of glints crashes over the foe in sparkling spray. */
@@ -732,14 +732,14 @@ private class Sky(
         if (p > 0 && p < 1) {
             waves(x, hh)
             val nG = 6 + 2 * ti
-            for (q in 0 until nG) { val c = crest(x, hh, (q + 0.5f) / nG); twinkle(c.x, c.y + 6, 3 + 4 * abs(sin(now * 0.02f + q * 1.7f)), 0.95f, if (q % 2 == 1) CREAM else LIT_C) }
+            for (q in 0 until nG) { val c = crest(x, hh, (q + 0.5f) / nG); twinkle(c.x, c.y + 6, 3 + 4 * abs(sin(now * 0.02f + q * 1.7f)), 0.95f, if (q % 2 == 1) CREAM else STAR_C) }
         }
         val dk = dd - dc
         if (dk < 0) return
-        drops(X.x - 10, X.y - 20, dk, 900f, 14 + 4 * ti, 340 + 120 * kz, COMET_C, 151, 3.5f)
-        drops(X.x, X.y - 30, dk, 900f, 10 + 2 * ti, 300f, LIT_C, 153, 3f)
-        for (q in 0 until 8 + 2 * ti) flashStar(X.x + (h(q + 155) - 0.5f) * 170, X.y - 30 + (h(q * 3 + 157) - 0.5f) * 150, dk - q * 45, 300f, 4f, 22 + 18 * kz, if (q % 2 == 1) CREAM else LIT_C, 0.2f)
-        rays(X.x, X.y - 20, dk, 500f, 10 + 2 * ti, 20f, 120 + 140 * kz, LIT_C, 3f, 0f, 159)
+        drops(X.x - 10, X.y - 20, dk, 900f, 14 + 4 * ti, 340 + 120 * kz, METEOR_C, 151, 3.5f)
+        drops(X.x, X.y - 30, dk, 900f, 10 + 2 * ti, 300f, STAR_C, 153, 3f)
+        for (q in 0 until 8 + 2 * ti) flashStar(X.x + (h(q + 155) - 0.5f) * 170, X.y - 30 + (h(q * 3 + 157) - 0.5f) * 150, dk - q * 45, 300f, 4f, 22 + 18 * kz, if (q % 2 == 1) CREAM else STAR_C, 0.2f)
+        rays(X.x, X.y - 20, dk, 500f, 10 + 2 * ti, 20f, 120 + 140 * kz, STAR_C, 3f, 0f, 159)
         flash += 0.22f * (1 - win(dk, 0f, 180f))
     }
 
@@ -754,19 +754,19 @@ private class Sky(
         val pc = win(dd, 260f, 480f)
         if (dd >= 260 && pc < 1) {
             val pe = ein(pc); val hx = lerp(sk.x, t0.x, pe); val hy = lerp(sk.y, t0.y, pe)
-            streak(hx, hy, t0.x - sk.x, t0.y - sk.y, 100 + 120 * z, 14 + 8 * z, LIT_C, 1f)
+            streak(hx, hy, t0.x - sk.x, t0.y - sk.y, 100 + 120 * z, 14 + 8 * z, STAR_C, 1f)
             gdisc(hx, hy, 14 + 8 * z, Gr.BALL, 1f)
         }
         val dk = dd - 480
         if (dk < 0) return
         oval(X.x, gnd + 6, 80 * (0.5f + 0.5f * eout(win(dk, 0f, 200f))), 10f, 0xFF1A1220.toInt(), 0.6f * (1 - win(dk, 500f, 900f)))
         flashStar(t0.x, t0.y, dk, 520f, 20f, 120 + 130 * kz, CREAM, 0.14f)
-        flashStar(t0.x, t0.y, dk, 420f, 10f, 80 + 70 * kz, LIT_C, 0.3f)
+        flashStar(t0.x, t0.y, dk, 420f, 10f, 80 + 70 * kz, STAR_C, 0.3f)
         gdisc(t0.x, t0.y, (40 + 40 * z) * eout(win(dk, 0f, 160f)), Gr.BALL, 1 - win(dk, 250f, 650f))
         rays(t0.x, t0.y, dk, 600f, 12 + 4 * ti, 30f, 180 + 220 * kz, CREAM, 4f, 0.2f, 161)
-        expRing(t0.x, t0.y, dk, 520f, 20f, 150 + 100 * kz, LIT_C, 6f)
-        expRing(t0.x, t0.y, dk - 60, 520f, 20f, 110 + 80 * kz, COMET_C, 4f)
-        sparks(t0.x, t0.y, dk, 700f, 14 + 3 * ti, 420f, LIT_C, 163, 320f)
+        expRing(t0.x, t0.y, dk, 520f, 20f, 150 + 100 * kz, STAR_C, 6f)
+        expRing(t0.x, t0.y, dk - 60, 520f, 20f, 110 + 80 * kz, METEOR_C, 4f)
+        sparks(t0.x, t0.y, dk, 700f, 14 + 3 * ti, 420f, STAR_C, 163, 320f)
         flash += (0.35f + 0.3f * kz) * (1 - win(dk, 0f, 220f))
     }
 
@@ -821,7 +821,7 @@ private class Sky(
     fun rainbow(dd: Float) {
         val gg = eout(win(dd, 0f, 180f))
         if (dd < 320) {
-            drop(X.x, X.y - 30, (7 + 3 * z) * gg, DEW_C, gg)
+            drop(X.x, X.y - 30, (7 + 3 * z) * gg, NEBULA_C, gg)
             flashStar(X.x - 4, X.y - 36, dd - 120, 300f, 6f, 40 + 30 * kz, CREAM, 0.2f)
         }
         val ap = eio(win(dd, 200f, 650f)); val fo = 1 - win(dd, 950f, 1150f)
@@ -835,14 +835,14 @@ private class Sky(
         if (pd > 0 && pd < 1) {
             val a = TAU1 - PI1 * eio(pd); val r0 = rx - 3
             val px = cx + cos(a) * r0; val py = cy + sin(a) * r0 * 0.82f - 4
-            drop(px, py, 7 + 3 * z, DEW_C, 1f)
+            drop(px, py, 7 + 3 * z, NEBULA_C, 1f)
             twinkle(px + 8, py - 10, 5f, 0.9f, WHITE)
         }
         val dh = dd - 880
         if (dh >= 0) {
             for (q in 0 until 3) drops(W.x, W.y - 30, dh, 600f, 5, 260f, RB[q * 2], 171 + q * 9, 3f)
             flashStar(W.x, W.y - 40, dh, 320f, 10f, 60 + 30 * kz, WHITE, 0.22f)
-            motes(W.x, W.y + 20, dh, 800f, 10, 100f, 140f, LIT_C, 179)
+            motes(W.x, W.y + 20, dh, 800f, 10, 100f, 140f, STAR_C, 179)
         }
     }
 
@@ -860,20 +860,20 @@ private class Sky(
             g.fill(p, rgba(0xFF4FA3B8.toInt(), 0.6f * mo))
         }
         val p = win(dd, 200f, 800f); val dc = 200 + 600 * PC; val hh = wh(p, 160 + 120 * kz)
-        if (p > 0 && p < 1) { val x = wx(p); wave(x - 110, hh * 0.7f, TIDE_C, 0.55f, true); wave(x, hh, 0xFF2F8F9A.toInt(), 0.88f, true) }
+        if (p > 0 && p < 1) { val x = wx(p); wave(x - 110, hh * 0.7f, MOON_C, 0.55f, true); wave(x, hh, 0xFF2F8F9A.toInt(), 0.88f, true) }
         val dk = dd - dc
         if (dk >= 0) {
-            drops(X.x - 10, X.y - 40, dk, 900f, 18 + 4 * ti, 380 + 120 * kz, COMET_C, 181, 4f)
+            drops(X.x - 10, X.y - 40, dk, 900f, 18 + 4 * ti, 380 + 120 * kz, METEOR_C, 181, 4f)
             drops(X.x + 10, X.y - 60, dk, 900f, 10 + 2 * ti, 320f, WHITE, 183, 3f)
             expRing(X.x, X.y, dk, 460f, 20f, 140 + 60 * kz, CREAM, 5f)
         }
         val rp2 = win(dd, 760f, 1040f)
-        if (rp2 > 0 && rp2 < 1) { val sx = lerp(X.x, W.x, eio(rp2)); swell(sx, 60f, 60f, 36f, COMET_C, WHITE, 0.7f); twinkle(sx, gnd - 6, 6f, 1f, WHITE) }
-        expRing(W.x, W.y - 6, dd - 1040, 500f, 20f, 120f, TIDE_C, 5f)
+        if (rp2 > 0 && rp2 < 1) { val sx = lerp(X.x, W.x, eio(rp2)); swell(sx, 60f, 60f, 36f, METEOR_C, WHITE, 0.7f); twinkle(sx, gnd - 6, 6f, 1f, WHITE) }
+        expRing(W.x, W.y - 6, dd - 1040, 500f, 20f, 120f, MOON_C, 5f)
     }
 
-    /** Moonshot: the comet loops around a crescent moon and slingshots into the foe with a crescent slash. */
-    fun moonshot(dd: Float) {
+    /** Haloshot: the meteor loops around a crescent moon and slingshots into the foe with a crescent slash. */
+    fun haloshot(dd: Float) {
         val m = mid(0.54f, 80f); val mo = cl(dd / 200) * (1 - win(dd, 950f, 1150f))
         val a0 = V(m.x + cos(1.75f * PI1) * 70, m.y + sin(1.75f * PI1) * 55)
         gdisc(m.x, m.y, 64f, Gr.MOON_GLOW, 0.5f * mo)
@@ -888,22 +888,22 @@ private class Sky(
         } else if (dd >= 560 && dd < 680) {
             hd = lp(a0, V(X.x, X.y - 20), ein(win(dd, 560f, 680f))); dir = V(X.x - a0.x, X.y - 20 - a0.y)
         }
-        hd?.let { streak(it.x, it.y, dir.x, dir.y, 60 + 80 * z, 7 + 5 * z, COMET_C, 1f); disc(it.x, it.y, 8 + 5 * z, CREAM, 1f, COMET_C, 3f) }
+        hd?.let { streak(it.x, it.y, dir.x, dir.y, 60 + 80 * z, 7 + 5 * z, METEOR_C, 1f); disc(it.x, it.y, 8 + 5 * z, CREAM, 1f, METEOR_C, 3f) }
         val dk = dd - 680
         if (dk >= 0) {
             crescent(X.x, X.y - 10, (50 + 30 * z) * (0.6f + 0.4f * eout(win(dk, 0f, 200f))), -40f, WHITE, 1 - win(dk, 0f, 500f))
             flashStar(X.x, X.y - 10, dk, 400f, 16f, 90 + 80 * kz, 0xFFE6ECF7.toInt(), 0.18f)
-            expRing(X.x, X.y - 10, dk, 460f, 16f, 120 + 60 * kz, COMET_C, 5f)
-            sparks(X.x, X.y - 10, dk, 600f, 12 + 3 * ti, 400f, MOON_C, 191, 300f)
+            expRing(X.x, X.y - 10, dk, 460f, 16f, 120 + 60 * kz, METEOR_C, 5f)
+            sparks(X.x, X.y - 10, dk, 600f, 12 + 3 * ti, 400f, HALO_C, 191, 300f)
             flash += (0.25f + 0.25f * kz) * (1 - win(dk, 0f, 180f))
         }
         val ps = win(dd, 740f, 1000f)
-        if (ps > 0 && ps < 1) { val p0 = toWren(m, mid(0.2f, 60f), ps); crescent(p0.x, p0.y, 12f, ps * 540, WHITE, 1f, MOON_C) }
-        expRing(W.x, W.y - 6, dd - 1000, 500f, 20f, 120f, MOON_C, 5f)
+        if (ps > 0 && ps < 1) { val p0 = toWren(m, mid(0.2f, 60f), ps); crescent(p0.x, p0.y, 12f, ps * 540, WHITE, 1f, HALO_C) }
+        expRing(W.x, W.y - 6, dd - 1000, 500f, 20f, 120f, HALO_C, 5f)
     }
 
-    /** Harvest moon: a huge orange moon rises behind the foe and rains embers that set it ablaze. */
-    fun harvestMoon(dd: Float) {
+    /** Harvest halo: a huge orange moon rises behind the foe and rains embers that set it ablaze. */
+    fun harvestHalo(dd: Float) {
         val mo = cl(dd / 300) * (1 - win(dd, 980f, 1160f)); val r = 70 + 30 * z
         val mx = X.x + 66; val my = lerp(260f, max(120f, top + r * 0.7f), eout(win(dd, 0f, 480f)))
         gdisc(mx, my, r * 1.6f, Gr.HARVEST_GLOW, 0.6f * mo, L_BACK)
@@ -915,25 +915,25 @@ private class Sky(
             val ph = frac((dd - 250) / 420 + h(q + 221))
             val sx = mx - 60 + h(q * 3 + 223) * 120 - 100 * ph; val sy = my + 20 + ph * (X.y - my)
             disc(sx, sy, 2.5f, if (q % 2 == 1) AMBER else 0xFFFF6B3C.toInt(), bell(ph))
-            ln(sx, sy, sx + 10, sy - 10, KINDLED_C, 1.5f, 0.5f * bell(ph))
+            ln(sx, sy, sx + 10, sy - 10, FLARE_C, 1.5f, 0.5f * bell(ph))
         }
         val dk = dd - 560
         if (dk >= 0) {
             if (dk < 460) gdisc(X.x, X.y, (50 + 60 * z) * (0.35f + 0.65f * eout(dk / 460)), Gr.FIRE, 1 - dk / 460)
-            expRing(X.x, X.y, dk, 420f, 20f, 110 + 60 * kz, KINDLED_C, 5f)
+            expRing(X.x, X.y, dk, 420f, 20f, 110 + 60 * kz, FLARE_C, 5f)
             ring6(dk, X, 6 + 2 * ti, 34 + 30 * z, 8 + 4 * z, 230, 420f, 640f)
         }
         val ps = win(dd, 660f, 1000f)
         if (ps > 0 && ps < 1) {
             val p0 = toWren(V(mx, my), mid(0.54f, 40f), ps)
-            crescent(p0.x, p0.y, 13f, ps * 540, KINDLED_C, 1f, CREAM)
+            crescent(p0.x, p0.y, 13f, ps * 540, FLARE_C, 1f, CREAM)
             twinkle(p0.x + 10, p0.y + 8, 4f, 0.8f, AMBER)
         }
-        expRing(W.x, W.y - 6, dd - 1000, 500f, 20f, 120f, KINDLED_C, 5f)
+        expRing(W.x, W.y - 6, dd - 1000, 500f, 20f, 120f, FLARE_C, 5f)
     }
 
-    /** Winter moon: an icy crescent's moonbeam freezes the foe inside crescent blades of ice. */
-    fun winterMoon(dd: Float) {
+    /** Winter halo: an icy crescent's moonbeam freezes the foe inside crescent blades of ice. */
+    fun winterHalo(dd: Float) {
         val mo = cl(dd / 260) * (1 - win(dd, 950f, 1150f)); val m = V(X.x, max(X.y - 150, top + 36))
         gdisc(m.x, m.y, 56f, Gr.MOON_GLOW, 0.6f * mo)
         crescent(m.x, m.y, 26 + 10 * z, -30f, 0xFFDDF3FF.toInt(), mo, WHITE)
@@ -955,7 +955,7 @@ private class Sky(
             flashStar(X.x, X.y, dk, 300f, 14f, 80 + 60 * kz, WHITE, 0.2f)
             val ds = dk - shT
             if (ds >= 0) {
-                shards(X.x, X.y, ds, 300f, 12 + 3 * ti, 340 + 100 * kz, intArrayOf(0xFFE6F6FF.toInt(), FROST_C, WHITE), 243, 6 + 2 * z)
+                shards(X.x, X.y, ds, 300f, 12 + 3 * ti, 340 + 100 * kz, intArrayOf(0xFFE6F6FF.toInt(), COMET_C, WHITE), 243, 6 + 2 * z)
                 flash += 0.25f * (1 - win(ds, 0f, 160f))
             }
         }
@@ -965,7 +965,7 @@ private class Sky(
             crescent(p0.x, p0.y, 12f, ps * 540, 0xFFDDF3FF.toInt(), 1f, WHITE)
             flake(p0.x + 14, p0.y + 6, 6f, ps * 6, 0.8f)
         }
-        expRing(W.x, W.y - 6, dd - 1000, 500f, 20f, 120f, FROST_C, 5f)
+        expRing(W.x, W.y - 6, dd - 1000, 500f, 20f, 120f, COMET_C, 5f)
     }
 
     /** Night dew: night falls over Wren and silver dew drifts down from a crescent moon, warding and healing her. */
@@ -977,16 +977,16 @@ private class Sky(
             val ph = frac((dd - 150) / 650 + h(q + 251))
             drop(W.x + (h(q * 3 + 253) - 0.5f) * 140, lerp(m.y + 20, W.y + 40, ph), 3.5f, MINT, bell(ph) * 0.9f * (1 - win(dd, 800f, 900f)))
         }
-        expRing(W.x, W.y - 6, dd - 640, 500f, 20f, 120f, DEW_C, 5f)
+        expRing(W.x, W.y - 6, dd - 640, 500f, 20f, 120f, NEBULA_C, 5f)
         flashStar(W.x, W.y - 40, dd - 760, 320f, 10f, 60 + 30 * kz, WHITE, 0.22f)
     }
 
-    /** Splashdown: the comet plunges into the breaking wave and blasts up a towering column of water. */
+    /** Splashdown: the meteor plunges into the breaking wave and blasts up a towering column of water. */
     fun splashdown(dd: Float) {
         val p = win(dd, 0f, 640f); val dc = 640 * PC; val sk = sky(X.x + 101, 18f)
         if (p > 0 && p < 1) waves(wx(p), wh(p, 110 + 100 * kz))
         if (dd < 150) { val gg = win(dd, 0f, 130f); twinkle(sk.x, sk.y, 4 + 12 * gg, gg, WHITE, 0.18f) }
-        comet(sk, V(X.x, X.y - 10), dd - (dc - 215), 215f, z, COMET_C, 261)
+        meteor(sk, V(X.x, X.y - 10), dd - (dc - 215), 215f, z, METEOR_C, 261)
         val dk = dd - dc
         if (dk < 0) return
         val colH = (gnd - top - 10) * eout(win(dk, 0f, 160f)) * (1 - ein(win(dk, 420f, 700f)))
@@ -1001,9 +1001,9 @@ private class Sky(
             g.fill(q, water(X.x - cw, X.x + cw), 0.9f)
             g.stroke(q, rgba(WHITE, 0.9f), 2f)
         }
-        drops(X.x, tp + 10, dk - 300, 700f, 20 + 5 * ti, 300f, COMET_C, 263, 4f, 3f)
+        drops(X.x, tp + 10, dk - 300, 700f, 20 + 5 * ti, 300f, METEOR_C, 263, 4f, 3f)
         drops(X.x, gnd - 20, dk, 800f, 14 + 3 * ti, 420 + 120 * kz, WHITE, 265, 3f)
-        expRing(X.x, gnd - 10, dk, 500f, 20f, 160 + 60 * kz, COMET_C, 5f)
+        expRing(X.x, gnd - 10, dk, 500f, 20f, 160 + 60 * kz, METEOR_C, 5f)
         flashStar(X.x, X.y - 10, dk, 360f, 16f, 90 + 70 * kz, WHITE, 0.18f)
         flash += (0.25f + 0.25f * kz) * (1 - win(dk, 0f, 180f))
     }
@@ -1055,8 +1055,8 @@ private class Sky(
         }
         val ds = dd - shT
         if (ds >= 0) {
-            shards(x + 90, b - hh * 0.4f, ds, 340f, 16 + 4 * ti, 380 + 120 * kz, intArrayOf(0xFFE6F6FF.toInt(), 0xFF9FD8FF.toInt(), WHITE, TIDE_C), 283, 7 + 2 * z)
-            drops(X.x, X.y - 20, ds, 340f, 10, 300f, COMET_C, 285, 3f)
+            shards(x + 90, b - hh * 0.4f, ds, 340f, 16 + 4 * ti, 380 + 120 * kz, intArrayOf(0xFFE6F6FF.toInt(), 0xFF9FD8FF.toInt(), WHITE, MOON_C), 283, 7 + 2 * z)
+            drops(X.x, X.y - 20, ds, 340f, 10, 300f, METEOR_C, 285, 3f)
             flashStar(X.x, X.y - 10, ds, 300f, 20f, 110 + 70 * kz, WHITE, 0.16f)
             flash += (0.3f + 0.2f * kz) * (1 - win(ds, 0f, 180f))
         }
@@ -1068,11 +1068,11 @@ private class Sky(
         if (p > 0 && p < 1) waves(wx(p), wh(p, 100 + 100 * kz))
         val dk = dd - dc
         if (dk >= 0) {
-            drops(X.x - 10, X.y - 20, dk, 800f, 12 + 3 * ti, 320f, COMET_C, 291, 3.5f)
+            drops(X.x - 10, X.y - 20, dk, 800f, 12 + 3 * ti, 320f, METEOR_C, 291, 3.5f)
             expRing(X.x, X.y, dk, 420f, 20f, 110 + 50 * kz, CREAM, 4f)
         }
         val rp2 = win(dd, 520f, 760f)
-        if (rp2 > 0 && rp2 < 1) swell(lerp(X.x - 40, W.x + 30, eio(rp2)), 70f, 50f, 38f, TIDE_C, CREAM, 0.75f)
+        if (rp2 > 0 && rp2 < 1) swell(lerp(X.x - 40, W.x + 30, eio(rp2)), 70f, 50f, 38f, MOON_C, CREAM, 0.75f)
         val dh = dd - 760
         if (dh >= 0) {
             val fx = W.x + 40; val colH = (100 + 40 * kz) * eout(win(dh, 0f, 160f)) * (1 - ein(win(dh, 160f, 320f)))
@@ -1082,7 +1082,7 @@ private class Sky(
                 g.fill(q, water(fx - 14, fx + 14), 0.9f)
                 g.stroke(q, rgba(WHITE, 0.9f), 2f)
             }
-            drops(fx, gnd - 60, dh, 360f, 12, 280f, DEW_C, 293, 3f, 2.6f)
+            drops(fx, gnd - 60, dh, 360f, 12, 280f, NEBULA_C, 293, 3f, 2.6f)
             for (q in 0 until 8 + 2 * ti) {
                 val ph = frac(dh / 420 + h(q + 295))
                 drop(W.x + (h(q * 3 + 297) - 0.5f) * 120, lerp(max(150f, top + 20), W.y + 40, ph), 3f, MINT, bell(ph) * (1 - win(dh, 320f, 420f)))
@@ -1090,7 +1090,7 @@ private class Sky(
         }
     }
 
-    /** Fireball: the comet comes down as a flaming meteor trailing smoke and explodes, leaving a burning crater. */
+    /** Fireball: it comes down flaming and trailing smoke and explodes, leaving a burning crater. */
     fun fireball(dd: Float) {
         val sk = sky(X.x + 111, 10f); val t0 = V(X.x, X.y - 10)
         if (dd < 280) { val gg = win(dd, 0f, 240f); gdisc(sk.x, sk.y, (8 + 6 * z) * gg, Gr.FIRE, gg); twinkle(sk.x, sk.y, 6 + 8 * gg, gg, AMBER, 0.2f) }
@@ -1098,29 +1098,29 @@ private class Sky(
         if (dd >= 260 && pc < 1) {
             val pe = ein(pc); val hx = lerp(sk.x, t0.x, pe); val hy = lerp(sk.y, t0.y, pe)
             for (q in 4 downTo 1) { val bq = cl(pe - q * 0.07f); gdisc(lerp(sk.x, t0.x, bq), lerp(sk.y, t0.y, bq) - q * 3, (12 + 6 * z) * (0.6f + q * 0.25f), Gr.SMOKE, 0.6f - q * 0.1f) }
-            streak(hx, hy, t0.x - sk.x, t0.y - sk.y, 90 + 110 * z, 14 + 8 * z, KINDLED_C, 1f)
+            streak(hx, hy, t0.x - sk.x, t0.y - sk.y, 90 + 110 * z, 14 + 8 * z, FLARE_C, 1f)
             gdisc(hx, hy, 18 + 10 * z, Gr.FIRE, 1f)
             disc(hx, hy, 7 + 3 * z, CREAM, 1f)
         }
         val dk = dd - 520
         if (dk < 0) return
         oval(X.x, gnd + 6, 90 * eout(win(dk, 0f, 200f)), 11f, 0xFF1A1220.toInt(), 0.7f * (1 - win(dk, 500f, 640f)))
-        boom(dk, X.x, X.y - 6, 60 + 50 * z, KINDLED_C)
+        boom(dk, X.x, X.y - 6, 60 + 50 * z, FLARE_C)
         flashStar(t0.x, t0.y, dk, 400f, 16f, 100 + 90 * kz, CREAM, 0.16f)
         sparks(X.x, X.y, dk, 700f, 14 + 3 * ti, 420f, AMBER, 301, 400f)
         for (q in 0 until 4) flame(X.x - 60 + q * 40, gnd + 6, (24 + 16 * z) * eout(win(dk, 60f, 200f)) * (1 - win(dk, 520f, 640f)), 7f, q + 303, 1f)
         flash += (0.35f + 0.3f * kz) * (1 - win(dk, 0f, 220f))
     }
 
-    /** Hailstorm: the comet bursts overhead into hailstones that pelt the foe and freeze it where it stands. */
+    /** Hailstorm: the meteor bursts overhead into hailstones that pelt the foe and freeze it where it stands. */
     fun hailstorm(dd: Float) {
         val sk = sky(X.x + 101, 18f); val bp = V(X.x, max(X.y - 170, top + 24))
         if (dd < 200) { val gg = win(dd, 0f, 180f); twinkle(sk.x, sk.y, 4 + 12 * gg, gg, WHITE, 0.18f) }
-        comet(sk, bp, dd - 120, 200f, z, FROST_C, 311)
+        meteor(sk, bp, dd - 120, 200f, z, COMET_C, 311)
         val dx3 = dd - 320
         if (dx3 < 0) return
         flashStar(bp.x, bp.y, dx3, 300f, 10f, 60 + 40 * kz, WHITE, 0.2f)
-        expRing(bp.x, bp.y, dx3, 360f, 10f, 90f, FROST_C, 4f)
+        expRing(bp.x, bp.y, dx3, 360f, 10f, 90f, COMET_C, 4f)
         chill = max(chill, 0.55f * win(dx3, 0f, 200f) * (1 - win(dd, 950f, 1150f)))
         val nH = 18 + 6 * ti; val fall = 260f
         for (q in 0 until nH) {
@@ -1130,13 +1130,13 @@ private class Sky(
             if (dq < fall) {
                 val pq = ein(dq / fall); val hx = lerp(sx, tx, pq); val hy = lerp(bp.y, ty, pq)
                 if (layer == L_FRONT) { val r = rockP(hx, hy, 3 + 2 * z, q.toFloat()); g.fill(r, 0xFFE6F6FF.toInt()); g.stroke(r, WHITE, 1f) }
-                ln(hx, hy, hx - (tx - sx) * 0.08f, hy - (ty - bp.y) * 0.12f, FROST_C, 2f, 0.6f)
+                ln(hx, hy, hx - (tx - sx) * 0.08f, hy - (ty - bp.y) * 0.12f, COMET_C, 2f, 0.6f)
             } else sparks(tx, ty, dq - fall, 160f, 4, 160f, WHITE, 319 + q, 0f, 1.6f)
         }
         spikes(X.x, gnd + 2, dd - 640, 3 + 2 * ti, 40 + 40 * z, 140f, 321, 1 - win(dd, 950f, 1150f))
     }
 
-    /** Wishing star: the comet swoops low past Wren sprinkling healing stardust, then curves up into the foe. */
+    /** Wishing star: the meteor swoops low past Wren sprinkling healing stardust, then curves up into the foe. */
     fun wishingStar(dd: Float) {
         val a0 = V(left - 30, top + 40); val c0 = V(max(left + 10, W.x - 78), W.y + 68); val b0 = V(lerp(W.x, X.x, 0.36f), max(W.y - 92, top + 20))
         var hd: V? = null; var dir = V(0f, 0f)
@@ -1146,16 +1146,16 @@ private class Sky(
         } else if (dd < 600) {
             hd = lp(b0, V(X.x, X.y - 10), ein(win(dd, 420f, 600f))); dir = V(X.x - b0.x, X.y - 10 - b0.y)
         }
-        hd?.let { streak(it.x, it.y, dir.x, dir.y, 70 + 70 * z, 7 + 5 * z, COMET_C, 1f); disc(it.x, it.y, 8 + 5 * z, CREAM, 1f, DEW_C, 3f) }
+        hd?.let { streak(it.x, it.y, dir.x, dir.y, 70 + 70 * z, 7 + 5 * z, METEOR_C, 1f); disc(it.x, it.y, 8 + 5 * z, CREAM, 1f, NEBULA_C, 3f) }
         if (dd > 200 && dd < 800) for (q in 0 until 10 + 3 * ti) {
             val ph = frac((dd - 200) / 500 + h(q + 333))
-            twinkle(W.x + (h(q * 3 + 335) - 0.5f) * 130, lerp(W.y - 100, W.y + 50, ph), 3f, bell(ph) * (1 - win(dd, 700f, 800f)), if (q % 2 == 1) DEW_C else LIT_C)
+            twinkle(W.x + (h(q * 3 + 335) - 0.5f) * 130, lerp(W.y - 100, W.y + 50, ph), 3f, bell(ph) * (1 - win(dd, 700f, 800f)), if (q % 2 == 1) NEBULA_C else STAR_C)
         }
         val dk = dd - 600
         if (dk >= 0) {
             flashStar(X.x, X.y - 10, dk, 420f, 16f, 90 + 80 * kz, WHITE, 0.18f)
-            expRing(X.x, X.y - 10, dk, 460f, 16f, 110 + 60 * kz, COMET_C, 5f)
-            expRing(X.x, X.y - 10, dk - 60, 460f, 16f, 80 + 50 * kz, DEW_C, 4f)
+            expRing(X.x, X.y - 10, dk, 460f, 16f, 110 + 60 * kz, METEOR_C, 5f)
+            expRing(X.x, X.y - 10, dk - 60, 460f, 16f, 80 + 50 * kz, NEBULA_C, 4f)
             sparks(X.x, X.y - 10, dk, 600f, 12 + 3 * ti, 380f, MINT, 331, 300f)
             flash += (0.22f + 0.25f * kz) * (1 - win(dk, 0f, 180f))
         }
@@ -1181,7 +1181,7 @@ private class Sky(
                 jag(X, V(X.x + cos(a) * (60 + 40 * z), X.y + sin(a) * (70 + 40 * z)), 6, 8f, 353 + q, WHITE, 2.5f, 1 - win(dc2, 200f, 520f))
             }
             expRing(X.x, X.y, dc2, 420f, 20f, 140 + 60 * kz, 0xFF9FD8FF.toInt(), 5f)
-            expRing(X.x, X.y, dc2 - 50, 420f, 20f, 110 + 50 * kz, KINDLED_C, 4f)
+            expRing(X.x, X.y, dc2 - 50, 420f, 20f, 110 + 50 * kz, FLARE_C, 4f)
             flashStar(X.x, X.y, dc2, 320f, 20f, 100 + 70 * kz, WHITE, 0.16f)
             shards(X.x, X.y, dc2, 420f, 8 + 2 * ti, 320f, intArrayOf(0xFF9FD8FF.toInt(), AMBER, WHITE), 355, 5f)
             flash += (0.3f + 0.2f * kz) * (1 - win(dc2, 0f, 180f))
@@ -1222,7 +1222,7 @@ private class Sky(
             val op = gg * (1 - win(dd, 280f, 320f))
             if (op > 0.01f) {
                 val r = max(0.5f, (8 + 3 * z) * gg); val d = dropP(p.x, p.y, r)
-                if (fz > 0) g.fill(d, ice(p.x - r, p.y - r * 1.45f, p.x + r, p.y + r), op) else g.fill(d, rgba(DEW_C, op))
+                if (fz > 0) g.fill(d, ice(p.x - r, p.y - r * 1.45f, p.x + r, p.y + r), op) else g.fill(d, rgba(NEBULA_C, op))
                 g.stroke(d, rgba(WHITE, op), 1.5f)
             }
         }
@@ -1231,7 +1231,7 @@ private class Sky(
             val r = (50 + 40 * z) * fr
             gdisc(p.x, p.y, r * 1.2f, Gr.MOON_GLOW, 0.5f * fo)
             flake(p.x, p.y, r, dd * 0.0015f, fo, WHITE, 4f)
-            flake(p.x, p.y, r * 0.92f, dd * 0.0015f, fo, FROST_C, 2f)
+            flake(p.x, p.y, r * 0.92f, dd * 0.0015f, fo, COMET_C, 2f)
             for (q in 0 until 6) { val a = dd * 0.0015f + q * PI1 / 3; twinkle(p.x + cos(a) * r, p.y + sin(a) * r, 5 + 3 * sin(now * 0.03f + q), fo, WHITE) }
         }
         chill = max(chill, 0.5f * win(dd, 300f, 500f) * (1 - win(dd, 900f, 1150f)))
@@ -1239,7 +1239,7 @@ private class Sky(
         val dk = dd - 700
         if (dk >= 0) {
             flashStar(p.x, p.y, dk, 320f, 20f, 110 + 70 * kz, WHITE, 0.16f)
-            shards(p.x, p.y, dk, 380f, 10 + 2 * ti, 300f, intArrayOf(WHITE, FROST_C), 371, 4f, 120f)
+            shards(p.x, p.y, dk, 380f, 10 + 2 * ti, 300f, intArrayOf(WHITE, COMET_C), 371, 4f, 120f)
             flash += 0.25f * (1 - win(dk, 0f, 160f))
             val pf = win(dk, 60f, 340f)
             if (pf > 0 && pf < 1) for (q in 0 until 5) { val p0 = toWren(p, mid(0.52f, 40f + q * 18), cl(pf - q * 0.05f)); flake(p0.x, p0.y, 7f, now * 0.004f + q, 1 - q * 0.12f, WHITE, 2f) }
@@ -1297,13 +1297,13 @@ private class Sky(
         if (df < 0 || df > 700) return
         flashStar(gx, gy, df, 260f, 8f, 40 + 20 * kz, WHITE, 0.22f)
         when (id) {
-            LIT -> { rays(X.x, X.y - 10, df, 400f, 10, 20f, 120f, LIT_C, 3f, 0f, 421); gdisc(X.x, X.y - 10, 30 * eout(win(df, 0f, 120f)), Gr.BALL, 1 - win(df, 200f, 500f)) }
-            MOON -> { val p = win(df, 0f, 360f); if (p < 1) { val p0 = toWren(V(gx, gy), mid(0.54f, 40f), p); crescent(p0.x, p0.y, 12f, p * 540, WHITE, 1f, MOON_C) } }
-            TIDE -> { drops(X.x, X.y - 20, df, 600f, 12, 300f, COMET_C, 431, 3.5f); expRing(X.x, X.y, df, 360f, 16f, 100f, TIDE_C, 5f) }
-            COMET -> { comet(sky(X.x + 101, 10f), V(X.x, X.y - 10), df, 160f, 0.6f, COMET_C, 441); flashStar(X.x, X.y - 10, df - 160, 300f, 10f, 70f, COMET_C, 0.2f) }
-            KINDLED -> if (df < 400) gdisc(X.x, X.y, 70 * (0.35f + 0.65f * eout(df / 400)), Gr.FIRE, 1 - df / 400)
-            FROST -> spikes(X.x, gnd + 2, df, 5, 60f, 150f, 451, 1 - win(df, 400f, 700f))
-            DEW -> { val p = win(df, 0f, 400f); if (p < 1) { val p0 = toWren(V(gx, gy), mid(0.52f, 30f), p); drop(p0.x, p0.y, 7f, DEW_C, 1f) } }
+            STAR -> { rays(X.x, X.y - 10, df, 400f, 10, 20f, 120f, STAR_C, 3f, 0f, 421); gdisc(X.x, X.y - 10, 30 * eout(win(df, 0f, 120f)), Gr.BALL, 1 - win(df, 200f, 500f)) }
+            HALO -> { val p = win(df, 0f, 360f); if (p < 1) { val p0 = toWren(V(gx, gy), mid(0.54f, 40f), p); crescent(p0.x, p0.y, 12f, p * 540, WHITE, 1f, HALO_C) } }
+            MOON -> { drops(X.x, X.y - 20, df, 600f, 12, 300f, METEOR_C, 431, 3.5f); expRing(X.x, X.y, df, 360f, 16f, 100f, MOON_C, 5f) }
+            METEOR -> { meteor(sky(X.x + 101, 10f), V(X.x, X.y - 10), df, 160f, 0.6f, METEOR_C, 441); flashStar(X.x, X.y - 10, df - 160, 300f, 10f, 70f, METEOR_C, 0.2f) }
+            FLARE -> if (df < 400) gdisc(X.x, X.y, 70 * (0.35f + 0.65f * eout(df / 400)), Gr.FIRE, 1 - df / 400)
+            COMET -> spikes(X.x, gnd + 2, df, 5, 60f, 150f, 451, 1 - win(df, 400f, 700f))
+            NEBULA -> { val p = win(df, 0f, 400f); if (p < 1) { val p0 = toWren(V(gx, gy), mid(0.52f, 30f), p); drop(p0.x, p0.y, 7f, NEBULA_C, 1f) } }
         }
     }
 }
@@ -1314,9 +1314,9 @@ private fun dimOf(b: StarBeats.Beat, d: Float): Float = when (b.kind) {
     StarBeats.Kind.PAIR -> {
         val dd = d - StarBeats.COLLIDE_MS
         when (b.ids[0] to b.ids[1]) {
-            LIT to MOON -> 0.5f * eio(win(dd, 50f, 480f)) * (1 - win(dd, 900f, 1150f))
-            MOON to KINDLED -> 0.3f * cl(dd / 300) * (1 - win(dd, 980f, 1160f))
-            MOON to DEW -> 0.6f * cl(dd / 300) * (1 - win(dd, 950f, 1150f))
+            STAR to HALO -> 0.5f * eio(win(dd, 50f, 480f)) * (1 - win(dd, 900f, 1150f))
+            HALO to FLARE -> 0.3f * cl(dd / 300) * (1 - win(dd, 980f, 1160f))
+            HALO to NEBULA -> 0.6f * cl(dd / 300) * (1 - win(dd, 950f, 1150f))
             else -> 0f
         }
     }
@@ -1362,7 +1362,7 @@ internal fun DrawScope.drawStarBeats(e: StrikeEvent, t: Float, anchors: FxAnchor
                 if (sky.chill > 0.005f) {
                     val cx = scene.center.x; val cy = scene.center.y; val rw = scene.width * 0.75f
                     g.save(); g.translate(cx, cy); g.scale(1f, scene.height / scene.width)
-                    val vig = g.radial(0f, 0f, rw, 0f to rgba(FROST_C, 0f), 0.55f to rgba(FROST_C, 0f), 1f to rgba(0xFFDDF3FF.toInt(), 0.85f))
+                    val vig = g.radial(0f, 0f, rw, 0f to rgba(COMET_C, 0f), 0.55f to rgba(COMET_C, 0f), 1f to rgba(0xFFDDF3FF.toInt(), 0.85f))
                     g.fill(g.circle(0f, 0f, rw * 1.5f), vig, cl(sky.chill))
                     g.restore()
                 }
@@ -1409,7 +1409,7 @@ private fun DrawScope.drawBanner(g: Gfx, beats: List<StarBeats.Beat>, b: StarBea
         g.save(); g.translate(ix - 7.5f.dp.toPx(), -7.5f.dp.toPx()); g.scale(gs)
         val gp = SvgPaths.of(path)
         if (filled) g.fill(gp, INK)
-        if (!filled || id == LIT || id == COMET) g.stroke(gp, INK, 1.8f)
+        if (!filled || id == STAR || id == METEOR) g.stroke(gp, INK, 1.8f)
         g.restore()
         ix += icon + gap
     }

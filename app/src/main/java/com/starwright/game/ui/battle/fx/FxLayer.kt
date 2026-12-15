@@ -94,10 +94,10 @@ fun FxLayer(
 // ---- Word attacks ------------------------------------------------------------------------
 
 private fun powerColor(letter: StrikeLetter): Color = when {
-    letter.star == StarKind.COMET -> Color(0xFFFF9A4D)
-    letter.star == StarKind.MOON -> Color(0xFFDDE6FF)
-    letter.star == StarKind.TIDE -> Color(0xFF7FC8FF)
-    letter.star == StarKind.LIT -> Palette.Gold
+    letter.star == StarKind.METEOR -> Color(0xFFFF9A4D)
+    letter.star == StarKind.HALO -> Color(0xFFDDE6FF)
+    letter.star == StarKind.MOON -> Color(0xFF7FC8FF)
+    letter.star == StarKind.STAR -> Palette.Gold
     letter.power >= 5 -> Color(0xFFFF7AE0)
     letter.power >= 4 -> Color(0xFFFFA55C)
     letter.power >= 3 -> Palette.Gold
@@ -140,8 +140,8 @@ private fun DrawScope.drawGlyph(measurer: TextMeasurer, letter: StrikeLetter, po
         drawText(layout, color = Color.White, topLeft = pos - Offset(layout.size.width / 2f, layout.size.height / 2f), alpha = alpha)
     }
     when (letter.star) {
-        StarKind.LIT -> drawCircle(Palette.Gold.copy(alpha = 0.8f * alpha), radius = glowR * 0.9f, center = pos, style = Stroke(width = 2.dp.toPx()))
-        StarKind.MOON -> {
+        StarKind.STAR -> drawCircle(Palette.Gold.copy(alpha = 0.8f * alpha), radius = glowR * 0.9f, center = pos, style = Stroke(width = 2.dp.toPx()))
+        StarKind.HALO -> {
             val a = pos + Offset(glowR * 0.9f, -glowR * 0.4f)
             drawCircle(Color(0xFFE8EEFF).copy(alpha = alpha), radius = 7.dp.toPx(), center = a)
             drawCircle(Palette.Night.copy(alpha = alpha), radius = 6.dp.toPx(), center = a + Offset(3.dp.toPx(), -2.dp.toPx()))
@@ -152,28 +152,28 @@ private fun DrawScope.drawGlyph(measurer: TextMeasurer, letter: StrikeLetter, po
 
 private fun DrawScope.drawTrail(letter: StrikeLetter, i: Int, start: Offset, end: Offset, p: Float, seed: Int) {
     val color = powerColor(letter)
-    val comet = letter.star == StarKind.COMET
+    val meteor = letter.star == StarKind.METEOR
     val steps = when {
-        comet -> 18
+        meteor -> 18
         letter.power >= 4 -> 12
         letter.power >= 2 -> 8
         else -> 5
     }
-    val span = if (comet) 0.32f else 0.18f
+    val span = if (meteor) 0.32f else 0.18f
     val rnd = Random(seed)
     for (k in 1..steps) {
         val q = p - span * k / steps
         if (q <= 0f) break
         val at = glyphPos(letter, i, start, end, q)
         val fade = 1f - k / steps.toFloat()
-        val r = (if (comet) 9f else 3f + letter.power) * fade
+        val r = (if (meteor) 9f else 3f + letter.power) * fade
         when {
             letter.letter == 'F' -> { // flame trail
                 val jitter = Offset((rnd.nextFloat() - 0.5f) * 10.dp.toPx(), (rnd.nextFloat() - 0.5f) * 10.dp.toPx())
                 drawCircle(Color(0xFFFF7A3D).copy(alpha = 0.7f * fade), radius = (6 * fade + 2).dp.toPx(), center = at + jitter)
                 drawCircle(Color(0xFFFFE36E).copy(alpha = 0.6f * fade), radius = (3 * fade + 1).dp.toPx(), center = at + jitter)
             }
-            letter.star == StarKind.TIDE -> drawCircle(Color(0xFF7FC8FF).copy(alpha = 0.6f * fade), radius = r.dp.toPx(), center = at + Offset(0f, sin(k.toFloat()) * 6.dp.toPx()))
+            letter.star == StarKind.MOON -> drawCircle(Color(0xFF7FC8FF).copy(alpha = 0.6f * fade), radius = r.dp.toPx(), center = at + Offset(0f, sin(k.toFloat()) * 6.dp.toPx()))
             letter.power >= 2 && k % 2 == 0 -> drawPath(starPath(at.x, at.y, r.dp.toPx() * 1.6f, r.dp.toPx() * 0.5f), color.copy(alpha = 0.8f * fade))
             else -> drawCircle(color.copy(alpha = 0.55f * fade), radius = r.dp.toPx(), center = at)
         }
@@ -246,7 +246,7 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
     // with the cast. Sizes here follow the foe on screen and the design canvas's scale.
     val dt = t - impact
     val big = 1.25f * (anchors.enemySize / 136.dp.toPx()).coerceIn(1f, 2f)
-    if (dt in 0f..900f && e.tideSkips > 0) {
+    if (dt in 0f..900f && e.moonSkips > 0) {
         val q = dt / 900f
         drawCircle(Color(0xFF7FC8FF).copy(alpha = 0.6f * (1 - q)), radius = anchors.enemySize * (0.3f + q), center = enemy, style = Stroke(width = 10.dp.toPx() * (1 - q)))
     }
@@ -289,12 +289,12 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
         drawStarBeats(e, t, anchors, behind = false)
     }
 
-    // Comet echoes: a star glints in the sky over the foe, then streaks down for a second hit. A comet in a fusion
+    // Meteor echoes: a star glints in the sky over the foe, then streaks down for a second hit. A meteor in a fusion
     // strikes in the fusion instead, and its damage shows when it lands.
-    val fusedComet = StarBeats.cometMs(e)
+    val fusedMeteor = StarBeats.meteorMs(e)
     e.echoes.forEachIndexed { j, dmg ->
-        if (j == 0 && fusedComet != null) {
-            val q = (t - fusedComet) / 900f
+        if (j == 0 && fusedMeteor != null) {
+            val q = (t - fusedMeteor) / 900f
             if (q in 0f..1f) {
                 val layout = measurer.measure("+$dmg", TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Black))
                 drawText(layout, color = Color(0xFFBFF6FF), topLeft = enemy + Offset(anchors.enemySize * 0.25f, -anchors.enemySize * 0.3f - q * 30.dp.toPx()), alpha = minOf(1f, (1 - q) * 3))
@@ -482,22 +482,22 @@ private fun DrawScope.drawDissolve(t: Float, anchors: FxAnchors) {
 
 /** The color each star kind is known by, shared by tiles, hints and effects. */
 fun starColor(kind: StarKind): Color = when (kind) {
-    StarKind.LIT -> com.starwright.game.ui.info.KeyColors.Lit
+    StarKind.STAR -> com.starwright.game.ui.info.KeyColors.Star
+    StarKind.HALO -> com.starwright.game.ui.info.KeyColors.Halo
     StarKind.MOON -> com.starwright.game.ui.info.KeyColors.Moon
-    StarKind.TIDE -> com.starwright.game.ui.info.KeyColors.Tide
+    StarKind.METEOR -> com.starwright.game.ui.info.KeyColors.Meteor
+    StarKind.FLARE -> com.starwright.game.ui.info.KeyColors.Flare
     StarKind.COMET -> com.starwright.game.ui.info.KeyColors.Comet
-    StarKind.KINDLED -> com.starwright.game.ui.info.KeyColors.Kindled
-    StarKind.FROST -> com.starwright.game.ui.info.KeyColors.Frost
-    StarKind.DEW -> com.starwright.game.ui.info.KeyColors.Dew
+    StarKind.NEBULA -> com.starwright.game.ui.info.KeyColors.Nebula
 }
 
-// ---- Star tile signatures ------------------------------------------------------------------
+// ---- Celestial tile signatures ------------------------------------------------------------------
 
 /**
- * What each kind of star tile does over the foe once the word lands ([d] is ms since the impact), after the attack
- * board's signatures: Lit flares into a second sun, Moonlit sends a crescent back to ward Wren, Tidal rolls a wave over
- * the foe, Kindled sets it alight, Frostlit locks it in ice that shatters, and Dewlit carries a drop back to heal Wren.
- * The Comet's second strike is drawn with the echoes.
+ * What each kind of celestial tile does over the foe once the word lands ([d] is ms since the impact), after the attack
+ * board's signatures: Star flares into a second sun, Halo sends a crescent back to ward Wren, Moon rolls a wave over
+ * the foe, Flare sets it alight, Comet locks it in ice that shatters, and Nebula carries a drop back to heal Wren.
+ * The Meteor's second strike is drawn with the echoes.
  */
 private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: FxAnchors, big: Float, tier: Int) {
     if (d < 0f || d > StrikeTiming.SIGNATURE_MS) return
@@ -508,7 +508,7 @@ private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: F
     val hero = anchors.hero
     kinds.forEach { kind ->
         when (kind) {
-            StarKind.LIT -> {
+            StarKind.STAR -> {
                 // Light pours in from every side, then flares into a second sun, bigger at every strength.
                 val pour = (d / 450f).coerceIn(0f, 1f)
                 if (pour < 1f) for (k in 0 until 12) {
@@ -524,20 +524,20 @@ private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: F
                     drawPath(starPath(foe.x, foe.y, r * 0.55f, r * 0.2f, spin = f), Palette.GoldPale.copy(alpha = 1 - f))
                 }
             }
-            StarKind.MOON -> {
+            StarKind.HALO -> {
                 // A silver crescent flies back from the foe and closes into a ward around Wren.
                 val fly = ((d - 150f) / 650f).coerceIn(0f, 1f)
                 val close = ((d - 800f) / 450f).coerceIn(0f, 1f)
                 if (fly > 0f && fly < 1f) {
                     val ctrl = Offset((foe.x + hero.x) / 2, minOf(foe.y, hero.y) - size * 0.7f)
-                    drawCrescent(bezier(foe, ctrl, hero, fly), 16.dp.toPx() * big, KeyColors.Moon, 1f, fly * 6f)
+                    drawCrescent(bezier(foe, ctrl, hero, fly), 16.dp.toPx() * big, KeyColors.Halo, 1f, fly * 6f)
                 }
                 if (close > 0f && close < 1f) {
                     val hr = anchors.heroSize * (0.62f - 0.1f * close)
-                    drawOval(KeyColors.Moon.copy(alpha = 0.8f * (1 - close)), topLeft = hero - Offset(hr * 0.75f, hr), size = Size(hr * 1.5f, hr * 2f), style = Stroke(width = 3.dp.toPx()))
+                    drawOval(KeyColors.Halo.copy(alpha = 0.8f * (1 - close)), topLeft = hero - Offset(hr * 0.75f, hr), size = Size(hr * 1.5f, hr * 2f), style = Stroke(width = 3.dp.toPx()))
                 }
             }
-            StarKind.TIDE -> {
+            StarKind.MOON -> {
                 // A wave rolls in, crashes over the foe in spray, and its next move is washed away.
                 val roll = (d / 650f).coerceIn(0f, 1f)
                 if (roll < 1f) {
@@ -550,7 +550,7 @@ private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: F
                         quadraticTo(front + size * 0.05f, ground - h * 0.7f, front + size * 0.12f, ground)
                         close()
                     }
-                    drawPath(wave, Brush.verticalGradient(listOf(Color(0xFFBFEFFF), KeyColors.Tide, Color(0xFF2A6F9A)), startY = ground - h, endY = ground), alpha = 0.85f)
+                    drawPath(wave, Brush.verticalGradient(listOf(Color(0xFFBFEFFF), KeyColors.Moon, Color(0xFF2A6F9A)), startY = ground - h, endY = ground), alpha = 0.85f)
                     drawPath(wave, Color.White.copy(alpha = 0.7f), style = Stroke(width = 2.dp.toPx()))
                 }
                 val spray = ((d - 600f) / 650f).coerceIn(0f, 1f)
@@ -564,13 +564,13 @@ private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: F
                     }
                 }
             }
-            StarKind.KINDLED -> {
+            StarKind.FLARE -> {
                 // Embers spiral in, and the foe goes up in flames (it keeps burning after).
                 val spiral = (d / 500f).coerceIn(0f, 1f)
                 if (spiral < 1f) for (k in 0 until 8) {
                     val a = k * TAU / 8 + spiral * 5f
                     val r = size * 0.9f * (1 - spiral)
-                    drawCircle(KeyColors.Kindled.copy(alpha = 0.9f), radius = 3.5f.dp.toPx(), center = foe + Offset(cos(a) * r, sin(a) * r * 0.7f))
+                    drawCircle(KeyColors.Flare.copy(alpha = 0.9f), radius = 3.5f.dp.toPx(), center = foe + Offset(cos(a) * r, sin(a) * r * 0.7f))
                 }
                 val burn = ((d - 380f) / 900f).coerceIn(0f, 1f)
                 if (burn > 0f && burn < 1f) {
@@ -582,7 +582,7 @@ private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: F
                     }
                 }
             }
-            StarKind.FROST -> {
+            StarKind.COMET -> {
                 // Ice spikes burst up and lock the foe in a block, which shatters and leaves it frosted.
                 val spikes = (d / 300f).coerceIn(0f, 1f)
                 val hold = d in 250f..900f
@@ -609,7 +609,7 @@ private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: F
                     }
                 }
             }
-            StarKind.DEW -> {
+            StarKind.NEBULA -> {
                 // A dewdrop forms on the foe, arcs back to Wren and splashes into healing light.
                 val form = (d / 350f).coerceIn(0f, 1f)
                 val arc = ((d - 350f) / 600f).coerceIn(0f, 1f)
@@ -619,18 +619,18 @@ private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: F
                     val top = foe - Offset(0f, size * 0.45f)
                     val ctrl = Offset((foe.x + hero.x) / 2, minOf(foe.y, hero.y) - size * 0.8f)
                     val p = if (arc <= 0f) top else bezier(top, ctrl, hero - Offset(0f, anchors.heroSize * 0.35f), arc)
-                    drawDrop(p, r * form, KeyColors.Dew)
+                    drawDrop(p, r * form, KeyColors.Nebula)
                 }
                 if (splash > 0f && splash < 1f) {
                     val at = hero - Offset(0f, anchors.heroSize * 0.35f)
-                    drawCircle(KeyColors.Dew.copy(alpha = 0.8f * (1 - splash)), radius = anchors.heroSize * 0.5f * splash, center = at, style = Stroke(width = 3.dp.toPx() * (1 - splash) + 1))
+                    drawCircle(KeyColors.Nebula.copy(alpha = 0.8f * (1 - splash)), radius = anchors.heroSize * 0.5f * splash, center = at, style = Stroke(width = 3.dp.toPx() * (1 - splash) + 1))
                     for (k in 0 until 8) {
                         val a = k * TAU / 8
-                        drawPath(starPath(at.x + cos(a) * anchors.heroSize * 0.4f * splash, at.y + sin(a) * anchors.heroSize * 0.3f * splash - 20.dp.toPx() * splash, 5.dp.toPx(), 1.8f.dp.toPx()), KeyColors.Dew.copy(alpha = 1 - splash))
+                        drawPath(starPath(at.x + cos(a) * anchors.heroSize * 0.4f * splash, at.y + sin(a) * anchors.heroSize * 0.3f * splash - 20.dp.toPx() * splash, 5.dp.toPx(), 1.8f.dp.toPx()), KeyColors.Nebula.copy(alpha = 1 - splash))
                     }
                 }
             }
-            StarKind.COMET -> Unit
+            StarKind.METEOR -> Unit
         }
     }
 }

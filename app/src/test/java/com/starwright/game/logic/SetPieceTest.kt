@@ -53,7 +53,7 @@ class SetPieceTest {
 
     @Test
     fun snuffPutsOutStars() {
-        val starry = boardOf("STAR").withStar(0, StarKind.LIT).withStar(5, StarKind.COMET).withStar(9, StarKind.MOON)
+        val starry = boardOf("STAR").withStar(0, StarKind.STAR).withStar(5, StarKind.METEOR).withStar(9, StarKind.HALO)
         val s = BattleEngine.start(wisp, Random(1)).copy(board = starry, phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Snuff(2))
         val after = BattleEngine.enemyTurn(s, Random(3))
         assertEquals(1, after.board.tiles.count { it.lit })

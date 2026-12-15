@@ -79,11 +79,11 @@ class OverkillTest {
         assertEquals(Phase.VICTORY, after.phase)
         assertEquals(OverkillGrade.OUTSHINE, after.finish)
         assertEquals(OverkillGrade.OUTSHINE, after.lastStrike?.grade)
-        // One moonlit from the 7-letter word, one from the overkill.
-        assertEquals(2, after.board.tiles.count { it.star == StarKind.MOON })
+        // One halo from the 7-letter word, one from the overkill.
+        assertEquals(2, after.board.tiles.count { it.star == StarKind.HALO })
         assertTrue(after.message.contains("Outshine"))
         // The new star is marked fresh so the board can animate it.
-        val moonIds = after.board.tiles.filter { it.star == StarKind.MOON }.map { it.id }.toSet()
+        val moonIds = after.board.tiles.filter { it.star == StarKind.HALO }.map { it.id }.toSet()
         assertEquals(moonIds, after.freshlyLit.intersect(moonIds))
     }
 
@@ -104,11 +104,11 @@ class OverkillTest {
     fun forgingPrefersCleanTilesAndStopsWhenEveryTileIsStarred() {
         val last = Board.SIZE - 1
         var board = boardOf("STAR").withHazard((0 until last).toList(), Hazard.HOLLOWED)
-        val (forged, at) = Overkill.forge(board, StarKind.LIT, Random(1))
+        val (forged, at) = Overkill.forge(board, StarKind.STAR, Random(1))
         assertEquals(last, at)
-        assertEquals(StarKind.LIT, forged[last].star)
-        board = Board(board.tiles.map { it.copy(star = StarKind.LIT) }, board.nextId)
-        val (same, none) = Overkill.forge(board, StarKind.COMET, Random(1))
+        assertEquals(StarKind.STAR, forged[last].star)
+        board = Board(board.tiles.map { it.copy(star = StarKind.STAR) }, board.nextId)
+        val (same, none) = Overkill.forge(board, StarKind.METEOR, Random(1))
         assertNull(none)
         assertEquals(board, same)
     }

@@ -27,7 +27,7 @@ class FinaleTest {
         assertEquals(Role.FINALE, warden.role)
         assertNotNull(warden.secondPhase)
         assertTrue(listOf(Chapters.owleryWood, Chapters.whisperingGorge, Chapters.duskGate).all { Campaign.required(it).size == 4 })
-        assertTrue(Chapters.owleryWood.battles.first().traits.tidalProof)
+        assertTrue(Chapters.owleryWood.battles.first().traits.moonProof)
         assertTrue(Chapters.whisperingGorge.battles.first().traits.echoPct > 0)
     }
 

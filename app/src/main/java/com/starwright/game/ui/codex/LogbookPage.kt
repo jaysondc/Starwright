@@ -93,7 +93,7 @@ internal fun LogbookPage(
                 Tally("M12 3v4 M12 17v4 M3 12h4 M17 12h4 M5.6 5.6l2.8 2.8 M15.6 15.6l2.8 2.8 M18.4 5.6l-2.8 2.8 M8.4 15.6l-2.8 2.8", Palette.Ember, n(stats.totalDamage), "Damage dealt", "best hit: ${stats.bestDamage}"),
                 Tally("M6 21V4 M6 4h11l-2 4 2 4H6", Palette.Mint, n(wins), "Battles won", "${stats.battlesLost} lost"),
                 Tally("M12 3 20 6v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6Z M8.5 12l2.5 2.5 4.5-5", Color(0xFF7FB6FF), n(stats.flawlessWins), "Flawless wins", "no damage taken"),
-                Tally("M12 3l2 6.5H21l-5.5 4 2 6.5-5.5-4-5.5 4 2-6.5L3 9.5h7Z", Palette.Gold, n(stats.starsForged), "Star tiles forged", "${stats.cometsForged} of them comets"),
+                Tally("M12 3l2 6.5H21l-5.5 4 2 6.5-5.5-4-5.5 4 2-6.5L3 9.5h7Z", Palette.Gold, n(stats.starsForged), "Celestial tiles forged", "${stats.meteorsForged} of them meteors"),
                 Tally("M14.5 3.5 20.5 9.5 9 21H3v-6Z M13 5l6 6", Palette.Lilac, n(stats.overkills), "Overkills", OverkillGrade.entries.getOrNull(stats.bestOverkillGrade)?.let { "best: ${it.label}" } ?: "none yet"),
                 Tally("M8 4h8 M9 4v4l-4 10a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3L15 8V4", Palette.Rose, n(stats.itemsUsed), "Items used", "${stats.shuffles} shuffles"),
                 Tally("M4 7h16 M4 12h10 M4 17h13", Color(0xFFFF9AA5), n(stats.themeWords), "Bonus words", "chapter themes hit"),

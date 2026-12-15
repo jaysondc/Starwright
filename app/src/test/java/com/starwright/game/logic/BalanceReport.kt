@@ -15,7 +15,7 @@ import kotlin.random.Random
  *     STARWRIGHT_BALANCE=1 ./gradlew testDebugUnitTest --tests '*BalanceReport*'
  *
  * Set `STARWRIGHT_BOARD=5x4` for the roomier board. The bot is `tools/balance_sim.py`'s search model: each turn it
- * finds two words (favoring short ones, obscure ones rarely) and casts whichever deals more, star tiles, bonus words
+ * finds two words (favoring short ones, obscure ones rarely) and casts whichever deals more, celestial tiles, bonus words
  * and traits included. Its skill grows from Beginner at chapter 1 to Casual at chapter 10 and past it after; it has
  * the level the campaign gives, charms as a flat +15% (Act I) or +30% (Act II), and no items.
  */
@@ -52,7 +52,7 @@ class BalanceReport {
 
     private fun skill(chapter: Int): Double = if (chapter <= 10) 0.65 + 0.30 * (chapter - 1) / 9 else 0.95 + 0.015 * (chapter - 10)
 
-    /** Picks tiles for [e]: star tiles first, then clean ones; thorned, drained and tethered tiles last. */
+    /** Picks tiles for [e]: celestial tiles first, then clean ones; thorned, drained and tethered tiles last. */
     private fun place(board: Board, e: Entry): List<Int>? {
         val used = BooleanArray(board.size)
         return e.tiles.map { letter ->

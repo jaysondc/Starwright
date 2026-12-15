@@ -215,26 +215,26 @@ private val RIM_DARK = listOf(Color(0xFF8E7F5A), Color(0xFF8E7F5A), Color(0xFF8F
 internal fun rim(power: Int) = RIMS[power.coerceIn(1, 5)]
 internal fun rimDark(power: Int) = RIM_DARK[power.coerceIn(1, 5)]
 
-/** Each star tile kind's color, as engraved on its plate. */
+/** Each celestial tile kind's color, as engraved on its plate. */
 internal fun starTint(kind: StarKind): Color = when (kind) {
-    StarKind.LIT -> Color(0xFFF2C14E)
-    StarKind.MOON -> Color(0xFFCFD6E6)
-    StarKind.TIDE -> Color(0xFF6FD3C7)
-    StarKind.COMET -> Color(0xFF9FF2FF)
-    StarKind.KINDLED -> Color(0xFFFF8A4C)
-    StarKind.FROST -> Color(0xFFBFE6FF)
-    StarKind.DEW -> Color(0xFF8BE9A8)
+    StarKind.STAR -> Color(0xFFF2C14E)
+    StarKind.HALO -> Color(0xFFCFD6E6)
+    StarKind.MOON -> Color(0xFF6FD3C7)
+    StarKind.METEOR -> Color(0xFF9FF2FF)
+    StarKind.FLARE -> Color(0xFFFF8A4C)
+    StarKind.COMET -> Color(0xFFBFE6FF)
+    StarKind.NEBULA -> Color(0xFF8BE9A8)
 }
 
-/** The glyph engraved in each star tile (16-unit box). */
+/** The glyph engraved in each celestial tile (16-unit box). */
 internal fun starGlyph(kind: StarKind): Pair<String, Boolean> = when (kind) {
-    StarKind.LIT -> "M8 4.6a3.4 3.4 0 1 0 0.01 0Z M8 0.8v2 M8 13.2v2 M0.8 8h2 M13.2 8h2 M2.9 2.9l1.4 1.4 M11.7 11.7l1.4 1.4 M13.1 2.9l-1.4 1.4 M4.3 11.7l-1.4 1.4" to true
-    StarKind.MOON -> "M10.8 1.6A6.6 6.6 0 1 0 14.6 12.4A5.4 5.4 0 0 1 10.8 1.6Z" to true
-    StarKind.TIDE -> "M1 6.5Q4 2.5 7 6.5T13 6.5 M1 11.5Q4 7.5 7 11.5T13 11.5" to false
-    StarKind.COMET -> "M11 2.4a2.6 2.6 0 1 0 0.01 0Z M9.2 6.8L2 14 M10.6 8.2L5 13.8 M7.8 5.4L2.2 11" to true
-    StarKind.KINDLED -> "M8 1.2C9 4.2 12.4 5.6 12.4 9.6A4.4 4.4 0 0 1 3.6 9.6C3.6 7.4 4.8 6.2 5.8 5.2C5.8 6.8 6.6 7.8 7.4 7.8C7.4 5.8 6.8 3.8 8 1.2Z" to true
-    StarKind.FROST -> "M8 1v14 M2 4.5l12 7 M14 4.5l-12 7 M6.4 2.2L8 3.6L9.6 2.2 M6.4 13.8L8 12.4L9.6 13.8" to false
-    StarKind.DEW -> "M8 1.4C10.6 5 13 7.6 13 10.2A5 5 0 0 1 3 10.2C3 7.6 5.4 5 8 1.4Z" to true
+    StarKind.STAR -> "M8 4.6a3.4 3.4 0 1 0 0.01 0Z M8 0.8v2 M8 13.2v2 M0.8 8h2 M13.2 8h2 M2.9 2.9l1.4 1.4 M11.7 11.7l1.4 1.4 M13.1 2.9l-1.4 1.4 M4.3 11.7l-1.4 1.4" to true
+    StarKind.HALO -> "M10.8 1.6A6.6 6.6 0 1 0 14.6 12.4A5.4 5.4 0 0 1 10.8 1.6Z" to true
+    StarKind.MOON -> "M1 6.5Q4 2.5 7 6.5T13 6.5 M1 11.5Q4 7.5 7 11.5T13 11.5" to false
+    StarKind.METEOR -> "M11 2.4a2.6 2.6 0 1 0 0.01 0Z M9.2 6.8L2 14 M10.6 8.2L5 13.8 M7.8 5.4L2.2 11" to true
+    StarKind.FLARE -> "M8 1.2C9 4.2 12.4 5.6 12.4 9.6A4.4 4.4 0 0 1 3.6 9.6C3.6 7.4 4.8 6.2 5.8 5.2C5.8 6.8 6.6 7.8 7.4 7.8C7.4 5.8 6.8 3.8 8 1.2Z" to true
+    StarKind.COMET -> "M8 1v14 M2 4.5l12 7 M14 4.5l-12 7 M6.4 2.2L8 3.6L9.6 2.2 M6.4 13.8L8 12.4L9.6 13.8" to false
+    StarKind.NEBULA -> "M8 1.4C10.6 5 13 7.6 13 10.2A5 5 0 0 1 3 10.2C3 7.6 5.4 5 8 1.4Z" to true
 }
 
 private val glyphCache = HashMap<String, androidx.compose.ui.graphics.Path>()
@@ -434,7 +434,7 @@ enum class PickMark { NONE, CHOICE, PICKED, DIMMED }
 
 /**
  * One letter plate: an ivory face in a brass rim with pips for the letter's worth, an
- * engraved glyph on star tiles, and a plate of its own for each hazard.
+ * engraved glyph on celestial tiles, and a plate of its own for each hazard.
  */
 @Composable
 fun LetterTile(
@@ -478,8 +478,8 @@ fun LetterTile(
         else -> Look(ivory, Palette.Ink, RIMS[1], 2.dp, RIM_DARK[1], null)
     }
     val ring = when {
-        pick == PickMark.PICKED -> KeyColors.Lit
-        pick == PickMark.CHOICE -> KeyColors.Lit.copy(alpha = choiceGlow)
+        pick == PickMark.PICKED -> KeyColors.Star
+        pick == PickMark.CHOICE -> KeyColors.Star.copy(alpha = choiceGlow)
         selected -> Palette.Gold
         tile.hazard == Hazard.TETHERED -> tieColor
         else -> look.ring
@@ -545,7 +545,7 @@ fun LetterTile(
         )
         // Every hazard shows how many of your turns it has left.
         if (tile.hazard != null) HazardBadge(tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, minOf(width, height), Modifier.align(Alignment.TopStart))
-        if (pick == PickMark.PICKED) HazardBadge("✓", KeyColors.Lit, minOf(width, height), Modifier.align(Alignment.TopEnd), Palette.Ink)
+        if (pick == PickMark.PICKED) HazardBadge("✓", KeyColors.Star, minOf(width, height), Modifier.align(Alignment.TopEnd), Palette.Ink)
     }
 }
 
@@ -955,24 +955,24 @@ internal fun tetherColors(board: Board): Map<Long, Color> =
 private val TETHER_COLORS = listOf(Color(0xFF4FC3F7), Color(0xFFFFB74D), Color(0xFFE26AD8), Color(0xFF8BE36A))
 
 
-/** The small corner icon for each star tile kind. */
+/** The small corner icon for each celestial tile kind. */
 fun DrawScope.drawStarIcon(kind: StarKind, c: Offset, r: Float) {
     when (kind) {
-        StarKind.LIT -> drawPath(starPath(c.x, c.y, r, r * 0.4f), Color(0xFF8A5A00))
-        StarKind.MOON -> {
+        StarKind.STAR -> drawPath(starPath(c.x, c.y, r, r * 0.4f), Color(0xFF8A5A00))
+        StarKind.HALO -> {
             drawCircle(Color(0xFF4A5690), radius = r, center = c)
             drawCircle(Color(0xFFE9EDFF), radius = r * 0.85f, center = c + Offset(r * 0.45f, -r * 0.3f))
         }
-        StarKind.TIDE -> for (k in 0..1) {
+        StarKind.MOON -> for (k in 0..1) {
             val y = c.y + (k - 0.5f) * r * 0.8f
             val wave = Path().apply { moveTo(c.x - r, y); quadraticTo(c.x - r * 0.5f, y - r * 0.5f, c.x, y); quadraticTo(c.x + r * 0.5f, y + r * 0.5f, c.x + r, y) }
             drawPath(wave, Color(0xFF1F4F8A), style = Stroke(width = r * 0.35f, cap = StrokeCap.Round))
         }
-        StarKind.COMET -> {
+        StarKind.METEOR -> {
             drawLine(Color(0xFF8A3A10), c + Offset(-r * 1.3f, -r * 1.3f), c, strokeWidth = r * 0.5f, cap = StrokeCap.Round)
             drawCircle(Color(0xFF8A3A10), radius = r * 0.6f, center = c)
         }
-        StarKind.KINDLED -> {
+        StarKind.FLARE -> {
             // A small flame.
             val flame = Path().apply {
                 moveTo(c.x, c.y - r * 1.2f)
@@ -983,11 +983,11 @@ fun DrawScope.drawStarIcon(kind: StarKind, c: Offset, r: Float) {
             drawPath(flame, Color(0xFF8A2A10))
             drawCircle(Color(0xFFFFD08A), radius = r * 0.3f, center = c + Offset(0f, r * 0.35f))
         }
-        StarKind.FROST -> for (k in 0 until 3) {
+        StarKind.COMET -> for (k in 0 until 3) {
             // A six-armed snowflake.
             rotate(k * 60f, pivot = c) { drawLine(Color(0xFF2A6A8A), c + Offset(0f, -r * 1.1f), c + Offset(0f, r * 1.1f), strokeWidth = r * 0.3f, cap = StrokeCap.Round) }
         }
-        StarKind.DEW -> {
+        StarKind.NEBULA -> {
             val drop = Path().apply {
                 moveTo(c.x, c.y - r * 1.1f)
                 cubicTo(c.x + r * 0.4f, c.y - r * 0.4f, c.x + r * 0.9f, c.y, c.x + r * 0.9f, c.y + r * 0.35f)
@@ -1011,7 +1011,7 @@ private fun PickBar(pick: ItemPick, actions: BoardActions, k: Float = 1f) {
             .fillMaxWidth()
             .heightIn(min = 52.dp * k)
             .background(Palette.Dusk.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-            .border(1.5.dp, KeyColors.Lit.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+            .border(1.5.dp, KeyColors.Star.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
             .padding(start = 12.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1028,7 +1028,7 @@ private fun PickBar(pick: ItemPick, actions: BoardActions, k: Float = 1f) {
             fontSize = 14.sp,
             modifier = Modifier
                 .padding(start = 6.dp)
-                .background(if (picked > 0) KeyColors.Lit else Palette.Dusk, RoundedCornerShape(50))
+                .background(if (picked > 0) KeyColors.Star else Palette.Dusk, RoundedCornerShape(50))
                 .clickable(enabled = picked > 0, onClick = actions.onConfirmPick)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )
