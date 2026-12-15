@@ -128,10 +128,22 @@ most hazards. See EXPANSION.md §3b.
 | Hollowed | Worth 0 power |
 | Rooted | Can't be selected |
 | Drifting | Letter changes each of your turns |
-| Shrouded | Letter hidden until selected |
 | Thorned | Using it costs Wren 2 HP (can't drop her below 1) |
 | Blighted | Worth 0 power. At the end of Wren's turn, if any blighted tile is left unused, the blight spreads to one plain neighbor (up, down, left or right), which takes the countdown of the tile it came from, so a patch fades together. At most one new tile a turn; the Gardener's Gloves stop it |
-| Tethered | Two tiles tied together (each pair has its own color): a word can use one only if it uses the other too. Lantern Oil on either, or replacing either, frees both |
+| Shadowed | At the end of Wren's turn, any celestial tile touching an unused shadowed tile goes out (becomes plain), except one forged that turn |
+| Luring | Using it costs Wren HP: 2 on the first turn, 4 on the second, 8 on the third (3 / 6 / 12 in Act II). Left unused, it bursts for the last price when its countdown ends. Ward soaks it, it can't drop her below 1, and a winning word stops the burst |
+| Rimed | When used, it shatters: tiles touching it that aren't in the word and have no hazard are Hollowed |
+| Frozen | Lands on a celestial tile, which gives no bonus or effect (its letter still counts) until it thaws. Using a tile touching it thaws it after the word lands. With no celestial tile to freeze, only the move's hit lands |
+
+"Touching" is up, down, left or right. Shadows look for plain tiles touching a celestial tile, and Frozen takes only
+celestial tiles; every other hazard takes plain tiles first. New letters counts as a turn: it replaces plain tiles,
+hazards and all, and then shadows, lures and countdowns act on what's left.
+
+**Shown before the cast.** On the real board (never in the shuffle preview) a dashed outline and a badge mark what the
+word would do around it: violet ✕ for a star that will go out, blue ring for a tile rime will hollow, orange sun for a
+star that will thaw. A luring tile always shows this turn's price ("−2 HP").
+
+Battles saved with the older Shrouded or Tethered tiles load with those tiles plain.
 
 ### Items
 
@@ -170,7 +182,7 @@ and counts only.
 | Gardener's Gloves | Thorned tiles don't hurt | First win vs the Candlemonger |
 | Moon Shell | Start each battle with ward = 10% of max HP | First win vs the Millstone Giant |
 | Tinder Box | About one word in four sets the enemy burning for 30% of the word's damage (fair dice) | First win vs the Cinder Matriarch |
-| Hourglass | Hazards on Wren's board last one turn less (never under one) | First win vs the Barrowwight |
+| Hourglass | Hazards on Wren's board last one turn less (never under one). Luring tiles keep their countdown and cost half | First win vs the Barrowwight |
 | Wick (familiar) | Every 4 of Wren's turns, cleanses 2 hazard tiles (rooted first) | Catch Wick at the Lighthouse |
 | Echo Shell | A word starting with the last letter of your previous word +30% | First win vs Moonhorn |
 | Glass Needle | Words of exactly 4 letters +5 | First win vs the Gorge Choir |
@@ -228,17 +240,17 @@ result card. Moving on to a new chapter (a new strip) still opens with a title c
 | 3 | Brine Lurker | 30 | Strike 6–10 · Drift 2 (+3) · Strike 6–10 |
 | 4 | Rust Owl | 33 | Root 2 for 2 turns (+5) · Strike 8–11 · Brace 4 |
 | 5 | Cinder Jackal | 36 | Flurry 2 × 4–5 · Thorn 2 (+2) · Strike 6–7 · Flurry 3 × 2–4 |
-| 6 | **The Lampless King** (boss) | 66 | Strike 8–11 · Shroud 2 (+4) · Siphon 8 · Hollow 2 (+2) · Root 2 for 2 (+2) · Strike 9–12 |
+| 6 | **The Lampless King** (boss) | 66 | Strike 8–11 · Lure (+4) · Siphon 8 · Hollow 2 (+2) · Root 2 for 2 (+2) · Strike 9–12 |
 
 ## Chapter 2: Saltmarsh Reach (bonus words: Growing things)
 
 | # | Enemy | HP | Pattern (repeats) | Traits |
 |---|---|---|---|---|
 | 1 | Reedling | 30 | Strike 8–13 · Root 2 for 2 (+6) · Strike 10–14 | |
-| 2 | Bog Lantern | 35 | Shroud 2 (+5) · Siphon 10 · Strike 8–11 | |
+| 2 | Bog Lantern | 35 | Lure (+5) · Siphon 10 · Strike 8–11 | |
 | 3 | Mire Toad | 41 | Strike 8–11 · Hollow 2 (+5) · Strike 9–12 · Brace 4 | |
 | 4 | *Old Snapjaw* (elite, optional) | 58 | Strike 10–13 · Hollow 2 (+5) · Wind Up · Strike 10–11 | Thick Hide 4 |
-| 5 | **The Marsh Mother** (boss) | 79 | Root 2 for 2 (+4) · Strike 6–9 · Shroud 2 (+4) · Strike 7–10 · Drift 2 (+4) | Regrowth 3 |
+| 5 | **The Marsh Mother** (boss) | 79 | Root 2 for 2 (+4) · Strike 6–9 · Lure (+4) · Strike 7–10 · Drift 2 (+4) | Regrowth 3 |
 
 First win against the Marsh Mother gives **Twin Bell** (words with a double letter +25%).
 
@@ -252,13 +264,13 @@ Every chapter after the first is three fights, an optional elite and a boss, wit
 | 3 | Lanternfair (Food and drink) | Pocket Imp 36 (Flurry · Pilfer), Wax Wraith 44 (weak to Weather and fire), Fair Lantern 44 | The Fair's Pickpocket 73 (Pilfer twice) | **The Candlemonger** 114 (Pilfer, Mend 8, Thorn; weak to Weather and fire) → Gardener's Gloves |
 | 4 | Old Mill Road (Made things) | Grist Golem 58 (Wind Up), Scarecrow Husk 41 (weak to Weather and fire), Mill Wisp 38 | Millrace Golem 79 (Steadfast, Wind Up) | **The Millstone Giant** 123 (two Wind Ups, Root, Brace, Hollow) → Moon Shell |
 | 5 | Ember Heath (Weather and fire) | Ember Hare 42 (Scorch 7), Smoldering Husk 44 (Scorch 5), Heath Jackal 42 (Scorch 6) | Heath Blaze 85 (Scorch 5, flurries) | **The Cinder Matriarch** 131 (Scorch 5 and 4, flurries, Thorn) → Tinder Box |
-| 6 | Barrow Downs (The body) | Barrow Shade 55 (Daze 9, Siphon), Tomb Beetle 66 (Harden 2), Thornback Badger 66 (Thorn) | The Barrow Brock 90 (Enrage 6, Daze) | **The Barrowwight** 140 (Daze, Harden, Siphon 10, Thorn, Shroud) → Hourglass |
+| 6 | Barrow Downs (The body) | Barrow Shade 55 (Daze 9, Siphon), Tomb Beetle 66 (Harden 2), Thornback Badger 66 (Thorn) | The Barrow Brock 90 (Enrage 6, Daze) | **The Barrowwight** 140 (Daze, Harden, Siphon 10, Thorn, Lure) → Hourglass |
 
 ## Chapter 7: The Lighthouse (set piece)
 
 A single **companion trial** against **Wick**, the Lamplighter Moth (115 HP; bonus words: Sky and shore). Wick never
-hurts Wren. Its moves snuff celestial tiles and lay hazards (Snuff 2 · Shroud 2 · Hollow 2 · Snuff 1 · Drift 2 · Root 2 ·
-Snuff 2 · Shroud 2), and it **escapes after 8 turns**, which loses the battle ("Wick got away"; try again any time).
+hurts Wren. Its moves snuff celestial tiles and lay hazards (Snuff 2 · Shadow 2 · Hollow 2 · Snuff 1 · Drift 2 · Root 2 ·
+Snuff 2 · Shadow 2), and it **escapes after 8 turns**, which loses the battle ("Wick got away"; try again any time).
 The top bar counts down "Escapes in N". Its health is about two-thirds of what the reference player deals in eight turns (the balance bot catches it 85% of the time).
 Winning recruits it: it drifts over to Wren instead of dissolving, and the card says "Wick joins you" with
 **New familiar: Wick**. The map labels set pieces "Trial".
@@ -299,7 +311,7 @@ holds every enemy to it). Hits run a little softer than the curve, as in Act I, 
 |---|---|---|---|---|---|
 | 11 | The Deepwood (Moving words) | Mute | Hush Bat 58, Night Heron 72, Bramble Knight 87 | The Hush Matron 118 (Mute 3) | **The Antlered Hush** 184 → Hearth Ring |
 | 12 | Glowcap Hollows (Matter) | Blight | Glowcap Shambler 64, Spore Bat 60, Mine Wight 76 | The Glowcap Herald 124 (Blight 2, Mend) | **The Mycelial Crown** 187 (Regrowth 3) → Silver Thimble |
-| 13 | The Frost Fen (Change words) | Tether, Quiet Bell | Frost Lynx 63, Rimeling 67, Fen Heron 79 | Hoarfang 129 (Steadfast) | **The Rime Widow** 202 → Frost Pin |
+| 13 | The Frost Fen (Change words) | Rime and Freeze, Quiet Bell | Frost Lynx 63, Rimeling 67, Fen Heron 79 | Hoarfang 129 (Steadfast) | **The Rime Widow** 202 → Frost Pin |
 | 14 | Sunken Bellhall (Sense words) | tide rhythm | Drowned Bellringer 83, Lamp-eater Eel 66 (Snuff), Silt Rimeling 70 | The Deep Ringer 135 (Mute 3, Brace) | **The Bell Below** 193 (tide rhythm) → Dew Locket |
 | 15 | Thicket of Thorns (Touch words) | Barbs | Briar Knight 103, Thorn Sow 100, Briar Shambler 73 | Sir Thistle 141 (Barbs 6) | **The Briar Duke** 219 → Pilgrim's Quill |
 | 16 | Moth Cathedral (Feelings) | Deaf | Moth Acolyte 90 (deaf to verbs), Belfry Bat 71, Spire Gargoyle 107 (deaf to nouns) | The Censer Moth 146 (deaf to verbs, Mend) | **The Moth Abbess** 227 (deaf to verbs) → Navigator's Compass |
@@ -314,7 +326,8 @@ holds every enemy to it). Hits run a little softer than the curve, as in Act I, 
 |---|---|
 | Mute N (+dmg) | Wren can't use items for N of her turns. Clarity Salt still works and cures it |
 | Blight N (+dmg) | Blights N tiles (see Hazards) |
-| Tether N (+dmg) | Tethers N pairs of tiles (see Hazards) |
+| Rime N (+dmg) | Rimes N tiles (see Hazards) |
+| Freeze N (+dmg) | Freezes up to N celestial tiles (see Hazards) |
 | Barbs N (+dmg) | For 2 of Wren's turns, every word she casts costs her N HP. Ward soaks it; it can't knock her out |
 | Babble N (+dmg) | N plain tiles swap vowels for consonants (when the board has 7+ vowels), or consonants for vowels (fewer). Never draws a rare letter |
 | Pilfer N stars (+dmg) | Takes the N best celestial tiles (they become plain); with none on the board it takes an item. Beating it forges the stars back onto the board |
@@ -467,7 +480,7 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   for it. The rules don't change: every star still does exactly what its card says.
 - **Plates:** ivory letter plates, always square, in one brass rim with pips for a letter's worth; celestial tiles have
   their glyph engraved and glow in their color; each hazard has a plate of its own (rooted green and vined, hollowed
-  a dark pit, shrouded grey, drifting blue, thorned in a dashed rose ring). Damage tiers each have an icon and a name,
+  a dark pit, shadowed dark violet, luring pink with a flame, rimed with ice at its corners, frozen under cracked ice, drifting blue, thorned in a dashed rose ring). Damage tiers each have an icon and a name,
   not just a color.
 - **Board controls:** the items share one row that always fills the width and never scrolls (names, first words or
   just counts, whichever fits all of them). On tablets and unfolded foldables the word bar, items and turn buttons

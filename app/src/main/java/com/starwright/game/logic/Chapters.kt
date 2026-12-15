@@ -290,7 +290,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "old_hoot", name = "Old Hoot", maxHp = 101, look = EnemyLook.NIGHT_OWLET,
-                pattern = listOf(Shadow(3, 6), Flurry(3, 4, 7), Daze(9), Strike(13, 16)),
+                pattern = listOf(Shadow(3, 4), Flurry(3, 4, 6), Daze(8), Strike(13, 16)),
                 blurb = "The eldest owlet of the wood. It has seen every word before.",
                 drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.CLARITY_SALT to 30),
                 role = Role.ELITE,
@@ -298,7 +298,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "moonhorn", name = "Moonhorn", maxHp = 158, look = EnemyLook.MOONHORN,
-                pattern = listOf(Shadow(2, 5), Strike(12, 14), Flurry(3, 4, 5), Strike(12, 14), Drift(2, 5)),
+                pattern = listOf(Shadow(2, 4), Strike(11, 13), Flurry(3, 4, 5), Strike(11, 13), Drift(2, 4)),
                 blurb = "A great owl crowned with two crescent moons. No tide can move it.",
                 drops = drops(Item.DEWDROP to 35, Item.STARSEED to 35, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,

@@ -17,7 +17,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     GLOVES("Gardener's Gloves", "Thorned tiles don't hurt Wren.", "Thick enough for any briar.", "Defeat the Candlemonger for the first time."),
     MOON_SHELL("Moon Shell", "Wren starts each battle warded for ${Charms.MOON_SHELL_PCT}% of her max HP.", "It hums the sea's lullaby.", "Defeat the Millstone Giant for the first time."),
     TINDER_BOX("Tinder Box", "About one word in ${Charms.TINDER_CHANCE} sets the enemy alight: it's Scorched for ${Charms.TINDER_PCT}% of the word's damage.", "A spark for every occasion.", "Defeat the Cinder Matriarch for the first time."),
-    HOURGLASS("Hourglass", "Hazards on Wren's board last one turn less (never less than one).", "Turn it over and the dark runs out sooner.", "Defeat the Barrowwight for the first time."),
+    HOURGLASS("Hourglass", "Hazards on Wren's board last one turn less (never less than one). Luring tiles keep their clock and cost half.", "Turn it over and the dark runs out sooner.", "Defeat the Barrowwight for the first time."),
     WICK(
         "Wick", "Familiar. Every ${Charms.FAMILIAR_TURNS} of Wren's turns, cleanses ${Charms.WICK_CLEANSE} hazard tiles (rooted ones first).",
         "A moth that tends the lamps no one else remembers.", "Catch Wick at the Lighthouse.", familiar = true,

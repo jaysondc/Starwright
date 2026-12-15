@@ -52,19 +52,45 @@ class BalanceReport {
 
     private fun skill(chapter: Int): Double = if (chapter <= 10) 0.65 + 0.30 * (chapter - 1) / 9 else 0.95 + 0.015 * (chapter - 10)
 
-    /** Picks tiles for [e]: celestial tiles first, then clean ones; thorned, drained and tethered tiles last. */
+    /** How much enemy HP the reference player would give up to save one of Wren's. */
+    private val hpWorth = 1.5
+
+    /**
+     * Picks tiles for [e], the way a player who reads the board does. Where a letter has several tiles: shining celestial
+     * tiles first, then a lure (sooner is cheaper, and on its last turn it costs the same used or not), a shadow that
+     * threatens a star, and a tile that thaws a frozen one; thorned, rimed and drained tiles last.
+     */
     private fun place(board: Board, e: Entry): List<Int>? {
         val used = BooleanArray(board.size)
-        return e.tiles.map { letter ->
-            board.tiles.indices
-                .filter { !used[it] && board[it].selectable && board[it].letter == letter }
-                .maxByOrNull { p ->
-                    val t = board[p]
-                    (if (t.lit) 10 else 0) - (if (t.hazard == Hazard.THORNED) 3 else 0) - (if (t.drained) 4 else 0) -
-                        (if (t.hazard == Hazard.RIMED) 1 else 0)
-                }
-                ?.also { used[it] = true } ?: return null
+        fun appeal(p: Int): Int {
+            val t = board[p]
+            val around = board.neighbors(p)
+            return (if (t.shining != null) 10 else 0) + (if (around.any { board[it].hazard == Hazard.FROZEN }) 3 else 0) + when (t.hazard) {
+                Hazard.LURING -> 5
+                Hazard.SHADOWED -> if (around.any { board[it].lit }) 5 else 0
+                Hazard.BLIGHTED -> -1
+                Hazard.HOLLOWED -> -4
+                Hazard.THORNED -> -3
+                Hazard.RIMED -> -2
+                Hazard.FROZEN -> -2
+                else -> 0
+            }
         }
+        return e.tiles.map { letter ->
+            board.tiles.indices.filter { !used[it] && board[it].selectable && board[it].letter == letter }
+                .maxByOrNull(::appeal)?.also { used[it] = true } ?: return null
+        }
+    }
+
+    /** What a word is worth to the reference player: its damage, less what it costs now and what it leaves behind. */
+    private fun worth(s: BattleState, preview: WordPreview): Double {
+        if (preview.lethal) return 1000.0
+        val reach = s.board.reach(s.selection)
+        // A lure left alone costs more later: the step from this turn's price to the next one's.
+        val waiting = s.board.tiles.indices.filter { it !in s.selection && s.board[it].hazard == Hazard.LURING && s.board[it].hazardTurns > 1 }
+            .sumOf { BattleEngine.lureCost(s, s.board[it].hazardTurns - 1) }
+        return preview.totalDamage - hpWorth * (preview.cost + BattleEngine.lureBurst(s) + waiting * 0.5) -
+            4 * reach.goingOut.size - 1.5 * reach.hollowing.size + 3 * reach.thawing.size
     }
 
     private fun chooseWord(state: BattleState, random: Random, g: Double): BattleState? {
@@ -80,12 +106,15 @@ class BalanceReport {
             found.forEachIndexed { i, e -> roll -= weights[i]; if (roll < 0) return e }
             return found.last()
         }
+        // With a lure on the board, the player also looks for a word that uses it.
+        val lured = state.board.tiles.filter { it.hazard == Hazard.LURING }.map { it.letter }.toSet()
         repeat(6) {
-            val options = List(2) { sample() }.mapNotNull { e ->
+            val picks = List(2) { sample() } + listOfNotNull(if (lured.isEmpty()) null else (1..12).firstNotNullOfOrNull { sample().takeIf { e -> e.tiles.any { c -> c in lured } } })
+            val options = picks.mapNotNull { e ->
                 val positions = place(state.board, e) ?: return@mapNotNull null
                 val spelled = positions.fold(state.copy(selection = emptyList())) { s, p -> BattleEngine.toggleTile(s, p) }
                 val preview = BattleEngine.preview(spelled, words)
-                if (preview.valid) spelled to preview.totalDamage else null
+                if (preview.valid) spelled to worth(spelled, preview) else null
             }
             options.maxByOrNull { it.second }?.let { return it.first }
         }

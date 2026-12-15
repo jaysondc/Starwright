@@ -155,14 +155,14 @@ charms as a flat +15% / +30%, and **no items**. Before the 4 × 4 pass, hits wer
 and very uneven (a regular cost the bot anywhere from 3% to 41% of its HP; the Gorge Choir beat it 88% of the
 time). Every enemy's hits (strikes, flurries, a hazard's hit, Daze, Siphon, Scorch, Barbs, Pilfer, and Echo) were
 then scaled toward a cost per role, chapters 1 and 2 at ×0.7 and ×0.85 as on-ramps, and the Gloomwisp left gentle
-as the first fight. Where it stands now (40 runs a battle):
+as the first fight. Where it stands now, after the board redesign (§16; 256 runs a battle, set pieces left out):
 
 | Role | Bot's HP lost (no items) | Bot wins without items | Turns | Target |
 |---|---|---|---|---|
-| Regular | 28% (20–39%) | 100% | 3.4–3.9 | ~30% |
-| Elite | 52% (42–59%) | 95% | 5.5–6.4 | ~50% |
-| Boss | 71% (67–78%) | 82–89% | 7.8–9.1 | ~70%; an item or two makes it safe |
-| Act finale | 84% | 55–60% | 10–13 | ~85%; items, ward and loadout expected |
+| Regular | 28% (8–41%) | 99% | 3.6 | ~30% |
+| Elite | 50% (40–55%) | 96% | 5.9 | ~50% |
+| Boss | 69% (54–78%) | 86% | 8.2 | ~70%; an item or two makes it safe |
+| Act finale | 84% (80–87%) | 54–69% | 10.5–12.7 | ~85%; items, ward and loadout expected |
 
 The bot is a little weaker than `Dref` in Act II (traits like deafness and Thick Hide cost it more than the curve
 assumes), so fights run about a turn longer than the turn counts above, and real players also have defensive
@@ -190,10 +190,25 @@ With 64 runs a battle:
 | The Antlered Hush (ch11 boss) | Root 2 (+6), Shroud 2 (+6) | 71% · 73% · 69% |
 | Sir Thistle (ch15 elite) | Thorn 2 (+10) | 45% · 48% · 45% |
 
+(This table predates the board redesign: the Rime Widow and Hoarfang use Rime and Freeze now, and the Antlered Hush uses Shadow.)
+
 Keeping the raised hits with hidden hazards would have made these fights 3–9 points harder than intended; reverted,
 they cost the bot what they cost it with marks. Roles overall: regulars 28%, elites 50%, bosses 69%, finales 80%
 (on target). The bot only dodged when a marked tile happened to fit its best word, so it understates how much a human
 gained from marks; for players, hazards are now harder than they were with marks.
+
+**The board redesign's retune (§16, built).** The bot now reads the board: it picks between copies of a letter by what
+they touch, looks for a word that uses a lure, and weighs HP spent, stars lost, tiles hollowed and stars thawed against
+damage. Most fights kept their cost with their old hits. The exceptions, with 256 runs each:
+
+| Enemy | HP lost before retuning | After | Change |
+|---|---|---|---|
+| The Rime Widow (ch13 boss) | 47% | 76% | harder hits: Rime and Freeze get in the way less than Tether did |
+| Hoarfang (ch13 elite) | 32% | 52% | harder hits |
+| Rimeling, Silt Rimeling | 21%, 21% | 31%, 31% | harder hits |
+| Moonhorn (ch8 boss) | 80% | 74% | softer hits |
+| Old Hoot (ch8 elite) | 62% | 53% | softer hits |
+| The Night Mother (finale) | 77% | 80% | slightly harder hits |
 
 **Novice check** (chapter 5, novice dealing about 10 with early levels): regulars take about 5 turns and cost
 about 65% HP, which is survivable. Bosses are out of reach without replays (XP), items or Story difficulty.
@@ -250,7 +265,7 @@ counterpart: per-chapter ×2 word lists.)
 | 5 | Ember Heath | Weather and fire (noun.phenomenon) | Scorch (hero ailment), Clarity Salt | Ember Hare, Scarecrow Husk, Cinder Jackal | Heath Blaze (Ember Hare, Flurry 3) | **The Cinder Matriarch** → Tinder Box |
 | 6 | Barrow Downs | The body (noun.body) | Daze, Harden | Barrow Shade, Tomb Beetle, Thornback Badger | The Barrow Hound (Thornback, Enrage 6) | **The Barrowwight** → Hourglass |
 | 7 | The Lighthouse | set piece | familiars | — | — | **Wick, the Lamplighter Moth** (companion trial) → Wick |
-| 8 | Owlery Wood | Creatures (noun.animal) | Moon-resistant enemies | Night Owlet, Thornback Badger, Reedling | Old Hoot (Night Owlet, Shroud 4) | **Moonhorn** → Echo Shell |
+| 8 | Owlery Wood | Creatures (noun.animal) | Moon-resistant enemies | Night Owlet, Thornback Badger, Reedling | Old Hoot (Night Owlet, Shadow 3) | **Moonhorn** → Echo Shell |
 | 9 | Whispering Gorge | Speaking words (verb.communication) | Echo (hits back a share of your word) | Gorge Echo, Barrow Shade, Gate Sentinel | The Long Echo (Gorge Echo, Regrowth) | **The Gorge Choir** → Glass Needle |
 | 10 | The Dusk Gate | Time (noun.time) | two-phase finale | Gate Sentinel, Wax Wraith, Tomb Beetle | Gatekeeper (Gate Sentinel, Thick Hide 5) | **The Dusk Warden** (2 phases) → Starling Wing ↑ |
 
@@ -266,7 +281,7 @@ Sir Thistle and the Spire Warden take the "Barbs 4" and "Harden + Regrowth" kits
 |---|---|---|---|---|---|---|
 | 11 | The Deepwood | Moving words (verb.motion) | Mute (no items) | Hush Bat, Night Heron, Bramble Knight | Hush Matron (Hush Bat, Mute 3) | **The Antlered Hush** → Hearth Ring |
 | 12 | Glowcap Hollows | Matter (noun.substance) | Blight (spreading hazard) | Glowcap Shambler, Hush Bat, Mine Wight | The Glowcap Herald (Shambler, Blight 3) | **The Mycelial Crown** → Silver Thimble ↑ |
-| 13 | The Frost Fen | Change words (verb.change) | Tether (paired tiles), Chill | Frost Lynx, Rimeling, Night Heron | Hoarfang (Frost Lynx, Steadfast) | **The Rime Widow** → Frost Pin |
+| 13 | The Frost Fen | Change words (verb.change) | Rime and Freeze, Chill | Frost Lynx, Rimeling, Night Heron | Hoarfang (Frost Lynx, Steadfast) | **The Rime Widow** → Frost Pin |
 | 14 | Sunken Bellhall | Sense words (verb.perception) | tide rhythm boss | Drowned Bellringer, Lamp-eater Eel, Rimeling | The Deep Ringer (Bellringer, Mute + Brace) | **The Bell Below** → Dew Locket |
 | 15 | Thicket of Thorns | Touch words (verb.contact) | Barbs (reflect) | Bramble Knight, Thorn Sow, Glowcap Shambler | Sir Thistle (Bramble Knight, Barbs 4) | **The Briar Duke** → Pilgrim's Quill ↑ |
 | 16 | Moth Cathedral | Feelings (noun.feeling) | Deaf to (a word type) | Moth Acolyte, Hush Bat, Spire Gargoyle | The Censer Moth (Acolyte, Mend 10) | **The Moth Abbess** → Navigator's Compass |
@@ -296,7 +311,7 @@ Sir Thistle and the Spire Warden take the "Barbs 4" and "Harden + Regrowth" kits
 
 ### 5a. Moves (patterns repeat, as now; intent shows the next one)
 
-Existing: Strike, Flurry, Hollow, Root, Drift, Shroud, Thorn, Brace, Siphon. New:
+Existing: Strike, Flurry, Hollow, Root, Drift, Shadow, Lure, Thorn, Brace, Siphon. New:
 
 | Move | Effect | Intent text |
 |---|---|---|
@@ -309,7 +324,7 @@ Existing: Strike, Flurry, Hollow, Root, Drift, Shroud, Thorn, Brace, Siphon. New
 | Harden N | Thick Hide 5 for N turns | Harden 2 |
 | Barbs N | for 2 turns, each word Wren casts costs her N HP | Barbs 3 |
 | Pilfer | takes one item (the most plentiful), or a celestial tile in Act II+ (it becomes plain) | Pilfer |
-| Blight / Tether / Smolder | places those hazards (§6a) | Blight 2 tiles |
+| Blight / Rime / Freeze / Smolder | places those hazards (§6a) | Blight 2 tiles |
 | Babble N | turns N vowels into consonants, or the reverse when vowels are scarce | Babble 3 |
 | Spellbind | bosses only; Wren skips her next turn. Shown one turn ahead; Clarity Salt or a Quiet Bell stops it | Spellbind |
 
@@ -351,7 +366,7 @@ the benchmark re-ranks its creatures. Each new species needs a drawing in `ui/ar
 | Act | Species (kind) | Pattern (repeats) |
 |---|---|---|
 | I | Reedling (grunt) | Strike · Root 2 for 2 · Strike |
-| I | Bog Lantern (caster) | Shroud 3 · Siphon · Strike |
+| I | Bog Lantern (caster) | Lure · Siphon · Strike |
 | I | Mire Toad (bruiser) | Strike · Hollow 2 · Strike · Brace |
 | I | Pocket Imp (skirmisher) | Flurry 2 · Pilfer · Flurry 2 |
 | I | Wax Wraith (caster) | Drift 3 · Strike · Siphon; Weak to fire (noun.phenomenon) |
@@ -360,11 +375,11 @@ the benchmark re-ranks its creatures. Each new species needs a drawing in `ui/ar
 | I | Ember Hare (skirmisher) | Flurry 3 · Scorch · Strike |
 | I | Barrow Shade (caster) | Thorn 2 · Siphon · Daze |
 | I | Tomb Beetle (bruiser) | Harden · Strike · Strike |
-| I | Night Owlet (skirmisher) | Shroud 2 · Flurry 2; Moon-resistant |
+| I | Night Owlet (skirmisher) | Shadow 2 · Flurry 2; Moon-resistant |
 | I | Thornback Badger (bruiser) | Thorn 2 · Strike · Strike |
 | I | Gorge Echo (caster) | Strike · Daze · Strike; Echo |
 | I | Gate Sentinel (bruiser) | Harden · Wind Up · Strike |
-| II | Hush Bat, Night Heron, Bramble Knight, Glowcap Shambler, Mine Wight, Frost Lynx, Rimeling, Drowned Bellringer, Lamp-eater Eel, Thorn Sow, Moth Acolyte, Rook, Still Water, Spire Gargoyle | built from Act II's moves: Mute, Blight, Tether, Barbs, Babble, Pilfer (stars) and the Deaf-to and Steadfast traits **(built: 14 species and 10 bosses, 24 drawings)** |
+| II | Hush Bat, Night Heron, Bramble Knight, Glowcap Shambler, Mine Wight, Frost Lynx, Rimeling, Drowned Bellringer, Lamp-eater Eel, Thorn Sow, Moth Acolyte, Rook, Still Water, Spire Gargoyle | built from Act II's moves: Mute, Blight, Rime, Freeze, Barbs, Babble, Pilfer (stars) and the Deaf-to and Steadfast traits **(built: 14 species and 10 bosses, 24 drawings)** |
 | III | Stormkite, Starling Swarm, Brass Seraph, Gearmite, Page Golem, Ash Dryad, Cinder Owl, Comet Hound, Ink Phantom, Void Moth, Eclipse Serpent, Dawnless Herald | Act III's moves: Still, Smolder, Spellbind, Enrage, plus re-ranked earlier kits |
 
 Acts II and III get full pattern tables when each act is built. Writing them now would fix numbers before
@@ -376,7 +391,7 @@ Act I has been playtested.
 
 ### 6a. Hazards (tile states)
 
-**Planned change:** Shadowed, Luring, Rimed and Frozen replace Shrouded and Tethered (§16b).
+**Changed since:** Shadowed, Luring, Rimed and Frozen replaced Shrouded and Tethered (§16b, built).
 
 **Fairness change:** every hazard fades after **3 of your turns** (Rooted keeps its own count). Today
 hollowed, drifting, shrouded and thorned tiles last until used or replaced. A small number on the tile counts
@@ -387,10 +402,12 @@ down. (Benchmark counterpart: every hostile tile state expires after N rounds.)
 | Hollowed | 0 power | I | use it, fade, Lantern Oil, New letters |
 | Rooted | can't be selected | I | count, Lantern Oil, Hourglass |
 | Drifting | letter changes each turn | I | use it, fade, Lantern Oil |
-| Shrouded | letter hidden until selected | I | select it, Owl's Eye Monocle, Lantern Oil |
+| **Shadowed** **(built)** | celestial tiles touching it go out at the end of your turn unless it's used | I | use it, spend the star, Lantern Oil, New letters |
+| **Luring** **(built)** | using it costs HP, doubling each turn; unused, it bursts | I | use it early, ward, Hourglass, Lantern Oil, New letters |
 | Thorned | using it costs 2 / 4 / 6 HP (by act) | I | Gardener's Gloves, ward, Lantern Oil |
 | **Blighted** **(built)** | 0 power, and spreads to one plain neighbor at the end of your turn unless used. Built as at most one new tile a turn, which takes the countdown of the tile it spread from (so a patch fades together) | II | use it (stops the spread), Lantern Oil, Gardener's Gloves |
-| **Tethered** **(built)** | two tiles that must be used together or not at all; each pair has its own color | II | use both, Lantern Oil on either, replace either |
+| **Rimed** **(built)** | when used, hollows the tiles touching it that aren't in the word | II | spell its neighbors too, wait it out, Lantern Oil |
+| **Frozen** **(built)** | a celestial tile that gives nothing until it thaws | II | use a tile touching it, Lantern Oil |
 | **Smoldering** | placed on a top-row tile; each enemy turn it hollows the tile below and moves down. At the bottom it Scorches Wren | III | spell it (puts it out), Lantern Oil |
 
 One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** (celestial tile → plain) and
@@ -709,10 +726,10 @@ character. Once a character proves fun in runs, it could get a campaign side sto
 | 1 | Rules groundwork: hazard fading, one item per turn, targeted items, drop chances, XP/levels/ranks, Guard, act/chapter/elite data, playable-board check | **built**, plus items refunded on a loss and XP backfilled for old saves. Elite map nodes wait for the first elite (phase 3); Story difficulty is still to do |
 | 2 | Bonus-word themes | **built**: `assets/themes.txt` from `tools/wordnet_themes.py` (WordNet 3.1, two most common senses), 26 themes defined in `logic/Themes.kt`, chapter 1 uses Sky and shore; word-bar tab, map line, hints |
 | 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | **built: Act I is complete (10 chapters, 47 battles, 31 enemy looks).** Chapters 8–10 add tide-proof owls, Echo enemies, the two-phase Dusk Warden, Echo Shell, Glass Needle and the first upgrade (Starling Wing). Earlier notes: Built: multi-chapter campaign (progress, map tabs, optional elites), every Act I move and trait, Scorch and Daze, Clarity Salt, Starseed, the 40% hit cap, and chapters 2–6 complete (16 drawings, stories, Twin Bell, Gardener's Gloves, Moon Shell, Tinder Box with enemy burns, Hourglass). The ch6 elite is the Barrow Brock (badger art) rather than a hound. Chapter 7 built too: Wick's companion trial (Snuff, an 8-turn escape timer, recruit-not-dissolve), the familiar system and Wick. Next: chapters 8–10 and the two-phase finale |
-| 4 | Act II | **built: Act II is complete (10 chapters, 46 battles, 24 new drawings).** Mute, Blight, Tether, Barbs, Babble, star theft, Deaf-to; the tide-rhythm Bell Below, the Rook Parliament sequence (stages generalized from phases), the two-phase Night Mother; Flare/Comet/Nebula stars, the Quiet Bell, Pip, 6 base charms and 4 upgrades; call-outs scaled by chapter; per-act map tabs; the stage-aware dialogue portrait |
+| 4 | Act II | **built: Act II is complete (10 chapters, 46 battles, 24 new drawings).** Mute, Blight, Tether (since replaced, §16b), Barbs, Babble, star theft, Deaf-to; the tide-rhythm Bell Below, the Rook Parliament sequence (stages generalized from phases), the two-phase Night Mother; Flare/Comet/Nebula stars, the Quiet Bell, Pip, 6 base charms and 4 upgrades; call-outs scaled by chapter; per-act map tabs; the stage-aware dialogue portrait |
 | 4b | 4 × 4 board | **built**: 4 × 4 is the standard board, 5 × 4 an option for new battles (Debug screen until there's a settings screen). Enemy HP rescaled to the 4 × 4 reference curve (§3b), hazards a fifth smaller, Mend/Regrowth/Brace ×0.8, letter rules for 16 tiles, `tools/balance_sim.py` gained the search model and `--board` |
 | 4c | Redesign, chapter 1 slice | **built** on `redesign-ch1`: the UI polish canvas's battle screen (letter plates, word bar, the painted strip as the stage), Wren's animation rig (idles by health, six cast choreographies, reactions, ailments, battle beats), the chapter 1 strip and creature portraits as SVG assets, the battle-to-battle walk and the relight, the Star Chart map, and the Charms / Bestiary / Logbook codex. Telegraphed hazards (since removed, §3b) and the rebalance above. Fredoka and Nunito |
-| 4d | Board redesign (§16) | static board and shuffle preview, four new hazards, celestial tile names. **Decided, not built.** Proposed before phase 5, because Act III's hazards build on fixed positions |
+| 4d | Board redesign (§16) | static board and shuffle preview, four new hazards, celestial tile names. **Built**, enemies retuned (§3b). Done before phase 5, because Act III's hazards build on fixed positions |
 | 5 | Act III | Still, Smolder, Spellbind, Enrage; puzzle, glass-cannon, mirror and finale bosses |
 | 6 | Run mode MVP: one act, map, persistent HP, letter bag, rewards | `LetterSource` refactor first |
 | 7 | Characters in Run mode; Eclipse levels; Daily Run | |
@@ -722,12 +739,12 @@ loadout need version tags and tolerant decoding, as they have now.
 
 ---
 
-## 16. Board redesign: static tiles, new hazards, celestial tiles (planned, not built)
+## 16. Board redesign: static tiles, new hazards, celestial tiles (built)
 
 Decided on 2026-12-14, after hazards stopped being telegraphed (§3b). The aim is hazards that put pressure on the
 board and on Wren, and get in the way of spelling less. The details that were still open were settled the same day, so
-everything in 16a–16d is **decided** except the list of ideas at the end of 16d. The new names (16c) are built; until the rest is, the rest
-of this document and [DESIGN.md](DESIGN.md) use the old rules.
+everything in 16a–16d is **decided** except the list of ideas at the end of 16d. 16a–16c are **built**, and
+[DESIGN.md](DESIGN.md) describes them as they play. The Owl's Eye Monocle (16d) waits for its chapter.
 
 ### 16a. Static board
 
@@ -835,15 +852,13 @@ everyone (§3b); here they cost one of three charm slots, late in the game.
 clears its row; a long word that clears hazards touching it; fixed bonus squares; enemy moves with shapes ("Root a
 column"); and a turn's immunity to Blight for fresh tiles, so that spending Blight's neighbors stops the spread.
 
-### 16e. Building it
+### 16e. Building it **(built)**
 
-- **Saves:** battles saved with shrouded (`S`) or tethered (`K`) tiles must still load, with those tiles as plain ones.
+- **Saves (done):** battles saved with shrouded (`S`) or tethered (`K`) tiles must still load, with those tiles as plain ones.
   Use new codes for the new hazards.
-- **Balance bot:** it ignores position today. It has to weigh Shadowed, Rimed and Frozen neighbors and Luring's clock,
-  or BalanceReport will misjudge these fights.
-- **Retune:** these hazards should press harder than Shroud did, so the hits that come with them may need to drop. Rerun
-  BalanceReport and compare with §3b.
-- **Text:** the codex, bestiary, keywords, intents, charms and items, plus DESIGN.md once it's built.
+- **Balance bot (done):** it weighs Shadowed, Rimed and Frozen neighbors and Luring's clock.
+- **Retune (done):** results in §3b.
+- **Text:** the codex, bestiary, keywords, intents, charms and items, plus DESIGN.md **(done)**.
 
 ---
 
