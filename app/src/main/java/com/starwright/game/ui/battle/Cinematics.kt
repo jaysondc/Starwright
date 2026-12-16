@@ -118,6 +118,11 @@ private fun TitleCard(title: String, enemy: EnemyDef) {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.graphicsLayer { alpha = card.value; translationY = (1 - card.value) * 40.dp.toPx() },
         ) {
+            if (enemy.role != com.starwright.game.logic.Role.REGULAR) {
+                Text(if (enemy.boss) "✦   GUARDIAN OF THE CHART   ✦" else "◆   ELITE ENCOUNTER   ◆",
+                    color = if (enemy.boss) Palette.Gold else Palette.Rose, fontWeight = FontWeight.Black)
+                Spacer(Modifier.size(16.dp))
+            }
             Text(title.uppercase(), color = Palette.Teal, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
             Spacer(Modifier.size(8.dp))
             Text(
@@ -168,6 +173,16 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
             Speaker.NARRATOR -> null
         }?.takeIf { it > 0f }
         when {
+            enemy.role != com.starwright.game.logic.Role.REGULAR -> {
+                Box(Modifier.fillMaxSize().padding(top = headerBottom).background(Palette.Night.copy(alpha = .78f)).padding(20.dp),
+                    contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(enemy.name, color = Palette.Gold, style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.size(18.dp))
+                        DialogueBox(line, enemy, stage, shown, onSkip, pointerX = null, modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth())
+                    }
+                }
+            }
             !anchored -> Unit
             anchors.sceneMode == SplitMode.STACKED || anchors.sceneMode == SplitMode.TABLETOP -> {
                 // Scene above the board: the box hangs from the foot of the stage, right under the characters.

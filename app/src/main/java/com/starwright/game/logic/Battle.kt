@@ -9,7 +9,7 @@ enum class HitKind { DAMAGE, HEAL, WARD }
 /** A number that pops over a combatant. [id] changes every time so the UI can animate each one. */
 data class Hit(val id: Long, val amount: Int, val kind: HitKind)
 
-data class BestWord(val word: String, val damage: Int)
+data class BestWord(val word: String, val damage: Int, val details: String = "")
 
 /** The word being spelled, whether it counts, and how its damage adds up. */
 data class WordPreview(
@@ -109,6 +109,7 @@ data class BattleState(
     val heroHit: Hit? = null,
     val wordsCast: Int = 0,
     val bestWord: BestWord? = null,
+    val runnersUp: List<BestWord> = emptyList(),
     val drops: List<Item> = emptyList(),
     val freshlyLit: Set<Long> = emptySet(),
     val damageTaken: Int = 0,
@@ -169,6 +170,7 @@ data class BattleState(
     val lastLightUsed: Boolean = false,
     /** Celestial tiles the enemy took; they're forged back onto the board when it's beaten. */
     val stolenStars: List<StarKind> = emptyList(),
+    val belt: List<Item> = Item.entries,
 ) {
     /** The stage the enemy is in, if it has passed into one. */
     val currentPhase: EnemyPhase? get() = if (stage > 0) enemy.phases.getOrNull(stage - 1) else null
@@ -299,13 +301,12 @@ object BattleEngine {
 
     /**
      * The end of Wren's turn, for the tiles still on [board]: the blight spreads (unless she wears the Gardener's
-     * Gloves), shadows put out the stars they touch, the stars around the word thaw, every countdown drops, and the
+     * Gloves), the stars around the word thaw, every countdown drops, and the
      * rime the word shattered hollows what it touched.
      */
     private fun endTurn(state: BattleState, board: Board, reach: Reach, random: Random): Board {
         val spread = if (Charm.GLOVES in state.charms) board else board.spreadBlight(random).first
-        val dimmed = reach.goingOut.fold(spread) { b, p -> b.withStar(p, null) }
-        val ticked = dimmed.clearHazards(reach.thawing).tickHazards()
+        val ticked = spread.clearHazards(reach.thawing).tickHazards()
         return ticked.withHazard(reach.hollowing.filter { ticked[it].hazard == null }, Hazard.HOLLOWED, hazardTurns(state, Hazard.HOLLOWED))
     }
 
@@ -313,14 +314,14 @@ object BattleEngine {
 
     fun toggleTile(state: BattleState, position: Int): BattleState {
         if (state.phase != Phase.PLAYER_TURN) return state
-        if (position in state.selection) return state.copy(selection = state.selection - position)
+        if (position in state.selection) return state.copy(selection = state.selection.takeWhile { it != position })
         if (!state.board[position].selectable) return state
         return state.copy(selection = state.selection + position)
     }
 
     fun removeLetter(state: BattleState, index: Int): BattleState {
         if (state.phase != Phase.PLAYER_TURN || index !in state.selection.indices) return state
-        return state.copy(selection = state.selection.filterIndexed { i, _ -> i != index })
+        return state.copy(selection = state.selection.take(index))
     }
 
     fun clearSelection(state: BattleState): BattleState = state.copy(selection = emptyList())
@@ -410,13 +411,27 @@ object BattleEngine {
         val freshlyLit = (state.selection + listOfNotNull(overkillAt, eliteAt) + returnedAt).map { refilled[it] }.filter { it.lit }.map { it.id }.toSet()
         // What the word does to the tiles around it, read off the board it was spelled on. A win ends every hazard.
         val reach = if (won) Reach() else state.board.reach(state.selection)
-        val ended = if (won) refilled.clearHazards() else endTurn(state, refilled, reach, random)
+        val ended = (if (won) refilled.clearHazards() else endTurn(state, refilled, reach, random)).settleColumns(state.selection)
         val (drops, rolled) = if (won) rollDrops(state, random) else emptyList<Item>() to state.luck
         // Tinder Box: about one word in four sets the enemy burning, on its own fair die. Flare tiles always do.
         val (lit, luck) = if (!won && Charm.TINDER_BOX in state.charms) rolled.oneIn(Luck.TINDER, Charms.TINDER_CHANCE, random) else false to rolled
         val kindled = if (won) 0 else tiles.count { it.shining == StarKind.FLARE } * maxOf(Stars.FLARE_MIN, total * Stars.FLARE_PCT / 100)
         val alight = (if (lit) maxOf(2, total * Charms.TINDER_PCT / 100) else 0) + kindled
-        val best = if (state.bestWord == null || total > state.bestWord.damage) BestWord(preview.word, total) else state.bestWord
+        val castWord = BestWord(
+            preview.word, total, buildList {
+                tiles.forEach { t ->
+                    t.star?.let { add("${Letters.face(t.letter)} · ${it.label}" + if (t.suppressed) " (dim)" else "") }
+                    t.hazard?.let { add("${Letters.face(t.letter)} · ${it.label}") }
+                }
+                addAll(preview.parts.boosts.map { "${it.first} ${it.second}%" })
+                addAll(preview.parts.flats.map { "${it.first} +${it.second}" })
+                if (preview.parts.halved) add("Thick hide")
+                if (preview.parts.muffled) add("Muffled")
+                if (state.brace > 0) add("Brace −${state.brace}")
+            }.joinToString("  /  ")
+        )
+        val best = (listOfNotNull(state.bestWord) + state.runnersUp + castWord)
+            .sortedByDescending { it.damage }.distinctBy { it.word }.take(3)
 
         val notes = buildList {
             // Focus applies to every word, so it isn't repeated in each message (the damage card lists it).
@@ -441,7 +456,6 @@ object BattleEngine {
                     else -> "thorns"
                 } + " −$thorn",
             )
-            if (reach.goingOut.isNotEmpty()) add("shadows put out ${reach.goingOut.size} celestial tile${if (reach.goingOut.size > 1) "s" else ""}")
             if (reach.hollowing.isNotEmpty()) add("the rime shatters")
             if (reach.thawing.isNotEmpty()) add("a star thaws")
             if (forged.isNotEmpty() && !won) add("${forged.size} celestial tile${if (forged.size > 1) "s" else ""} forged")
@@ -505,7 +519,8 @@ object BattleEngine {
             enemyHit = enemyHit,
             heroHit = heroHit,
             wordsCast = state.wordsCast + 1,
-            bestWord = best,
+            bestWord = best.first(),
+            runnersUp = best.drop(1),
             // A win also returns anything the enemy stole.
             inventory = state.inventory.addAll(drops).addAll(if (won) state.stolen else emptyList()),
             drops = drops,
@@ -603,6 +618,7 @@ object BattleEngine {
 
     /** Why an item can't be used right now, or null if it can. */
     fun whyNot(state: BattleState, item: Item): String? = when {
+        item !in state.belt -> "Pack this item before battle."
         state.inventory[item] == 0 -> "You don't have any. Defeated enemies sometimes drop items."
         state.phase == Phase.ENEMY_TURN -> "Wait for your turn."
         state.phase != Phase.PLAYER_TURN -> "The battle is over."
@@ -771,8 +787,9 @@ object BattleEngine {
             }
             is EnemyMove.Daze -> {
                 rawHits = listOf(move.damage)
-                if (!state.salted) dazed = true
-                action = if (state.salted) "strikes, but the salt keeps Wren's head clear" else "dazes Wren"
+                val resisted = Charm.SILVER_THIMBLE in state.charms || (Charm.THIMBLE in state.charms && random.nextBoolean())
+                if (!state.salted && !resisted) dazed = true
+                action = if (resisted) "strikes, but Wren resists Daze" else if (state.salted) "strikes, but the salt keeps Wren's head clear" else "dazes Wren"
             }
             is EnemyMove.Mend -> { enemyHeal = minOf(move.amount, state.enemy.maxHp - state.enemyHp); action = "mends" }
             is EnemyMove.Harden -> { hardened = move.turns; action = "hardens" }
@@ -786,7 +803,7 @@ object BattleEngine {
                 rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
                 // A star thief takes the best stars first; with none on the board it settles for an item.
                 val stars = if (move.stars > 0) board.tiles.indices.filter { board[it].lit }.sortedBy { STAR_WORTH.indexOf(board[it].star) }.take(move.stars) else emptyList()
-                val item = Item.entries.filter { inventory[it] > 0 }.maxByOrNull { inventory[it] }
+                val item = state.belt.filter { inventory[it] > 0 }.maxByOrNull { inventory[it] }
                 when {
                     stars.isNotEmpty() -> {
                         targets = stars

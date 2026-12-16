@@ -281,12 +281,33 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val home: Screen get() = if (_fromDebug.value) Screen.Debug else Screen.Map
 
     /** Starts a battle from the map. The paused battle's own card resumes it; any other gives it up. */
+    val preparing = MutableStateFlow<Int?>(null)
+    val packed = MutableStateFlow(prefs.getString("packed", null)?.split(",")
+        ?.mapNotNull { n -> Item.entries.find { it.name == n } }?.distinct()?.take(3) ?: Item.entries.take(3))
+    val found = MutableStateFlow<Charm?>(null)
+    val trailLoot = MutableStateFlow<List<Item>>(emptyList())
+
+    fun pack(item: Item) {
+        val current = packed.value
+        packed.value = when {
+            item in current -> current - item
+            current.size < 3 -> current + item
+            else -> return
+        }
+        prefs.edit { putString("packed", packed.value.joinToString(",") { it.name }) }
+    }
+
+    fun depart(index: Int) {
+        preparing.value = null
+        begin(index, Campaign.battles[index])
+    }
+
     fun startBattle(index: Int) {
         if (!Campaign.isOpen(index, _beaten.value)) return
         // From the map it's a real battle again; walking on (or retrying) from a test battle stays a test.
         if (_screen.value !is Screen.Battle) _fromDebug.value = false
         if (_paused.value?.index == index) { resumeBattle(); return }
-        begin(index, Campaign.battles[index])
+        preparing.value = index
     }
 
     private fun begin(index: Int, enemy: EnemyDef, setup: (BattleState) -> BattleState = { it }) {
@@ -294,11 +315,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val from = (_screen.value as? Screen.Battle)?.takeIf { _battle.value?.phase == Phase.VICTORY }?.let { Campaign.battles.getOrNull(it.index) }
         val chapter = Campaign.chapterOf(enemy)
         _walkFrom.value = from?.takeIf { Campaign.chapterOf(it) == chapter }?.let { prev -> chapter?.battles?.indexOfFirst { it.id == prev.id } }
+        trailLoot.value = if (_walkFrom.value != null) _battle.value?.drops.orEmpty() else emptyList()
         job?.cancel()
         abandonPaused()
         _leaveAsk.value = false
         _lastUnlocked = emptyList()
-        val state = setup(BattleEngine.start(enemy, random, _inventory.value, carriedBoard, _loadout.value.equipped, hero = hero, luck = luck, playable = playable, shape = _boardShape.value))
+        val state = setup(BattleEngine.start(enemy, random, _inventory.value, carriedBoard, _loadout.value.equipped, hero = hero, luck = luck, playable = playable, shape = _boardShape.value).copy(belt = packed.value))
+        found.value = Charms.firstClearReward[enemy.id]?.takeIf { enemy.boss && it !in _loadout.value.owned && !_fromDebug.value }
+        found.value?.let { giveCharm(it) }
         _battle.value = state
         _screen.value = Screen.Battle(index)
         updateStats { it.copy(seen = it.seen + enemy.id) }
@@ -307,13 +331,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             settle(state)
             return
         }
-        // Walking on along the same strip has no title card: the stage pans while Wren walks, then the foe speaks.
+        // Major encounters get their own title after the walk.
         val walking = _walkFrom.value != null
         val lines = Story.of(enemy).intro
         _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, lines, -1, introTitle(index), walk = walking))
         settle(state)
         job = viewModelScope.launch {
-            beat(if (walking) WALK_MS else INTRO_TITLE_MS)
+            if (walking) beat(WALK_MS)
+            if (!walking || enemy.role != Role.REGULAR) {
+                if (walking) _stage.update { it.copy(scene = it.scene?.copy(walk = false)) }
+                beat(INTRO_TITLE_MS)
+            }
             if (lines.isEmpty()) _stage.update { it.copy(busy = false, scene = null) }
             else _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
         }
@@ -650,9 +678,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val timing = EnemyTiming.of(event.move)
         beat(250)
         _stage.update { it.copy(busy = true, enemyAct = event) }
-        beat(timing.impactMs.toLong())
+        beat(timing.windupMs.toLong())
         atImpact()
-        beat((timing.totalMs - timing.impactMs).toLong())
+        beat((timing.durationMs - timing.windupMs).toLong())
         _stage.update { it.copy(enemyAct = null) }
     }
 
@@ -760,11 +788,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         setBeaten(emptySet())
         _mapChapter.value = 1
         _xp.value = 0
+        packed.value = Item.entries.take(3)
         _inventory.value = Inventory.STARTING
         carriedBoard = null
         settled = null
         _paused.value = null
         prefs.edit {
+            remove("packed")
             remove(KEY_CLEARED)
             putInt(KEY_XP, 0)
             putString(KEY_INVENTORY, Inventory.STARTING.encode())

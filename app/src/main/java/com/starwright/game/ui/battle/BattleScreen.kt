@@ -152,8 +152,8 @@ fun BattleScreen(vm: GameViewModel) {
     }
 
     // Camera shake: big words shake hard; enemy hits give a short jolt.
-    val strikeClock = rememberFxClock(stage.strike?.id, stage.strike?.let { StrikeTiming.totalMs(it) } ?: 0)
-    val enemyClock = rememberFxClock(stage.enemyAct?.id, stage.enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0)
+    val strikeClock = rememberFxClock(stage.strike?.id, stage.strike?.let { StrikeTiming.totalMs(it) } ?: 0, stage.strike?.let { StrikeTiming.impactMs(it) } ?: 0, stage.strike?.let { StrikeTiming.slowMs(it) } ?: 0)
+    val enemyClock = rememberFxClock(stage.enemyAct?.id, stage.enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0, enemy = stage.enemyAct?.let { EnemyTiming.of(it.move) })
     // Casts shake through Wren's rig (only the stage); an enemy hit jolts the whole screen.
     val shake = with(density) {
         val s = stage.strike?.let { com.starwright.game.ui.battle.fx.StarBeats.shakeOffset(it, strikeClock.value, 1.dp.toPx()) } ?: Offset.Zero
@@ -164,6 +164,8 @@ fun BattleScreen(vm: GameViewModel) {
     }
     val scene = stage.scene
     val aim = preview.takeIf { it.valid && battle.phase == Phase.PLAYER_TURN && !stage.busy && !leaveAsk }
+    val trailLoot by vm.trailLoot.collectAsStateWithLifecycle()
+    WordChime(aim)
     DriveWren(live, battle, stage, aim)
     val chapter = remember(battle.enemy.id) { com.starwright.game.logic.Campaign.chapterOf(battle.enemy) }
     val cleared = chapter?.battles?.count { it.role != com.starwright.game.logic.Role.ELITE && it.id in beaten } ?: 0
@@ -181,7 +183,7 @@ fun BattleScreen(vm: GameViewModel) {
                         BattleHeader(battle, vm::askLeave, vm::debugTogglePanel, backLabel)
                         BattleStage(
                             state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value, enemyMs = enemyClock.value,
-                            aim = aim, live = live, cleared = cleared, walkFrom = walkFrom,
+                            aim = aim, live = live, cleared = cleared, walkFrom = walkFrom, trailLoot = trailLoot,
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         )
                     }
@@ -357,27 +359,32 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
 
 /** Charms, the familiar, and everything that's in effect right now, on either side. */
 @Composable
-internal fun StatusChips(state: BattleState) {
+internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
+    if (!enemy) {
         state.charms.filter { !it.familiar }.forEach { charm -> Chip(charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm)) }
         state.familiar?.let { FamiliarChip(it, state.familiarCharge) }
         state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> Chip("Escapes in $left", KeyColors.Hazard, InfoText.escape(state.enemy.name, left)) }
         if (state.ward > 0) Chip("Ward ${state.ward}", KeyColors.Guard, InfoText.ward(state.ward))
         if (state.emberReady) Chip("Ember +${Items.EMBER_BOOST_PCT}%", Palette.Gold, InfoText.ember())
-        if (state.brace > 0) Chip("Braced −${state.brace}", Palette.Rose, InfoText.braced(state.enemy.name, state.brace))
-        if (state.scorch > 0) Chip("Scorch ${state.scorch}", KeyColors.Hazard, InfoText.scorched(state.scorch))
-        if (state.dazed) Chip("Dazed", KeyColors.Hazard, InfoText.dazed())
-        if (state.muted > 0) Chip("Muted ${state.muted}", KeyColors.Hazard, InfoText.muted(state.muted))
-        if (state.barbTurns > 0) Chip("Barbs ${state.barbs}", KeyColors.Hazard, InfoText.barbs(state.enemy.name, state.barbs, state.barbTurns))
+
+        if (state.scorch > 0) Chip("♨ ${state.scorch} · ${state.scorch.burnTurns()}t", KeyColors.Hazard, InfoText.scorched(state.scorch))
+        if (state.dazed) Chip("✧ Dazed 1t", KeyColors.Hazard, InfoText.dazed())
+        if (state.muted > 0) Chip("× Mute ${state.muted}t", KeyColors.Hazard, InfoText.muted(state.muted))
+        if (state.barbTurns > 0) Chip("♯ Barbs ${state.barbTurns}t", KeyColors.Hazard, InfoText.barbs(state.enemy.name, state.barbs, state.barbTurns))
+        return
+    }
+        if (state.brace > 0) Chip("◆ −${state.brace} · 1t", Palette.Rose, InfoText.braced(state.enemy.name, state.brace))
+        if (state.windUp) Chip("↑ ×2 · 1 hit", Palette.Rose, InfoText.intent(state))
         if (state.enemy.phases.isNotEmpty() && !state.isOver) Chip("Stage ${state.stage + 1}/${state.enemy.phases.size + 1}", Palette.Gold, InfoText.stage(state))
         if (state.traits.tideRhythm) Chip(if (state.highTide) "High tide" else "Low tide +${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%", KeyColors.Moon, InfoText.tide(state))
         state.traits.deafTo?.let { Chip("Deaf: ${it.plural}", KeyColors.Guard, InfoText.deaf(state.enemy.name, it)) }
-        if (state.baseHide > 0) Chip("Hide ${state.baseHide}", KeyColors.Guard, InfoText.hide(state))
-        if (state.hushed) Chip("Hushed", KeyColors.Guard, InfoText.hushed(state.enemy.name))
+        if (state.baseHide > 0) Chip("◆ Hide ${state.baseHide}" + if (state.hardened > 0) " · ${state.hardened}t" else "", KeyColors.Guard, InfoText.hide(state))
+        if (state.hushed) Chip("◌ Hush 1t", KeyColors.Guard, InfoText.hushed(state.enemy.name))
         if (state.weakened) Chip("Next hit ½", KeyColors.Comet, InfoText.weakened(state.enemy.name))
         if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state.enemy.name, state.echo))
         if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
         if (state.stolenStars.isNotEmpty()) Chip("Stars taken ${state.stolenStars.size}", KeyColors.Hazard, InfoText.stolenStars(state.enemy.name, state.stolenStars))
-        if (state.enemyScorch > 0) Chip("Burning ${state.enemyScorch}", KeyColors.Meteor, InfoText.burning(state.enemy.name, state.enemyScorch))
+        if (state.enemyScorch > 0) Chip("♨ ${state.enemyScorch} · ${state.enemyScorch.burnTurns()}t", KeyColors.Meteor, InfoText.burning(state.enemy.name, state.enemyScorch))
 }
 
 @Composable
@@ -459,11 +466,7 @@ internal fun rememberAimTell(aim: WordPreview?): AimTell {
     val tier = aim?.tier ?: 0
     // Any real word starts the charge; each damage tier adds to it.
     val charge by androidx.compose.animation.core.animateFloatAsState(if (aim != null) (0.18f + 0.164f * tier).coerceAtMost(1f) else 0f, tween(280), label = "charge")
-    // A finishing word frightens the enemy; a bigger overkill frightens it more.
-    val dreadTarget = when {
-        aim == null || !aim.lethal -> 0f
-        else -> (0.55f + 0.15f * ((aim.grade?.ordinal ?: -1) + 1)).coerceAtMost(1f)
-    }
+    val dreadTarget = if (aim == null) 0f else (tier - 2).coerceAtLeast(0) * .22f
     val dread by androidx.compose.animation.core.animateFloatAsState(dreadTarget, tween(300), label = "dread")
     val shake = if (dread > 0.01f) {
         val a by rememberInfiniteTransition(label = "tremble").animateFloat(0f, 6.2832f, infiniteRepeatable(tween(120, easing = LinearEasing)), label = "ta")

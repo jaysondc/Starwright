@@ -20,6 +20,7 @@ import com.starwright.game.logic.Overkill
 import com.starwright.game.logic.OverkillGrade
 import com.starwright.game.logic.WordPreview
 import com.starwright.game.logic.intent
+import com.starwright.game.logic.sigil
 
 /**
  * Hints shown when the player holds (or hovers over) something. Kept short: one idea per line, key terms
@@ -57,9 +58,10 @@ object InfoText {
             add("*${tile.power}* {Power}" + (tile.shining?.takeIf { !tile.drained }?.let { " (*${Letters.power(tile.letter)}* + *${it.bonus}*)." } ?: "."))
             if (tile.letter == Letters.QU) add("Counts as *2* letters.")
             tile.star?.let { add("${key(starKeyword(it))} {celestial tile}." + if (freshlyLit) " Just forged." else "") }
+            if (tile.suppressed) add("Shadow nearby · celestial bonus disabled.")
             tile.hazard?.let { hz ->
-                add(key(hazardKeyword(hz)) + ": ${if (hz == Hazard.LURING) "bursts" else "fades"} in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
-                if (hz == Hazard.SHADOWED) add("Celestial tiles touching it go out at the end of your turn. Use it to save them.")
+                if (hz == Hazard.SHADOWED) add("Shadowed until cleared.") else add(key(hazardKeyword(hz)) + ": ${if (hz == Hazard.LURING) "bursts" else "fades"} in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
+                if (hz == Hazard.SHADOWED) add("Use or cleanse it to restore nearby celestial bonuses.")
                 if (hz == Hazard.LURING) lurePrices.takeIf { it.isNotEmpty() }?.let { p ->
                     add("Using it costs *${p.first()}* HP now" + (if (p.size > 1) ", then " + p.drop(1).joinToString(", ") { "*$it*" } else "") + ". If it bursts: *${p.last()}*.")
                 }
@@ -166,7 +168,7 @@ object InfoText {
             is EnemyMove.Hollow -> "{Hollowed|Hollows} *${move.tiles}* tiles.${hits(move.damage)}"
             is EnemyMove.Root -> "{Rooted|Roots} *${move.tiles}* tiles for *${move.turns}* turns.${hits(move.damage)}"
             is EnemyMove.Drift -> "Sets *${move.tiles}* tiles {Drifting}.${hits(move.damage)}"
-            is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: {celestial tiles} touching them go out.${hits(move.damage)}"
+            is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: {celestial tiles} go dormant while touching them.${hits(move.damage)}"
             is EnemyMove.Lure -> "Makes *1* tile {Luring}: it costs more HP each turn, then bursts.${hits(move.damage)}"
             is EnemyMove.Rime -> "{Rimed|Rimes} *${move.tiles}* tiles: using one hollows the tiles around it.${hits(move.damage)}"
             is EnemyMove.Freeze -> "{Frozen|Freezes} *${move.tiles}* {celestial tile|celestial tile${if (move.tiles == 1) "" else "s"}}.${hits(move.damage)}"
@@ -269,7 +271,8 @@ object InfoText {
         title = enemy.name + if (enemy.boss) " · Boss" else "",
         lines = buildList {
             add("*${hp?.let { "$it / " } ?: ""}${enemy.maxHp}* HP")
-            add("Moves: " + enemy.pattern.joinToString(" → ") { moveTag(it) })
+            add(enemy.blurb)
+            enemy.pattern.forEach { action -> add("${action.sigil} ${moveTag(action)} · ${move(action)}") }
             addAll(enemy.traits.describe())
             enemy.phases.forEach { p ->
                 add("At *${p.atPct}%* health: " + p.pattern.joinToString(" → ") { moveTag(it) } + ".")
@@ -414,12 +417,13 @@ object InfoText {
         listOf(
             "Spell a word of *3*+ letters from any tiles, then {Cast} it.",
             "Longer words and rarer letters deal more {damage}.",
-            "Words of *6*+ letters forge {celestial tiles}, the first on their last letter's square.",
+            "Words of *6*+ letters forge {celestial tiles}, the first in their last letter's column.",
             "Each chapter's {bonus words} deal more. The map shows its theme.",
             "The enemy's next move shows above it. Moves repeat in order.",
             "{Shuffle} only previews a new order. It and items are {Free}. {New letters} {Ends turn|ends your turn}.",
             "Wear {charms} from the Codex. Wren {heal|heals} fully after each win.",
-            "Hold anything for details.",
+            "Tap a selected letter to return it and all later letters. Survivors fall after a cast.",
+            "Tap an enemy health bar for its story and move list. Hold anything for details.",
         ),
     )
 }

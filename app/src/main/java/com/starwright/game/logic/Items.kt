@@ -11,37 +11,37 @@ enum class Item(val label: String, val effect: String, val flavor: String, val c
         label = "Dewdrop",
         effect = "Restores ${Items.DEWDROP_HEAL_PCT}% of Wren's max HP.",
         flavor = "Night air, caught where a star touched the grass.",
-        cap = 5,
+        cap = 10,
     ),
     EMBER_VIAL(
         label = "Ember Vial",
         effect = "Your next word deals +${Items.EMBER_BOOST_PCT}% damage.",
         flavor = "A coal that never learned to go out.",
-        cap = 4,
+        cap = 10,
     ),
     LANTERN_OIL(
         label = "Lantern Oil",
         effect = "Cleanses the hazards from up to ${Items.LANTERN_TILES} tiles you pick (rooted ones too).",
         flavor = "One drop and the shadows let go.",
-        cap = 4,
+        cap = 10,
     ),
     STARSEED(
         label = "Starseed",
         effect = "Forges a Star on a tile you pick.",
         flavor = "Plant it in a letter and it remembers the sky.",
-        cap = 3,
+        cap = 10,
     ),
     CLARITY_SALT(
         label = "Clarity Salt",
         effect = "Cures Wren's ailments (scorch, daze, mute), and the enemy can't give her new ones this turn.",
         flavor = "Sharp enough to clear any head.",
-        cap = 3,
+        cap = 10,
     ),
     QUIET_BELL(
         label = "Quiet Bell",
         effect = "The enemy skips its next move (a Steadfast enemy's next hit deals half instead).",
         flavor = "One soft ring, and everything listens.",
-        cap = 2,
+        cap = 10,
     ),
 }
 

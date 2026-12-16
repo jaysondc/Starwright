@@ -150,7 +150,13 @@ fun BoardPanel(
     val picking = stage.pick != null
     val free = canAct && !picking
     // The squares where the word's celestial tiles would land, marked before the cast.
-    val forging = if (preview.valid) Board.forgeSquares(state.selection, preview.forges) else emptyMap()
+    val forging = if (preview.valid) {
+        val columns = state.board.columns
+        Board.forgeSquares(state.selection, preview.forges).mapKeys { (p, _) ->
+            val col = p % columns
+            col + columns * state.selection.count { it < p && it % columns == col }
+        }
+    } else emptyMap()
     BoxWithConstraints(
         modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
@@ -166,7 +172,7 @@ fun BoardPanel(
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 WordBar(state, preview, free, anchors, actions, stage.pick, k)
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp * k)) {
-                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight(), forging, preview.lethal)
+                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight(), forging)
                     // The grid is square and limited by height, so the controls take whatever width it leaves.
                     val rows = state.board.rows; val cols = state.board.columns
                     val gridH = panelHeight - 58.dp * k - 11.dp - gap
@@ -189,7 +195,7 @@ fun BoardPanel(
         } else {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 WordBar(state, preview, free, anchors, actions, stage.pick, k)
-                TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f), forging, preview.lethal)
+                TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f), forging)
                 ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp * k), verticalAlignment = Alignment.CenterVertically) {
                     SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.width(92.dp * k), k)
@@ -262,7 +268,7 @@ internal fun DrawScope.drawGlyph16(d: String, filled: Boolean, color: Color, top
  * line follows the word.
  */
 @Composable
-fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, actions: BoardActions, modifier: Modifier = Modifier, forging: Map<Int, StarKind> = emptyMap(), lethal: Boolean = false) {
+fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, actions: BoardActions, modifier: Modifier = Modifier, forging: Map<Int, StarKind> = emptyMap()) {
     val density = LocalDensity.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val columns = state.board.columns
@@ -336,8 +342,9 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
             val pickState = stage.pick
             val picks = pickState?.picked
             // What the word would do to the tiles around it, shown on the real board only.
-            val reach = if (sketch || !enabled || lethal) Reach() else state.board.reach(state.selection)
-            state.board.tiles.forEachIndexed { pos, tile ->
+            val reach = if (sketch || !enabled) Reach() else state.board.reach(state.selection)
+            state.board.tiles.indices.forEach { pos ->
+                val tile = state.board[pos]
                 key(tile.id) {
                     val order = state.selection.indexOf(pos)
                     val place = places[pos]
@@ -413,7 +420,7 @@ private fun AnimatedTile(
     val offset = remember { Animatable(IntOffset(target.x, target.y - dropFrom.roundToInt()), IntOffset.VectorConverter) }
     LaunchedEffect(target) {
         if (offset.value.y < target.y - 1) delay(column * 35L + (target.y / 8).toLong())
-        offset.animateTo(target, spring(dampingRatio = 0.62f, stiffness = 420f))
+        offset.animateTo(target, tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     val selected = selectedOrder != null
     val pop = remember { Animatable(1f) }
@@ -587,7 +594,7 @@ fun LetterTile(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = width * 0.09f, bottom = height * 0.04f),
         )
         // Every hazard shows how many of your turns it has left.
-        if (tile.hazard != null) HazardBadge(tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, minOf(width, height), Modifier.align(Alignment.TopStart))
+        if (tile.hazard != null) HazardBadge(if (tile.hazard == Hazard.SHADOWED) "∞" else tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, minOf(width, height), Modifier.align(Alignment.TopStart))
         // A lure shows its price: what using it costs this turn.
         price.firstOrNull()?.let { HazardBadge("−$it HP", Color(0xFFA02A5A), minOf(width, height), Modifier.align(Alignment.BottomStart)) }
         if (forging != null) ForgeMark(forging, minOf(width, height) * 0.36f, Modifier.align(Alignment.TopEnd).padding(minOf(width, height) * 0.05f))
@@ -675,9 +682,21 @@ private fun DrawScope.drawHazardMarks(tile: Tile) {
             }
         }
         Hazard.THORNED -> {
-            val o = 4.dp.toPx()
-            drawRoundRect(Palette.Rose, topLeft = Offset(o, o), size = Size(w - 2 * o, h - 2 * o), cornerRadius = CornerRadius(minOf(w, h) * 0.14f),
-                style = Stroke(width = 3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+            val rim = Color(0xFF931536)
+            val o = w * .065f
+            drawRoundRect(rim, Offset(o, o), Size(w - 2*o, h - 2*o), CornerRadius(w*.12f), style = Stroke(w*.055f))
+            for (side in listOf(-1, 1)) for (k in 1..3) {
+                val x = w/2 + side * (w/2 - o)
+                val y = h * (.05f + k*.22f)
+                val thorn = Path().apply {
+                    moveTo(x, y-h*.075f)
+                    lineTo(x-side*w*.135f, y+h*.038f)
+                    lineTo(x, y+h*.075f)
+                    close()
+                }
+                drawPath(thorn, Color(0xFFFF4764))
+                drawPath(thorn, rim, style = Stroke(w*.018f))
+            }
         }
         Hazard.DRIFTING -> for (k in 0..1) {
             val y = h * (0.16f + k * 0.08f)
@@ -808,7 +827,7 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
                 else -> Text("not a word", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             if (state.selection.isNotEmpty()) ClearButton(canAct, actions.onClear, k)
-            DamageBox(preview, k)
+            if (preview.valid) Text("✓", color = Palette.Mint, fontSize = 22.sp)
         }
         chapterTheme?.let { theme ->
             val hit = preview.valid && preview.theme != null
@@ -849,36 +868,6 @@ private fun ThemeTab(theme: WordTheme, pct: Int, hit: Boolean, modifier: Modifie
 
 /** The damage box at the bar's end: the tier's icon and number, and its name underneath. */
 @Composable
-private fun DamageBox(preview: WordPreview, k: Float = 1f) {
-    val valid = preview.valid
-    val total = if (valid) preview.totalDamage else 0
-    val shown by animateIntAsState(total, tween(260), label = "dmg")
-    val bump = remember { Animatable(1f) }
-    LaunchedEffect(total) { if (total > 0) { bump.snapTo(1.18f); bump.animateTo(1f, spring(dampingRatio = 0.35f)) } }
-    val tier = if (valid) preview.tier else 0
-    val color = if (valid) tierColor(tier) else Palette.Mist
-    Column(
-        Modifier
-            .padding(start = 6.dp)
-            .size(70.dp * k, 44.dp * k)
-            .graphicsLayer { scaleX = bump.value; scaleY = bump.value }
-            .background(Palette.Night, RoundedCornerShape(10.dp))
-            .border(if (preview.lethal) 2.dp else 1.dp, if (preview.lethal) Color.White else color, RoundedCornerShape(10.dp))
-            .holdForInfo(card = { if (valid) InfoText.damage(preview) else InfoText.clear() }),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TierIcon(tier, color, 12.dp * k)
-            Spacer(Modifier.width(3.dp))
-            Text(if (valid) shown.toString() else "–", color = color, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 19.sp * k, lineHeight = 19.sp * k)
-        }
-        Text(if (valid) TIER_NAMES[tier.coerceIn(0, 5)] else "", color = Palette.Mist, fontSize = 9.5.sp * k, lineHeight = 10.sp * k, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-    }
-}
-
-/** Puts the whole word back. */
-@Composable
 private fun ClearButton(enabled: Boolean, onClick: () -> Unit, k: Float = 1f) {
     val haptics = LocalHapticFeedback.current
     Box(
@@ -908,7 +897,8 @@ private fun ClearButton(enabled: Boolean, onClick: () -> Unit, k: Float = 1f) {
  */
 @Composable
 private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null, k: Float = 1f) {
-    val shown = Item.entries.filter { it.ordinal < 3 || state.inventory[it] > 0 }
+    val shown = state.belt.take(3)
+    if (shown.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Every chip says the same amount: full names if they all fit, else first words, else just the counts.
         val cells = shown.size + (if (state.familiar != null) 1 else 0)
@@ -950,13 +940,25 @@ private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (I
     val active = (item == Item.EMBER_VIAL && state.emberReady) || pickingThis
     val bump = remember { Animatable(1f) }
     LaunchedEffect(count) { bump.snapTo(1.12f); bump.animateTo(1f, spring(dampingRatio = 0.4f)) }
-    val edge = when { active -> Palette.Gold; usable -> Palette.Rose.copy(alpha = 0.85f); else -> Palette.Dusk }
+    val hint = usable && !picking && item == state.belt.firstOrNull { candidate ->
+        BattleEngine.canUse(state, candidate) && when (candidate) {
+            Item.DEWDROP -> state.heroVitality <= .5f
+            Item.CLARITY_SALT -> state.hasAilments
+            Item.LANTERN_OIL -> state.board.hazardPositions.size >= 2 || state.board.tiles.any { it.hazard == Hazard.SHADOWED }
+            Item.QUIET_BELL -> state.windUp
+            Item.EMBER_VIAL -> state.word.length >= 6
+            Item.STARSEED -> state.board.tiles.none { it.lit }
+        }
+    }
+    val pulse = if (hint) rememberInfiniteTransition(label = "item").animateFloat(.35f, 1f,
+        infiniteRepeatable(tween(650), RepeatMode.Reverse), label = "halo").value else 0f
+    val edge = when { hint -> Palette.Gold.copy(alpha = pulse); active -> Palette.Gold; usable -> Palette.Rose.copy(alpha = 0.85f); else -> Palette.Dusk }
     BoxWithConstraints(
         modifier
             .height(42.dp * k)
             .graphicsLayer { scaleX = bump.value; scaleY = bump.value }
             .background(if (active) Palette.Gold.copy(alpha = 0.16f) else Palette.NightHigh, RoundedCornerShape(50))
-            .border(1.dp, edge, RoundedCornerShape(50))
+            .border(if (hint) 3.dp else 1.dp, edge, RoundedCornerShape(50))
             .holdForInfo(card = { InfoText.item(item, count, state) }, onTap = {
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 onItem(item)
@@ -1033,8 +1035,6 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
     val label = when {
         state.phase == Phase.ENEMY_TURN -> "${state.enemy.name}…"
         picking -> "Picking tiles…"
-        preview.valid && preview.grade != null -> "Overkill: ${preview.word}"
-        preview.valid && preview.lethal -> "Finish: ${preview.word}"
         preview.valid -> "Cast ${preview.word}"
         else -> "Cast"
     }
@@ -1043,7 +1043,6 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
         t
     } else 0f
     val bg = when {
-        enabled && preview.lethal -> Palette.Rose
         enabled -> Palette.Gold
         else -> Color(0xFF5A5F86)
     }

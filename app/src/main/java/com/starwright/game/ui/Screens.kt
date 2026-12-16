@@ -110,6 +110,7 @@ fun StarwrightApp(vm: GameViewModel = viewModel()) {
             }
             AchievementBanner(vm)
             InfoOverlay()
+            ExpeditionDialogs(vm)
         }
     }
 }

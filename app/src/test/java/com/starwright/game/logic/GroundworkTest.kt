@@ -147,8 +147,8 @@ class GroundworkTest {
 
     @Test
     fun ranksAndXpPerWin() {
-        assertEquals("Errand-runner I", Levels.rank(1))
-        assertEquals("Wick-trimmer I", Levels.rank(5))
+        assertEquals("Pocket Comet I", Levels.rank(1))
+        assertEquals("Wick Whisperer I", Levels.rank(5))
         assertEquals("Sky-reader IV", Levels.rank(36))
         assertEquals("Master Cartographer I", Levels.rank(37))
         assertEquals("Starwright", Levels.rank(40))

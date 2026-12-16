@@ -58,6 +58,8 @@ object StrikeTiming {
      * The whole strike, from the gather until the last effect is over. One kind of star plays its signature with the
      * impact; two or more play their fusions one after another ([StarBeats]), which takes longer.
      */
+    fun slowMs(event: StrikeEvent) = if (event.grade != null) 390 else 0
+
     fun totalMs(event: StrikeEvent): Int {
         val kinds = StarBeats.kinds(event).size
         val base = maxOf(
@@ -66,7 +68,7 @@ object StrikeTiming {
             StarBeats.endMs(event),
         )
         // A graded finish holds the moment long enough to read its name.
-        return if (event.grade != null) maxOf(base, impactMs(event) + GRADE_DELAY_MS + GRADE_MS) else base
+        return if (event.grade != null) maxOf(base, impactMs(event) + GRADE_DELAY_MS + GRADE_MS) + slowMs(event) else maxOf(base, impactMs(event) + 650)
     }
 }
 
@@ -78,6 +80,8 @@ object Letters4 {
 
 /** When an enemy move lands, and when its animation is over. */
 data class EnemyTiming(val impactMs: Int, val totalMs: Int) {
+    val windupMs get() = impactMs * 5 / 4
+    val durationMs get() = windupMs + maxOf(850, (totalMs - impactMs) * 3 / 2)
     companion object {
         fun of(move: EnemyMove): EnemyTiming = when (move) {
             is EnemyMove.Strike -> EnemyTiming(620, 1050)

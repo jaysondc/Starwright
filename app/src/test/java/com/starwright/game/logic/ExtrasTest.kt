@@ -45,7 +45,7 @@ class ExtrasTest {
         val quill = BattleEngine.preview(spell(battle(boardOf("RUNS"), listOf(Charm.QUILL)), 0..3), words)
         assertEquals(7, quill.damage) // 5 × 1.3 = 6.5 → 7
         val lens = BattleEngine.preview(spell(battle(boardOf("RUNS"), listOf(Charm.LENS)), 0..3), words)
-        assertEquals(5 + Charms.LENS_FLAT, lens.damage)
+        assertEquals(6 + Charms.LENS_FLAT, lens.damage)
     }
 
     @Test

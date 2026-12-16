@@ -231,6 +231,7 @@ internal fun BattleStage(
     live: WrenLive,
     cleared: Int,
     walkFrom: Int?,
+    trailLoot: List<com.starwright.game.logic.Item> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val ctx = LocalContext.current
@@ -380,9 +381,7 @@ internal fun BattleStage(
                 if (fl > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.6f * fl), Color.Transparent), center = center, radius = size.minDimension / 2))
             }
             HitPopup(state.enemyHit, skipId = remember(state.enemy.id) { state.enemyHit?.id }, modifier = Modifier.align(Alignment.Center))
-            aim?.takeIf { it.lethal }?.let { a ->
-                FinishTag(a.grade?.let { "${it.label} ✦ ${it.star.label}" } ?: "Finish", a.grade?.let { com.starwright.game.ui.battle.fx.starColor(it.star) } ?: Palette.Rose, Modifier.align(Alignment.BottomCenter))
-            }
+
         }
 
         // Wren, drawn by her rig over the backdrop; call-outs and the screen flash come with her casts.
@@ -410,6 +409,7 @@ internal fun BattleStage(
         }
 
         // Health across the top; the enemy's next move under its bar.
+        BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX, enemyX, ground)
         HealthOverlay(state, stage, aim, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
@@ -425,21 +425,26 @@ private fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, m
         Column(Modifier.width(158.dp), horizontalAlignment = Alignment.End) {
             HealthBar(
                 state.enemy.name, state.enemyHp, state.enemy.maxHp, Palette.Rose,
-                projected = aim?.totalDamage ?: 0, marks = state.enemy.phases.map { it.atPct },
+                marks = state.enemy.phases.map { it.atPct },
                 info = { InfoText.enemy(state.enemy, state.enemyHp) },
             )
-            if (!hideIntent) IntentLine(state, aim)
+            if (!hideIntent) {
+                IntentLine(state, aim)
+                Row(Modifier.horizontalScroll(rememberScrollState())) { StatusChips(state, enemy = true) }
+            }
         }
     }
 }
 
-/** A name, "hp / max" and a slim bar; the part a word being spelled would take blinks. */
+/** A name, "hp / max" and a slim bar; only resolved hits change it. */
 @Composable
-private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () -> com.starwright.game.ui.info.InfoCard, projected: Int = 0, marks: List<Int> = emptyList()) {
+private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () -> com.starwright.game.ui.info.InfoCard, marks: List<Int> = emptyList()) {
     val fraction = remember { Animatable(hp / maxHp.toFloat()) }
     LaunchedEffect(hp, maxHp) { fraction.animateTo(hp / maxHp.toFloat(), tween(400)) }
-    val blink by rememberInfiniteTransition(label = "prev").animateFloat(0.35f, 1f, infiniteRepeatable(tween(400), RepeatMode.Reverse), label = "pb")
-    Column(Modifier.fillMaxWidth().holdForInfo(card = info)) {
+    val cards = com.starwright.game.ui.info.LocalInfo.current
+    Column(Modifier.fillMaxWidth().holdForInfo(card = info, onTap = {
+        cards.show(info(), 0f, sticky = true)
+    }, tapLabel = "About $name")) {
         Row(Modifier.fillMaxWidth()) {
             Text(name, color = Palette.GoldPale, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text("$hp / $maxHp", color = Palette.GoldPale, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
@@ -451,10 +456,8 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
         ) {
             Canvas(Modifier.fillMaxSize().padding(1.dp)) {
                 val f = fraction.value.coerceIn(0f, 1f)
-                val prev = (projected.coerceAtMost(hp) / maxHp.toFloat()).coerceIn(0f, f)
                 val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
-                drawRoundRect(color, size = androidx.compose.ui.geometry.Size(size.width * (f - prev), size.height), cornerRadius = r)
-                if (prev > 0f) drawRect(Palette.GoldPale.copy(alpha = blink), topLeft = Offset(size.width * (f - prev), 0f), size = androidx.compose.ui.geometry.Size(size.width * prev, size.height))
+                drawRoundRect(color, size = androidx.compose.ui.geometry.Size(size.width * f, size.height), cornerRadius = r)
                 marks.forEach { pct -> val x = size.width * pct / 100f; drawLine(Palette.Night, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx()) }
             }
         }
@@ -475,8 +478,8 @@ private fun IntentLine(state: BattleState, aim: WordPreview?) {
     val color = if (hazard) Color(0xFFFF9AA5) else Palette.GoldPale
     val tide = com.starwright.game.ui.info.KeyColors.Moon
     // The wash a Moon word would make, unless it finishes the foe or moves it into a new stage (a new pattern).
-    val wash = aim?.takeIf { it.valid && !it.lethal && it.moonSkips > 0 && state.enemy.stageAt(state.enemyHp - it.totalDamage) <= state.stage }
-    val steadied = aim?.takeIf { a -> a.valid && !a.lethal && !a.ebb && a.moonSkips == 0 && state.traits.steadfast && !state.traits.moonProof && state.selectedTiles.any { it.star == StarKind.MOON } }
+    val wash = aim?.takeIf { it.valid && it.moonSkips > 0 }
+    val steadied = aim?.takeIf { a -> a.valid && !a.ebb && a.moonSkips == 0 && state.traits.steadfast && !state.traits.moonProof && state.selectedTiles.any { it.shining == StarKind.MOON } }
     val line = buildAnnotatedString {
         append("Next: ")
         when {

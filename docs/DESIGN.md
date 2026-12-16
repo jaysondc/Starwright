@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.13)
+# Starwright — design notes (v0.14)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, celestial tiles, achievements, dialogue, levels and numbers here are
@@ -22,13 +22,13 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
   one letter; 5 × 4 holds 6–9 vowels, up to three of a vowel. Either size has at most two rare letters (Qu, Z, X,
   J), never two of the same.
 - **Words:** 3+ letters from the ENABLE list (public domain). Word types (noun, verb, adjective) come from WordNet 3.1.
-- **Turn:** Cast → the word's letters lift off the board and become Wren's attack → used tiles refill → the enemy takes
+- **Turn:** Cast → the word's letters lift off the board and become Wren's attack → contact effects resolve, survivors fall in column order, and new tiles fill from above → the enemy takes
   its move.
 - **Enemy intent:** the next move is shown under the enemy's health bar; enemies repeat their moves in order. A hazard
   move names how many tiles it will hit, not which ones (see Hazards).
 - **Spelling:** tap tiles, or drag across them (back over the last one takes it off). A dotted gold line follows the
-  word.
-- **Hold for info:** hold (¼ second) or hover over any tile, item, button, enemy, health bar or the damage badge. Hints are
+  word. Tap a selected tile or word letter to return it and everything after it.
+- **Hold for info:** hold (¼ second) or hover over any tile, item, button, enemy or health bar. Hints are
   short, one idea per line, with key terms color-coded by kind (celestial tiles in their tile colors, hazards in rose, ward and
   brace in pale blue, healing in mint, free actions in teal, turn-ending actions in coral) and numbers in bold. Terms
   that need explaining get a one-line glossary box under the card (beside it on wide screens). Obvious controls aren't
@@ -79,8 +79,9 @@ Percentage boosts include Ember Vial, charms, Focus and bonus words.
 
 ### Celestial tiles
 
-Forged by long words, on fixed squares: the first on the **last letter's square**, the next on the letter before it, and so on
-back. The board marks those squares before the cast. (A star from an overkill or an elite lands at random.) They survive
+Long words forge stars in the columns of their final letters, working backward. Fresh tiles enter
+each column in the original top-to-bottom order of its spent tiles. The board marks the final landing
+squares before the cast. (A star from an overkill or an elite lands at random.) They survive
 New letters and carry into the next battle.
 Enemy hazards target plain tiles first.
 
@@ -114,7 +115,7 @@ on a finishing word shows the grade and how much more the next one needs.
 
 ### Hazards
 
-Every hazard fades after a countdown of your turns, shown on the tile: 3 unless the move says otherwise (roots set
+Every hazard except Shadowed fades after a countdown of your turns, shown on the tile: 3 unless the move says otherwise (roots set
 their own). Using or replacing the tile, or Lantern Oil, ends it sooner (rooted tiles can only be cleansed).
 
 **No marked tiles.** The intent says what's coming ("Root 2 tiles"), but the tiles are picked when the enemy acts,
@@ -130,7 +131,7 @@ most hazards. See EXPANSION.md §3b.
 | Drifting | Letter changes each of your turns |
 | Thorned | Using it costs Wren 2 HP (can't drop her below 1) |
 | Blighted | Worth 0 power. At the end of Wren's turn, if any blighted tile is left unused, the blight spreads to one plain neighbor (up, down, left or right), which takes the countdown of the tile it came from, so a patch fades together. At most one new tile a turn; the Gardener's Gloves stop it |
-| Shadowed | At the end of Wren's turn, any celestial tile touching an unused shadowed tile goes out (becomes plain), except one forged that turn |
+| Shadowed | Never fades. Suppresses celestial bonuses on itself and its orthogonal neighbors. Bonuses return when the shadow is removed or falls out of contact |
 | Luring | Using it costs Wren HP: 2 on the first turn, 4 on the second, 8 on the third (3 / 6 / 12 in Act II). Left unused, it bursts for the last price when its countdown ends. Ward soaks it, it can't drop her below 1, and a winning word stops the burst |
 | Rimed | When used, it shatters: tiles touching it that aren't in the word and have no hazard are Hollowed |
 | Frozen | Lands on a celestial tile, which gives no bonus or effect (its letter still counts) until it thaws. Using a tile touching it thaws it after the word lands. With no celestial tile to freeze, only the move's hit lands |
@@ -140,7 +141,7 @@ celestial tiles; every other hazard takes plain tiles first. New letters counts 
 hazards and all, and then shadows, lures and countdowns act on what's left.
 
 **Shown before the cast.** On the real board (never in the shuffle preview) a dashed outline and a badge mark what the
-word would do around it: violet ✕ for a star that will go out, blue ring for a tile rime will hollow, orange sun for a
+word would do around it: violet ✕ for a suppressed star, blue ring for a tile rime will hollow, orange sun for a
 star that will thaw. A luring tile always shows this turn's price ("−2 HP").
 
 Battles saved with the older Shrouded or Tethered tiles load with those tiles plain.
@@ -153,50 +154,50 @@ battle you lose are given back.
 
 | Item | Effect | Carry |
 |---|---|---|
-| Dewdrop | Restores 30% of max HP (15 at 50) | 5 |
-| Ember Vial | Next word +40% damage | 4 |
-| Lantern Oil | Cleanses up to 3 hazard tiles you pick, rooted ones too. With 3 or fewer hazards it takes them all at once; with more, the board enters a pick mode (hazards glow, the rest dim; picking the third cleanses at once, or tap Cleanse) | 4 |
-| Starseed | Forges a Star on a tile you pick (pick mode; celestial tiles can't be picked) | 3 |
-| Clarity Salt | Cures Scorched, Dazed and Muted; the enemy can't give Wren new ailments until her next turn. Usable only when there's something to cure or one is coming, and even while Muted | 3 |
-| Quiet Bell | Hushes the enemy: it lets its next move pass. A Steadfast enemy's next hit deals half instead | 2 |
+| Dewdrop | Restores 30% of max HP (15 at 50) | 10 |
+| Ember Vial | Next word +40% damage | 10 |
+| Lantern Oil | Cleanses up to 3 hazard tiles you pick, rooted ones too. With 3 or fewer hazards it takes them all at once; with more, the board enters a pick mode (hazards glow, the rest dim; picking the third cleanses at once, or tap Cleanse) | 10 |
+| Starseed | Forges a Star on a tile you pick (pick mode; celestial tiles can't be picked) | 10 |
+| Clarity Salt | Cures Scorched, Dazed and Muted; the enemy can't give Wren new ailments until her next turn. Usable only when there's something to cure or one is coming, and even while Muted | 10 |
+| Quiet Bell | Hushes the enemy: it lets its next move pass. A Steadfast enemy's next hit deals half instead | 10 |
 
-Starseed drops from chapter 4, Clarity Salt from chapter 5 and the Quiet Bell from chapter 13. The item row (and the
-map's item strip) shows the first three always and later items once Wren has some; with more than three it shows icons
-and counts only.
+Before battle, choose up to three item types and three charms. The preparation screen lists chapter threats.
+The belt persists and a paused battle keeps its own loadout. Drops enter inventory on victory, so skipping
+the walk never loses loot. On the trail the items fall from the foe and move to Wren as she walks.
 
 ### Charms (equipment, 3 slots, managed in the Codex)
 
 | Charm | Effect | Earned by |
 |---|---|---|
 | Starling Feather | First word each battle +100% | First win vs Gloomwisp |
-| Namer's Lens | Nouns +2 damage | First win vs Murk Moth |
+| Namer's Lens | Nouns +2 damage and each undrained S +1 | First win vs Murk Moth |
 | Dew Cup | Dewdrops heal 8 more | First win vs Brine Lurker |
-| Iron Thimble | Each enemy hit −1 (min 1) | First win vs Rust Owl |
+| Iron Thimble | Each enemy hit −1 (min 1), 50% chance to resist Daze | First win vs Rust Owl |
 | Wayfarer's Quill | Verbs +30% damage | First win vs Cinder Jackal |
-| Sky Chart | 6+ letter words forge an extra Star tile | First win vs the Lampless King |
+| Sky Chart | 6+ letter words forge an extra Star tile | First encounter with the Lampless King |
 | Painter's Prism | Adjectives heal 3 HP | Achievement: Wordsmith |
 | Long-Road Boots | 7+ letter words +30% | Achievement: Long Haul |
 | Lodestone | Words using a power-4/5 letter +3 damage | Achievement: Rare Air |
 | Lucky Pebble | One time in three, enemies drop an extra item | Achievement: Collector |
-| Twin Bell | Words with a double letter +25% | First win vs the Marsh Mother |
-| Gardener's Gloves | Thorned tiles don't hurt | First win vs the Candlemonger |
-| Moon Shell | Start each battle with ward = 10% of max HP | First win vs the Millstone Giant |
-| Tinder Box | About one word in four sets the enemy burning for 30% of the word's damage (fair dice) | First win vs the Cinder Matriarch |
-| Hourglass | Hazards on Wren's board last one turn less (never under one). Luring tiles keep their countdown and cost half | First win vs the Barrowwight |
+| Twin Bell | Words with a double letter +25% | First encounter with the Marsh Mother |
+| Gardener's Gloves | Thorned tiles don't hurt | First encounter with the Candlemonger |
+| Moon Shell | Start each battle with ward = 10% of max HP | First encounter with the Millstone Giant |
+| Tinder Box | About one word in four sets the enemy burning for 30% of the word's damage (fair dice) | First encounter with the Cinder Matriarch |
+| Hourglass | Timed hazards on Wren's board last one turn less (never under one). Luring tiles keep their countdown and cost half | First encounter with the Barrowwight |
 | Wick (familiar) | Every 4 of Wren's turns, cleanses 2 hazard tiles (rooted first) | Catch Wick at the Lighthouse |
-| Echo Shell | A word starting with the last letter of your previous word +30% | First win vs Moonhorn |
-| Glass Needle | Words of exactly 4 letters +5 | First win vs the Gorge Choir |
-| Starling Wing (upgrade) | Replaces the Starling Feather: first word +100%, second +50% | First win vs the Dusk Warden |
-| Hearth Ring | 6+ letter verbs forge Flare instead of Star | First win vs the Antlered Hush |
-| Silver Thimble (upgrade) | Replaces the Iron Thimble: each enemy hit −2 (min 1) | First win vs the Mycelial Crown |
-| Frost Pin | 6+ letter nouns forge Comet instead of Star | First win vs the Rime Widow |
-| Dew Locket | 6+ letter adjectives forge Nebula instead of Star | First win vs the Bell Below |
-| Pilgrim's Quill (upgrade) | Replaces the Wayfarer's Quill: verbs +50% | First win vs the Briar Duke |
-| Navigator's Compass | Each Moon tile washes away 2 of the enemy's moves; the intent shows the move after next too | First win vs the Moth Abbess |
+| Echo Shell | A word starting with the last letter of your previous word +30% | First encounter with Moonhorn |
+| Glass Needle | Words of exactly 4 letters +5 | First encounter with the Gorge Choir |
+| Starling Wing (upgrade) | Replaces the Starling Feather: first word +100%, second +50% | First encounter with the Dusk Warden |
+| Hearth Ring | 6+ letter verbs forge Flare instead of Star | First encounter with the Antlered Hush |
+| Silver Thimble (upgrade) | Replaces the Iron Thimble: each enemy hit −2 (min 1), always resists Daze | First encounter with the Mycelial Crown |
+| Frost Pin | 6+ letter nouns forge Comet instead of Star | First encounter with the Rime Widow |
+| Dew Locket | 6+ letter adjectives forge Nebula instead of Star | First encounter with the Bell Below |
+| Pilgrim's Quill (upgrade) | Replaces the Wayfarer's Quill: verbs +50% | First encounter with the Briar Duke |
+| Navigator's Compass | Each Moon tile washes away 2 of the enemy's moves; the intent shows the move after next too | First encounter with the Moth Abbess |
 | Pip (familiar) | Every 4 of Wren's turns, hushes the enemy (a Steadfast one's next hit deals half) | Win the Rookery |
-| Namer's Loupe (upgrade) | Replaces the Namer's Lens: nouns +6 | First win vs the Foreman of Rust |
-| Wedding Bells (upgrade) | Replaces the Twin Bell: words with a double letter +50% | First win vs the Lake That Drinks Stars |
-| Last Light | Once per battle, a hit that would knock Wren out leaves her at 1 HP | First win vs the Night Mother |
+| Namer's Loupe (upgrade) | Replaces the Namer's Lens: nouns +6 and each undrained S +1 | First encounter with the Foreman of Rust |
+| Wedding Bells (upgrade) | Replaces the Twin Bell: words with a double letter +50% | First encounter with the Lake That Drinks Stars |
+| Last Light | Once per battle, a hit that would knock Wren out leaves her at 1 HP | First encounter with the Night Mother |
 
 A **burning** enemy (Tinder Box) takes its burn before its next move, then the burn halves; burning out wins the
 battle. It shows as a "Burning" chip in the top bar.
@@ -218,16 +219,16 @@ Wins give XP: 10 + 3 per chapter after the first, × 1 for regulars, 2 elites, 4
 Level L needs 42 × (L − 1)^1.6 XP in total (40 levels, 14,760 XP). Level-ups repeat every three levels: **Vigor**
 +5 max HP (4, 7, 10, …), **Focus** +4% word damage (2, 5, 8, …), and on multiples of 3 either **Guard** +1 (every
 enemy hit deals 1 less, never below 1; at 6, 12, …) or **Moonlight** +2 ward at the start of every battle (3, 9, …).
-Ranks run Errand-runner I → Sky-reader IV, Master Cartographer I–III, and Starwright at 40. The map shows level,
+Ranks run Pocket Comet I → Sky-reader IV, Master Cartographer I–III, and Starwright at 40. The map shows level,
 rank and XP (hold for what the next level gives); the result card shows XP gained and any level-ups. Saves from
 before levels are given XP for the wins they already have.
 
 ### Between battles
 
-Wren is fully healed after every win (and on a retry). The board and items carry over. A win has no card to close:
-the star is named, the rewards (XP, a level, drops, charms, achievements) rise over the stage as chips, and **Walk
-on** pans the stage along the chapter's strip to the next fight while Wren walks in place. There is no title card on
-the way: the next foe stands at its own stop and comes into view with the scenery, then speaks its intro line.
+Wren starts each battle at full health. The board carries over with hazards cleared. Victory shows the top
+three distinct words and their modifiers, counts up XP, and pauses for stat gains on a level-up. Walk on
+pans along the chapter strip. Bosses and elites have a special entrance and dialogue screen. A boss treasure
+is awarded after locking the battle loadout, so it becomes usable at the next preparation screen.
 Winning a chapter's last fight relights the region on the stage and names its constellation; a loss still shows the
 result card. Moving on to a new chapter (a new strip) still opens with a title card.
 
@@ -252,7 +253,7 @@ result card. Moving on to a new chapter (a new strip) still opens with a title c
 | 4 | *Old Snapjaw* (elite, optional) | 58 | Strike 10–13 · Hollow 2 (+5) · Wind Up · Strike 10–11 | Thick Hide 4 |
 | 5 | **The Marsh Mother** (boss) | 79 | Root 2 for 2 (+4) · Strike 6–9 · Lure (+4) · Strike 7–10 · Drift 2 (+4) | Regrowth 3 |
 
-First win against the Marsh Mother gives **Twin Bell** (words with a double letter +25%).
+First meeting with the Marsh Mother gives **Twin Bell** (words with a double letter +25%).
 
 ## Chapters 3–6
 
@@ -428,11 +429,8 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 
 - Tiles: spring pop, ring of light and a haptic tick on select; slide to their places in a shuffle preview and home again (the preview is a sketch:
   dashed tiles on a darker sheet, a little smaller, labelled "Preview"); drop in when refilled.
-- Before casting, a real word shows its strength. The word bar, the damage badge (which names the call-out from
-  Brilliant up) and the Cast button glow and pulse in the damage tier's color, faster for stronger words, with a
-  haptic tick at each new tier. Wren raises her staff, and its star swells and gathers orbiting motes. The enemy's
-  health bar blinks the part the word would take. A finishing word makes the enemy tremble, shrink back and sweat
-  under a **Finish** tag (or the overkill grade and its star), and Cast reads "Finish:" or "Overkill:".
+- A valid word triggers a chime, a check mark and a line from Wren. HP changes only on impact.
+  Graded finishes slow the impact and display VANQUISHED or DECIMATED.
 - **Wren** is drawn by a rig (`ui/art/wren/`, ported from the Wren animation sheet): composed at rest (open, bright
   eyes and a level mouth; the real smile is saved for victory), she dances when she casts strong words. Her idle
   follows her health (Composed above 60%, Strained, then Fading under 30%, crossfading) until the fight is won, when

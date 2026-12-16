@@ -37,6 +37,9 @@ object BattleSave {
         add("enemyHp=${state.enemyHp}")
         add("heroHp=${state.heroHp}")
         add("heroMaxHp=${state.heroMaxHp}")
+        state.runnersUp.forEachIndexed { i, word -> add("runner$i=${word.word}:${word.damage}:${word.details}") }
+        add("belt=" + state.belt.joinToString(",") { it.name })
+        state.bestWord?.let { add("details=${it.details}") }
         add("inventory=${state.inventory.encode()}")
         add("board=${encodeBoard(state.board)}")
         add("charms=${state.charms.joinToString(",") { it.name }}")
@@ -105,6 +108,7 @@ object BattleSave {
             enemyHp = (int("enemyHp") ?: return null).coerceIn(0, enemy.maxHp),
             heroHp = (int("heroHp") ?: return null).coerceIn(0, heroMaxHp),
             heroMaxHp = heroMaxHp,
+            belt = m["belt"]?.split(",")?.mapNotNull { n -> Item.entries.find { it.name == n } } ?: Item.entries.take(3),
             inventory = Inventory.decode(m["inventory"]) ?: Inventory(),
             board = board,
             charms = m["charms"].orEmpty().split(",").mapNotNull { n -> Charm.entries.firstOrNull { it.name == n } },
@@ -117,7 +121,12 @@ object BattleSave {
             turn = int("turn") ?: 1,
             message = m["message"].orEmpty(),
             wordsCast = int("wordsCast") ?: 0,
-            bestWord = m["best"]?.split(":")?.takeIf { it.size == 2 }?.let { (w, d) -> d.toIntOrNull()?.let { BestWord(w, it) } },
+            runnersUp = (0..1).mapNotNull { i ->
+                val fields = m["runner$i"]?.split(":", limit = 3) ?: return@mapNotNull null
+                if (fields.size != 3) return@mapNotNull null
+                BestWord(fields[0], fields[1].toIntOrNull() ?: return@mapNotNull null, fields[2])
+            },
+            bestWord = m["best"]?.split(":")?.takeIf { it.size == 2 }?.let { (w, d) -> d.toIntOrNull()?.let { BestWord(w, it, m["details"].orEmpty()) } },
             drops = m["drops"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
             damageTaken = int("damageTaken") ?: 0,
             usedNewLetters = m["newLetters"] == "true",
