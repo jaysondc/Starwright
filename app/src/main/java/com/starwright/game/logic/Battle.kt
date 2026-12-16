@@ -171,7 +171,22 @@ data class BattleState(
     /** Celestial tiles the enemy took; they're forged back onto the board when it's beaten. */
     val stolenStars: List<StarKind> = emptyList(),
     val belt: List<Item> = Item.entries,
+    val enhancedCharmSlots: Int = 0,
+    val companion: Charm? = null,
+    val temporaryDewdrop: Boolean = false,
+    val longestCast: WordRecord? = null,
+    /** Only expedition battles track lifetime strikes here. Legacy screens have their own stats path. */
+    val expeditionStats: Stats? = null,
 ) {
+    fun available(item: Item): Int = when {
+        item !in belt -> 0
+        item == Item.DEWDROP && temporaryDewdrop -> inventory[item] + 1
+        else -> inventory[item]
+    }
+
+    fun isEnhanced(charm: Charm): Boolean =
+        !charm.familiar && charms.indexOf(charm) in 0 until enhancedCharmSlots
+
     /** The stage the enemy is in, if it has passed into one. */
     val currentPhase: EnemyPhase? get() = if (stage > 0) enemy.phases.getOrNull(stage - 1) else null
     val stage2: Boolean get() = stage > 0
@@ -180,8 +195,8 @@ data class BattleState(
     val traits: Traits get() = currentPhase?.traits ?: enemy.traits
     val pattern: List<EnemyMove> get() = currentPhase?.pattern ?: enemy.pattern
 
-    /** The familiar Wren brought, if any (the first one worn). */
-    val familiar: Charm? get() = charms.firstOrNull { it.familiar }
+    /** Legacy battles still store a familiar in the charm list. */
+    val familiar: Charm? get() = companion ?: charms.firstOrNull { it.familiar }
 
     /** How many more of Wren's turns before an escaping enemy flies off, or null if it never does. */
     val turnsToEscape: Int? get() = traits.escapeTurn.takeIf { it > 0 }?.let { (it - turn + 1).coerceAtLeast(0) }
@@ -520,6 +535,8 @@ object BattleEngine {
             heroHit = heroHit,
             wordsCast = state.wordsCast + 1,
             bestWord = best.first(),
+            longestCast = longer(state.longestCast, WordRecord(strike.word, strike.totalDamage)),
+            expeditionStats = state.expeditionStats?.afterStrike(strike),
             runnersUp = best.drop(1),
             // A win also returns anything the enemy stole.
             inventory = state.inventory.addAll(drops).addAll(if (won) state.stolen else emptyList()),
@@ -545,7 +562,9 @@ object BattleEngine {
      */
     fun rollDrops(state: BattleState, random: Random): Pair<List<Item>, Luck> {
         // Whether it drops at all depends on its role (regulars sometimes, bosses always), on its own fair die.
-        val (drops0, luck0) = state.luck.chance(Luck.DROP_CHANCE, state.enemy.role.dropChance, random).let { (hit, l) ->
+        val guaranteed = state.expeditionStats != null && state.enemy.role == Role.ELITE
+        val (drops0, luck0) = if (guaranteed) state.enemy.drops.rollFair(state.luck, random)
+        else state.luck.chance(Luck.DROP_CHANCE, state.enemy.role.dropChance, random).let { (hit, l) ->
             if (hit) state.enemy.drops.rollFair(l, random) else emptyList<Item>() to l
         }
         var drops = drops0
@@ -581,22 +600,12 @@ object BattleEngine {
         return order
     }
 
-    /** Swaps every plain tile for a fresh letter; celestial tiles and rooted tiles stay. Costs the turn. */
+    /** A voluntary redraw clears hazards before any end-of-turn effects, even on celestial tiles. */
     fun newLetters(state: BattleState, random: Random, playable: (Board) -> Boolean = ANY_BOARD): BattleState {
         if (state.phase != Phase.PLAYER_TURN) return state
-        val redrawn = state.board.redrawPlain(random, playable)
-        // Only a lure under a celestial tile is still there to burst.
-        val burst = lureBurst(state.copy(board = redrawn), used = emptyList())
-        val absorbed = minOf(state.ward, burst)
-        val hurt = if (state.invincible) 0 else minOf(burst - absorbed, state.heroHp - 1)
-        val id = state.eventCounter + 1
+        val redrawn = state.board.clearHazards().redrawPlain(random, playable)
         return state.copy(
-            board = endTurn(state, redrawn, redrawn.reach(emptyList()), random),
-            heroHp = state.heroHp - hurt,
-            ward = state.ward - absorbed,
-            heroHit = if (hurt > 0) Hit(id, hurt, HitKind.DAMAGE) else state.heroHit,
-            eventCounter = if (hurt > 0) id else state.eventCounter,
-            damageTaken = state.damageTaken + hurt,
+            board = redrawn,
             hardened = (state.hardened - 1).coerceAtLeast(0),
             muted = (state.muted - 1).coerceAtLeast(0),
             barbTurns = (state.barbTurns - 1).coerceAtLeast(0),
@@ -604,9 +613,10 @@ object BattleEngine {
             familiarCharge = chargeFamiliar(state, won = false),
             selection = emptyList(),
             phase = Phase.ENEMY_TURN,
-            message = "You draw new letters. Celestial tiles stay." + if (hurt > 0) " The lure bursts for $hurt." else "",
+            message = "New letters drawn. Hazards cleared. Celestial tiles stay.",
             freshlyLit = emptySet(),
             usedNewLetters = true,
+            expeditionStats = state.expeditionStats?.let { it.copy(newLetters = it.newLetters + 1) },
         )
     }
 
@@ -619,7 +629,7 @@ object BattleEngine {
     /** Why an item can't be used right now, or null if it can. */
     fun whyNot(state: BattleState, item: Item): String? = when {
         item !in state.belt -> "Pack this item before battle."
-        state.inventory[item] == 0 -> "You don't have any. Defeated enemies sometimes drop items."
+        state.available(item) == 0 -> "You don't have any. Defeated enemies sometimes drop items."
         state.phase == Phase.ENEMY_TURN -> "Wait for your turn."
         state.phase != Phase.PLAYER_TURN -> "The battle is over."
         state.itemUsed -> "One item per turn. You can use another next turn."
@@ -671,7 +681,13 @@ object BattleEngine {
     /** Uses an item. It doesn't end the turn, but it's the only item this turn. [targets] are Lantern Oil's tiles. */
     fun useItem(state: BattleState, item: Item, targets: Collection<Int> = emptyList()): BattleState {
         if (!canUse(state, item)) return state
-        val spent = state.copy(inventory = state.inventory.remove(item), itemUsed = true, spent = state.spent + item)
+        val complimentary = item == Item.DEWDROP && state.temporaryDewdrop
+        val spent = state.copy(
+            inventory = if (complimentary) state.inventory else state.inventory.remove(item),
+            temporaryDewdrop = state.temporaryDewdrop && !complimentary,
+            itemUsed = true,
+            spent = state.spent + item,
+        )
         return when (item) {
             Item.DEWDROP -> {
                 val healed = minOf(dewdropHeal(state), state.heroMaxHp - state.heroHp)
@@ -717,11 +733,13 @@ object BattleEngine {
         if (burn > 0 && state.enemyHp == 0) {
             val (drops, luck) = rollDrops(state, random)
             val id = state.eventCounter + 1
-            val (board, returned) = returnStars(state.board, state.stolenStars, random)
+            val (rewarded, halo) = if (state.enemy.role == Role.ELITE)
+                Overkill.forge(state.board, StarKind.HALO, random) else state.board to null
+            val (board, returned) = returnStars(rewarded, state.stolenStars, random)
             return state.copy(
                 phase = Phase.VICTORY,
                 board = board,
-                freshlyLit = returned.map { board[it].id }.toSet(),
+                freshlyLit = (returned + listOfNotNull(halo)).map { board[it].id }.toSet(),
                 stolenStars = emptyList(),
                 enemyScorch = 0,
                 drops = drops,

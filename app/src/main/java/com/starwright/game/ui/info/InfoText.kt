@@ -153,7 +153,7 @@ object InfoText {
 
     fun newLetters(enemyName: String): InfoCard = InfoCard(
         "New letters",
-        listOf("Replaces every plain tile. {Celestial tiles} and {Rooted} tiles stay.", "{Ends turn}: $enemyName acts next."),
+        listOf("Clears all hazards, including roots. Keeps {Celestial tiles} and replaces all other letters.", "{Ends turn}: $enemyName acts next."),
         subject = Keyword.NEW_LETTERS,
     )
 

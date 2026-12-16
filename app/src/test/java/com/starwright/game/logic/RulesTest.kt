@@ -154,7 +154,7 @@ class RulesTest {
     }
 
     @Test
-    fun newLettersKeepLitAndRootedTiles() {
+    fun plainRefillAloneKeepsLitAndRootedTiles() {
         val board = Board.generate(Random(3)).light(2).withHazard(listOf(5), Hazard.ROOTED, 2).withHazard(listOf(7), Hazard.HOLLOWED)
         val redrawn = board.redrawPlain(Random(4))
         assertEquals(board[2], redrawn[2])
