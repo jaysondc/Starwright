@@ -60,6 +60,8 @@ class WrenLive {
         ails.values.forEach { it += Toggle(false, now); it.trim() }
     }
 
+    fun stopWalk() { shots.removeAll { it.id == "walkOn" } }
+
     fun play(id: String, at: Float, word: String = "", stars: IntArray = NO_STARS) { shots += Shot(id, at, word, stars); shots.sortBy { it.at }; shots.trim(4) }
 
     /**

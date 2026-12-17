@@ -181,7 +181,8 @@ fun BattleScreen(vm: GameViewModel) {
     WordChime(aim)
     DriveWren(live, battle, stage, aim)
     val chapter = remember(battle.enemy.id) { com.starwright.game.logic.Campaign.chapterOf(battle.enemy) }
-    val cleared = chapter?.battles?.count { it.role != com.starwright.game.logic.Role.ELITE && it.id in beaten } ?: 0
+    val cleared = chapter?.let { routeLights(it, battle, beaten) } ?: 0
+    val eliteLit = chapter?.battles?.any { it.role == com.starwright.game.logic.Role.ELITE && it.id in beaten } == true
 
     Box(Modifier.fillMaxSize().background(Palette.Night)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = shake.x; translationY = shake.y }) {
@@ -197,7 +198,7 @@ fun BattleScreen(vm: GameViewModel) {
                         BattleStage(
                             status = status,
                             state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value, enemyMs = enemyClock.value,
-                            aim = aim, live = live, cleared = cleared, walkFrom = walkFrom, trailLoot = trailLoot,
+                            aim = aim, live = live, cleared = cleared, eliteLit = eliteLit, walkFrom = walkFrom, trailLoot = trailLoot,
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         )
                     }
@@ -829,4 +830,13 @@ private fun DrawScope.drawRunIcon(color: Color) {
     drawLine(color, tip, tip + Offset(s * 0.13f, s * 0.13f), stroke, cap)
     drawLine(color.copy(alpha = 0.6f), Offset(center.x + s * 0.06f, center.y - s * 0.15f), Offset(center.x + s * 0.24f, center.y - s * 0.15f), stroke * 0.8f, cap)
     drawLine(color.copy(alpha = 0.6f), Offset(center.x + s * 0.06f, center.y + s * 0.15f), Offset(center.x + s * 0.24f, center.y + s * 0.15f), stroke * 0.8f, cap)
+}
+
+/** Chart marks only publish a whole chapter. Within a run the current enemy implies the cleared prefix. */
+internal fun routeLights(chapter: com.starwright.game.logic.Chapter, battle: BattleState, beaten: Set<String>): Int {
+    val required = com.starwright.game.logic.Campaign.required(chapter)
+    val place = chapter.battles.indexOfFirst { it.id == battle.enemy.id }
+    val before = chapter.battles.take(place.coerceAtLeast(0)).count { it.role != com.starwright.game.logic.Role.ELITE }
+    val won = battle.phase == Phase.VICTORY && battle.enemy.role != com.starwright.game.logic.Role.ELITE
+    return maxOf(required.count { it.id in beaten }, before + if (won) 1 else 0)
 }

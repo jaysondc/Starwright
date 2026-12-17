@@ -244,6 +244,8 @@ is awarded after locking the battle loadout, so it becomes usable at the next pr
 Winning a chapter's last fight relights the region on the stage and names its constellation; the final recap returns
 to the Star Chart. The next chapter starts only after a new departure.
 
+See the [Act I coverage checklist](ACT_I.md) for staging, first-win rewards and locked-loadout results.
+
 ## Chapter 1: The Dimming Shore
 
 | # | Enemy | HP | Pattern (repeats) |

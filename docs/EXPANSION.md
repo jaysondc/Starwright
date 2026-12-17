@@ -260,14 +260,14 @@ counterpart: per-chapter ×2 word lists.)
 |---|---|---|---|---|---|---|
 | 1 | The Dimming Shore | Sky and shore (noun.object) **(built)** | the basics, all five hazards, charms, bonus words | Gloomwisp, Murk Moth, Brine Lurker, Rust Owl, Cinder Jackal | — | **The Lampless King** → Sky Chart (built) |
 | 2 | Saltmarsh Reach | Growing things (noun.plant) | elites, Regrowth | Reedling, Bog Lantern, Mire Toad | Old Snapjaw (Mire Toad, Thick Hide 4) | **The Marsh Mother** → Twin Bell |
-| 3 | Lanternfair | Food and drink (noun.food) | Pilfer (item theft), hazards fading | Pocket Imp, Wax Wraith, Bog Lantern | The Fair's Pickpocket (Pocket Imp, Pilfer ×2) | **The Candlemonger** → Gardener's Gloves |
-| 4 | Old Mill Road | Made things (noun.artifact) | Wind Up (telegraphed big hit) | Grist Golem, Scarecrow Husk, Pocket Imp | Millrace Golem (Grist Golem, Steadfast) | **The Millstone Giant** → Moon Shell |
-| 5 | Ember Heath | Weather and fire (noun.phenomenon) | Scorch (hero ailment), Clarity Salt | Ember Hare, Scarecrow Husk, Cinder Jackal | Heath Blaze (Ember Hare, Flurry 3) | **The Cinder Matriarch** → Tinder Box |
-| 6 | Barrow Downs | The body (noun.body) | Daze, Harden | Barrow Shade, Tomb Beetle, Thornback Badger | The Barrow Hound (Thornback, Enrage 6) | **The Barrowwight** → Hourglass |
+| 3 | Lanternfair | Food and drink (noun.food) | Pilfer (item theft), hazards fading | Pocket Imp, Wax Wraith, Fair Lantern | The Fair's Pickpocket (Pocket Imp, Pilfer ×2) | **The Candlemonger** → Gardener's Gloves |
+| 4 | Old Mill Road | Made things (noun.artifact) | Wind Up (telegraphed big hit) | Grist Golem, Scarecrow Husk, Mill Wisp | Millrace Golem (Grist Golem, Steadfast) | **The Millstone Giant** → Moon Shell |
+| 5 | Ember Heath | Weather and fire (noun.phenomenon) | Scorch (hero ailment), Clarity Salt | Ember Hare, Smoldering Husk, Heath Jackal | Heath Blaze (Ember Hare, Flurry 3) | **The Cinder Matriarch** → Tinder Box |
+| 6 | Barrow Downs | The body (noun.body) | Daze, Harden | Barrow Shade, Tomb Beetle, Thornback Badger | The Barrow Brock (Thornback, Enrage 6) | **The Barrowwight** → Hourglass |
 | 7 | The Lighthouse | set piece | familiars | — | — | **Wick, the Lamplighter Moth** (companion trial) → Wick |
-| 8 | Owlery Wood | Creatures (noun.animal) | Moon-resistant enemies | Night Owlet, Thornback Badger, Reedling | Old Hoot (Night Owlet, Shadow 3) | **Moonhorn** → Echo Shell |
-| 9 | Whispering Gorge | Speaking words (verb.communication) | Echo (hits back a share of your word) | Gorge Echo, Barrow Shade, Gate Sentinel | The Long Echo (Gorge Echo, Regrowth) | **The Gorge Choir** → Glass Needle |
-| 10 | The Dusk Gate | Time (noun.time) | two-phase finale | Gate Sentinel, Wax Wraith, Tomb Beetle | Gatekeeper (Gate Sentinel, Thick Hide 5) | **The Dusk Warden** (2 phases) → Starling Wing ↑ |
+| 8 | Owlery Wood | Creatures (noun.animal) | Moon-resistant enemies | Night Owlet, Hedgerow Badger, Mossling | Old Hoot (Night Owlet, Shadow 3) | **Moonhorn** → Echo Shell |
+| 9 | Whispering Gorge | Speaking words (verb.communication) | Echo (hits back a share of your word) | Gorge Echo, Gorge Shade, Gate Sentinel | The Long Echo (Gorge Echo, Regrowth) | **The Gorge Choir** → Glass Needle |
+| 10 | The Dusk Gate | Time (noun.time) | two-phase finale | Gate Warder, Dusk Wraith, Iron Beetle | Gatekeeper (Gate Sentinel, Thick Hide 5) | **The Dusk Warden** (2 phases) → Starling Wing ↑ |
 
 ### 4d. Act II — Midnight **(built)**
 

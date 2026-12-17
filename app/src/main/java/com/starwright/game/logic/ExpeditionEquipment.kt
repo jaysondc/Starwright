@@ -15,7 +15,8 @@ class ExpeditionEquipment(
     /** Preserve order, dropping unavailable choices without filling empty slots. */
     fun preselect(last: ExpeditionSetup = ExpeditionSetup()) = capacity.prepare(
         ExpeditionSetup(
-            charms = last.charms.filter { it in charms }.distinct().take(capacity.charmSlots),
+            charms = last.charms.map { c -> Charms.upgrades[c]?.takeIf { it in charms } ?: c }
+                .filter { it in charms }.distinct().take(capacity.charmSlots),
             belt = last.belt.filter { it in items }.distinct().take(capacity.itemSlots),
             companion = last.companion?.takeIf { it in companions },
         )

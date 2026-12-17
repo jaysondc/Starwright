@@ -232,6 +232,8 @@ private fun RelitCard(state: BattleState, chapter: com.starwright.game.logic.Cha
         Text("${chapter.title} is lit again", color = Palette.Gold, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         RelitLine("✦", "${constellation ?: "Its constellation"}: every star named", "Its lines draw in on Wren's Star Chart")
         RelitLine("◎", "The region wakes", "Its lights come back on, and stay on")
+        if (chapter.number == 10) RelitLine("☾", "Act II · Midnight", "The gate is open. Find the next path on the Star Chart.")
+        if (chapter.number == 7) RelitLine("✦", "Companion slot open", "Choose Wick in the tent to cleanse hazards every four turns.")
         if (elite != null) RelitLine("◆", if (elite.id in beaten) "Hidden star lit" else "Hidden star still dark", if (elite.id in beaten) "${elite.name} gave it up" else "Beat ${elite.name} to light it")
     }
 }
