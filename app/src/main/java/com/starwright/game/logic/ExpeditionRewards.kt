@@ -55,7 +55,8 @@ data class ExpeditionHistory(
     private fun update(next: Stats): ExpeditionHistory {
         val earned = Achievement.newlyReached(next, achievements)
         val tiers = achievements + earned.associate { it.achievement to it.tier }
-        return earned.fold(copy(stats = next, achievements = tiers)) { h, unlock -> h.give(unlock.reward) }
+        val updated = copy(stats = next, achievements = tiers)
+        return if (progress.guardianGear) updated else earned.fold(updated) { h, unlock -> h.give(unlock.reward) }
     }
 
     internal fun enter(opening: BattleState): ExpeditionHistory {
@@ -63,9 +64,8 @@ data class ExpeditionHistory(
         val seen = stats.copy(seen = stats.seen + enemy.id)
             .noteLoadout(Loadout(owned, opening.charms)).noteInventory(opening.inventory)
         val history = update(seen)
-        // Boss treasures appear on arrival. Companions join only after winning their trial.
         val treasure = Charms.firstClearReward[enemy.id]?.takeUnless { it.familiar }
-        return if (enemy.boss) history.give(treasure) else history
+        return if (!progress.guardianGear && enemy.boss) history.give(treasure) else history
     }
 
     internal fun leave(battle: BattleState): ExpeditionHistory {
@@ -80,7 +80,7 @@ data class ExpeditionHistory(
     /** Called only by the transition out of a won encounter. The battle already credited its drops. */
     internal fun victory(run: Expedition, enemy: EnemyDef, eliteRewards: Map<String, Charm>): ExpeditionHistory {
         var awarded = creditWin(enemy)
-        if (enemy.role == Role.ELITE) awarded = awarded.claimElite(enemy.id, eliteRewards)
+        if (!progress.guardianGear && enemy.role == Role.ELITE) awarded = awarded.claimElite(enemy.id, eliteRewards)
         if (!run.cleared) return awarded
         val best = (areas[run.area] ?: AreaRecords()).include(run.records)
         return awarded.copy(progress = progress.record(run), areas = areas + (run.area to best))
@@ -91,8 +91,15 @@ data class ExpeditionHistory(
         val first = stats.defeated[enemy.id] == 1
         val gained = Levels.xpForWin(requireNotNull(Campaign.chapterOf(enemy)).number, enemy.role, first)
         val result = copy(xp = xp + gained)
-        return if (first) result.give(Charms.firstClearReward[enemy.id]) else result
+        return if (first) result.give((if (progress.guardianGear) Charms.guardianReward else Charms.firstClearReward)[enemy.id]) else result
     }
+
+    fun backfillCampaignGear(): ExpeditionHistory =
+        if (!progress.guardianGear) this else Campaign.chapters.fold(give(Charm.TRAIL_RATION)) { result, chapter ->
+            val guardian = Campaign.required(chapter).last()
+            if (chapter.number in progress.relit || (stats.defeated[guardian.id] ?: 0) > 0)
+                result.give(Charms.guardianReward[guardian.id]) else result
+        }
 
     fun claimPastElites(): ExpeditionHistory =
         Charms.eliteRewards.keys.fold(this) { history, id -> history.claimElite(id, Charms.eliteRewards) }

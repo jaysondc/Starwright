@@ -35,6 +35,7 @@ object InfoText {
         StarKind.METEOR -> Keyword.METEOR
         StarKind.FLARE -> Keyword.FLARE
         StarKind.COMET -> Keyword.COMET
+        StarKind.AURORA -> Keyword.AURORA
         StarKind.NEBULA -> Keyword.NEBULA
     }
 
@@ -59,22 +60,23 @@ object InfoText {
     /** [lurePrices] are what a luring tile costs this turn and then on each turn it has left. */
     fun tile(tile: Tile, freshlyLit: Boolean, lurePrices: List<Int> = emptyList()): InfoCard {
         val lines = buildList {
-            add("*${tile.power}*" + (tile.shining?.takeIf { !tile.drained && tile.glowBonus == 0 }?.let { " (*${Letters.power(tile.letter)}* + *${it.bonus}*)" } ?: ""))
+            add("*${tile.power}*")
             if (tile.glow) add("Glow · adjacent tiles gain 1, once per tile.")
             if (tile.glowBonus > 0) add("Includes +1 from Glow.")
             if (tile.resistant) add("Sealed · Oil and Wick cannot cleanse this hazard.")
             if (tile.letter == Letters.QU) add("Counts as *2* letters.")
             tile.star?.let { add("${key(starKeyword(it))} {celestial tile}." + if (freshlyLit) " Just forged." else "") }
-            if (tile.suppressed) add("Shadow nearby · celestial bonus disabled.")
+            tile.shining?.takeIf { it.damagePct > 0 }?.let { add("+${it.damagePct}% damage when used.") }
+            if (tile.suppressed) add("Shadow drains power, length, and celestial effects.")
             tile.hazard?.let { hz ->
-                if (hz == Hazard.SHADOWED) add("Shadowed until cleared.") else add(key(hazardKeyword(hz)) + ": ${if (hz == Hazard.LURING) "bursts" else "fades"} in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
-                if (hz == Hazard.SHADOWED && !tile.resistant) add("Use or cleanse it to restore nearby celestial bonuses.")
+                add(key(hazardKeyword(hz)) + ": ${if (hz == Hazard.LURING) "bursts" else "fades"} in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
+                if (hz == Hazard.SHADOWED && !tile.resistant) add("Use or cleanse it to restore nearby power, length, and bonuses.")
                 if (hz == Hazard.LURING) lurePrices.takeIf { it.isNotEmpty() }?.let { p ->
                     add("Using it costs *${p.first()}* HP now" + (if (p.size > 1) ", then " + p.drop(1).joinToString(", ") { "*$it*" } else "") + ". If it bursts: *${p.last()}*.")
                 }
-                if (hz == Hazard.RIMED) add("Using it hollows the tiles touching it that aren't in the word.")
-                if (hz == Hazard.FROZEN) add("No bonus until it thaws. Use a tile touching it, and it shines for the next word.")
-                if (hz == Hazard.BLIGHTED) add("Spreads to a neighbor at the end of your turn. Use it to stop that.")
+                if (hz == Hazard.RIMED) add("Using it replaces every neighboring tile outside the word.")
+                if (hz == Hazard.FROZEN) add("Cannot be selected. Use a neighboring tile or Lantern Oil to thaw it.")
+                if (hz == Hazard.BLIGHTED) add("Each surviving Blight can spread to one neighbor. Its copies keep its timer.")
             }
         }
         val title = when {
@@ -85,10 +87,12 @@ object InfoText {
     }
 
     private fun itemLine(item: Item, state: BattleState?): String = when (item) {
-        Item.DEWDROP -> state?.let { "{Heal} *${BattleEngine.dewdropHeal(it)}* HP (*${Items.DEWDROP_HEAL_PCT}%* of max)." }
-            ?: "{Heal} *${Items.DEWDROP_HEAL_PCT}%* of max HP."
-        Item.EMBER_VIAL -> "Your next word deals *+${Items.EMBER_BOOST_PCT}%* {damage}."
-        Item.LANTERN_OIL -> "Cleanses up to *${Items.LANTERN_TILES}* {hazard} tiles you pick, {Rooted} ones too."
+        Item.DEWDROP -> state?.let { "{Heal} *${BattleEngine.dewdropHeal(it)}* HP." }
+            ?: "{Heal} *${Items.DEWDROP_HEAL}* HP."
+        Item.EMBER_VIAL -> "Your next word deals *+${if (state?.guardianGear == false) Items.LEGACY_EMBER_PCT else Items.EMBER_BOOST_PCT}%* {damage}."
+        Item.LANTERN_OIL -> if (state?.guardianGear == false) "Clears up to ${Items.LANTERN_TILES} unsealed {hazard} tiles you pick."
+            else "Clears Wren’s ailments and every unsealed {hazard} tile."
+        Item.BLANK_PAGE -> "Turns a plain tile you pick into an {Aurora} wildcard."
         Item.STARSEED -> "Turns a tile you pick into a {Star}, a {celestial tile}."
         Item.CLARITY_SALT -> "Cures {Scorched}, {Dazed} and {Muted}. No new ailments until your next turn."
         Item.QUIET_BELL -> "{Hushed|Hushes} the enemy: it skips its next move ({Steadfast}: its next hit deals half)."
@@ -98,6 +102,7 @@ object InfoText {
         Item.DEWDROP -> Keyword.DEWDROP
         Item.EMBER_VIAL -> Keyword.EMBER_VIAL
         Item.LANTERN_OIL -> Keyword.LANTERN_OIL
+        Item.BLANK_PAGE -> Keyword.BLANK_PAGE
         Item.STARSEED -> Keyword.STARSEED
         Item.CLARITY_SALT -> Keyword.CLARITY_SALT
         Item.QUIET_BELL -> Keyword.QUIET_BELL
@@ -107,7 +112,8 @@ object InfoText {
         title = "${item.label}  ×$count",
         lines = buildList {
             add(itemLine(item, state))
-            add("{Free}, but *1* item per turn.")
+            if (state?.guardianGear != false && item in Items.potions) add("{Free}. You can use multiple potions in a turn.")
+            else add("{Free}. This item has a per-turn limit.")
             if (state != null) BattleEngine.whyNot(state, item)?.let { add("{Can't use}: $it") }
             if (state == null) add("Enemies sometimes drop items. Carry up to *${item.cap}*.")
         },
@@ -118,7 +124,7 @@ object InfoText {
         title = "${preview.word}: ${preview.totalDamage} damage",
         lines = buildList {
             val p = preview.parts
-            add("*${p.power}* {Power} × *${String.format(java.util.Locale.US, "%.2f", p.lengthPct / 100.0).trimEnd('0').trimEnd('.')}* for *${preview.word.length}* letters.")
+            add("*${p.power}* {Power} × *${String.format(java.util.Locale.US, "%.2f", p.lengthPct / 100.0).trimEnd('0').trimEnd('.')}* for *${preview.scoringLength}* damage-counting letters.")
             p.boosts.forEach { (label, pct) -> add("$label *+$pct%*.") }
             p.flats.forEach { (label, n) -> add("$label *+$n*.") }
             if (p.brace > 0) add("{Brace} *−${p.brace}*.")
@@ -175,10 +181,10 @@ object InfoText {
             is EnemyMove.Hollow -> "{Hollowed|Hollows} *${move.tiles}* tiles.${hits(move.damage)}"
             is EnemyMove.Root -> "{Rooted|Roots} *${move.tiles}* tiles for *${move.turns}* turns.${hits(move.damage)}"
             is EnemyMove.Drift -> "Sets *${move.tiles}* tiles {Drifting}.${hits(move.damage)}"
-            is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: {celestial tiles} go dormant while touching them.${hits(move.damage)}"
+            is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: Nearby tiles give no power or length.${hits(move.damage)}"
             is EnemyMove.Lure -> "Makes *1* tile {Luring}: it costs more HP each turn, then bursts.${hits(move.damage)}"
-            is EnemyMove.Rime -> "{Rimed|Rimes} *${move.tiles}* tiles: using one hollows the tiles around it.${hits(move.damage)}"
-            is EnemyMove.Freeze -> "{Frozen|Freezes} *${move.tiles}* {celestial tile|celestial tile${if (move.tiles == 1) "" else "s"}}.${hits(move.damage)}"
+            is EnemyMove.Rime -> "{Rimed|Rimes} *${move.tiles}* tiles: using one replaces the tiles around it.${hits(move.damage)}"
+            is EnemyMove.Freeze -> "{Frozen|Freezes} *${move.tiles}* tiles. Use a neighboring tile to thaw one.${hits(move.damage)}"
             is EnemyMove.Thorn -> "{Thorned|Thorns} *${move.tiles}* tiles.${hits(move.damage)}"
             is EnemyMove.Brace -> "{Brace|Braces}: your next word deals *${move.amount}* less."
             is EnemyMove.Siphon -> "Drains *${move.amount}* HP and {heals} itself."
@@ -190,7 +196,7 @@ object InfoText {
             is EnemyMove.Pilfer -> "{Pilfer|Steals} Wren's most plentiful item.${hits(move.damage)}"
             is EnemyMove.Snuff -> "{Snuff|Puts out} *${move.stars}* {celestial tiles}.${hits(move.damage)}"
             is EnemyMove.Mute -> "{Muted|Mutes} Wren: no items for *${move.turns}* turns ({Clarity Salt} still works).${hits(move.damage)}"
-            is EnemyMove.Blight -> "{Blighted|Blights} *${move.tiles}* tiles: *0* {Power}, and it spreads.${hits(move.damage)}"
+            is EnemyMove.Blight -> "{Blighted|Blights} *${move.tiles}* tiles: costs max HP to use, and each source can spread.${hits(move.damage)}"
             is EnemyMove.Barbs -> "{Barbs}: for *${com.starwright.game.logic.Enemies.BARBS_TURNS}* turns, each word costs Wren *${move.amount}* HP.${hits(move.damage)}"
             is EnemyMove.Babble -> "{Babble|Babbles}: *${move.tiles}* plain tiles swap vowels and consonants.${hits(move.damage)}"
             EnemyMove.Rest -> "{Hushed}: it lets its move pass."
@@ -289,7 +295,7 @@ object InfoText {
             Campaign.chapterOf(enemy)?.theme?.takeIf { it != enemy.weakness }?.let {
                 add("{Bonus words}: ${themeTag(it)}, *+${Themes.REGION_PCT}%*.")
             }
-            add((if (enemy.role.dropChance >= 100) "Drops: " else "Drops on *${enemy.role.dropChance}%* of wins: ") + enemy.drops.describe())
+            add((if (enemy.role.dropChance >= 100) "Drops: " else "Drops on *${enemy.role.dropChance}%* of wins: ") + enemy.drops.guardianSupplies().describe())
         },
     )
 
@@ -384,7 +390,7 @@ object InfoText {
         InfoCard("Braced", listOf("$enemyName {Brace|braced}: your next word deals *$amount* less."), subject = Keyword.BRACE)
 
     fun charmEffect(charm: Charm): String = when (charm) {
-        Charm.THREAD, Charm.CLASP, Charm.TELESCOPE, Charm.WAGER -> charm.effect
+        Charm.TRAIL_RATION, Charm.BRASS_SPURS, Charm.PAINTER_LEDGER, Charm.TANSY, Charm.VESPER_CHIME, Charm.STEADY_BROOCH, Charm.PRISM_CHAIN, Charm.MOTH_GUIDE, Charm.CLOUD_CAP, Charm.CLEAR_MIRROR, Charm.BOTTLE_RACK, Charm.BRIAR_FANG, Charm.STONE_SCRIPT, Charm.LARK_MENTOR, Charm.WAYFARER_LEDGER, Charm.SPRING_SCROLL, Charm.PRISM_STAFF, Charm.MOSS_FOX, Charm.WELL_ATLAS, Charm.TWIN_KEY, Charm.ANCHOR_SCRIPT, Charm.CLOCK_ENGINE, Charm.THORN_RELIC, Charm.LANTERN_KEEPER, Charm.SKY_HELM, Charm.LEXICON_SEAL, Charm.LEXICON_CASE, Charm.GLASS_CROW, Charm.TWIN_CROWN, Charm.SUPPLY_CASE, Charm.TRAIL_TROPHY, Charm.THREAD, Charm.CLASP, Charm.TELESCOPE, Charm.WAGER -> charm.effect
         Charm.FEATHER -> "Your first word each battle deals *+${Charms.FEATHER_PCT}%* {damage}."
         Charm.LENS -> "{Nouns} deal *+${Charms.LENS_FLAT}* {damage}."
         Charm.DEWCUP -> "{Dewdrops} {heal} *${Charms.DEWCUP_BONUS}* more."
@@ -425,7 +431,7 @@ object InfoText {
         listOf(
             "Spell a word of *3*+ letters from any tiles, then {Cast} it.",
             "Longer words and rarer letters deal more {damage}.",
-            "Words of *6*+ letters forge {celestial tiles}, the first in their last letter's column.",
+            "Words with an effective length of *6* or more forge a {celestial tile} on a random replacement letter. Valuable letters count for more.",
             "Each chapter's {bonus words} deal more. The map shows its theme.",
             "The enemy's next move shows above it. Moves repeat in order.",
             "{Shuffle} only previews a new order. It and items are {Free}. {New letters} {Ends turn|ends your turn}.",

@@ -71,7 +71,7 @@ data class Expedition private constructor(
         ): Expedition {
             val chapter = Campaign.chapters.single { it.number == area }
             return Expedition(area, Campaign.required(chapter).first().id, ExpeditionStage.PREPARATION,
-                inventory = inventory, luck = luck, history = history)
+                inventory = inventory, luck = luck, history = history.backfillCampaignGear())
         }
     }
 
@@ -139,6 +139,8 @@ data class Expedition private constructor(
         ).copy(
             belt = gear.belt, temporaryDewdrop = temporaryDewdrop,
             companion = gear.companion, enhancedCharmSlots = gear.enhancedSlots,
+            guardianGear = history.progress.guardianGear,
+            foxForm = if (gear.companion == Charm.MOSS_FOX) FoxForm.entries.random(random) else null,
         )
         val entered = history.enter(opening)
         return copy(stage = ExpeditionStage.ENCOUNTER, carriedBoard = null, history = entered,

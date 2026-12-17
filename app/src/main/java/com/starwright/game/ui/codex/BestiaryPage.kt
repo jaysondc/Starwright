@@ -292,7 +292,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             e.traits.describe().forEach { line ->
                 Text(com.starwright.game.ui.info.Markup.render(line), fontSize = 13.sp, lineHeight = 18.sp, color = Palette.Mist)
             }
-            Text((if (e.role.dropChance >= 100) "Drops: " else "Drops on ${e.role.dropChance}% of wins: ") + e.drops.describe(), color = Palette.Mist, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text((if (e.role.dropChance >= 100) "Drops: " else "Drops on ${e.role.dropChance}% of wins: ") + e.drops.guardianSupplies().describe(), color = Palette.Mist, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             // Wren's note, taped in.
             Box(Modifier.fillMaxWidth().padding(top = 8.dp, start = 6.dp, end = 6.dp)) {
                 Column(

@@ -64,9 +64,9 @@ class BattleSaveTest {
         fun load(text: String) = BattleSave.decode(text) { state.enemy }!!
         assertEquals(listOf(StarKind.METEOR, StarKind.COMET), load(new).stolenStars)
         val old = new.lines().filterNot { it.startsWith("takenStars") }.joinToString("\n") + "\nstolenStars=LIT,MOON,TIDE,COMET,KINDLED,FROST,DEW"
-        assertEquals(StarKind.entries.toList(), load(old).stolenStars)
+        assertEquals(StarKind.entries.filter { it != StarKind.AURORA }, load(old).stolenStars)
         val board = Board.decode("ALBMCTDCEKFFGDH-I-J-K-L-M-N-O-P-")!!
-        assertEquals(StarKind.entries.toList(), board.tiles.mapNotNull { it.star })
+        assertEquals(StarKind.entries.filter { it != StarKind.AURORA }, board.tiles.mapNotNull { it.star })
         assertEquals(mapOf(Achievement.METEOR_RIDER to 2), Achievement.decode("COMET_RIDER:2"))
     }
 

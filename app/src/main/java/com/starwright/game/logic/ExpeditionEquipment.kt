@@ -6,25 +6,27 @@ class ExpeditionEquipment(
     owned: Set<Charm>,
     private val inventory: Inventory,
 ) {
+    val guardianGear = progress.guardianGear
     private val capacity = progress.capacity
-    val charms = owned.filterNot { it.familiar }.toSet()
-    val companions = if (progress.wickUnlocked) owned.filter { it.familiar }.toSet() + Charm.WICK else emptySet()
-    val items = Item.entries.filter { it == Item.DEWDROP || inventory[it] > 0 }
-    val offersTemporaryDewdrop = inventory[Item.DEWDROP] == 0
+    val charms = owned.filter { !it.familiar && (!guardianGear || it in Charms.campaignGear) }.toSet()
+    val companions = if (guardianGear) owned.filter { it.familiar && it in Charms.campaignGear }.toSet()
+        else if (progress.wickUnlocked) owned.filter { it.familiar }.toSet() + Charm.WICK else emptySet()
+    val items = if (guardianGear) Items.campaignItems else Item.entries.filter { it == Item.DEWDROP || inventory[it] > 0 }
+    val offersTemporaryDewdrop = !guardianGear && inventory[Item.DEWDROP] == 0
 
     /** Preserve order, dropping unavailable choices without filling empty slots. */
     fun preselect(last: ExpeditionSetup = ExpeditionSetup()) = capacity.prepare(
         ExpeditionSetup(
             charms = last.charms.map { c -> Charms.upgrades[c]?.takeIf { it in charms } ?: c }
                 .filter { it in charms }.distinct().take(capacity.charmSlots),
-            belt = last.belt.filter { it in items }.distinct().take(capacity.itemSlots),
+            belt = if (guardianGear) items else last.belt.filter { it in items }.distinct().take(capacity.itemSlots),
             companion = last.companion?.takeIf { it in companions },
         )
     )
 
     fun lock(selection: ExpeditionSetup): ExpeditionSetup {
         val valid = preselect(selection)
-        require(capacity.prepare(selection) == valid) { "Unavailable or duplicate expedition equipment" }
+        require(capacity.prepare(if (guardianGear) selection.copy(belt = items) else selection) == valid) { "Unavailable or duplicate expedition equipment" }
         return valid
     }
 }

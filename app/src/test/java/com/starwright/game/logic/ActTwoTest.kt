@@ -82,9 +82,9 @@ class ActTwoTest {
     }
 
     @Test
-    fun blightIsWorthNothingAndSpreads() {
+    fun blightKeepsPowerAndBranchesWithinOneCountdown() {
         val blighted = battle().copy(board = boardOf("STAR").withHazard(listOf(10), Hazard.BLIGHTED, 3))
-        assertEquals(0, blighted.board[10].power)
+        assertTrue(blighted.board[10].power > 0)
         // At the end of Wren's turn one plain neighbor catches it, and the patch fades together.
         val after = BattleEngine.cast(spell(blighted, "STAR"), words, Random(1))
         val patch = after.board.tiles.indices.filter { after.board[it].hazard == Hazard.BLIGHTED }
@@ -95,6 +95,12 @@ class ActTwoTest {
         val gloved = BattleEngine.cast(spell(blighted.copy(charms = listOf(Charm.GLOVES)), "STAR"), words, Random(1))
         assertEquals(1, gloved.board.tiles.count { it.hazard == Hazard.BLIGHTED })
         // Using the blighted tile ends it before it can spread.
+        val seed = boardOf("STAR").withHazard(listOf(10), Hazard.BLIGHTED)
+        val first = seed.spreadBlight(Random(8)).tickHazards()
+        val second = first.spreadBlight(Random(8)).tickHazards()
+        assertEquals(2, first.hazardPositions.size)
+        assertEquals(4, second.hazardPositions.size)
+        assertTrue(second.spreadBlight(Random(8)).tickHazards().hazardPositions.isEmpty())
         val used = battle().copy(board = boardOf("STAR").withHazard(listOf(0), Hazard.BLIGHTED, 3))
         assertEquals(0, BattleEngine.cast(spell(used, "STAR"), words, Random(1)).board.tiles.count { it.hazard == Hazard.BLIGHTED })
     }
@@ -260,24 +266,20 @@ class ActTwoTest {
     // ---- Charms and celestial tiles -------------------------------------------------------------
 
     @Test
-    fun elementCharmsRedirectForging() {
-        val verb = WordInfo(true, verb = true)
-        assertEquals(listOf(StarKind.FLARE), Damage.starsForged(6, listOf(Charm.HEARTH_RING), verb))
-        assertEquals(listOf(StarKind.HALO, StarKind.FLARE), Damage.starsForged(7, listOf(Charm.HEARTH_RING), verb))
-        assertEquals(listOf(StarKind.MOON, StarKind.FLARE), Damage.starsForged(8, listOf(Charm.HEARTH_RING), verb))
-        assertEquals(listOf(StarKind.STAR), Damage.starsForged(6, listOf(Charm.HEARTH_RING), WordInfo(true, noun = true)))
-        assertEquals(emptyList<StarKind>(), Damage.starsForged(5, listOf(Charm.HEARTH_RING), verb))
-        assertEquals(
-            listOf(StarKind.COMET, StarKind.NEBULA),
-            Damage.starsForged(6, listOf(Charm.FROST_PIN, Charm.DEW_LOCKET, Charm.SKYCHART), WordInfo(true, noun = true, adjective = true)),
-        )
+    fun elementCharmsDoNotRedirectForging() {
+        val base = battle().copy(board = boardOf("STAR").withStar(0, StarKind.FLARE))
+        val geared = base.copy(charms = listOf(Charm.HEARTH_RING, Charm.FROST_PIN, Charm.DEW_LOCKET))
+        val plainPreview = BattleEngine.preview(spell(base, "STAR"), words)
+        val gearedPreview = BattleEngine.preview(spell(geared, "STAR"), words)
+        assertEquals(plainPreview.forges, gearedPreview.forges)
+        assertEquals(plainPreview.damage + 2, gearedPreview.damage)
     }
 
     @Test
     fun elementStarsBurnChillAndHeal() {
         val flare = BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.FLARE)), "STAR"), words, Random(1))
-        assertEquals(Stars.FLARE_MIN, flare.enemyScorch)
-        assertTrue(BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.COMET)), "STAR"), words, Random(1)).weakened)
+        assertEquals(4, flare.celestialBurn)
+        assertEquals(2, BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.COMET)), "STAR"), words, Random(1)).cometTurns)
         val nebula = BattleEngine.cast(spell(battle().copy(heroHp = 20, board = boardOf("STAR").withStar(0, StarKind.NEBULA)), "STAR"), words, Random(1))
         assertEquals(20 + Stars.nebulaHeal(50), nebula.heroHp)
         // They survive the carried board's save.

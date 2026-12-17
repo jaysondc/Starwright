@@ -76,6 +76,7 @@ data class Stage(
     val rewards: Rewards = Rewards(),
     /** An item waiting for the player to pick its tiles (Lantern Oil, Starseed); null when not picking. */
     val pick: ItemPick? = null,
+    val auroraPick: Int? = null,
     /** The shuffle preview: which square's tile each place shows. Null while the real board is up. */
     val shuffled: List<Int>? = null,
     /** The first shuffle preview ever explains itself. */
@@ -261,7 +262,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun reflect() {
-        val profile = checkpoint.profile
+        val profile = checkpoint.profile.withGuardianGear()
         val h = profile.history
         campFriend.value = profile.lastSetup.companion
         _history.value = h
@@ -277,13 +278,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun prepareArea(area: Int) {
         if (_screen.value is Screen.Battle || !checkpoint.profile.history.progress.isOpen(area)) return
         if (checkpoint !is CampaignSave.MapState) confirmArea.value = area
-        else tent.value = checkpoint.visit(area)
+        else tent.value = (checkpoint as CampaignSave.MapState).withGuardianGear().visit(area)
     }
 
     fun confirmReplacement() {
         val area = confirmArea.value ?: return
         confirmArea.value = null
-        tent.value = checkpoint.visit(area, confirmed = true)
+        tent.value = checkpoint.giveUp().withGuardianGear().visit(area, confirmed = true)
     }
 
     fun depart() {
@@ -537,7 +538,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Battle input ---------------------------------------------------------------------
 
-    private val canAct: Boolean get() = !_stage.value.busy && !_leaveAsk.value && _stage.value.pick == null && _battle.value?.phase == Phase.PLAYER_TURN
+    private val canAct: Boolean get() = !_stage.value.busy && !_leaveAsk.value && _stage.value.pick == null && _stage.value.auroraPick == null && _battle.value?.phase == Phase.PLAYER_TURN
 
     /** Picking tiles for an item: the board is otherwise paused for input. */
     private val canPick: Boolean get() = _stage.value.pick != null && !_stage.value.busy && !_leaveAsk.value && _battle.value?.phase == Phase.PLAYER_TURN
@@ -560,8 +561,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun tapTile(position: Int) {
         if (canPick) { pickTile(position); return }
-        if (canAct) _battle.value?.let { setBattle(BattleEngine.toggleTile(it, position)) }
+        if (!canAct) return
+        val state = _battle.value ?: return
+        val tile = state.board.tiles.getOrNull(position) ?: return
+        if (tile.selectable && tile.shining == StarKind.AURORA && position !in state.selection) {
+            _stage.update { it.copy(auroraPick = position) }
+        } else setBattle(BattleEngine.toggleTile(state, position))
     }
+
+    fun chooseAurora(letter: Char) {
+        val position = _stage.value.auroraPick ?: return
+        cancelAurora()
+        if (canAct) _battle.value?.let { setBattle(BattleEngine.toggleTile(it, position, letter)) }
+    }
+
+    fun cancelAurora() { _stage.update { it.copy(auroraPick = null) } }
 
     /** Toggles a tile in the item's pick; reaching the item's limit uses it at once. */
     private fun pickTile(position: Int) {
@@ -1054,7 +1068,7 @@ fun fakeStrike(word: String, damage: Int, star: StarKind? = null): StrikeEvent? 
 fun fakeStrike(word: String, damage: Int, stars: List<StarKind>): StrikeEvent? {
     val letters = word.uppercase().replace("QU", "Q").filter { it in 'A'..'Z' }.mapIndexed { i, c ->
         val star = stars.getOrNull(i)
-        StrikeLetter(Letters.face(c), c, Letters.power(c) + (star?.bonus ?: 0), star, -1L - i)
+        StrikeLetter(Letters.face(c), c, Letters.power(c), star, -1L - i)
     }
     if (letters.isEmpty()) return null
     val echoes = List(letters.count { it.star == StarKind.METEOR }) { (damage + 1) / 2 }

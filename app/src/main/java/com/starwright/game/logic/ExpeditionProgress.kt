@@ -4,6 +4,7 @@ package com.starwright.game.logic
 data class ExpeditionProgress(
     val relit: Set<Int> = emptySet(),
     val mastered: Set<Int> = emptySet(),
+    val guardianGear: Boolean = false,
 ) {
     init {
         require(relit.containsAll(mastered))
@@ -24,18 +25,18 @@ data class ExpeditionProgress(
         )
     }
 
-    val wickUnlocked: Boolean get() = LIGHTHOUSE in relit
+    val wickUnlocked: Boolean get() = (if (guardianGear) 3 else LIGHTHOUSE) in relit
 
-    val capacity: EquipmentCapacity get() = EquipmentCapacity(
+    val capacity: EquipmentCapacity get() = if (guardianGear) EquipmentCapacity(2, Items.campaignItems.size, if (wickUnlocked) 1 else 0, 0) else EquipmentCapacity(
         charmSlots = 1 + charmThresholds.count { relit.size >= it },
         itemSlots = 1 + itemThresholds.count { relit.size >= it },
         companionSlots = if (wickUnlocked) 1 else 0,
         enhancedSlots = enhancementThresholds.count { mastered.size >= it },
     )
 
-    val nextCharm get() = charmThresholds.firstOrNull { it > relit.size }
-    val nextItem get() = itemThresholds.firstOrNull { it > relit.size }
-    val nextEnhancement get() = enhancementThresholds.firstOrNull { it > mastered.size }
+    val nextCharm get() = if (guardianGear) null else charmThresholds.firstOrNull { it > relit.size }
+    val nextItem get() = if (guardianGear) null else itemThresholds.firstOrNull { it > relit.size }
+    val nextEnhancement get() = if (guardianGear) null else enhancementThresholds.firstOrNull { it > mastered.size }
 
     private companion object {
         val charmThresholds = listOf(1, 5)

@@ -106,6 +106,7 @@ fun FxLayer(
 // ---- Word attacks ------------------------------------------------------------------------
 
 private fun powerColor(letter: StrikeLetter): Color = when {
+    letter.star == StarKind.AURORA -> KeyColors.Aurora
     letter.star == StarKind.METEOR -> Color(0xFFFF9A4D)
     letter.star == StarKind.HALO -> Color(0xFFDDE6FF)
     letter.star == StarKind.MOON -> Color(0xFF7FC8FF)
@@ -502,6 +503,7 @@ fun starColor(kind: StarKind): Color = when (kind) {
     StarKind.METEOR -> com.starwright.game.ui.info.KeyColors.Meteor
     StarKind.FLARE -> com.starwright.game.ui.info.KeyColors.Flare
     StarKind.COMET -> com.starwright.game.ui.info.KeyColors.Comet
+    StarKind.AURORA -> KeyColors.Aurora
     StarKind.NEBULA -> com.starwright.game.ui.info.KeyColors.Nebula
 }
 
@@ -644,7 +646,7 @@ private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: F
                     }
                 }
             }
-            StarKind.METEOR -> Unit
+            StarKind.METEOR, StarKind.AURORA -> Unit
         }
     }
 }

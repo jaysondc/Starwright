@@ -76,6 +76,7 @@ object ExpeditionSave {
         put("discovered", h.discovered.joinToString(","))
         put("owned", h.owned.joinToString(","))
         put("relit", h.progress.relit.joinToString(","))
+        put("guardianGear", h.progress.guardianGear)
         put("mastered", h.progress.mastered.joinToString(","))
         h.eliteClaims.forEach { (id, charm) -> put("claim.$id", charm) }
         h.areas.forEach { (area, record) ->
@@ -117,11 +118,12 @@ object ExpeditionSave {
         val history = ExpeditionHistory(
             required("xp").toInt(), Stats.decode(required("stats")), Achievement.decode(required("achievements")),
             list("owned").map(Charm::valueOf).toSet(),
-            ExpeditionProgress(list("relit").map(String::toInt).toSet(), list("mastered").map(String::toInt).toSet()),
+            ExpeditionProgress(list("relit").map(String::toInt).toSet(), list("mastered").map(String::toInt).toSet(),
+                get("guardianGear") == "true"),
             records, claims,
             get("discovered")?.split(',')?.filter { it.isNotEmpty() }?.map(Item::valueOf)?.toSet()
                 ?: (Inventory.STARTING.counts.keys + requireNotNull(Inventory.decode(required("stock"))).counts.filterValues { it > 0 }.keys),
-        ).claimPastElites()
+        ).let { if (it.progress.guardianGear) it.backfillCampaignGear() else it.claimPastElites() }
         val profile = CampaignSave.MapState(history, requireNotNull(Inventory.decode(required("stock"))),
             Luck.decode(required("luck")), setup("last"))
         return when (required("kind")) {

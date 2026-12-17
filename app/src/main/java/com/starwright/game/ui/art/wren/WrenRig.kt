@@ -641,7 +641,7 @@ private fun Gfx.starTrail(env: Env) {
 const val LETTER_K = 1.6f
 
 /** The star kinds' colors, by [com.starwright.game.logic.StarKind] ordinal (as the info cards show them). */
-internal val STAR_COLORS = intArrayOf(0xFFFFD36B.toInt(), 0xFFDDE6FF.toInt(), 0xFF7FC4FF.toInt(), 0xFFFF9A5C.toInt(), 0xFFFF7A4A.toInt(), 0xFFBDF4FF.toInt(), 0xFF9CF0C8.toInt())
+internal val STAR_COLORS = intArrayOf(0xFFFFD36B.toInt(), 0xFFDDE6FF.toInt(), 0xFF7FC4FF.toInt(), 0xFFFF9A5C.toInt(), 0xFFFF7A4A.toInt(), 0xFFBDF4FF.toInt(), 0xFF9CF0C8.toInt(), 0xFFEDACFF.toInt())
 private const val KIND_STAR = 0; private const val KIND_HALO = 1; private const val KIND_FLARE = 4; private const val KIND_COMET = 5
 
 // The word being cast while its letters draw: each letter's star kind, how long since the gather ended, and the letter

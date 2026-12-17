@@ -78,6 +78,7 @@ object BattleSave {
         state.longestCast?.let { add("longest=${it.word}:${it.damage}") }
         state.expeditionStats?.let { add("expeditionStats=${it.encode()}") }
         add("charms=${state.charms.joinToString(",") { it.name }}")
+        add("auroraLetters=${state.auroraLetters.entries.joinToString(",") { "${it.key}:${it.value}" }}")
         add("selection=${state.selection.joinToString(",")}")
         add("moveIndex=${state.moveIndex}")
         add("brace=${state.brace}")
@@ -107,6 +108,17 @@ object BattleSave {
         add("echo=${state.echo}")
         add("weakened=${state.weakened}")
         add("stolen=${state.stolen.joinToString(",") { it.name }}")
+        add("celestialBurnTurns=${state.celestialBurnTurns}")
+        add("bleedPower=${state.bleedPower}")
+        add("bleedTurns=${state.bleedTurns}")
+        add("ledgerReady=${state.ledgerReady}")
+        add("mentorReady=${state.mentorReady}")
+        add("guardianGear=${state.guardianGear}")
+        add("foxForm=${state.foxForm}")
+        add("celestialBurn=${state.celestialBurn}")
+        add("starPoisonTurns=${state.starPoisonTurns}")
+        add("cometTurns=${state.cometTurns}")
+        add("haloProtection=${state.haloProtection}")
         add("enemyScorch=${state.enemyScorch}")
         add("familiar=${state.familiarCharge}")
         add("escaped=${state.escaped}")
@@ -161,6 +173,11 @@ object BattleSave {
             expeditionStats = m["expeditionStats"]?.let(Stats::decode),
             charms = m["charms"].orEmpty().split(",").mapNotNull { n -> Charm.entries.firstOrNull { it.name == n } },
             selection = selection,
+            auroraLetters = m["auroraLetters"].orEmpty().split(',').mapNotNull { entry ->
+                val position = entry.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
+                val letter = entry.substringAfter(':', "").singleOrNull() ?: return@mapNotNull null
+                if (position in selection && letter in 'A'..'Z') position to letter else null
+            }.toMap(),
             moveIndex = int("moveIndex") ?: 0,
             brace = int("brace") ?: 0,
             emberReady = m["ember"] == "true",
@@ -195,6 +212,17 @@ object BattleSave {
             echo = int("echo") ?: 0,
             weakened = m["weakened"] == "true",
             stolen = m["stolen"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
+            celestialBurnTurns = int("celestialBurnTurns") ?: 0,
+            bleedPower = int("bleedPower") ?: 0,
+            bleedTurns = int("bleedTurns") ?: 0,
+            ledgerReady = m["ledgerReady"] == "true",
+            mentorReady = m["mentorReady"] == "true",
+            guardianGear = m["guardianGear"] == "true",
+            foxForm = FoxForm.entries.firstOrNull { it.name == m["foxForm"] },
+            celestialBurn = int("celestialBurn") ?: 0,
+            starPoisonTurns = int("starPoisonTurns") ?: 0,
+            cometTurns = int("cometTurns") ?: 0,
+            haloProtection = m["haloProtection"] == "true",
             enemyScorch = int("enemyScorch") ?: 0,
             familiarCharge = int("familiar") ?: 0,
             escaped = m["escaped"] == "true",

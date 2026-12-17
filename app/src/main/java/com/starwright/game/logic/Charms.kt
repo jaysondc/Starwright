@@ -3,16 +3,48 @@ package com.starwright.game.logic
 /** Equipment. Wren can wear up to [Loadout.SLOTS] charms; each changes the rules a little. */
 /** Equipment. [familiar] charms act on their own every few turns instead of changing the rules. */
 enum class Charm(val label: String, val effect: String, val flavor: String, val earnedBy: String, val familiar: Boolean = false) {
+    TRAIL_RATION("Trail Ration", "A keepsake with no combat bonus.", "", "Available from the start."),
+    BRASS_SPURS("Brass Spurs", "Every word attack gains 1 damage.", "", "Defeat the Chapter 1 guardian."),
+    PAINTER_LEDGER("Painter’s Ledger", "An adjective powers up the next word by 25%.", "", "Defeat the Chapter 2 guardian."),
+    TANSY("Tansy", "Every four turns, gives Wren a Dewdrop if she has room.", "", "Defeat the Chapter 3 guardian.", familiar = true),
+    VESPER_CHIME("Vesper Chime", "Timed hero ailments last one fewer turn.", "", "Defeat the Chapter 4 guardian."),
+    STEADY_BROOCH("Steady Brooch", "Wren always resists Daze.", "", "Defeat the Chapter 5 guardian."),
+    PRISM_CHAIN("Prism Chain", "Celestial tiles add 10 more percentage points of damage and prolong poison and burn.", "", "Defeat the Chapter 6 guardian."),
+    MOTH_GUIDE("Lantern Moth", "Every four turns, clears Wren’s ailments and the board’s unsealed hazards when needed.", "", "Defeat the Chapter 7 guardian.", familiar = true),
+    CLOUD_CAP("Cloud Cap", "New letters grants a random celestial tile reward.", "", "Defeat the Chapter 8 guardian."),
+    CLEAR_MIRROR("Clear Mirror", "Upgrades Vesper Chime. Timed ailments and tile hazards last one fewer turn. Lure keeps its countdown.", "", "Defeat the Chapter 9 guardian."),
+    BOTTLE_RACK("Bottle Rack", "Raises the chance an enemy drops a supply by 25 percentage points.", "", "Defeat the Chapter 10 guardian."),
+    BRIAR_FANG("Briar Fang", "Word attacks have a 25% chance to make the enemy bleed for two turns.", "", "Defeat the Chapter 11 guardian."),
+    STONE_SCRIPT("Stone Script", "Wren’s tiles resist Hollow and its forging penalty.", "", "Defeat the Chapter 12 guardian."),
+    LARK_MENTOR("Lark Mentor", "Every four turns, hushes the enemy and strengthens Wren’s next word by 25%.", "", "Defeat the Chapter 13 guardian.", familiar = true),
+    WAYFARER_LEDGER("Wayfarer’s Ledger", "Upgrades Painter’s Ledger. A verb powers up the next word by 25%.", "", "Defeat the Chapter 14 guardian."),
+    SPRING_SCROLL("Spring Scroll", "Healing is 25% stronger.", "", "Defeat the Chapter 15 guardian."),
+    PRISM_STAFF("Prism Staff", "Upgrades Prism Chain. Celestial damage bonuses gain 20 percentage points and their poison and burn last longer.", "", "Defeat the Chapter 16 guardian."),
+    MOSS_FOX("Moss Fox", "Takes a form each battle, granting healing, retaliation, ailment resistance, attack power, or defense.", "", "Defeat the Chapter 17 guardian.", familiar = true),
+    WELL_ATLAS("Well Atlas", "Upgrades Spring Scroll. Healing is 50% stronger.", "", "Defeat the Chapter 18 guardian."),
+    TWIN_KEY("Twin Key", "Words with adjacent double letters deal 25% more damage.", "", "Defeat the Chapter 19 guardian."),
+    ANCHOR_SCRIPT("Anchor Script", "Upgrades Stone Script. Wren’s tiles resist Hollow and Root. Freeze and Rime still apply.", "", "Defeat the Chapter 20 guardian."),
+    CLOCK_ENGINE("Clock Engine", "Upgrades Brass Spurs. Every word attack gains 3 damage.", "", "Defeat the Chapter 21 guardian."),
+    THORN_RELIC("Thorn Relic", "Upgrades Briar Fang. Word attacks have a 50% chance to make the enemy bleed more heavily for two turns.", "", "Defeat the Chapter 22 guardian."),
+    LANTERN_KEEPER("Lantern Keeper", "Every four turns, clears Wren’s ailments and protects her from damage for one enemy turn.", "", "Defeat the Chapter 23 guardian.", familiar = true),
+    SKY_HELM("Sky Helm", "Upgrades Cloud Cap. New letters grants better random celestial rewards.", "", "Defeat the Chapter 24 guardian."),
+    LEXICON_SEAL("Lexicon Seal", "Words about language deal 50% more damage.", "", "Defeat the Chapter 25 guardian."),
+    LEXICON_CASE("Lexicon Case", "Upgrades Lexicon Seal. Words about language deal 50% more damage.", "", "Defeat the Chapter 26 guardian."),
+    GLASS_CROW("Glass Crow", "Every four turns, upgrades the two highest eligible tiles by a celestial tier.", "", "Defeat the Chapter 27 guardian.", familiar = true),
+    TWIN_CROWN("Twin Crown", "Upgrades Twin Key. Words with adjacent double letters deal 50% more damage.", "", "Defeat the Chapter 28 guardian."),
+    SUPPLY_CASE("Supply Case", "Upgrades Bottle Rack. Raises supply drop chance by 50 percentage points.", "", "Defeat the Chapter 29 guardian."),
+    TRAIL_TROPHY("Trail Trophy", "Upgrades Trail Ration. Reserved for score-based replay.", "", "Defeat the Chapter 30 guardian."),
+
     THREAD("Linen Thread", "Spend no celestial tiles for +1 damage, then +2 on consecutive plain words.", "A patient stitch.", "Defeat Old Snapjaw."),
     CLASP("Orbit Clasp", "Spend two or more shining tiles for +3 damage once.", "Two lights in one orbit.", "Defeat the Fair's Pickpocket."),
-    TELESCOPE("Telescope", "Forge as if one letter longer from five letters. Sky Chart still needs six.", "Tomorrow looks closer.", "Defeat the Millrace Golem."),
+    TELESCOPE("Telescope", "Words that forge a celestial tile deal +1 damage.", "Tomorrow looks closer.", "Defeat the Millrace Golem."),
     WAGER("Briar Coin", "Gain +2 damage once when spent thorns or lures cost HP.", "Both sides have teeth.", "Defeat the Barrow Brock."),
     FEATHER("Starling Feather", "Your first word in each battle deals +100% damage.", "Light enough to start anything.", "Defeat the Gloomwisp for the first time."),
     LENS("Namer's Lens", "Nouns deal +2 damage. Each S adds 1 damage.", "Everything looks more like itself through it.", "Defeat the Murk Moth for the first time."),
     DEWCUP("Dew Cup", "Dewdrops heal ${Charms.DEWCUP_BONUS} more.", "It never quite empties.", "Defeat the Brine Lurker for the first time."),
     THIMBLE("Iron Thimble", "Each enemy hit deals 1 less damage (never below 1). 50% chance to resist Daze.", "Small armor for small hands.", "Defeat the Rust Owl for the first time."),
     QUILL("Wayfarer's Quill", "Verbs deal +${Charms.QUILL_PCT}% damage.", "It writes faster than it should.", "Defeat the Cinder Jackal for the first time."),
-    SKYCHART("Sky Chart", "Words of 6+ letters forge one extra Star tile.", "A map of where the light wants to go.", "Encounter the Lampless King for the first time."),
+    SKYCHART("Sky Chart", "Spend two or more shining celestial tiles in one word for +2 damage.", "A map of where the light wants to go.", "Encounter the Lampless King for the first time."),
     PRISM("Painter's Prism", "Adjectives heal Wren ${Charms.PRISM_HEAL} HP.", "Color is a kind of medicine.", "Achievement: Wordsmith (Bronze)."),
     BOOTS("Long-Road Boots", "Words of 7+ letters deal +${Charms.BOOTS_PCT}% damage.", "Made for the long way round.", "Achievement: Long Haul (Bronze)."),
     LODESTONE("Lodestone", "Words that use a power-4 or power-5 letter deal +${Charms.LODESTONE_FLAT} damage.", "It pulls toward the rare and heavy.", "Achievement: Rare Air (Bronze)."),
@@ -33,7 +65,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         "The feather grew into a wing.", "Encounter the Dusk Warden for the first time.",
     ),
     HEARTH_RING(
-        "Hearth Ring", "Verbs of 6+ letters forge a Flare tile instead of a Star one (a 7-letter verb forges one as well as its Halo).",
+        "Hearth Ring", "Spend a shining Flare for +2 damage once per word.",
         "Warm enough to set a word alight.", "Encounter the Antlered Hush for the first time.",
     ),
     SILVER_THIMBLE(
@@ -41,11 +73,11 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         "Polished by a thousand near misses.", "Encounter the Mycelial Crown for the first time.",
     ),
     FROST_PIN(
-        "Frost Pin", "Nouns of 6+ letters forge a Comet tile instead of a Star one (a 7-letter noun forges one as well as its Halo).",
+        "Frost Pin", "Spend a shining Comet for +2 damage once per word.",
         "Cold to the touch, and it keeps things still.", "Encounter the Rime Widow for the first time.",
     ),
     DEW_LOCKET(
-        "Dew Locket", "Adjectives of 6+ letters forge a Nebula tile instead of a Star one (a 7-letter adjective forges one as well as its Halo).",
+        "Dew Locket", "Spend a shining Nebula for +2 damage once per word.",
         "It holds one drop that never dries.", "Encounter the Bell Below for the first time.",
     ),
     PILGRIM_QUILL(
@@ -83,19 +115,47 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         LAST_LIGHT -> "Survive with 5 HP."
         TINDER_BOX -> "Burn for 40%."
         COMPASS -> "Wash away one more move."
-        SKYCHART -> "+1 damage on words of 6+ letters."
+        SKYCHART -> "+1 more damage when triggered."
         TELESCOPE -> "+1 damage on forging words."
-        HEARTH_RING, FROST_PIN, DEW_LOCKET -> "+2 damage when forging its element."
+        HEARTH_RING, FROST_PIN, DEW_LOCKET -> "An extra +2 damage when spending its shining element."
         else -> "+1 damage when triggered."
     }
-    val description get() = if (familiar) effect else "$effect Enhanced · $enhancement"
+    val description get() = if (familiar || this in Charms.campaignGear) effect else "$effect Enhanced · $enhancement"
 }
 
+enum class FoxForm { EMBER, BLOOM, MIST, SPARK, STONE }
+
 object Charms {
+    val languageWords = setOf(
+        "accent", "adjective", "adverb", "alphabet", "article", "clause", "comma", "consonant", "dialect",
+        "dictionary", "grammar", "idiom", "letter", "lexicon", "noun", "phrase", "plural", "prefix",
+        "pronoun", "prose", "punctuation", "rhyme", "sentence", "singular", "spelling", "suffix",
+        "syllable", "synonym", "tense", "verb", "vocabulary", "vowel", "word",
+    )
+    val campaignGear: Set<Charm> = Charm.entries.take(31).toSet()
+    val chapterGear: List<Charm> = campaignGear.filter { it != Charm.TRAIL_RATION }
     val eliteRewards = mapOf(
         "old_snapjaw" to Charm.THREAD, "fair_pickpocket" to Charm.CLASP,
         "millrace_golem" to Charm.TELESCOPE, "barrow_brock" to Charm.WAGER,
     )
+
+
+    fun healingPct(charms: List<Charm>): Int = when {
+        Charm.WELL_ATLAS in charms -> 150
+        Charm.SPRING_SCROLL in charms -> 125
+        else -> 100
+    }
+
+    fun gemBoost(charms: List<Charm>): Int = when {
+        Charm.PRISM_STAFF in charms -> 20
+        Charm.PRISM_CHAIN in charms -> 10
+        else -> 0
+    }
+
+    fun ailmentReduction(charms: List<Charm>): Int =
+        if (Charm.VESPER_CHIME in charms || Charm.CLEAR_MIRROR in charms) 1 else 0
+
+    val noEliteGear: Map<String, Charm> = emptyMap()
 
     const val QUILL_PCT = 30
     const val BOOTS_PCT = 30
@@ -123,6 +183,18 @@ object Charms {
 
     /** Upgrades replace their base charm in the same slot (base → upgrade). */
     val upgrades: Map<Charm, Charm> = mapOf(
+        Charm.BRASS_SPURS to Charm.CLOCK_ENGINE,
+        Charm.PAINTER_LEDGER to Charm.WAYFARER_LEDGER,
+        Charm.VESPER_CHIME to Charm.CLEAR_MIRROR,
+        Charm.PRISM_CHAIN to Charm.PRISM_STAFF,
+        Charm.CLOUD_CAP to Charm.SKY_HELM,
+        Charm.BOTTLE_RACK to Charm.SUPPLY_CASE,
+        Charm.BRIAR_FANG to Charm.THORN_RELIC,
+        Charm.STONE_SCRIPT to Charm.ANCHOR_SCRIPT,
+        Charm.SPRING_SCROLL to Charm.WELL_ATLAS,
+        Charm.TWIN_KEY to Charm.TWIN_CROWN,
+        Charm.LEXICON_SEAL to Charm.LEXICON_CASE,
+        Charm.TRAIL_RATION to Charm.TRAIL_TROPHY,
         Charm.FEATHER to Charm.STARLING_WING,
         Charm.THIMBLE to Charm.SILVER_THIMBLE,
         Charm.QUILL to Charm.PILGRIM_QUILL,
@@ -171,6 +243,16 @@ object Charms {
         "starless_lake" to Charm.WEDDING_BELLS,
         "night_mother" to Charm.LAST_LIGHT,
     )
+
+    /** Only the guardian at the end of each chapter awards equipment. */
+    val guardianReward: Map<String, Charm> by lazy {
+        Campaign.chapters.mapNotNull { chapter ->
+            chapterGear.getOrNull(chapter.number - 1)?.let {
+                Campaign.required(chapter).last().id to it
+            }
+        }.toMap()
+    }
+
 }
 
 /** Charms Wren owns and the ones she is wearing. */

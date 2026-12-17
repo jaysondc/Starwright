@@ -77,16 +77,15 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         chapter.theme?.let { Text("Bonus words · ${it.label}", color = Palette.Mint) }
         if (threats.isNotEmpty()) Text("Watch for ${threats.joinToString(", ")}", color = Palette.Rose)
         Text("Gear locks at departure. Hold and slide to compare gear.", style = MaterialTheme.typography.bodySmall)
-        Text("Belt   ${gear.belt.size}/${capacity.itemSlots}", color = Palette.Gold)
-        Slots(gear.belt.map { InfoCard(it.label, listOf(it.effect)) }, capacity.itemSlots, listOf(0, 3, 10))
+        Text("Supplies are always available in battle while in stock.", color = Palette.Gold)
         Text("Charm cord   ${gear.charms.size}/${capacity.charmSlots}", color = Palette.Gold)
-        Slots(gear.charms.map(InfoText::charm), capacity.charmSlots, listOf(0, 1, 5), capacity.enhancedSlots)
+        Slots(gear.charms.map(InfoText::charm), capacity.charmSlots, listOf(0, 0))
         Text("Companion  ·  ${gear.companion?.label ?: "Travel alone"}", color = Palette.Gold)
         if (capacity.companionSlots == 0) {
-            Locked("Locked · Lighthouse", "Complete the Lighthouse to recruit Wick and open this slot.")
+            Locked("Locked · Chapter 3", "Defeat the Chapter 3 guardian to recruit Tansy.")
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Charm.entries.filter { it.familiar }.forEach { c ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Charms.campaignGear.filter { it.familiar && it in options.companions }.forEach { c ->
                     val known = c in options.companions
                     Socket(c.label, known, known, gear.companion == c, if (known) InfoText.charm(c) else InfoCard("Companion", listOf(c.effect, c.earnedBy)),
                         Modifier.size(60.dp), icon = { drawMedallion(c, known) }) {
@@ -97,8 +96,8 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
             }
         }
         Text("Wren’s chest", color = Palette.Gold, style = MaterialTheme.typography.titleMedium)
-        val stocked = chestItems.count { visit.profile.inventory[it] > 0 }
-        Text("In stock · $stocked/${chestItems.size} items    Owned · ${options.charms.size} charms",
+        val stocked = Items.campaignItems.count { visit.profile.inventory[it] > 0 }
+        Text("In stock · $stocked/${Items.campaignItems.size} items    Owned · ${options.charms.size} charms",
             color = Palette.Mint, style = MaterialTheme.typography.bodySmall)
         Text("Tap to equip or swap. ? means undiscovered.", style = MaterialTheme.typography.bodySmall)
         if (options.offersTemporaryDewdrop) Text("One free Dewdrop this run.", color = Palette.Mint)
@@ -133,20 +132,20 @@ private fun Chest(visit: TentVisit, select: (ExpeditionSetup) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Color(0xFF492832), wood).border(2.dp, Palette.Brass, wood).padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            chestItems.forEach { item ->
-                val available = item in options.items
+            Items.campaignItems.forEach { item ->
+                val available = stock[item] > 0
                 val known = available || item in visit.profile.history.discovered
                 val count = if (item == Item.DEWDROP && options.offersTemporaryDewdrop) "1★" else "×${stock[item]}"
                 val card = InfoCard(if (known) item.label else "Unfound item",
                     if (known) listOf(item.effect, if (available) count else "Out of stock") else listOf(item.effect, "Find this in battle."))
                 Socket(item.label, known, available, item in gear.belt, card, Modifier.weight(1f).aspectRatio(.84f),
                     count, { drawItemIcon(item) }) {
-                    toggle(item, item.label, gear.belt, visit.capacity.itemSlots, Item::label) { select(gear.copy(belt = it)) }
+                    // Supplies travel with Wren automatically.
                 }
             }
         }
         HorizontalDivider(color = Palette.Brass)
-        chestRows.forEach { row ->
+        guardianChestRows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 row.forEach { c ->
                     val retired = Charms.upgrades[c] in options.charms

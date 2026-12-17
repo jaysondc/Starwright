@@ -150,14 +150,6 @@ fun BoardPanel(
     // While Lantern Oil waits for its tiles, only the pick, its own button and cancel respond.
     val picking = stage.pick != null
     val free = canAct && !picking
-    // The squares where the word's celestial tiles would land, marked before the cast.
-    val forging = if (preview.valid) {
-        val columns = state.board.columns
-        Board.forgeSquares(state.selection, preview.forges).mapKeys { (p, _) ->
-            val col = p % columns
-            col + columns * state.selection.count { it < p && it % columns == col }
-        }
-    } else emptyMap()
     BoxWithConstraints(
         modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
@@ -173,7 +165,7 @@ fun BoardPanel(
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 WordBar(state, preview, free, anchors, actions, stage.pick, k)
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp * k)) {
-                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight(), forging)
+                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight())
                     // The grid is square and limited by height, so the controls take whatever width it leaves.
                     val rows = state.board.rows; val cols = state.board.columns
                     val gridH = panelHeight - 58.dp * k - 11.dp - gap
@@ -196,7 +188,7 @@ fun BoardPanel(
         } else {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 WordBar(state, preview, free, anchors, actions, stage.pick, k)
-                TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f), forging)
+                TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f))
                 ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp * k), verticalAlignment = Alignment.CenterVertically) {
                     SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.width(92.dp * k), k)
@@ -234,6 +226,7 @@ internal fun starTint(kind: StarKind): Color = when (kind) {
     StarKind.METEOR -> Color(0xFF9FF2FF)
     StarKind.FLARE -> Color(0xFFFF8A4C)
     StarKind.COMET -> Color(0xFFBFE6FF)
+    StarKind.AURORA -> KeyColors.Aurora
     StarKind.NEBULA -> Color(0xFF8BE9A8)
 }
 
@@ -245,6 +238,7 @@ internal fun starGlyph(kind: StarKind): Pair<String, Boolean> = when (kind) {
     StarKind.METEOR -> "M15 1L11 12L7 15L2 13L1 8L5 5L4 9L10 2L9 7Z" to true
     StarKind.FLARE -> "M8 0Q15 7 13 12Q8 18 3 12Q1 9 4 5L6 9Z" to true
     StarKind.COMET -> "M1 14L5 9M2 10L4 8M6 14L8 12M10 1V11M5 6H15M6 2L14 10M14 2L6 10" to false
+    StarKind.AURORA -> "M2 11Q5 3 8 9Q11 15 14 5M2 14Q5 6 8 12Q11 18 14 8" to true
     StarKind.NEBULA -> "M14 8Q16 1 8 3Q1 5 3 11Q5 16 11 13Q15 10 10 7Q6 5 6 9L8 10" to false
 }
 
@@ -368,7 +362,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         else -> PickMark.DIMMED
                     }
                     AnimatedTile(
-                        tile = tile,
+                        tile = state.auroraLetters[pos]?.let { tile.copy(letter = it) } ?: tile,
                         target = IntOffset(((place % columns) * stepX).roundToInt(), ((place / columns) * stepY).roundToInt()),
                         column = place % columns,
                         dropFrom = if (arrivals.enters(tile.id)) stepY * (rows + 0.5f) else 0f,
@@ -379,10 +373,14 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         launched = tile.id in stage.launched,
                         enabled = enabled && if (pickState != null) (pos in pickState.picked || BattleEngine.canPick(state, pickState.item, pos)) else (tile.selectable || order >= 0),
                         pick = pick,
-                        price = if (tile.hazard == Hazard.LURING) (tile.hazardTurns downTo 1).map { BattleEngine.lureCost(state, it) } else emptyList(),
+                        price = when (tile.hazard) {
+                            Hazard.LURING -> (tile.hazardTurns downTo 1).map { BattleEngine.lureCost(state, it) }
+                            Hazard.THORNED, Hazard.BLIGHTED -> listOf(BattleEngine.thornCost(state))
+                            else -> emptyList()
+                        },
                         mark = when (pos) {
+                            in reach.shattering -> ReachMark.SHATTERING
                             in reach.goingOut -> ReachMark.GOING_OUT
-                            in reach.hollowing -> ReachMark.HOLLOWING
                             in reach.thawing -> ReachMark.THAWING
                             else -> null
                         },
@@ -514,7 +512,8 @@ fun LetterTile(
     val corner = minOf(width, height) * 0.19f
     val shape = RoundedCornerShape(corner)
     val selected = selectedOrder != null
-    val power = Letters.power(tile.letter)
+    val wildcard = tile.shining == StarKind.AURORA && selectedOrder == null && !recap
+    val power = if (tile.shining == StarKind.AURORA) 0 else Letters.power(tile.letter)
     val star = tile.star
     val glowT = if (!recap && (tile.star != null || tile.hazard != null || tile.glow)) {
         val t by rememberInfiniteTransition(label = "lit").animateFloat(0f, 1f, infiniteRepeatable(tween(if (fresh) 600 else 1600, easing = LinearEasing), RepeatMode.Reverse), label = "glow")
@@ -580,7 +579,7 @@ fun LetterTile(
                     style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
             } else Modifier.border(BorderStroke(ringW, ring), shape))
             .clip(shape)
-            .then(if (recap) Modifier else Modifier.holdForInfo(card = { InfoText.tile(tile, fresh, price) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}")),
+            .then(if (recap) Modifier else Modifier.holdForInfo(card = { InfoText.tile(tile, fresh, price) }, onTap = onClick, tapEnabled = enabled, tapLabel = if (wildcard) "Choose Aurora letter" else "Use ${Letters.face(tile.letter)}")),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -590,7 +589,7 @@ fun LetterTile(
         }
         val fs = with(density) { (minOf(width, height * 1.16f) * if (tile.letter == Letters.QU) 0.32f else 0.4f).toSp() }
         Text(
-            text = Letters.face(tile.letter),
+            text = if (wildcard) "?" else Letters.face(tile.letter),
             color = if (sketch) Palette.Ivory else look.ink,
             fontFamily = Fonts.heading,
             fontWeight = FontWeight.SemiBold,
@@ -605,7 +604,7 @@ fun LetterTile(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = width * 0.09f, bottom = height * 0.04f),
         )
         // Every hazard shows how many of your turns it has left.
-        if (tile.hazard != null) HazardBadge(if (tile.hazard == Hazard.SHADOWED) "∞" else tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, minOf(width, height), Modifier.align(Alignment.TopStart))
+        if (tile.hazard != null) HazardBadge(tile.hazardTurns.toString(), if (tile.hazard == Hazard.ROOTED) Palette.Vine else Palette.Rose, minOf(width, height), Modifier.align(Alignment.TopStart))
         // A lure shows its price: what using it costs this turn.
         price.firstOrNull()?.let { HazardBadge("−$it HP", Color(0xFFA02A5A), minOf(width, height), Modifier.align(Alignment.BottomStart)) }
         if (forging != null) ForgeMark(forging, minOf(width, height) * 0.36f, Modifier.align(Alignment.TopEnd).padding(minOf(width, height) * 0.05f))
@@ -614,7 +613,7 @@ fun LetterTile(
 }
 
 /** How the word being spelled would change a tile it doesn't use. */
-enum class ReachMark { GOING_OUT, HOLLOWING, THAWING }
+enum class ReachMark { GOING_OUT, SHATTERING, THAWING }
 
 private val LURE = Color(0xFFFF7AA8)
 
@@ -623,7 +622,7 @@ private fun DrawScope.drawReachMark(mark: ReachMark) {
     val w = size.width
     val (color, icon) = when (mark) {
         ReachMark.GOING_OUT -> Color(0xFF7A5CE0) to "M3.5 3.5L12.5 12.5 M12.5 3.5L3.5 12.5"
-        ReachMark.HOLLOWING -> Color(0xFF2E8FC0) to "M8 3.2a4.8 4.8 0 1 0 0.01 0Z"
+        ReachMark.SHATTERING -> Color(0xFF2E8FC0) to "M8 3.2a4.8 4.8 0 1 0 0.01 0Z"
         ReachMark.THAWING -> Color(0xFFE08A20) to "M8 5a3 3 0 1 0 0.01 0Z M8 1v2 M8 13v2 M1 8h2 M13 8h2"
     }
     val o = w * 0.06f
@@ -812,7 +811,8 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
                         color = Palette.Mist, fontSize = 12.5.sp * k, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     state.selection.forEachIndexed { i, position ->
-                        val tile = state.board[position]
+                        val original = state.board[position]
+                        val tile = state.auroraLetters[position]?.let { original.copy(letter = it) } ?: original
                         key(tile.id) {
                             val pop = remember { Animatable(0.2f) }
                             LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium)) }
@@ -958,6 +958,7 @@ private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (I
             Item.LANTERN_OIL -> state.board.cleanable.size >= 2 || state.board.cleanable.any { state.board[it].hazard == Hazard.SHADOWED }
             Item.QUIET_BELL -> state.windUp
             Item.EMBER_VIAL -> state.word.length >= 6
+            Item.BLANK_PAGE -> false
             Item.STARSEED -> state.board.tiles.none { it.lit }
         }
     }
@@ -1125,6 +1126,9 @@ fun DrawScope.drawStarIcon(kind: StarKind, c: Offset, r: Float) {
             // A six-armed snowflake.
             rotate(k * 60f, pivot = c) { drawLine(Color(0xFF2A6A8A), c + Offset(0f, -r * 1.1f), c + Offset(0f, r * 1.1f), strokeWidth = r * 0.3f, cap = StrokeCap.Round) }
         }
+        StarKind.AURORA -> {
+            drawCircle(KeyColors.Aurora, radius = r, center = c, style = Stroke(r * 0.35f))
+        }
         StarKind.NEBULA -> {
             val drop = Path().apply {
                 moveTo(c.x, c.y - r * 1.1f)
@@ -1156,7 +1160,11 @@ private fun PickBar(pick: ItemPick, actions: BoardActions, k: Float = 1f) {
         Canvas(Modifier.size(22.dp)) { drawItemIcon(pick.item) }
         Spacer(Modifier.width(8.dp))
         Text(
-            if (pick.item == Item.STARSEED) "Pick a tile to light" else "Pick up to ${Items.LANTERN_TILES} hazards to cleanse",
+            when (pick.item) {
+                Item.BLANK_PAGE -> "Pick a plain tile for Aurora"
+                Item.STARSEED -> "Pick a tile to light"
+                else -> "Pick up to ${Items.LANTERN_TILES} hazards to cleanse"
+            },
             color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2, modifier = Modifier.weight(1f),
         )
         if (!single) Text(
@@ -1218,6 +1226,11 @@ fun DrawScope.drawItemIcon(item: Item) {
             drawLine(Color(0xFF8A6A45), Offset(w * 0.32f, h * 0.18f), Offset(w * 0.68f, h * 0.18f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
             drawRoundRect(Color(0xFF8A6A45), topLeft = Offset(w * 0.26f, h * 0.24f), size = Size(w * 0.48f, h * 0.66f), cornerRadius = CornerRadius(w * 0.08f))
             drawRoundRect(Palette.GoldPale, topLeft = Offset(w * 0.34f, h * 0.32f), size = Size(w * 0.32f, h * 0.5f), cornerRadius = CornerRadius(w * 0.06f))
+        }
+        Item.BLANK_PAGE -> {
+            drawRoundRect(Palette.Ivory, topLeft = Offset(w * .24f, h * .12f),
+                size = Size(w * .52f, h * .76f), cornerRadius = CornerRadius(w * .06f))
+            drawPath(starPath(w * .50f, h * .49f, w * .17f, w * .07f), KeyColors.Aurora)
         }
         Item.STARSEED -> {
             // A seed with a star sprouting from it.

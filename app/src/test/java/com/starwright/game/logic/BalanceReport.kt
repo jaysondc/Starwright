@@ -67,8 +67,8 @@ class BalanceReport {
             val around = board.neighbors(p)
             return (if (t.shining != null) 10 else 0) + (if (around.any { board[it].hazard == Hazard.FROZEN }) 3 else 0) + when (t.hazard) {
                 Hazard.LURING -> 5
-                Hazard.SHADOWED -> if (around.any { board[it].lit }) 5 else 0
-                Hazard.BLIGHTED -> -1
+                Hazard.SHADOWED -> 6
+                Hazard.BLIGHTED -> 2
                 Hazard.HOLLOWED -> -4
                 Hazard.THORNED -> -3
                 Hazard.RIMED -> -2
@@ -89,8 +89,13 @@ class BalanceReport {
         // A lure left alone costs more later: the step from this turn's price to the next one's.
         val waiting = s.board.tiles.indices.filter { it !in s.selection && s.board[it].hazard == Hazard.LURING && s.board[it].hazardTurns > 1 }
             .sumOf { BattleEngine.lureCost(s, s.board[it].hazardTurns - 1) }
-        return preview.totalDamage - hpWorth * (preview.cost + BattleEngine.lureBurst(s) + waiting * 0.5) -
-            4 * reach.goingOut.size - 1.5 * reach.hollowing.size + 3 * reach.thawing.size
+        val shatterValue = reach.shattering.sumOf { position ->
+            val tile = s.board[position]
+            (if (tile.hazard != null) 3 else 0) - (if (tile.shining != null) 5 else 0)
+        }
+        val clearedSources = s.selection.count { s.board[it].hazard in setOf(Hazard.SHADOWED, Hazard.BLIGHTED) }
+        return preview.totalDamage - hpWorth * (preview.cost + BattleEngine.lureBurst(s) + waiting * 0.5) +
+            3 * clearedSources + shatterValue + 3 * reach.thawing.size
     }
 
     private fun chooseWord(state: BattleState, random: Random, g: Double): BattleState? {
@@ -197,17 +202,15 @@ class BalanceReport {
     /** First visits with prior chapters cleared once, including elites. No synthetic focus or items. */
     private fun expeditions(shape: BoardShape, trials: Int) {
         val out = StringBuilder("area gear clears mastered retries / $trials attempts per row\n")
-        for (area in 1..11) {
+        for (area in (1..13).toList() + 20) {
             val prior = Campaign.chapters.filter { it.number < area }
             val xp = prior.sumOf { ch -> ch.battles.sumOf { Levels.xpForWin(ch.number, it.role, true) } }
-            val progress = ExpeditionProgress(prior.map { it.number }.toSet())
-            val available = buildList {
-                if (area > 1) addAll(listOf(if (area > 10) Charm.STARLING_WING else Charm.FEATHER, Charm.THIMBLE))
-                if (area > 4) add(Charm.MOON_SHELL)
-            }
-            val history = ExpeditionHistory(xp = xp, progress = progress, owned = available.toSet())
+            val progress = ExpeditionProgress(prior.map { it.number }.toSet(), guardianGear = true)
+            val history = ExpeditionHistory(xp = xp, progress = progress).backfillCampaignGear()
+            val available = listOf(Charm.STONE_SCRIPT, Charm.BRASS_SPURS, Charm.CLEAR_MIRROR, Charm.VESPER_CHIME,
+                Charm.PAINTER_LEDGER, Charm.TRAIL_RATION).filter { it in history.owned }
             for (slots in if (area in 2..3) listOf(1, 2) else listOf(progress.capacity.charmSlots)) {
-                val setup = ExpeditionSetup(available.take(slots), companion = Charm.WICK.takeIf { progress.wickUnlocked })
+                val setup = ExpeditionSetup(available.take(slots), companion = listOf(Charm.MOTH_GUIDE, Charm.TANSY).firstOrNull { it in history.owned })
                 var clears = 0
                 var mastered = 0
                 var retries = 0

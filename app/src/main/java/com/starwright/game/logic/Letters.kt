@@ -28,6 +28,15 @@ object Letters {
 
     fun power(letter: Char): Int = powerTable[letter] ?: error("Not a tile letter: $letter")
 
+    fun forgeWeight(letter: Char): Int = when (letter) {
+        in "BCFHMP" -> 1
+        in "VWY" -> 2
+        in "JK" -> 3
+        in "XZ" -> 4
+        QU -> 7
+        else -> 0
+    }
+
     fun isVowel(letter: Char): Boolean = letter in VOWELS
 
     /** What the tile contributes to the spelled word. */

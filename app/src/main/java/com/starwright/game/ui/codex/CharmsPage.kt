@@ -72,7 +72,7 @@ import com.starwright.game.ui.theme.Palette
 import kotlin.math.sin
 
 /** Charms Wren can wear, in the order the page lists them: an upgraded charm shows as its upgrade only. */
-private fun shownCharms(loadout: Loadout) = Charm.entries.filter { c -> Charms.upgrades[c]?.let { it !in loadout.owned } ?: true }
+private fun shownCharms(loadout: Loadout) = Charms.campaignGear.filter { c -> Charms.upgrades[c]?.let { it !in loadout.owned } ?: true }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

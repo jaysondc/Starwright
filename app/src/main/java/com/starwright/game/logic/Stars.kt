@@ -1,86 +1,91 @@
 package com.starwright.game.logic
 
 /**
- * Celestial tiles: special tiles forged by long words. Each adds power, and some do more when used.
+ * Celestial tiles: special tiles forged by long words. Each boosts damage and has an additional effect.
  * They survive New letters and carry into the next battle.
  */
-enum class StarKind(val label: String, val bonus: Int, val effect: String, val forgedBy: String, val flavor: String) {
+enum class StarKind(val label: String, val damagePct: Int, val effect: String, val forgedBy: String, val flavor: String) {
     STAR(
         label = "Star",
-        bonus = 2,
-        effect = "+2 power.",
-        forgedBy = "6-letter words (and as a second star on 8+ letter words).",
+        damagePct = 15,
+        effect = "+15% damage. Deals 1 lingering damage before each of the next two enemy turns.",
+        forgedBy = "Effective word length 6 or overkill.",
         flavor = "A letter that remembers being a star.",
     ),
     HALO(
         label = "Halo",
-        bonus = 1,
-        effect = "+1 power. Using it wards Wren: the next ${Stars.HALO_WARD} damage she takes is absorbed (${Stars.haloWard(11)} in Act II, ${Stars.haloWard(21)} in Act III).",
-        forgedBy = "7-letter words.",
+        damagePct = 50,
+        effect = "+50% damage. Clears hazards and ailments and blocks damage until your next turn.",
+        forgedBy = "Effective word length 11 or overkill.",
         flavor = "Cool light that settles like a shawl.",
     ),
     MOON(
         label = "Moon",
-        bonus = 1,
-        effect = "+1 power. Using it washes the move the enemy shows out of its plan, wind-up and all: it skips ahead to the move after.",
-        forgedBy = "8-letter words.",
+        damagePct = 25,
+        effect = "+25% damage. Skips the shown move and its wind-up. Some enemies resist.",
+        forgedBy = "Effective word length 9 or overkill.",
         flavor = "The sky has tides too, and they pull at plans.",
     ),
     METEOR(
         label = "Meteor",
-        bonus = 2,
-        effect = "+2 power. The word strikes a second time for half its damage.",
-        forgedBy = "Words of 9 or more letters.",
+        damagePct = 100,
+        effect = "+100% damage. Fully heals Wren and grants a Dewdrop, Ember Vial and Lantern Oil.",
+        forgedBy = "Effective word length 12+ or overkill.",
         flavor = "It never arrives alone.",
     ),
     FLARE(
         label = "Flare",
-        bonus = 1,
-        effect = "+1 power. Sets the enemy burning for ${Stars.FLARE_PCT}% of the word's damage (it burns before its move, halving).",
-        forgedBy = "Verbs of 6+ letters, with the Hearth Ring.",
+        damagePct = 35,
+        effect = "+35% damage. Burns the enemy before its next three turns.",
+        forgedBy = "Effective word length 10 or overkill.",
         flavor = "A letter with a coal in it.",
     ),
     COMET(
         label = "Comet",
-        bonus = 1,
-        effect = "+1 power. Chills the enemy: its next hit deals half.",
-        forgedBy = "Nouns of 6+ letters, with the Frost Pin.",
+        damagePct = 30,
+        effect = "+30% damage. Halves enemy damage for two turns.",
+        forgedBy = "Effective word length 8 or overkill.",
         flavor = "Rime on the edges, and the cold gets into whatever it touches.",
     ),
     NEBULA(
         label = "Nebula",
-        bonus = 1,
-        effect = "+1 power. Heals Wren ${Stars.NEBULA_HEAL_PCT}% of her max HP.",
-        forgedBy = "Adjectives of 6+ letters, with the Dew Locket.",
+        damagePct = 20,
+        effect = "+20% damage. Heals 12% of Wren’s max HP.",
+        forgedBy = "Effective word length 7 or overkill.",
         flavor = "A soft bright cloud where tired things begin again.",
+    ),
+    AURORA(
+        label = "Aurora",
+        damagePct = 0,
+        effect = "Choose any letter when selected. The wildcard adds no letter power.",
+        forgedBy = "Spend three different shining celestial kinds in one word, or use Blank Page.",
+        flavor = "Every letter is hidden in its light.",
     ),
 }
 
 object Stars {
-    /** A Halo tile's ward in Act I. It grows by act, to about half of a typical enemy hit there. */
-    const val HALO_WARD = 6
-
-    /** A Halo tile's ward in chapter [chapter]: 6 in Act I, 10 in Act II, 14 in Act III. */
-    fun haloWard(chapter: Int): Int = when {
-        chapter <= 10 -> HALO_WARD
-        chapter <= 20 -> 10
-        else -> 14
-    }
-    /** A Flare tile burns the enemy for this share of the word's damage (at least [FLARE_MIN]). */
     const val FLARE_PCT = 10
-    const val FLARE_MIN = 2
+    const val FLARE_MIN = 4
+    const val FLARE_MAX = 7
+
     /** A Nebula tile heals this share of Wren's max HP. */
     const val NEBULA_HEAL_PCT = 12
 
     /** What a Nebula tile heals for a hero with [maxHp] (at least 1). */
     fun nebulaHeal(maxHp: Int): Int = maxOf(1, maxHp * NEBULA_HEAL_PCT / 100)
 
-    /** Which celestial tiles a word of this length forges (before charms). */
-    fun forgedBy(length: Int): List<StarKind> = when {
-        length >= 9 -> listOf(StarKind.METEOR, StarKind.STAR)
-        length == 8 -> listOf(StarKind.MOON, StarKind.STAR)
-        length == 7 -> listOf(StarKind.HALO)
-        length == 6 -> listOf(StarKind.STAR)
-        else -> emptyList()
-    }
+    private val tiers = listOf(StarKind.STAR, StarKind.NEBULA, StarKind.COMET, StarKind.MOON, StarKind.FLARE, StarKind.HALO, StarKind.METEOR)
+
+    fun tierOf(kind: StarKind?): Int = tiers.indexOf(kind)
+
+    fun nextTier(kind: StarKind?): StarKind? = tiers.getOrNull(tierOf(kind) + 1)
+
+    fun forgedBy(length: Int): List<StarKind> = listOfNotNull(tiers.getOrNull(length.coerceAtMost(12) - 6))
+
+    /** Quarter-letter units. Only the actual letters contribute to this value. */
+    fun forgesAurora(tiles: List<Tile>): Boolean =
+        tiles.mapNotNull { it.shining }.filter { it != StarKind.AURORA }.distinct().size >= 3
+
+    fun effectiveLength(tiles: List<Tile>): Int =
+        (tiles.sumOf { it.forgingWeight } + 3) / 4
 }

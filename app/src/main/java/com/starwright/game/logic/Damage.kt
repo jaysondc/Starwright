@@ -54,7 +54,7 @@ object Damage {
         DamageParts(
             power = wordPower(tiles),
             lengthPct = lengthMultiplierPct(wordLength),
-            boosts = if (boostPct != 0) listOf("Boost" to boostPct) else emptyList(),
+            boosts = celestialBoosts(tiles) + if (boostPct != 0) listOf("Boost" to boostPct) else emptyList(),
             brace = brace,
         ).total
 
@@ -81,11 +81,20 @@ object Damage {
     ): DamageParts {
         val spelled = tiles.joinToString("") { Letters.spelling(it.letter) }
         val boosts = buildList {
+            addAll(celestialBoosts(tiles, Charms.gemBoost(charms)))
+            if (context?.ledgerReady == true) add((if (Charm.WAYFARER_LEDGER in charms) Charm.WAYFARER_LEDGER else Charm.PAINTER_LEDGER).label to 25)
+            if (context?.mentorReady == true) add(Charm.LARK_MENTOR.label to 25)
+            if (Charm.TWIN_KEY in charms && Charms.hasDoubleLetter(spelled)) add(Charm.TWIN_KEY.label to 25)
+            if (Charm.TWIN_CROWN in charms && Charms.hasDoubleLetter(spelled)) add(Charm.TWIN_CROWN.label to 50)
+            if (spelled.lowercase() in Charms.languageWords) {
+                if (Charm.LEXICON_SEAL in charms) add(Charm.LEXICON_SEAL.label to 50)
+                if (Charm.LEXICON_CASE in charms) add(Charm.LEXICON_CASE.label to 50)
+            }
             if (focusPct > 0) add(FOCUS to focusPct)
             if (dazed) add(DAZED to -Enemies.DAZE_PCT)
             if (lowTide) add(LOW_TIDE to Enemies.LOW_TIDE_PCT)
             theme?.let { (t, pct) -> add(t.label to pct) }
-            if (ember) add(Item.EMBER_VIAL.label to Items.EMBER_BOOST_PCT)
+            if (ember) add(Item.EMBER_VIAL.label to if (context?.guardianGear == true) Items.EMBER_BOOST_PCT else Items.LEGACY_EMBER_PCT)
             if (Charm.FEATHER in charms && firstWord) add(Charm.FEATHER.label to Charms.FEATHER_PCT)
             if (Charm.STARLING_WING in charms && firstWord) add(Charm.STARLING_WING.label to Charms.FEATHER_PCT)
             if (Charm.STARLING_WING in charms && secondWord) add(Charm.STARLING_WING.label to Charms.WING_SECOND_PCT)
@@ -97,6 +106,9 @@ object Damage {
             if (Charm.WEDDING_BELLS in charms && Charms.hasDoubleLetter(spelled)) add(Charm.WEDDING_BELLS.label to Charms.WEDDING_BELLS_PCT)
         }
         val flats = buildList<Pair<String, Int>> {
+            if (Charm.BRASS_SPURS in charms) add(Charm.BRASS_SPURS.label to 1)
+            if (Charm.CLOCK_ENGINE in charms) add(Charm.CLOCK_ENGINE.label to 3)
+            if (context?.foxForm == FoxForm.SPARK) add(Charm.MOSS_FOX.label to 2)
             if (Charm.THREAD in charms && tiles.isNotEmpty() && tiles.none { it.lit })
                 add(Charm.THREAD.label to minOf(2, (context?.plainStreak ?: 0) + 1))
             if (Charm.CLASP in charms && tiles.count { it.shining != null } >= 2) add(Charm.CLASP.label to 3)
@@ -106,13 +118,18 @@ object Damage {
             if ((Charm.LENS in charms || Charm.NAMERS_LOUPE in charms) && tiles.any { it.letter == 'S' && !it.drained }) add("Silver S" to tiles.count { it.letter == 'S' && !it.drained })
             if (Charm.LODESTONE in charms && tiles.any { Letters.power(it.letter) >= 4 }) add(Charm.LODESTONE.label to Charms.LODESTONE_FLAT)
             if (Charm.GLASS_NEEDLE in charms && wordLength == 4) add(Charm.GLASS_NEEDLE.label to Charms.GLASS_NEEDLE_FLAT)
+            if (Charm.HEARTH_RING in charms && tiles.any { it.shining == StarKind.FLARE }) add(Charm.HEARTH_RING.label to 2)
+            if (Charm.FROST_PIN in charms && tiles.any { it.shining == StarKind.COMET }) add(Charm.FROST_PIN.label to 2)
+            if (Charm.DEW_LOCKET in charms && tiles.any { it.shining == StarKind.NEBULA }) add(Charm.DEW_LOCKET.label to 2)
+            if (Charm.SKYCHART in charms && tiles.count { it.shining != null } >= 2) add(Charm.SKYCHART.label to 2)
+            if (Charm.TELESCOPE in charms && forged.isNotEmpty()) add(Charm.TELESCOPE.label to 1)
             if (context != null) for (charm in charms.take(context.enhancedCharmSlots)) {
                 val extra = when (charm) {
                     Charm.TELESCOPE -> if (forged.isNotEmpty()) 1 else 0
-                    Charm.SKYCHART -> if (wordLength >= 6) 1 else 0
-                    Charm.HEARTH_RING -> if (StarKind.FLARE in forged) 2 else 0
-                    Charm.FROST_PIN -> if (StarKind.COMET in forged) 2 else 0
-                    Charm.DEW_LOCKET -> if (StarKind.NEBULA in forged) 2 else 0
+                    Charm.SKYCHART -> if (tiles.count { it.shining != null } >= 2) 1 else 0
+                    Charm.HEARTH_RING -> if (tiles.any { it.shining == StarKind.FLARE }) 2 else 0
+                    Charm.FROST_PIN -> if (tiles.any { it.shining == StarKind.COMET }) 2 else 0
+                    Charm.DEW_LOCKET -> if (tiles.any { it.shining == StarKind.NEBULA }) 2 else 0
                     else -> if (boosts.any { it.first == charm.label } || any { it.first == charm.label } ||
                         (charm == Charm.LENS || charm == Charm.NAMERS_LOUPE) && any { it.first == "Silver S" }) 1 else 0
                 }
@@ -122,24 +139,6 @@ object Damage {
         return DamageParts(wordPower(tiles), lengthMultiplierPct(wordLength), boosts, flats, brace, halved, muffled)
     }
 
-    /**
-     * Celestial tiles forged by a word of this length, including the Sky Chart's extra. The element charms redirect a
-     * word type's forging: each one that applies turns the next Star into its star, or adds its star when the word
-     * forges no Star (7 letters).
-     */
-    fun starsForged(wordLength: Int, charms: List<Charm>, info: WordInfo = WordInfo(false)): List<StarKind> {
-        val base = Stars.forgedBy(if (Charm.TELESCOPE in charms && wordLength >= 5) wordLength + 1 else wordLength)
-        var stars = if (wordLength >= 6 && Charm.SKYCHART in charms) base + StarKind.STAR else base
-        if (stars.isEmpty() || !info.valid) return stars
-        val elements = listOfNotNull(
-            StarKind.FLARE.takeIf { Charm.HEARTH_RING in charms && info.verb },
-            StarKind.COMET.takeIf { Charm.FROST_PIN in charms && info.noun },
-            StarKind.NEBULA.takeIf { Charm.DEW_LOCKET in charms && info.adjective },
-        )
-        for (element in elements) {
-            val at = stars.indexOf(StarKind.STAR)
-            stars = if (at >= 0) stars.toMutableList().also { it[at] = element } else stars + element
-        }
-        return stars
-    }
+    private fun celestialBoosts(tiles: List<Tile>, extraPct: Int = 0): List<Pair<String, Int>> =
+        tiles.mapNotNull { tile -> tile.shining?.takeIf { it.damagePct > 0 }?.let { it.label to (it.damagePct + extraPct) } }
 }
