@@ -36,7 +36,7 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 - Board controls, preparation slots and choices, victory words and item or charm rewards share the same
   inspection card. Hold for 250 ms. The card stays at least 48 dp above or below the pointer and inside
   safe edges. If the full text needs more room, lift to keep the card open, scroll and tap to close.
-  A hold consumes the gesture without selecting, equipping or casting. Tile hints show the numeric value
+  Slide between targets to compare hints without lifting. A hold consumes the gesture without selecting, equipping or casting. Tile hints show the numeric value
   and any celestial bonus directly.
 - **Prompt:** the empty word bar says "Tap or drag across letters to spell."
 - **Pause and resume:** in the background the battle waits, and it is saved after every step. Reopening the app, even
@@ -523,7 +523,7 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   as faint points); the Hollow's dark at the screen's edges recedes as stars are named; and a lantern lights on the
   shore under Wren for each relit chapter. The line under the name gives the current chapter and its subtitle (or the
   premise before the first win, or the end of the night once everything is relit), with pills for the act, chapters
-  relit and level. The main button is **Begin**, **Continue** (prepare for the current chapter) or **Resume** (the paused fight).
+  relit and level. The main button is **Begin**, **Continue** (open the Star Chart at the current chapter) or **Resume** (the paused fight).
 - **Star Chart (the map):** the act's chapters as stars on a path climbing from the shore, landmarks along it, Wren's
   pin on the chapter she's in. A round home button goes back to the title. Picking a chapter opens a sheet with its fights (hold to inspect),
   its bonus words and preparation or resume controls.

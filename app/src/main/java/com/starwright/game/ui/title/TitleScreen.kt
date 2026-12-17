@@ -101,7 +101,7 @@ internal data class TitleProgress(
  * The title screen, which changes with the campaign: the sky runs from sunset (Act I) through midnight (Act II) toward
  * dawn as chapters are relit, each relit chapter's constellation shines in it (the rest wait as faint points), the
  * Hollow's dark at the edges recedes, and a lantern lights on the shore for every relit chapter. The words and buttons
- * follow too: Begin, Continue to the current chapter, or Resume a paused fight.
+ * follow too: Begin, Continue to the Star Chart, or Resume a paused fight.
  */
 @Composable
 fun TitleScreen(vm: GameViewModel) {
@@ -197,7 +197,10 @@ private fun Buttons(vm: GameViewModel, p: TitleProgress, paused: com.starwright.
         paused != null -> Triple("Resume", "${paused.state.enemy.name} · turn ${paused.state.turn}", vm::resumeBattle)
         !p.started -> Triple("Begin", "Chapter 1 · ${Campaign.chapters.first().title}", { vm.prepareArea(1) })
         p.finished -> Triple("Open the Star Chart", "Replay an area", vm::openMap)
-        else -> Triple("Continue", "Chapter ${p.current.number} · ${p.current.title}", { vm.prepareArea(p.current.number) })
+        else -> Triple("Continue", "Star Chart · ${p.current.title}", {
+            vm.showChapter(p.current.number)
+            vm.openMap()
+        })
     }
     Column(
         Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 64.dp)

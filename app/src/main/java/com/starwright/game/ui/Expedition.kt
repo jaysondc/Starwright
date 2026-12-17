@@ -76,7 +76,7 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         Camp(CampPose.PACK, gear.companion, Modifier.fillMaxWidth())
         chapter.theme?.let { Text("Bonus words · ${it.label}", color = Palette.Mint) }
         if (threats.isNotEmpty()) Text("Watch for ${threats.joinToString(", ")}", color = Palette.Rose)
-        Text("Gear locks at departure. Hold a slot for details.", style = MaterialTheme.typography.bodySmall)
+        Text("Gear locks at departure. Hold and slide to compare gear.", style = MaterialTheme.typography.bodySmall)
         Text("Belt   ${gear.belt.size}/${capacity.itemSlots}", color = Palette.Gold)
         Slots(gear.belt.map { InfoCard(it.label, listOf(it.effect)) }, capacity.itemSlots, listOf(0, 3, 10))
         Text("Charm cord   ${gear.charms.size}/${capacity.charmSlots}", color = Palette.Gold)
@@ -97,7 +97,10 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
             }
         }
         Text("Wren’s chest", color = Palette.Gold, style = MaterialTheme.typography.titleMedium)
-        Text("Tap to equip or remove. Swap when the belt or cord is full.", style = MaterialTheme.typography.bodySmall)
+        val stocked = chestItems.count { visit.profile.inventory[it] > 0 }
+        Text("In stock · $stocked/${chestItems.size} items    Owned · ${options.charms.size} charms",
+            color = Palette.Mint, style = MaterialTheme.typography.bodySmall)
+        Text("Tap to equip or swap. ? means undiscovered.", style = MaterialTheme.typography.bodySmall)
         if (options.offersTemporaryDewdrop) Text("One free Dewdrop this run.", color = Palette.Mint)
         Chest(visit, ::select)
     }
@@ -149,7 +152,7 @@ private fun Chest(visit: TentVisit, select: (ExpeditionSetup) -> Unit) {
                     val retired = Charms.upgrades[c] in options.charms
                     val owned = c in options.charms
                     val card = when {
-                        owned -> InfoText.charm(c)
+                        owned -> InfoCard(c.label, listOf(c.description, c.earnedBy), subject = com.starwright.game.ui.info.Keyword.CHARM)
                         retired -> InfoCard(c.label, listOf("Upgraded to ${Charms.upgrades[c]?.label}."))
                         else -> InfoCard("Unfound charm", listOf(c.effect, c.earnedBy))
                     }

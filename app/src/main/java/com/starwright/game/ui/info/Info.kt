@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -102,6 +103,23 @@ class InfoController {
         this.anchor = anchor
     }
 
+    // Compose sends moves to the original down target. Resolve other visible hints in this window.
+    internal val targets = mutableSetOf<HintTarget>()
+
+    internal fun targetAt(point: Offset): HintTarget? {
+        // Prefer a nested icon over its enclosing row.
+        var best: HintTarget? = null
+        var area = Float.POSITIVE_INFINITY
+        for (target in targets) {
+            val bounds = target.bounds() ?: continue
+            if (point in bounds && bounds.width * bounds.height < area) {
+                best = target
+                area = bounds.width * bounds.height
+            }
+        }
+        return best
+    }
+
     internal var heldScroll: ScrollState? = null
 
     // A large accessibility font may leave too little room for the full glossary.
@@ -120,6 +138,11 @@ class InfoController {
         sticky = false
     }
 }
+
+internal class HintTarget(
+    val bounds: () -> androidx.compose.ui.geometry.Rect?,
+    val card: () -> InfoCard,
+)
 
 val LocalInfo = staticCompositionLocalOf { InfoController() }
 
@@ -141,6 +164,14 @@ fun Modifier.holdForInfo(
     val currentTap by rememberUpdatedState(onTap)
     val currentTapEnabled by rememberUpdatedState(tapEnabled)
 
+    val target = remember {
+        HintTarget({ coordinates?.takeIf { it.isAttached }?.boundsInWindow() }, { currentCard() })
+    }
+    DisposableEffect(info, target) {
+        info.targets.add(target)
+        onDispose { info.targets.remove(target) }
+    }
+
     this
         .onGloballyPositioned { val b = it.boundsInWindow(); anchorY = b.center.y; coordinates = it }
         .pointerInput(Unit) {
@@ -154,9 +185,16 @@ fun Modifier.holdForInfo(
                 if (beforeTimeout == null) {
                     // Held: explain until the finger lifts.
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    val shown = currentCard()
+                    var selected = target
+                    var shown = selected.card()
                     fun showAt(position: Offset) {
                         val point = coordinates?.takeIf { it.isAttached }?.localToWindow(position) ?: return
+                        // Keep the last card through gaps so the overlay doesn't flicker.
+                        val next = info.targetAt(point)
+                        if (next != null && next !== selected) {
+                            selected = next
+                            shown = next.card()
+                        }
                         info.show(shown, point.y, anchor = point)
                     }
                     showAt(currentEvent.changes.firstOrNull { it.id == down.id }?.position ?: down.position)
