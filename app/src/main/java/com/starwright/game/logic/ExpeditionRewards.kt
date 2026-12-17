@@ -62,7 +62,9 @@ data class ExpeditionHistory(
         val seen = stats.copy(seen = stats.seen + enemy.id)
             .noteLoadout(Loadout(owned, opening.charms)).noteInventory(opening.inventory)
         val history = update(seen)
-        return if (enemy.boss) history.give(Charms.firstClearReward[enemy.id]) else history
+        // Boss treasures appear on arrival. Companions join only after winning their trial.
+        val treasure = Charms.firstClearReward[enemy.id]?.takeUnless { it.familiar }
+        return if (enemy.boss) history.give(treasure) else history
     }
 
     internal fun leave(battle: BattleState): ExpeditionHistory {

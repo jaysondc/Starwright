@@ -128,8 +128,12 @@ class BalanceReport {
         val level = (1 + 1.3 * (chapter - 1)).roundToInt().coerceIn(1, Levels.MAX)
         val hero = Levels.stats(level)
         val charms = if (chapter <= 10) 15 else 30
-        var s = BattleEngine.start(enemy, random, Inventory(), hero = hero, playable = { words.isPlayable(it) }, shape = shape)
-        s = s.copy(focusPct = s.focusPct + charms)
+        val s = BattleEngine.start(enemy, random, Inventory(), hero = hero, playable = { words.isPlayable(it) }, shape = shape)
+        return fight(s.copy(focusPct = s.focusPct + charms), chapter, random).first
+    }
+
+    private fun fight(opening: BattleState, chapter: Int, random: Random): Pair<Run, BattleState> {
+        var s = opening
         var turns = 0
         var dealt = 0
         var lowest = s.heroHp
@@ -153,7 +157,7 @@ class BalanceReport {
         }
         val won = s.phase == Phase.VICTORY
         val lost = if (won) (s.heroMaxHp - lowest) * 100 / s.heroMaxHp else 100
-        return Run(won, turns, dealt, lost, (s.heroMaxHp - lowest) * 100.0 / s.heroMaxHp / maxOf(1, enemyTurns))
+        return Run(won, turns, dealt, lost, (s.heroMaxHp - lowest) * 100.0 / s.heroMaxHp / maxOf(1, enemyTurns)) to s
     }
 
     @Test
@@ -161,7 +165,7 @@ class BalanceReport {
         assumeTrue(System.getenv("STARWRIGHT_BALANCE") != null)
         val shape = if (System.getenv("STARWRIGHT_BOARD") == "5x4") BoardShape.WIDE else BoardShape.SQUARE
         val trials = System.getenv("STARWRIGHT_TRIALS")?.toIntOrNull() ?: 16
-        val target = mapOf(Role.REGULAR to "~3 / 35%", Role.ELITE to "~5 / 55%", Role.BOSS to "~7 / 75%", Role.FINALE to "~9 / 100%")
+        val target = mapOf(Role.REGULAR to "~30%", Role.ELITE to "~50%", Role.BOSS to "~70%", Role.FINALE to "~85%")
         val out = StringBuilder("${shape.label} board, $trials runs per battle, no items\n")
         out.append(String.format("%-4s %-28s %-8s %4s %6s %8s %7s %6s %7s %6s  %s%n", "ch", "enemy", "role", "HP", "win%", "turns", "dmg/t", "Dref", "HPlost", "/turn", "target"))
         val byRole = mutableMapOf<Role, MutableList<Run>>()
@@ -187,5 +191,49 @@ class BalanceReport {
         }
         File("build/balance${if (shape == BoardShape.WIDE) "-5x4" else ""}.txt").writeText(out.toString())
         println(out)
+        expeditions(shape, trials)
+    }
+
+    /** First visits with prior chapters cleared once, including elites. No synthetic focus or items. */
+    private fun expeditions(shape: BoardShape, trials: Int) {
+        val out = StringBuilder("area gear clears mastered retries / $trials attempts per row\n")
+        for (area in listOf(1, 2, 3, 5, 7, 10, 11)) {
+            val prior = Campaign.chapters.filter { it.number < area }
+            val xp = prior.sumOf { ch -> ch.battles.sumOf { Levels.xpForWin(ch.number, it.role, true) } }
+            val progress = ExpeditionProgress(prior.map { it.number }.toSet())
+            val available = buildList {
+                if (area > 1) addAll(listOf(if (area > 10) Charm.STARLING_WING else Charm.FEATHER, Charm.THIMBLE))
+                if (area > 4) add(Charm.MOON_SHELL)
+            }
+            val history = ExpeditionHistory(xp = xp, progress = progress, owned = available.toSet())
+            for (slots in if (area in 2..3) listOf(1, 2) else listOf(progress.capacity.charmSlots)) {
+                val setup = ExpeditionSetup(available.take(slots), companion = Charm.WICK.takeIf { progress.wickUnlocked })
+                var clears = 0
+                var mastered = 0
+                var retries = 0
+                repeat(trials) { i ->
+                    val random = Random((i + 1) * 7919 + area)
+                    var run = Expedition.prepare(area, history = history).depart(setup, random, shape = shape, playable = words::isPlayable)
+                    while (run.stage == ExpeditionStage.ENCOUNTER) {
+                        val battle = fight(checkNotNull(run.start), area, random).second
+                        check(battle.isOver)
+                        run = run.finish(battle)
+                        if (run.cleared || run.stage == ExpeditionStage.DEFEAT) break
+                        if (run.stage == ExpeditionStage.RETRY) {
+                            retries++
+                            run = run.retry()
+                        } else {
+                            run = run.leaveResult()
+                            if (run.stage == ExpeditionStage.FORK) run = run.chooseRoute(true)
+                            run = run.arrive(random, playable = words::isPlayable)
+                        }
+                    }
+                    if (run.cleared) clears++
+                    if (run.earnedMastery) mastered++
+                }
+                out.appendLine("$area ${setup.charms.size} $clears $mastered $retries")
+            }
+        }
+        File("build/expeditions-${shape.name}.txt").writeText(out.toString())
     }
 }

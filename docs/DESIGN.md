@@ -255,8 +255,8 @@ First meeting with the Marsh Mother gives **Twin Bell** (words with a double let
 
 ## Chapters 3–6
 
-Every chapter after the first is three fights, an optional elite and a boss, with stats from the balance curve in
-[EXPANSION.md](EXPANSION.md) §3b (a test keeps every enemy inside its band). Each boss's first win gives a charm.
+Chapters 3–6 each have three fights, an optional elite and a boss, with stats from the balance curve in
+[EXPANSION.md](EXPANSION.md) §3b (a test keeps every enemy inside its band). Each boss grants a charm on first encounter.
 
 | Ch | Region (bonus words) | Fights | Elite | Boss → charm |
 |---|---|---|---|---|
@@ -272,7 +272,7 @@ hurts Wren. Its moves snuff celestial tiles and lay hazards (Snuff 2 · Shadow 2
 Snuff 2 · Shadow 2), and it **escapes after 8 turns**, which loses the battle ("Wick got away", using the usual defeat flow).
 The top bar counts down "Escapes in N". Its health is about two-thirds of what the reference player deals in eight turns (the balance bot catches it 85% of the time).
 Winning recruits it: it drifts over to Wren instead of dissolving, and the card says "Wick joins you" with
-**New familiar: Wick**. The map labels set pieces "Trial".
+**New familiar: Wick**. The Lighthouse is a single encounter.
 
 ## Chapters 8–10: the end of Act I
 
@@ -352,7 +352,15 @@ instead and fights with Babble, Barbs, star theft and Daze.
 **Call-outs** (Bright → Supernova) keep Act I's thresholds (8/15/25/40/60) through chapter 10, then scale with the
 chapter's reference damage (×1.05 at chapter 11, ×1.51 at chapter 20), so a late word still has to earn "Supernova".
 
-**Map.** Chapter tabs show one act at a time, with act pills above to switch.
+**Map.** The Star Chart shows one act at a time. The arrows above the chart switch acts.
+The header counts relit areas and mastered areas across the campaign. Gold diamonds on the chart
+mark permanent mastery. The battle diamond shows eligibility for the current expedition.
+
+Open **Records** on a chapter sheet to see all mastery conditions together, including the elite
+only where one exists. The six records show completed runs and personal bests. A chapter relit
+by migration can have zero recorded clears. A missing word or turn count reads “No record”.
+Milestones show the next charm, item and enhanced position thresholds, plus the Lighthouse
+requirement until the companion position opens.
 
 ## The campaign
 
@@ -410,17 +418,22 @@ enemy with the remaining inventory. Returning to the map mid-route suspends prog
 
 #### Expedition rewards and area records
 
-Entry records the encounter and grants existing first-encounter treasures after the loadout locks.
+Entry records the encounter and grants ordinary boss treasures after the loadout locks.
+Wick and Pip join on victory. Fleeing or losing their fights grants neither companion.
 Finishing a battle settles it before animation. Each enemy's first victory pays full XP. Later wins pay
 half rounded up, even after abandoning the previous expedition. Drops already in the battle inventory
 carry forward once. An expedition elite always rolls its drop table and awards a Halo when space permits.
 First-win collectibles are tracked by elite ID independently of mastery. Unmapped rewards remain unclaimed
-until the content catalog supplies them.
+until the content catalog supplies them. B1 and E1 still need to assign the unique first-win elite
+collectibles. B1 also owns the individual effects of enhanced charm positions. Only the positions
+and eligibility checks are implemented so far.
 
 Only a guardian or trial victory publishes area records. Each completion counts once. Fewest turns,
 strongest word by total attack, longest word, zero-damage clears and consumable-free clears include the
 elite if fought and every failed attempt within that expedition. Redraws count as turns and a temporary
 Dewdrop counts as an item. Lifetime word history and achievements survive an abandoned run.
+
+See [expedition balance results](EXPEDITION_BALANCE.md) for the two board sizes.
 
 #### Campaign checkpoints
 
