@@ -1037,7 +1037,7 @@ fun fakeStrike(word: String, damage: Int, star: StarKind? = null): StrikeEvent? 
  * (two or more kinds fuse). A word shorter than the list keeps the first stars that fit.
  */
 fun fakeStrike(word: String, damage: Int, stars: List<StarKind>): StrikeEvent? {
-    val letters = word.uppercase().filter { it in 'A'..'Z' }.mapIndexed { i, c ->
+    val letters = word.uppercase().replace("QU", "Q").filter { it in 'A'..'Z' }.mapIndexed { i, c ->
         val star = stars.getOrNull(i)
         StrikeLetter(Letters.face(c), c, Letters.power(c) + (star?.bonus ?: 0), star, -1L - i)
     }

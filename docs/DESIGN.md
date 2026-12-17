@@ -33,6 +33,11 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
   brace in pale blue, healing in mint, free actions in teal, turn-ending actions in coral) and numbers in bold. Terms
   that need explaining get a one-line glossary box under the card (beside it on wide screens). Obvious controls aren't
   explained. **?** shows how to play.
+- Board controls, preparation slots and choices, victory words and item or charm rewards share the same
+  inspection card. Hold for 250 ms. The card stays at least 48 dp above or below the pointer and inside
+  safe edges. If the full text needs more room, lift to keep the card open, scroll and tap to close.
+  A hold consumes the gesture without selecting, equipping or casting. Tile hints show the numeric value
+  and any celestial bonus directly.
 - **Prompt:** the empty word bar says "Tap or drag across letters to spell."
 - **Pause and resume:** in the background the battle waits, and it is saved after every step. Reopening the app, even
   after it was closed, continues exactly there: board, hazards, the half-spelled word, items, the line of dialogue, or
@@ -147,8 +152,7 @@ Battles saved with the older Shrouded or Tethered tiles load with those tiles pl
 ### Items
 
 Kept between battles. Using one doesn't end the turn, but only **one item per turn**. Defeated enemies drop items by
-role: regulars 40% of the time (one item), bosses always (two). The chance is on its own fair die. Items used in a
-battle you lose are given back.
+role: regulars 40% of the time (one item), bosses always (two). The chance is on its own fair die. Items used during an expedition stay spent after a loss.
 
 | Item | Effect | Carry |
 |---|---|---|
@@ -509,7 +513,8 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 ## Feel
 
 - Tiles: spring pop, ring of light and a haptic tick on select; slide to their places in a shuffle preview and home again (the preview is a sketch:
-  dashed tiles on a darker sheet, a little smaller, labelled "Preview"); drop in when refilled.
+  dashed tiles on a darker sheet, a little smaller, labelled "Preview"); only new tile identities drop in when refilled.
+  Reopening a settled grid places each tile at its saved position, including selected letters.
 - A valid word triggers a chime, a check mark and a line from Wren. HP changes only on impact.
   Graded finishes slow the impact and display VANQUISHED or DECIMATED.
 - **Wren** is drawn by a rig (`ui/art/wren/`, ported from the Wren animation sheet): composed at rest (open, bright
@@ -518,7 +523,7 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   she settles into a pleased idle however low she got, and a word being spelled gathers light by its tier. Casts end
   with her standing tall and smiling, never sinking to a knee. Each tier has its own cast, in gather, charge, release and impact phases the game waits
   on: Glance (Plain), Bearing (Bright), Meridian (Brilliant), Solstice (Radiant), Ecliptic (Stellar) and Zenith
-  (Supernova, 8.7 s). Hits make her flinch or stagger; Halo and Nebula tiles play Moonshawl and Dewfall; under
+  (Supernova, 8.9 s). Hits make her flinch or stagger; Halo and Nebula tiles play Moonshawl and Dewfall; under
   Barbs each cast pricks her hand once; Scorch, Daze, Mute and Barbs lay their own effects over her; battles open with
   her arrival, she walks between fights, and they end with a quiet victory, her defeat or her running away.
 - Attacks: the word's letters rise from the board and play one of the attack board's three choreographies for the
@@ -538,7 +543,9 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 
   Every hit on the board lands here: a ring, a star and sparks on the foe, which flashes and reels back, and a stage
   shake that grows with the tier; the big casts also squash or char the foe, dim the sky and white out the screen.
-  Plates fly at the design canvas's size. A Z crackles with lightning as it lands. Call-outs name the strength
+  Each attack charges for 200 ms longer than the original timing. Star forge shows the reticle while
+  charging and connects the shot to the foe only after launch. Readable formations follow selection order.
+  Qu uses one plate. Long formations reduce plate size to fit. A Z crackles with lightning as it lands. Call-outs name the strength
   (Bright → Supernova).
 - Celestial tiles each play a signature over the foe after the hit: **Star** pours light in and flares into a second sun,
   **Halo** sends a crescent back to close into a ward around Wren, **Moon** rolls a wave over the foe in spray,

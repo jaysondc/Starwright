@@ -44,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -261,6 +262,15 @@ internal fun DrawScope.drawGlyph16(d: String, filled: Boolean, color: Color, top
     }
 }
 
+/** Only identities introduced since the last committed grid can fall from above. */
+internal class TileArrivals {
+    private var previous: Board? = null
+    fun commit(board: Board) {
+        previous = board
+    }
+    fun enters(id: Long) = previous?.positionOf(id) == -1
+}
+
 /**
  * Tiles are laid out by identity, so a tile slides to its place in a shuffle preview and back, a new tile drops in from
  * above, and a cast tile lifts off the board. A preview is drawn as a sketch on a darker backdrop: only the places change,
@@ -273,6 +283,9 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val columns = state.board.columns
         val rows = state.board.rows
+        // Commit inside the same subcomposition as the keyed tiles, after their initial offsets.
+        val arrivals = remember { TileArrivals() }
+        SideEffect { arrivals.commit(state.board) }
         val gap = if (minOf(maxWidth, maxHeight) > 520.dp) 14.dp else if (columns >= 5) 8.dp else 10.dp
         val byWidth = (maxWidth - gap * (columns - 1)) / columns
         val byHeight = (maxHeight - gap * (rows - 1)) / rows
@@ -358,7 +371,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         tile = tile,
                         target = IntOffset(((place % columns) * stepX).roundToInt(), ((place / columns) * stepY).roundToInt()),
                         column = place % columns,
-                        dropFrom = stepY * (rows + 0.5f),
+                        dropFrom = if (arrivals.enters(tile.id)) stepY * (rows + 0.5f) else 0f,
                         width = tileW,
                         height = tileH,
                         selectedOrder = if (order >= 0) order + 1 else null,
@@ -417,14 +430,18 @@ private fun AnimatedTile(
 ) {
     val haptics = LocalHapticFeedback.current
     // New tiles start above the grid and fall into place, staggered by column.
-    val offset = remember { Animatable(IntOffset(target.x, target.y - dropFrom.roundToInt()), IntOffset.VectorConverter) }
+    val offset = remember(width, height) { Animatable(IntOffset(target.x, target.y - dropFrom.roundToInt()), IntOffset.VectorConverter) }
     LaunchedEffect(target) {
+        if (offset.value == target) return@LaunchedEffect
         if (offset.value.y < target.y - 1) delay(column * 35L + (target.y / 8).toLong())
         offset.animateTo(target, tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     val selected = selectedOrder != null
     val pop = remember { Animatable(1f) }
+    var wasSelected by remember { androidx.compose.runtime.mutableStateOf(selected) }
     LaunchedEffect(selected) {
+        if (wasSelected == selected) return@LaunchedEffect
+        wasSelected = selected
         if (selected) { pop.snapTo(0.9f); pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMediumLow)) }
         else { pop.snapTo(0.95f); pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium)) }
     }

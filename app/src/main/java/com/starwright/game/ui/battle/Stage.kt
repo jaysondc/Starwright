@@ -176,7 +176,8 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
         val form = com.starwright.game.ui.battle.fx.StrikeTiming.form(s)
         // Star letters show their element as they fly.
         val stars = IntArray(s.letters.size) { s.letters[it].star?.ordinal ?: -1 }
-        live.cast(s.tier, s.word, now, form, stars)
+        // A Qu is a single plate. Index the glyphs and celestial effects by the same selection.
+        live.cast(s.tier, s.letters.joinToString("") { it.letter.toString() }, now, form, stars)
         var after = now + live.lengthOf(com.starwright.game.ui.art.wren.castId(s.tier, form)) - 500
         // Under Barbs each cast pricks her hand once, as the word leaves.
         if (s.thornDamage > 0) { live.play("prick", after); after += live.lengthOf("prick") - 150 }

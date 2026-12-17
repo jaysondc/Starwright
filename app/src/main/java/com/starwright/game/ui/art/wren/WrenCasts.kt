@@ -66,7 +66,7 @@ internal fun Gfx.flick(env: Env, c: CastShape, t: Float, layer: String, word: St
     val xb = E.x - 46; val span = (n - 1) * 30 * PX
     val xa = clamp(xb - span, -26f, near(205f, 0f).x)
     val step = if (n > 1) min(30 * PX, (xb - xa) / (n - 1)) else 0f
-    val s0 = clamp(step / 21f, 0.78f, 1f)
+    val s0 = min(step / 23f, 1f)
     fun F(i: Int, tt: Float) = V(xa + i * step - 12 * PX * Q.io((tt - P.GT) / P.CT), near(0f, 150f).y + sin(tt * 0.008f + i) * 3 * PX)
     for (i in 0 until n) {
         val rs = P.rs + i * ST
@@ -106,7 +106,7 @@ internal fun Gfx.orbit(env: Env, c: CastShape, t: Float, layer: String, word: St
     zapIfZ(env, word, t - P.re)
 }
 
-/** Volley: the letters fan out in an arch over Wren and lob at the foe from the right end in, spinning both ways. */
+/** Volley: the letters fan out in an arch over Wren and lob at the foe in spelling order, spinning both ways. */
 internal fun Gfx.volley(env: Env, c: CastShape, t: Float, layer: String, word: String) {
     if (layer != "front") return
     val P = Ph(c, t); val n = word.length; val col = TIERS[c.tierIdx].color
@@ -119,7 +119,7 @@ internal fun Gfx.volley(env: Env, c: CastShape, t: Float, layer: String, word: S
         return V(O.x + cos(a) * rx, O.y + sin(a) * ry - lift + sin(tt * 0.009f + i) * 2 * PX)
     }
     for (i in 0 until n) {
-        val rs = P.rs + (n - 1 - i) * ST
+        val rs = P.rs + i * ST
         if (t < rs) { val g = rise(i, n, P.GT, t, F(i, t)); tile(g[0], g[1], face(word, i), g[2], g[3], 1f, col, 0.1f + 0.4f * P.cp) }
         else {
             val p = clamp((t - rs) / fl, 0f, 1f); val A = F(i, rs)
@@ -132,8 +132,6 @@ internal fun Gfx.volley(env: Env, c: CastShape, t: Float, layer: String, word: S
 
 // ---- Brilliant ---------------------------------------------------------------------------------------------------
 
-private val CONST_PTS = floatArrayOf(70f, 92f, 112f, 58f, 160f, 84f, 206f, 50f, 252f, 90f, 216f, 132f, 150f, 126f, 96f, 136f, 58f, 52f)
-
 /**
  * Constellation: the letters take their places as stars over Wren and the lines between them light up one by one;
  * they tremble at the end of the charge, then the figure fires one laser blast.
@@ -145,10 +143,16 @@ internal fun Gfx.constellation(env: Env, c: CastShape, t: Float, layer: String, 
     val tense = clamp((P.cp - 0.82f) / 0.18f, 0f, 1f); val fade = clamp((t - P.rs) / 110, 0f, 1f)
     // Squeezed only if the figure would reach the foe.
     val k = min(1f, (E.x - 40 - near(58f, 0f).x) / ((252 - 58) * PX))
+    val columns = if (n <= 5) n else if (n <= 10) (n + 1) / 2 else (n + 2) / 3
+    val rows = (n + columns - 1) / columns
+    val rowGap = max(23f, (boardY(154f) - boardY(42f)) / max(1, rows - 1))
+    val plate = min(.86f, k * 194 * PX / max(1, columns - 1) / 25f)
     val st = Array(n) { i ->
         val j = if (t < P.rs) (hash(i * 7 + floor(t / 30).toInt(), 5) - 0.5f) * 3 * tense * PX else 0f
-        val q = near(CONST_PTS[(i % 9) * 2], CONST_PTS[(i % 9) * 2 + 1])
-        V(near(58f, 0f).x + (q.x - near(58f, 0f).x) * k + j, q.y + j * 0.7f)
+        // Read across each row before starting the next, with no shared points.
+        val x = near(58f, 0f).x + (i % columns) * 194f * PX * k / max(1, columns - 1)
+        val y = if (rows == 1) boardY(92f) else boardY(154f) - (rows - 1 - i / columns) * rowGap
+        V(x + j, y + (i % 2) * 6 + j * 0.7f)
     }
     if (t > P.GT && t < P.rs + 120) for (q in 0 until n - 1) {
         val lit = clamp(P.cp * (n - 1) * 1.2f - q, 0f, 1f)
@@ -173,10 +177,10 @@ internal fun Gfx.constellation(env: Env, c: CastShape, t: Float, layer: String, 
     }
     for (i in 0 until n) {
         val F = st[i]
-        if (t < P.GT) { val g = rise(i, n, P.GT, t, F); tile(g[0], g[1], face(word, i), g[2] * 0.9f, g[3], 1f, col, 0.2f) }
+        if (t < P.GT) { val g = rise(i, n, P.GT, t, F); tile(g[0], g[1], face(word, i), g[2] * plate, g[3], 1f, col, 0.2f) }
         else if (fade < 1) {
             if (t > P.GT) sparkle(F.x + 13, F.y - 13, 2.4f, WC.goldPale, 0.7f * (1 - fade) * (0.5f + 0.5f * sin(t * 0.01f + i)), t * 0.002f)
-            tile(F.x, F.y, face(word, i), 0.9f * (1 + 0.12f * sin(t * 0.01f + i) * P.cp + 0.4f * fade), 0f, 1 - fade, col, 0.2f + 0.6f * P.cp)
+            tile(F.x, F.y, face(word, i), plate * (1 + 0.12f * sin(t * 0.01f + i) * P.cp + 0.4f * fade), 0f, 1 - fade, col, 0.2f + 0.6f * P.cp)
         }
     }
     if (d in 0f..220f) env.fx.flash = max(env.fx.flash, 0.35f * (1 - d / 220))
@@ -285,7 +289,6 @@ internal fun Gfx.twin(env: Env, c: CastShape, t: Float, layer: String, word: Str
 }
 
 private val METEOR_OFF = floatArrayOf(-72f, -44f, 36f, 0f, 70f, -22f, 52f, -60f)
-private val METEOR_ORD = intArrayOf(3, 0, 5, 2, 7, 1, 6, 4)
 
 private class Fall(val X: Float, val Y: Float, val up: Float, val fall: Float, val land: Float)
 
@@ -296,9 +299,8 @@ private fun meteorFalls(env: Env, P: Ph, n: Int): List<Fall> {
         val off = METEOR_OFF[i % 8]
         val X = b.foe.x + off * PX * max(b.sx, 0.6f)
         val Y = if (off == 0f) b.foe.y + 8 * PX else b.y(288f + (i % 3) * 10)
-        val order = if (n == 8) METEOR_ORD.indexOf(i) else i
         val up = P.GT + P.CT * 0.45f * (if (n == 1) 0f else i / (n - 1f))
-        val fall = P.rs + order * fs
+        val fall = P.rs + i * fs
         Fall(X, Y, up, fall, fall + 300)
     }
 }
@@ -313,16 +315,17 @@ internal fun Gfx.meteor(env: Env, c: CastShape, t: Float, layer: String, word: S
     val b = Board(env)
     val step = min(26 * PX, (b.foe.x - 60 - near(52f, 0f).x) / max(1, n - 1))
     fun F(i: Int, tt: Float) = V(near(52f, 0f).x + i * step, near(0f, 124f).y + sin(tt * 0.01f + i) * 3 * PX)
+    val plate = min(1f, step / 23f)
     val falls = meteorFalls(env, P, n)
     for (i in 0 until n) {
         val f = falls[i]
         val du = t - f.up
         when {
-            t < P.GT -> { val g = rise(i, n, P.GT, t, F(i, t)); tile(g[0], g[1], face(word, i), g[2], g[3], 1f, col, 0.2f) }
-            du < 0 -> tile(F(i, t).x, F(i, t).y, face(word, i), 1f, 0f, 1f, col, 0.2f + 0.6f * P.cp)
+            t < P.GT -> { val g = rise(i, n, P.GT, t, F(i, t)); tile(g[0], g[1], face(word, i), g[2] * plate, g[3], 1f, col, 0.2f) }
+            du < 0 -> tile(F(i, t).x, F(i, t).y, face(word, i), plate, 0f, 1f, col, 0.2f + 0.6f * P.cp)
             t < f.fall -> {
                 val q = clamp(du / 240, 0f, 1f); val A = F(i, f.up); val y = lerp(A.y, near(0f, -90f).y, Q.i(q)); val x = A.x + q * 20 * PX
-                if (q < 1) { line(x, y + 14 * PX, x, y + 50 * PX, rgba(col, 0.6f), 3 * PX); tile(x, y, face(word, i), 1f, 0f, 1f, col, 0.8f) }
+                if (q < 1) { line(x, y + 14 * PX, x, y + 50 * PX, rgba(col, 0.6f), 3 * PX); tile(x, y, face(word, i), plate, 0f, 1f, col, 0.8f) }
             }
             t < f.land -> {
                 val q = (t - f.fall) / 300; val y = lerp(near(0f, -70f).y, f.Y, Q.i(q))
