@@ -75,7 +75,7 @@ internal fun WinOverlay(
     rewards: Rewards,
     anchors: FxAnchors,
     beaten: Set<String>,
-    next: com.starwright.game.logic.EnemyDef?,
+    status: com.starwright.game.ui.ExpeditionStatus?,
     onNext: () -> Unit,
     onMap: () -> Unit,
     backLabel: String = "Map",
@@ -86,7 +86,7 @@ internal fun WinOverlay(
     val info = remember(chapter) { chapter?.let { StripArt.info(ctx, it.number) } }
     val relit = chapter != null && Campaign.isRelit(chapter, beaten) && state.enemy.role != Role.ELITE &&
         Campaign.required(chapter).lastOrNull()?.id == state.enemy.id
-    val sameChapter = next != null && chapter != null && Campaign.chapterOf(next) == chapter
+    val next = status?.onward
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(if (relit) 2600 else 1600, easing = FastOutSlowInEasing)) }
 
@@ -121,7 +121,9 @@ internal fun WinOverlay(
             val col = Palette.tier(u.tier, u.achievement.isLadder)
             add(Reward(u.title, Palette.NightHigh, col, col) { val r = size.minDimension / 2; drawPath(starPath(center.x, center.y, r, r * 0.38f), col) })
         }
-        state.finish?.let { g -> add(Reward("${g.label}! A ${g.star.label.lowercase()} tile waits on the next board", Palette.NightHigh, starColor(g.star), starColor(g.star))) }
+        status?.let { add(Reward(it.mastery, Palette.NightHigh, Palette.GoldPale, Palette.Gold)) }
+        if (relit && state.enemy.companion) add(Reward("${state.enemy.name} joins you", Palette.Mint, Palette.Ink))
+        if (next != null) state.finish?.let { g -> add(Reward("${g.label}! A ${g.star.label.lowercase()} tile waits on the next board", Palette.NightHigh, starColor(g.star), starColor(g.star))) }
     }
 
     Box(
@@ -163,11 +165,7 @@ internal fun WinOverlay(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
 
-            val primary = when {
-                next != null && sameChapter -> "Walk on · ${next.name}"
-                next != null -> "Next chapter · ${Campaign.chapterOf(next)?.title ?: next.name}"
-                else -> if (backLabel == "Map") "Back to the chart" else "Back to ${backLabel.lowercase()}"
-            }
+            val primary = next ?: if (backLabel == "Map") "Back to the chart" else "Back to ${backLabel.lowercase()}"
             val glow by rememberInfiniteTransition(label = "go").animateFloat(0.4f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "g")
             Box(
                 Modifier.fillMaxWidth().height(54.dp)

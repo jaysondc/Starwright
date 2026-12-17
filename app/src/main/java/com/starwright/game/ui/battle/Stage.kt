@@ -231,6 +231,7 @@ internal fun BattleStage(
     live: WrenLive,
     cleared: Int,
     walkFrom: Int?,
+    status: com.starwright.game.ui.ExpeditionStatus? = null,
     trailLoot: List<com.starwright.game.logic.Item> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
@@ -252,7 +253,7 @@ internal fun BattleStage(
     // Walking on from the last fight: the camera pans from its stop to this one, and the next foe comes into view with
     // the scenery, standing at its own stop.
     val walk = remember(state.enemy.id) { Animatable(if (walkFrom != null) 0f else 1f) }
-    LaunchedEffect(state.enemy.id) { if (walkFrom != null) walk.animateTo(1f, tween(WALK_PAN_MS, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(state.enemy.id, walkFrom) { if (walkFrom == null) walk.snapTo(1f) else walk.animateTo(1f, tween(WALK_PAN_MS, easing = FastOutSlowInEasing)) }
 
     BoxWithConstraints(modifier.background(Palette.Night).clipToBounds()) {
         val w = with(density) { maxWidth.toPx() }
@@ -410,16 +411,23 @@ internal fun BattleStage(
 
         // Health across the top; the enemy's next move under its bar.
         BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX, enemyX, ground)
-        HealthOverlay(state, stage, aim, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
+        HealthOverlay(state, stage, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 
 @Composable
-private fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, modifier: Modifier) {
+private fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, status: com.starwright.game.ui.ExpeditionStatus?, modifier: Modifier) {
     val hideIntent = state.isOver || stage.scene?.kind == SceneKind.INTRO || stage.scene?.kind == SceneKind.FLEE
     Row(modifier, horizontalArrangement = Arrangement.SpaceBetween) {
         Column(Modifier.width(150.dp)) {
-            HealthBar("Wren", state.heroHp, state.heroMaxHp, Palette.Mint, info = { InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct) })
+            HealthBar(status?.let { "Wren ${it.marks}" } ?: "Wren", state.heroHp, state.heroMaxHp, Palette.Mint, info = {
+                val hero = InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct)
+                if (status == null) hero else hero.copy(lines = hero.lines + listOf(
+                    "★ ${status.stars} revival stars left this expedition.",
+                    status.mastery,
+                    "For mastery, defeat any optional elite and finish without a defeat or New letters.",
+                ))
+            })
             Row(Modifier.padding(top = 5.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { StatusChips(state) }
         }
         Column(Modifier.width(158.dp), horizontalAlignment = Alignment.End) {

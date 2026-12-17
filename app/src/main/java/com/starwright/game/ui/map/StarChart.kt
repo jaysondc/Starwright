@@ -91,7 +91,7 @@ fun StarChart(
     xp: Int,
     paused: PausedBattle?,
     onPickChapter: (Int) -> Unit,
-    onFight: (Int) -> Unit,
+    onArea: (Int) -> Unit,
     onResume: () -> Unit,
     onCodex: () -> Unit,
     onTitle: () -> Unit,
@@ -197,7 +197,7 @@ fun StarChart(
         }
 
         ChapterSheet(
-            chapter = selected, beaten = beaten, paused = paused, onFight = onFight, onResume = onResume,
+            chapter = selected, beaten = beaten, paused = paused, onArea = onArea, onResume = onResume,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetH + 24.dp),
         )
     }
@@ -270,11 +270,10 @@ private fun DrawScope.drawChart(sx: Float, sy: Float, t: Float, act: Act, count:
 
 /** The chapter picked on the chart: its fights in order, its bonus words, and the way on. */
 @Composable
-private fun ChapterSheet(chapter: Chapter, beaten: Set<String>, paused: PausedBattle?, onFight: (Int) -> Unit, onResume: () -> Unit, modifier: Modifier) {
+private fun ChapterSheet(chapter: Chapter, beaten: Set<String>, paused: PausedBattle?, onArea: (Int) -> Unit, onResume: () -> Unit, modifier: Modifier) {
     val open = Campaign.isChapterOpen(chapter, beaten)
     val required = Campaign.required(chapter)
     val cleared = required.count { it.id in beaten }
-    val next = chapter.battles.firstOrNull { it.role != Role.ELITE && it.id !in beaten && Campaign.isOpen(Campaign.indexOf(it), beaten) }
     val pausedHere = paused?.takeIf { p -> chapter.battles.any { it.id == p.state.enemy.id } }
     Column(
         modifier
@@ -302,16 +301,20 @@ private fun ChapterSheet(chapter: Chapter, beaten: Set<String>, paused: PausedBa
         } ?: if (chapter.setPiece) Text("A trial of its own: one long fight with its own rules.", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold) else Unit
         if (open) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                chapter.battles.forEachIndexed { i, e -> FightDot(i, e, beaten, paused, onFight, Modifier.weight(1f)) }
+                chapter.battles.forEachIndexed { i, e -> FightDot(i, e, beaten, paused, Modifier.weight(1f)) }
+            }
+            if (pausedHere != null) {
+                Text("Restart area", color = Palette.Rose,
+                    modifier = Modifier.clickable { onArea(chapter.number) }.padding(6.dp))
             }
             val label = when {
                 pausedHere != null -> "Resume · ${pausedHere.state.enemy.name} · turn ${pausedHere.state.turn}"
-                next != null -> "Continue · ${next.name}"
-                else -> "Fight again · ${required.last().name}"
+                cleared == required.size -> "Replay area"
+                else -> "Prepare for area"
             }
             Box(
                 Modifier.fillMaxWidth().height(52.dp).background(Palette.Gold, RoundedCornerShape(26.dp))
-                    .clickable { if (pausedHere != null) onResume() else onFight(Campaign.indexOf(next ?: required.last())) },
+                    .clickable { if (pausedHere != null) onResume() else onArea(chapter.number) },
                 contentAlignment = Alignment.Center,
             ) { Text(label, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp)) }
         } else {
@@ -326,12 +329,11 @@ private fun ChapterSheet(chapter: Chapter, beaten: Set<String>, paused: PausedBa
 }
 
 @Composable
-private fun FightDot(place: Int, e: EnemyDef, beaten: Set<String>, paused: PausedBattle?, onFight: (Int) -> Unit, modifier: Modifier) {
+private fun FightDot(place: Int, e: EnemyDef, beaten: Set<String>, paused: PausedBattle?, modifier: Modifier) {
     val index = Campaign.indexOf(e)
-    val open = Campaign.isOpen(index, beaten)
     val done = e.id in beaten
-    val now = !done && open && (paused?.index == index || Campaign.chapterOf(e)?.battles?.firstOrNull { it.role != Role.ELITE && it.id !in beaten && Campaign.isOpen(Campaign.indexOf(it), beaten) }?.id == e.id)
-    val mark = when { done -> Mark.DONE; now -> Mark.NOW; open -> Mark.AHEAD; else -> Mark.LOCKED }
+    val now = if (paused != null) paused.index == index else !done && place == 0
+    val mark = when { now -> Mark.NOW; done -> Mark.DONE; else -> Mark.AHEAD }
     val elite = e.role == Role.ELITE
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(
@@ -339,7 +341,7 @@ private fun FightDot(place: Int, e: EnemyDef, beaten: Set<String>, paused: Pause
                 .then(when { now -> Modifier.border(3.dp, Palette.GoldPale, CircleShape); e.boss -> Modifier.border(2.dp, Palette.Rose, CircleShape); elite -> Modifier.border(2.dp, Color(0xFFFF9AA5), CircleShape); else -> Modifier })
                 .padding(if (now) 3.dp else 0.dp)
                 .background(when (mark) { Mark.DONE -> Palette.Mint; Mark.NOW -> Palette.Gold; else -> Palette.Dusk }, CircleShape)
-                .holdForInfo(card = { if (open || done) InfoText.enemy(e) else InfoText.locked() }, onTap = { onFight(index) }, tapEnabled = open, tapLabel = "Fight"),
+                .holdForInfo(card = { InfoText.enemy(e) }),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -349,7 +351,7 @@ private fun FightDot(place: Int, e: EnemyDef, beaten: Set<String>, paused: Pause
             )
         }
         Text(
-            if (open || done) e.name.removePrefix("The ") else "?", color = if (mark == Mark.AHEAD || mark == Mark.LOCKED) Palette.Mist else Palette.GoldPale,
+            e.name.removePrefix("The "), color = if (mark == Mark.AHEAD || mark == Mark.LOCKED) Palette.Mist else Palette.GoldPale,
             fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 11.sp, textAlign = TextAlign.Center, maxLines = 2,
         )
     }

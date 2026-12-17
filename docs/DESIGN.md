@@ -37,12 +37,10 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 - **Pause and resume:** in the background the battle waits, and it is saved after every step. Reopening the app, even
   after it was closed, continues exactly there: board, hazards, the half-spelled word, items, the line of dialogue, or
   the result card.
-- **Leaving a battle:** **‹ Map** (or Back) mid-fight asks first. **Pause** keeps the battle exactly as it stands; the
-  map shows it on a "Battle paused" card, and Resume (or the enemy's own card) picks it up again. The enemy's next
-  turn waits while the question is open. **Run away** gives the fight up: Wren turns and sprints off, the enemy gets
-  a parting line, Wren shouts one back, and the screen fades to the map. The board carries on to the next battle and
-  items used stay used; nothing else is lost. Starting a different battle while one is paused asks before giving
-  the paused one up. Once the battle is won or lost, ‹ Map just leaves.
+- **Leaving a battle** opens a choice between pausing and running away. The enemy waits for the decision.
+  Resume from the title or map to return directly to the suspended encounter. Running away ends the
+  expedition and leaves consumed items spent. A replacement run needs confirmation. Canceling either
+  the warning or preparation preserves the original expedition until Wren actually sets out.
 
 | Button | Cost | Effect |
 |---|---|---|
@@ -161,11 +159,11 @@ battle you lose are given back.
 | Clarity Salt | Cures Scorched, Dazed and Muted; the enemy can't give Wren new ailments until her next turn. Usable only when there's something to cure or one is coming, and even while Muted | 10 |
 | Quiet Bell | Hushes the enemy: it lets its next move pass. A Steadfast enemy's next hit deals half instead | 10 |
 
-Before battle, choose up to three item types and three charms. The preparation screen lists chapter threats.
+Before an expedition, choose item types, charms and an optional unlocked companion. The preparation screen lists chapter threats.
 The belt persists and a paused battle keeps its own loadout. Drops enter inventory on victory, so skipping
 the walk never loses loot. On the trail the items fall from the foe and move to Wren as she walks.
 
-### Charms (equipment, 3 slots, managed in the Codex)
+### Charms (up to three positions, managed during preparation)
 
 | Charm | Effect | Earned by |
 |---|---|---|
@@ -229,8 +227,8 @@ Wren starts each battle at full health. The board carries over with hazards clea
 three distinct words and their modifiers, counts up XP, and pauses for stat gains on a level-up. Walk on
 pans along the chapter strip. Bosses and elites have a special entrance and dialogue screen. A boss treasure
 is awarded after locking the battle loadout, so it becomes usable at the next preparation screen.
-Winning a chapter's last fight relights the region on the stage and names its constellation; a loss still shows the
-result card. Moving on to a new chapter (a new strip) still opens with a title card.
+Winning a chapter's last fight relights the region on the stage and names its constellation; the final recap returns
+to the Star Chart. The next chapter starts only after a new departure.
 
 ## Chapter 1: The Dimming Shore
 
@@ -271,7 +269,7 @@ Every chapter after the first is three fights, an optional elite and a boss, wit
 
 A single **companion trial** against **Wick**, the Lamplighter Moth (115 HP; bonus words: Sky and shore). Wick never
 hurts Wren. Its moves snuff celestial tiles and lay hazards (Snuff 2 · Shadow 2 · Hollow 2 · Snuff 1 · Drift 2 · Root 2 ·
-Snuff 2 · Shadow 2), and it **escapes after 8 turns**, which loses the battle ("Wick got away"; try again any time).
+Snuff 2 · Shadow 2), and it **escapes after 8 turns**, which loses the battle ("Wick got away", using the usual defeat flow).
 The top bar counts down "Escapes in N". Its health is about two-thirds of what the reference player deals in eight turns (the balance bot catches it 85% of the time).
 Winning recruits it: it drifts over to Wren instead of dissolving, and the card says "Wick joins you" with
 **New familiar: Wick**. The map labels set pieces "Trial".
@@ -294,7 +292,7 @@ glowing blue), and it says a line before its next move. The hint lists both phas
 
 ### Familiars
 
-A familiar is worn like a charm (it takes a charm slot). It charges one step for each of Wren's turns (a word or New
+A familiar travels in a separate companion slot unlocked at the Lighthouse. It charges one step for each of Wren's turns (a word or New
 letters) and acts at the start of her turn once it has charged **4**, if it has something to do; otherwise it waits,
 full. Its chip in the top bar shows a ring filling a quarter per turn and pulses when full. **Wick** cleanses 2 hazard
 tiles, rooted ones first. **Pip** hushes the enemy, so it lets its next move pass.
@@ -361,13 +359,11 @@ chapter's reference damage (×1.05 at chapter 11, ×1.51 at chapter 20), so a la
 - **Acts and chapters:** chapters are numbered across three acts (Act I, Dusk, holds chapters 1–10; Act II, Midnight, 11–20). Battles have one
   index across the whole campaign; chapter 1 keeps 0–5, so old saves still point at the right battle.
 - **Roles:** regular, elite, boss or finale. A role sets XP and drop chance. A chapter is relit by its regulars and its
-  boss; the **elite** is optional, opens with the boss, and always leaves a Halo tile when beaten.
-- **Unlocking:** a battle opens once every non-elite battle before it in its chapter is beaten; a chapter opens once the
-  previous one is relit. Progress is the set of battles won (older saves' "battles cleared" count is read once).
-- **Map:** one chapter at a time, with numbered tabs for the current act (a ✦ on relit chapters, dim when locked), act pills to switch acts, the act and chapter,
-  its bonus words, and "Stars relit". Elite cards have a rose border and say "Elite · optional".
+  boss; the **elite** is optional, opens with the boss, and leaves a Halo tile when space permits.
+- **Unlocking** follows whole chapter clears. The Star Chart lets players inspect encounters by holding
+  their markers. Prepare or Replay starts at fight one. Only Resume returns to a later encounter.
 
-### Expedition progression (rules and storage, awaiting campaign screen integration)
+### Expedition progression
 
 A guardian or trial victory relights the area and opens the next chapter. Mastery requires a single clear
 without a retry or voluntary New letters, including the elite wherever present. Items are allowed.
@@ -377,6 +373,19 @@ Shuffle only changes the preview. Automatic correction of an unplayable board co
 mastery available. Choosing New letters forfeits mastery immediately for the entire attempt, including
 after a retry or battle resume. It spends the turn and the enemy acts next. Steady Hand still counts
 each battle separately. Skipping an available elite also ends mastery eligibility for that attempt.
+
+Wren’s health bar shows the two revival stars and a diamond for this run. Tap the bar for
+the remaining count and the reason a diamond went hollow. While the diamond is filled, New letters
+asks for confirmation. Cancel keeps the selection, board and turn. Shuffle and automatic correction
+never trigger the warning.
+
+Ordinary recaps offer Walk on or a return to the chart that pauses the run. Before a guardian with
+an optional elite, Choose your path explains the rewards and remaining stars. Committing to the elite
+locks that route through retries. Dismissing the choice pauses at the fork. Tapping during a walk
+ends the pan at the chosen encounter. Results, including XP and drops, settle before the walk.
+A revival card offers Try again or Pause, even when the last star has just been spent. The next
+defeat offers Prepare Again in this area or Return to Map. Final recaps show this run’s mastery
+outcome independently of permanent marks.
 
 Preparation starts with one charm and one item type. Relighting 1 and 5 areas opens the second and third
 charm positions. Item positions open at 3 and 10. Clearing the Lighthouse unlocks Wick and one optional
@@ -397,7 +406,7 @@ board with hazards cleared, including the elite Halo even on a burn finish when 
 at her current maximum health without ailments. The area shares two retries. Each retry restores the same
 encounter opening, including tile identities, enemy script, timers and companion charge, while retaining
 spent supplies and fair dice history. A third faint ends the attempt. Preparing again starts at the first
-enemy with the remaining inventory. Returning to the map and confirmation prompts await UI integration.
+enemy with the remaining inventory. Returning to the map mid-route suspends progress.
 
 #### Expedition rewards and area records
 
@@ -424,8 +433,7 @@ does not award it again.
 On first load the store imports old wins, XP, inventory, achievements, equipment and lifetime records.
 Completed chapters unlock capacity. Old wins do not establish mastery or area records. A paused legacy
 battle keeps its original equipment for one final encounter, then returns to the map. New attempts
-always start in preparation. The existing screens still use legacy preferences until navigation switches
-to the expedition store.
+always start in preparation. The title, map and battle screens share this checkpoint.
 
 ## Enemy moves and traits
 
@@ -474,13 +482,13 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   as faint points); the Hollow's dark at the screen's edges recedes as stars are named; and a lantern lights on the
   shore under Wren for each relit chapter. The line under the name gives the current chapter and its subtitle (or the
   premise before the first win, or the end of the night once everything is relit), with pills for the act, chapters
-  relit and level. The main button is **Begin**, **Continue** (chapter and next fight) or **Resume** (the paused fight).
+  relit and level. The main button is **Begin**, **Continue** (prepare for the current chapter) or **Resume** (the paused fight).
 - **Star Chart (the map):** the act's chapters as stars on a path climbing from the shore, landmarks along it, Wren's
-  pin on the chapter she's in. A round home button goes back to the title. Picking a chapter opens a sheet with its fights (tap one to fight it, hold for its
-  card), its bonus words and Continue or Resume.
+  pin on the chapter she's in. A round home button goes back to the title. Picking a chapter opens a sheet with its fights (hold to inspect),
+  its bonus words and preparation or resume controls.
 - **Codex:** three pages on a tab bar. **Charms**: Wren's cord with three slots, what she's wearing, filters (Words,
   Guard, Stars, Helpers), every charm as a medallion whose rim says where it came from, a page for each (what it does,
-  where it's found, what it grows into), and swapping when the cord is full. **Bestiary**: an act at a time, each
+  where it's found, what it grows into), and a reminder to change gear in the tent. **Bestiary**: an act at a time, each
   chapter's creatures (met or not), and a page for each with its moves in order and Wren's note. **Logbook**: Wren's
   level, rank and stats, her strongest and longest words, the night's totals, what she spells, how she wins, her top
   10 words, achievements, the satchel and Reset progress. The **?** opens the guide: items, celestial tiles and hazards.

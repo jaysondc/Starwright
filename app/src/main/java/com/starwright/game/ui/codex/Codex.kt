@@ -82,7 +82,7 @@ fun CodexScreen(vm: GameViewModel, tab: CodexTab) {
     Column(Modifier.fillMaxSize().background(Palette.Night)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
-                CodexTab.CHARMS -> CharmsPage(loadout, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) }, onToggle = vm::toggleCharm, onSwap = vm::swapCharm)
+                CodexTab.CHARMS -> CharmsPage(loadout, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) })
                 CodexTab.BESTIARY -> BestiaryPage(stats, beaten, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) })
                 CodexTab.LOGBOOK -> LogbookPage(stats, unlocked, xp, inventory, beaten, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) }, onReset = vm::resetProgress)
                 CodexTab.GUIDE -> GuidePage(inventory, onBack = { vm.openCodex(CodexTab.CHARMS) })

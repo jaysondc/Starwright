@@ -124,9 +124,6 @@ private fun MapScreen(vm: GameViewModel) {
     val paused by vm.paused.collectAsStateWithLifecycle()
     val xp by vm.xp.collectAsStateWithLifecycle()
     val chapter = Campaign.chapter(mapChapter) ?: Campaign.chapter1
-    // Another battle was tapped while one is paused: starting it gives the paused one up, so ask first.
-    var confirmAbandon by remember { mutableStateOf<Int?>(null) }
-
     BackHandler { vm.openTitle() }
 
     com.starwright.game.ui.map.StarChart(
@@ -135,33 +132,12 @@ private fun MapScreen(vm: GameViewModel) {
         xp = xp,
         paused = paused,
         onPickChapter = vm::showChapter,
-        onFight = { index ->
-            val p = paused
-            if (p != null && p.index != index) confirmAbandon = index else vm.startBattle(index)
-        },
+        onArea = vm::prepareArea,
         onResume = vm::resumeBattle,
         onCodex = { vm.openCodex() },
         onTitle = vm::openTitle,
     )
 
-    val abandonFor = confirmAbandon
-    val pausedNow = paused
-    if (abandonFor != null && pausedNow != null) {
-        AlertDialog(
-            onDismissRequest = { confirmAbandon = null },
-            title = { Text("Give up the paused battle?") },
-            text = {
-                Text(
-                    "Your fight with ${pausedNow.state.enemy.name} is paused. Starting ${Campaign.battles[abandonFor].name} gives it up " +
-                        "for good. Items you used in it stay used.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { confirmAbandon = null; vm.startBattle(abandonFor) }) { Text("Give it up", color = Palette.Rose) }
-            },
-            dismissButton = { TextButton(onClick = { confirmAbandon = null }) { Text("Cancel") } },
-        )
-    }
 }
 
 /** Slides in from the top whenever an achievement unlocks. */

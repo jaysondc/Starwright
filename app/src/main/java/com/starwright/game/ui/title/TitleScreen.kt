@@ -106,7 +106,7 @@ fun TitleScreen(vm: GameViewModel) {
     val beaten by vm.beaten.collectAsStateWithLifecycle()
     val xp by vm.xp.collectAsStateWithLifecycle()
     val paused by vm.paused.collectAsStateWithLifecycle()
-    val progress = remember(beaten) { TitleProgress.of(beaten) }
+    val progress = remember(beaten, xp) { TitleProgress.of(beaten).let { it.copy(started = it.started || xp > 0) } }
     val ready = words != null
     val tw = rememberInfiniteTransition(label = "title")
     val clock by tw.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "clock")
@@ -186,9 +186,9 @@ private fun Buttons(vm: GameViewModel, p: TitleProgress, paused: com.starwright.
     val (title, sub, action) = when {
         !ready -> Triple("Gathering words…", null, {})
         paused != null -> Triple("Resume", "${paused.state.enemy.name} · turn ${paused.state.turn}", vm::resumeBattle)
-        !p.started -> Triple("Begin", "Chapter 1 · ${Campaign.chapters.first().title}", vm::openMap)
-        p.finished -> Triple("Open the Star Chart", "Fight any battle again", vm::openMap)
-        else -> Triple("Continue", "Chapter ${p.current.number}" + (p.next?.let { " · next: ${it.name}" } ?: ""), vm::openMap)
+        !p.started -> Triple("Begin", "Chapter 1 · ${Campaign.chapters.first().title}", { vm.prepareArea(1) })
+        p.finished -> Triple("Open the Star Chart", "Replay an area", vm::openMap)
+        else -> Triple("Continue", "Chapter ${p.current.number} · ${p.current.title}", { vm.prepareArea(p.current.number) })
     }
     Column(
         Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 64.dp)
@@ -204,7 +204,7 @@ private fun Buttons(vm: GameViewModel, p: TitleProgress, paused: com.starwright.
         sub?.let { Text(it, color = Palette.Ink.copy(alpha = 0.75f), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (paused != null && ready) SecondaryButton("Star Chart", vm::openMap)
+        if (ready && (!p.finished || paused != null)) SecondaryButton("Star Chart", vm::openMap)
         SecondaryButton("Codex", { vm.openCodex() }, enabled = ready)
         if (BuildConfig.DEBUG) SecondaryButton("Debug", vm::openDebug, enabled = ready, color = Palette.Mist)
     }

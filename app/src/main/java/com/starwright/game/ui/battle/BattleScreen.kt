@@ -87,7 +87,9 @@ import com.starwright.game.logic.intent
 import com.starwright.game.ui.GameViewModel
 import com.starwright.game.ui.Rewards
 import com.starwright.game.ui.SceneKind
-import com.starwright.game.ui.Screen
+import com.starwright.game.ui.ExpeditionStatus
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.mutableStateOf
 import com.starwright.game.ui.Stage
 import com.starwright.game.ui.adaptive.AdaptiveSplit
 import com.starwright.game.ui.adaptive.SplitMode
@@ -116,7 +118,8 @@ import kotlin.math.sin
 fun BattleScreen(vm: GameViewModel) {
     val state by vm.battle.collectAsStateWithLifecycle()
     val words by vm.words.collectAsStateWithLifecycle()
-    val screen by vm.screen.collectAsStateWithLifecycle()
+    val atFork by vm.atFork.collectAsStateWithLifecycle()
+    val expedition by vm.expeditionStatus.collectAsStateWithLifecycle()
     val stage by vm.stage.collectAsStateWithLifecycle()
     val debug by vm.debug.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
@@ -127,7 +130,7 @@ fun BattleScreen(vm: GameViewModel) {
     val backLabel = if (fromDebug) "Debug" else "Map"
     val live = rememberWren()
     val battle = state ?: return
-    val index = (screen as? Screen.Battle)?.index ?: 0
+    val status = expedition.takeUnless { fromDebug }
     val anchors = remember { FxAnchors() }
     val density = LocalDensity.current
 
@@ -137,14 +140,22 @@ fun BattleScreen(vm: GameViewModel) {
     val preview = remember(battle.board, battle.selection, battle.emberReady, battle.brace, battle.charms, battle.wordsCast, battle.enemyHp, words) {
         words?.let { com.starwright.game.logic.BattleEngine.preview(battle, it) } ?: WordPreview(battle.word, false, 0)
     }
-    val actions = remember(vm) {
+    val confirmRedraw = remember(battle.enemy.id) { mutableStateOf(false) }
+    if (confirmRedraw.value) AlertDialog(
+        onDismissRequest = { confirmRedraw.value = false },
+        title = { Text("Give up mastery this run?") },
+        text = { Text("New letters spends your turn and ends your chance at mastery for this expedition. Shuffle is free and keeps mastery possible.") },
+        confirmButton = { TextButton({ confirmRedraw.value = false; vm.newLetters() }) { Text("New letters") } },
+        dismissButton = { TextButton({ confirmRedraw.value = false }) { Text("Cancel") } },
+    )
+    val actions = remember(vm, confirmRedraw, status?.eligible) {
         BoardActions(
             onTile = vm::tapTile,
             onWordLetter = vm::tapWordLetter,
             onClear = vm::clearWord,
             onCast = vm::cast,
             onShuffle = vm::shuffle,
-            onNewLetters = vm::newLetters,
+            onNewLetters = { if (status?.eligible == true) confirmRedraw.value = true else vm.newLetters() },
             onItem = vm::useItem,
             onConfirmPick = vm::confirmPick,
             onCancelPick = vm::cancelPick,
@@ -182,6 +193,7 @@ fun BattleScreen(vm: GameViewModel) {
                     Column(m.then(bottomInset).onGloballyPositioned { anchors.scene = it.boundsInRoot() }) {
                         BattleHeader(battle, vm::askLeave, vm::debugTogglePanel, backLabel)
                         BattleStage(
+                            status = status,
                             state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value, enemyMs = enemyClock.value,
                             aim = aim, live = live, cleared = cleared, walkFrom = walkFrom, trailLoot = trailLoot,
                             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -202,21 +214,20 @@ fun BattleScreen(vm: GameViewModel) {
             anchors = anchors,
             modifier = Modifier.fillMaxSize(),
         )
-        if (scene != null) {
+        if (scene != null && !atFork) {
             if (scene.done && scene.kind == SceneKind.VICTORY) {
                 WinOverlay(
                     state = battle, rewards = stage.rewards, anchors = anchors, beaten = beaten,
-                    next = if (vm.hasNextBattle(index)) com.starwright.game.logic.Campaign.battles.getOrNull(index + 1) else null,
-                    onNext = { vm.startBattle(index + 1) }, onMap = vm::leaveBattle, backLabel = backLabel,
+                    status = status,
+                    onNext = vm::continueRoute, onMap = vm::leaveBattle, backLabel = backLabel,
                 )
             } else if (scene.done && scene.kind == SceneKind.DEFEAT) {
                 EndOverlay(
                     state = battle,
                     rewards = stage.rewards,
-                    hasNext = battle.phase == Phase.VICTORY && vm.hasNextBattle(index),
+                    status = status,
                     onRetry = vm::retry,
                     onMap = vm::leaveBattle,
-                    onNext = { vm.startBattle(index + 1) },
                     backLabel = backLabel,
                 )
             } else {
@@ -508,7 +519,7 @@ internal fun HitPopup(hit: Hit?, skipId: Long?, modifier: Modifier = Modifier) {
 // ---- End of battle -------------------------------------------------------------------------
 
 @Composable
-private fun EndOverlay(state: BattleState, rewards: Rewards, hasNext: Boolean, onRetry: () -> Unit, onMap: () -> Unit, onNext: () -> Unit, backLabel: String = "Map") {
+private fun EndOverlay(state: BattleState, rewards: Rewards, status: ExpeditionStatus?, onRetry: () -> Unit, onMap: () -> Unit, backLabel: String = "Map") {
     val won = state.phase == Phase.VICTORY
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
@@ -533,23 +544,30 @@ private fun EndOverlay(state: BattleState, rewards: Rewards, hasNext: Boolean, o
                 .padding(horizontal = 22.dp, vertical = 18.dp)
             val buttons: @Composable () -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onMap) { Text(backLabel) }
-                    if (won && hasNext) Button(onClick = onNext) { Text("Next battle") }
-                    if (!won) Button(onClick = onRetry) { Text("Try again") }
+                    OutlinedButton(onClick = onMap) { Text(when {
+                        status?.ended == true -> "Return to Map"
+                        status != null -> "Pause"
+                        else -> backLabel
+                    }) }
+                    if (status != null || backLabel == "Debug") Button(onClick = onRetry) {
+                        Text(if (status?.ended == true) "Prepare Again" else "Try again")
+                    }
                 }
             }
             if (short) {
                 Row(card.widthIn(max = 780.dp).heightIn(max = available), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         EndHeader(state, won, compact = true)
-                        EndSummary(state, won)
                         Spacer(Modifier.size(2.dp))
                         buttons()
                     }
                     Column(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) { EndRewards(newCharms, rewards, state, won) }
+                    ) {
+                        EndSummary(state, won, status)
+                        EndRewards(newCharms, rewards, state, won)
+                    }
                 }
             } else {
                 Column(card.widthIn(max = 440.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -559,7 +577,6 @@ private fun EndOverlay(state: BattleState, rewards: Rewards, hasNext: Boolean, o
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        EndSummary(state, won)
                         EndRewards(newCharms, rewards, state, won)
                     }
                     Spacer(Modifier.size(14.dp))
@@ -602,7 +619,11 @@ private fun EndHeader(state: BattleState, won: Boolean, compact: Boolean) {
 }
 
 @Composable
-private fun EndSummary(state: BattleState, won: Boolean) {
+private fun EndSummary(state: BattleState, won: Boolean, status: ExpeditionStatus?) {
+    status?.defeat?.let {
+        Text(it, color = Palette.GoldPale, textAlign = TextAlign.Center)
+        Text(status.mastery, color = Palette.Mist, textAlign = TextAlign.Center)
+    }
     state.bestWord?.let { Text("Best word: ${it.word} (${it.damage})", color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
     // A graded finish left a celestial tile on the board for the next battle.
     if (won) state.finish?.let { grade ->
@@ -737,7 +758,7 @@ private fun LeaveDialog(enemyName: String, onPause: () -> Unit, onRunAway: () ->
             )
             LeaveOption(
                 title = "Run away",
-                body = "Give up this fight. It starts over next time, and items you used stay used.",
+                body = "End this expedition. You’ll restart at the first fight of this area. Items you used stay spent.",
                 color = Palette.Rose,
                 icon = { c -> drawRunIcon(c) },
                 onClick = onRunAway,

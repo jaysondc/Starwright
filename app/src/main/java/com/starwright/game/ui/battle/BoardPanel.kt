@@ -898,7 +898,7 @@ private fun ClearButton(enabled: Boolean, onClick: () -> Unit, k: Float = 1f) {
 @Composable
 private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null, k: Float = 1f) {
     val shown = state.belt.take(3)
-    if (shown.isEmpty()) return
+    if (shown.isEmpty() && state.familiar == null) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Every chip says the same amount: full names if they all fit, else first words, else just the counts.
         val cells = shown.size + (if (state.familiar != null) 1 else 0)
@@ -909,8 +909,8 @@ private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Uni
         val px = with(LocalDensity.current) { room.roundToPx() }
         fun fits(text: String) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width <= px
         val level = when {
-            shown.all { fits("${it.label} ×${state.inventory[it]}") } -> 0
-            shown.all { fits("${it.label.substringBefore(' ')} ×${state.inventory[it]}") } -> 1
+            shown.all { fits("${it.label} ×${state.available(it)}") } -> 0
+            shown.all { fits("${it.label.substringBefore(' ')} ×${state.available(it)}") } -> 1
             else -> 2
         }
         Row(
@@ -934,7 +934,7 @@ private fun fitText(options: List<String>, maxWidth: Dp, style: androidx.compose
 @Composable
 private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean, pickedItem: Item?, modifier: Modifier, k: Float, level: Int) {
     val haptics = LocalHapticFeedback.current
-    val count = state.inventory[item]
+    val count = state.available(item)
     val pickingThis = picking && pickedItem == item
     val usable = canAct && if (picking) pickingThis else BattleEngine.canUse(state, item)
     val active = (item == Item.EMBER_VIAL && state.emberReady) || pickingThis

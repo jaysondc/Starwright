@@ -74,16 +74,10 @@ import kotlin.math.sin
 /** Charms Wren can wear, in the order the page lists them: an upgraded charm shows as its upgrade only. */
 private fun shownCharms(loadout: Loadout) = Charm.entries.filter { c -> Charms.upgrades[c]?.let { it !in loadout.owned } ?: true }
 
-/**
- * The Charms page: Wren's cord with up to three medallions, chips saying what they do, filters, and every charm in
- * her satchel or still out there. Tap one for its page; when the cord is full, "Swap it in" lets you tap the charm to
- * trade places with.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CharmsPage(loadout: Loadout, onBack: () -> Unit, onHelp: () -> Unit, onToggle: (Charm) -> Unit, onSwap: (Charm, Charm) -> Unit) {
+internal fun CharmsPage(loadout: Loadout, onBack: () -> Unit, onHelp: () -> Unit) {
     var sel by remember { mutableStateOf<Charm?>(null) }
-    var swapping by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf<CharmTag?>(null) }
     val all = shownCharms(loadout)
     val owned = all.filter { it in loadout.owned && (filter == null || CharmArt.of(it).tag == filter) }
@@ -91,19 +85,16 @@ internal fun CharmsPage(loadout: Loadout, onBack: () -> Unit, onHelp: () -> Unit
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            CodexHeader("Charms", "${loadout.owned.size} of ${all.size} found · wear up to ${Loadout.SLOTS}", onBack, onHelp)
+            CodexHeader("Charms", "${loadout.owned.size} of ${all.size} found · equip at the tent", onBack, onHelp)
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 84.dp),
-                modifier = Modifier.fillMaxSize().alpha(if (swapping) 0.45f else 1f),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 90.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 full {
-                    Cord(loadout.equipped, swapping) { slotCharm ->
-                        val s = sel
-                        if (swapping && s != null) { onSwap(slotCharm, s); swapping = false; sel = null } else sel = slotCharm
-                    }
+                    Cord(loadout.equipped) { sel = it }
                 }
                 full {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,18 +121,7 @@ internal fun CharmsPage(loadout: Loadout, onBack: () -> Unit, onHelp: () -> Unit
         }
 
         val s = sel
-        if (s != null && !swapping) CharmSheet(
-            charm = s, loadout = loadout,
-            onClose = { sel = null },
-            onAct = {
-                when {
-                    s !in loadout.owned -> Unit
-                    s in loadout.equipped || loadout.equipped.size < Loadout.SLOTS -> { onToggle(s); sel = null }
-                    else -> swapping = true
-                }
-            },
-        )
-        if (s != null && swapping) SwapBar(s) { swapping = false; sel = null }
+        if (s != null) CharmSheet(s, loadout) { sel = null }
     }
 }
 
@@ -153,7 +133,7 @@ private fun Label(text: String, modifier: Modifier = Modifier) =
 
 /** Wren's cord: her figure on the left and three slots hanging from a sagging cord. */
 @Composable
-private fun Cord(worn: List<Charm>, swapping: Boolean, onSlot: (Charm) -> Unit) {
+private fun Cord(worn: List<Charm>, onSlot: (Charm) -> Unit) {
     val pulse by rememberInfiniteTransition(label = "cord").animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "p")
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(200.dp)
@@ -195,7 +175,6 @@ private fun Cord(worn: List<Charm>, swapping: Boolean, onSlot: (Charm) -> Unit) 
                     if (c != null) {
                         Canvas(Modifier.fillMaxSize()) {
                             drawMedallion(c, true)
-                            if (swapping) drawCircle(Palette.Gold.copy(alpha = 0.5f + 0.5f * pulse), radius = size.minDimension / 2 + 3.dp.toPx(), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
                         }
                     } else Text("+", color = Palette.Mist, fontSize = 18.sp)
                 }
@@ -274,7 +253,7 @@ private fun Badge(bg: Color, modifier: Modifier, icon: androidx.compose.ui.graph
 
 /** A charm's page, rising from the bottom. */
 @Composable
-private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit, onAct: () -> Unit) {
+private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
     val look = CharmArt.of(charm)
     val has = charm in loadout.owned
     val worn = charm in loadout.equipped
@@ -332,12 +311,12 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit, onAc
                     Text(up.earnedBy, color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            val label = when { !has -> "Not found yet"; worn -> "Take it off"; loadout.equipped.size < Loadout.SLOTS -> "Wear it"; else -> "Swap it in" }
+            val label = if (has) "Equip at the tent · Close" else "Not found yet"
             Box(
                 Modifier.fillMaxWidth().height(52.dp)
                     .background(when { !has -> Palette.Dusk; worn -> Color.Transparent; else -> Palette.Gold }, RoundedCornerShape(26.dp))
                     .border(1.5.dp, when { !has -> Palette.Dusk; worn -> Palette.Mist.copy(alpha = 0.5f); else -> Palette.Gold }, RoundedCornerShape(26.dp))
-                    .clickable(enabled = has, onClick = onAct),
+                    .clickable(onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) { Text(label, color = when { !has -> Color(0xFF9298C2); worn -> Palette.GoldPale; else -> Palette.Ink }, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
         }
@@ -365,28 +344,5 @@ private fun SheetTag(text: String, color: Color, bordered: Boolean = false, dot:
     ) {
         if (dot != null) { Box(Modifier.size(8.dp).background(dot, CircleShape)); Spacer(Modifier.width(5.dp)) }
         Text(text, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-    }
-}
-
-/** While the cord is full: the charm coming in, and how to choose the one going out. */
-@Composable
-private fun SwapBar(charm: Charm, onCancel: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Palette.NightHigh, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .border(1.5.dp, Palette.Gold.copy(alpha = 0.55f), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Canvas(Modifier.size(52.dp)) { drawMedallion(charm, true) }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Swap in the ${charm.label}", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Palette.GoldPale)
-                Text("Tap a charm on Wren's cord to trade places.", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-            }
-            Text("Cancel", color = Palette.GoldPale, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
-                modifier = Modifier.border(1.dp, Palette.Mist.copy(alpha = 0.5f), RoundedCornerShape(20.dp)).clickable(onClick = onCancel).padding(horizontal = 16.dp, vertical = 10.dp))
-        }
     }
 }
