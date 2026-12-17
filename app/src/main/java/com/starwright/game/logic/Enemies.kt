@@ -365,3 +365,28 @@ object Campaign {
     /** Saves from before chapters counted how many chapter 1 battles were cleared, in order. */
     fun beatenFromCount(cleared: Int): Set<String> = chapter1.battles.take(cleared.coerceAtLeast(0)).map { it.id }.toSet()
 }
+
+/** Small monochrome symbols shared by the move list and action captions. */
+val EnemyMove.sigil: String get() = when (this) {
+    is EnemyMove.Strike -> "↯"
+    is EnemyMove.Flurry -> "≋"
+    is EnemyMove.Root -> "♧"
+    is EnemyMove.Hollow -> "○"
+    is EnemyMove.Drift -> "↝"
+    is EnemyMove.Shadow -> "◐"
+    is EnemyMove.Lure -> "◎"
+    is EnemyMove.Freeze, is EnemyMove.Rime -> "❄"
+    is EnemyMove.Thorn, is EnemyMove.Barbs -> "♯"
+    is EnemyMove.Brace, is EnemyMove.Harden -> "◆"
+    is EnemyMove.Siphon -> "⇆"
+    is EnemyMove.Scorch -> "♨"
+    is EnemyMove.Daze -> "✧"
+    is EnemyMove.Mend -> "✚"
+    is EnemyMove.Pilfer -> "↶"
+    is EnemyMove.Snuff -> "✕"
+    is EnemyMove.Mute -> "×"
+    is EnemyMove.Blight -> "☣"
+    is EnemyMove.Babble -> "↭"
+    EnemyMove.WindUp -> "↑"
+    EnemyMove.Rest -> "◌"
+}

@@ -85,7 +85,7 @@ object Levels {
     }
 
     private val TITLES = listOf(
-        "Errand-runner", "Wick-trimmer", "Lamplighter", "Ink-mixer", "Chart-copier",
+        "Pocket Comet", "Wick Whisperer", "Lantern Juggler", "Ink Alchemist", "Moon Doodler",
         "Apprentice Cartographer", "Journeyman Cartographer", "Cartographer", "Sky-reader",
     )
     private val GRADES = listOf("I", "II", "III", "IV")

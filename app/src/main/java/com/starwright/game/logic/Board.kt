@@ -3,16 +3,16 @@ package com.starwright.game.logic
 import kotlin.random.Random
 
 /**
- * Bad tile states that enemies place. Each one fades after a few of your turns (the number on the tile),
+ * Bad tile states that enemies place. Most fade after a few of your turns (the number on the tile),
  * and all of them end when the battle ends.
  */
 enum class Hazard(val label: String, val effect: String, val endsWhen: String) {
     HOLLOWED("Hollowed", "The tile is worth 0 power.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    ROOTED("Rooted", "The tile can't be selected.", "Fades after its countdown, or Lantern Oil."),
+    ROOTED("Rooted", "The tile can't be selected.", "Fades after its countdown. Lantern Oil or New letters clears it early."),
     DRIFTING("Drifting", "Its letter changes at the start of each of your turns.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     THORNED("Thorned", "Using it in a word costs Wren ${Board.THORN_DAMAGE} HP.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     BLIGHTED("Blighted", "Worth 0 power. At the end of your turn, the blight spreads to a plain tile next to it.", "Fades after its countdown (a spread tile fades with the one it came from), or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    SHADOWED("Shadowed", "At the end of your turn, celestial tiles touching it go out, unless you used it.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
+    SHADOWED("Shadowed", "Suppresses this and adjacent celestial tiles while the shadow remains.", "Use or replace the shadow, cleanse it, or finish the battle."),
     LURING("Luring", "Using it costs Wren HP, twice as much each turn. Left unused, it bursts for its last price.", "Bursts when its countdown ends, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     RIMED("Rimed", "When used, it shatters and hollows the tiles touching it that aren't in the word.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     FROZEN("Frozen", "Lands on a celestial tile, which gives no bonus until it thaws. Using a tile touching it thaws it.", "Fades after its countdown, or ends when a tile touching it is used, or with Lantern Oil."),
@@ -28,11 +28,12 @@ data class Tile(
     val hazard: Hazard? = null,
     /** How many of your turns its hazard has left; it fades when this runs out. */
     val hazardTurns: Int = 0,
+    val suppressed: Boolean = false,
 ) {
     val lit: Boolean get() = star != null
 
     /** The celestial tile whose bonus and effect it gives right now: none while it's frozen. */
-    val shining: StarKind? get() = star.takeIf { hazard != Hazard.FROZEN }
+    val shining: StarKind? get() = star.takeIf { !suppressed && hazard != Hazard.FROZEN }
 
     /** Hollowed and blighted tiles are worth nothing. */
     val drained: Boolean get() = hazard == Hazard.HOLLOWED || hazard == Hazard.BLIGHTED
@@ -83,7 +84,22 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     val rows: Int get() = shape.rows
     val size: Int get() = tiles.size
 
-    operator fun get(position: Int): Tile = tiles[position]
+    operator fun get(position: Int): Tile {
+        val tile = tiles[position]
+        return if (tile.lit && (tile.hazard == Hazard.SHADOWED || neighbors(position).any { tiles[it].hazard == Hazard.SHADOWED }))
+            tile.copy(suppressed = true) else tile
+    }
+
+    /** Resolve contact effects first. Each fresh tile enters above the survivors in its own column. */
+    fun settleColumns(used: Collection<Int>): Board {
+        val result = tiles.toMutableList()
+        for (column in 0 until columns) {
+            val cells = column until size step columns
+            val source = cells.filter { it in used } + cells.filter { it !in used }
+            cells.forEachIndexed { row, dest -> result[dest] = tiles[source[row]] }
+        }
+        return copy(tiles = result)
+    }
 
     fun spell(positions: List<Int>): String = positions.joinToString("") { Letters.spelling(tiles[it].letter) }
 
@@ -128,7 +144,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         return Board(slots, nextId).refill((stars.size until shape.size).toList(), random, playable = playable).shuffled(random)
     }
 
-    /** Moves the same tiles to new places. Only for laying out a new board: in a battle, tiles stay put. */
+    /** Moves the same tiles to new places. Only for laying out a new board: casts use settleColumns. */
     private fun shuffled(random: Random): Board {
         var order = tiles.shuffled(random)
         repeat(4) { if (order == tiles) order = tiles.shuffled(random) }
@@ -211,7 +227,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     /** Counts every hazard down after the player's turn; one that reaches 0 fades from its tile. */
     fun tickHazards(): Board = copy(tiles = tiles.map { t ->
         when {
-            t.hazard == null -> t
+            t.hazard == null || t.hazard == Hazard.SHADOWED -> t
             t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0)
             else -> t.copy(hazardTurns = t.hazardTurns - 1)
         }

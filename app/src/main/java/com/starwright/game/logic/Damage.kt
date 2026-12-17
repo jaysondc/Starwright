@@ -96,6 +96,7 @@ object Damage {
         val flats = buildList {
             if (Charm.LENS in charms && info.noun) add(Charm.LENS.label to Charms.LENS_FLAT)
             if (Charm.NAMERS_LOUPE in charms && info.noun) add(Charm.NAMERS_LOUPE.label to Charms.LOUPE_FLAT)
+            if ((Charm.LENS in charms || Charm.NAMERS_LOUPE in charms) && tiles.any { it.letter == 'S' && !it.drained }) add("Silver S" to tiles.count { it.letter == 'S' && !it.drained })
             if (Charm.LODESTONE in charms && tiles.any { Letters.power(it.letter) >= 4 }) add(Charm.LODESTONE.label to Charms.LODESTONE_FLAT)
             if (Charm.GLASS_NEEDLE in charms && wordLength == 4) add(Charm.GLASS_NEEDLE.label to Charms.GLASS_NEEDLE_FLAT)
         }

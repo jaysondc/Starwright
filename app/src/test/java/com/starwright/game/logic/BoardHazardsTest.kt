@@ -28,17 +28,51 @@ class BoardHazardsTest {
     private fun spell(s: BattleState, vararg at: Int) = at.fold(s) { b, p -> BattleEngine.toggleTile(b, p) }
     private fun cast(s: BattleState, vararg at: Int) = BattleEngine.cast(spell(s, *at), words, Random(2))
 
+    @Test
+    fun aCastDropsSurvivorsAndTheirHazardsInBothLayouts() {
+        for (shape in BoardShape.entries) {
+            val n = shape.columns
+            val tiles = List(shape.size) { i -> Tile(i.toLong(), when (i) {
+                n -> 'C'
+                n * 3 -> 'A'
+                n + 1 -> 'T'
+                else -> 'E'
+            }) }
+            val board = Board(tiles, 100).withStar(0, StarKind.HALO).withHazard(listOf(2*n), Hazard.THORNED)
+            val result = cast(battle(board), n, 3*n, n+1).board
+            assertEquals(0L, result[2*n].id)
+            assertEquals(StarKind.HALO, result[2*n].star)
+            assertEquals(Hazard.THORNED, result[3*n].hazard)
+            assertEquals(1L, result[n+1].id)
+            assertTrue(result[0].id >= 100 && result[n].id >= 100)
+            assertEquals(shape.size, result.tiles.distinctBy { it.id }.size)
+        }
+    }
+
+    @Test
+    fun beltAndBestWordSurvivePause() {
+        val state = battle(clean.withStar(0, StarKind.HALO).withHazard(listOf(1), Hazard.THORNED))
+            .copy(belt = listOf(Item.LANTERN_OIL), inventory = Inventory.STARTING.add(Item.EMBER_VIAL))
+        val result = cast(state, 0, 1, 2, 3)
+        val saved = requireNotNull(BattleSave.decode(BattleSave.encode(result)) { state.enemy })
+        assertEquals(state.belt, saved.belt)
+        assertEquals(result.bestWord, saved.bestWord)
+        assertTrue(saved.bestWord!!.details.contains("Thorned"))
+        assertFalse(BattleEngine.canUse(saved.copy(phase = Phase.PLAYER_TURN), Item.EMBER_VIAL))
+    }
+
     // ---- Shadowed --------------------------------------------------------------------------
 
     @Test
-    fun anUnusedShadowPutsOutTheStarsItTouches() {
+    fun anUnusedShadowSuppressesButPreservesStars() {
         val board = clean.withHazard(listOf(9), Hazard.SHADOWED).withStar(10, StarKind.METEOR).withStar(13, StarKind.HALO).withStar(14, StarKind.MOON)
         val after = cast(battle(board), 0, 1, 2, 3)
-        assertNull(after.board[10].star)
-        assertNull(after.board[13].star)
+        assertNull(after.board[10].shining)
+        assertEquals(StarKind.METEOR, after.board.clearHazards()[10].shining)
+        assertNull(after.board[13].shining)
         // Diagonal isn't touching.
         assertEquals(StarKind.MOON, after.board[14].star)
-        assertEquals(2, after.board[9].hazardTurns)
+        assertEquals(Hazard.SHADOWED, after.board.tickHazards().tickHazards().tickHazards()[9].hazard)
     }
 
     @Test
@@ -46,7 +80,7 @@ class BoardHazardsTest {
         val board = clean.withHazard(listOf(1), Hazard.SHADOWED).withStar(5, StarKind.METEOR)
         assertEquals(StarKind.METEOR, cast(battle(board), 0, 1, 2, 3).board[5].star)
         // STAR with the other T leaves the shadow on the board.
-        assertNull(cast(battle(board), 0, 6, 2, 3).board[5].star)
+        assertNull(cast(battle(board), 0, 6, 2, 3).board[5].shining)
     }
 
     @Test
@@ -114,11 +148,11 @@ class BoardHazardsTest {
         assertEquals(s.heroHp, warded.heroHp)
         assertEquals(2, warded.ward)
         assertEquals(1, cast(s.copy(heroHp = 3), 0, 1, 2, 3).heroHp)
-        // New letters takes a plain lured tile away; one on a star stays, and bursts.
+        // New letters clears lures before they burst, even on a celestial tile.
         assertEquals(s.heroHp, BattleEngine.newLetters(s, Random(1)).heroHp)
         val starred = s.copy(board = s.board.withStar(15, StarKind.STAR))
-        assertEquals(s.heroHp - 8, BattleEngine.newLetters(starred, Random(1)).heroHp)
-        assertEquals(1, BattleEngine.newLetters(starred.copy(heroHp = 3), Random(1)).heroHp)
+        assertEquals(s.heroHp, BattleEngine.newLetters(starred, Random(1)).heroHp)
+        assertEquals(3, BattleEngine.newLetters(starred.copy(heroHp = 3), Random(1)).heroHp)
     }
 
     @Test

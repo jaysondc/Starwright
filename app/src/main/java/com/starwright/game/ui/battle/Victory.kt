@@ -11,6 +11,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,9 @@ import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Role
 import com.starwright.game.ui.Rewards
+import com.starwright.game.ui.info.InfoCard
+import com.starwright.game.ui.info.InfoText
+import com.starwright.game.ui.info.holdForInfo
 import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.art.svg.StripArt
 import com.starwright.game.ui.battle.fx.FxAnchors
@@ -59,7 +64,7 @@ import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 
 /** One reward, floated up over the stage. */
-private class Reward(val text: String, val bg: Color, val ink: Color, val edge: Color? = null, val icon: (androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)? = null)
+private class Reward(val text: String, val bg: Color, val ink: Color, val edge: Color? = null, val info: InfoCard? = null, val icon: (androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)? = null)
 
 /**
  * A win, without a card to close: the star is named, the rewards float up over the stage as chips, and the board dims
@@ -73,7 +78,7 @@ internal fun WinOverlay(
     rewards: Rewards,
     anchors: FxAnchors,
     beaten: Set<String>,
-    next: com.starwright.game.logic.EnemyDef?,
+    status: com.starwright.game.ui.ExpeditionStatus?,
     onNext: () -> Unit,
     onMap: () -> Unit,
     backLabel: String = "Map",
@@ -84,24 +89,44 @@ internal fun WinOverlay(
     val info = remember(chapter) { chapter?.let { StripArt.info(ctx, it.number) } }
     val relit = chapter != null && Campaign.isRelit(chapter, beaten) && state.enemy.role != Role.ELITE &&
         Campaign.required(chapter).lastOrNull()?.id == state.enemy.id
-    val sameChapter = next != null && chapter != null && Campaign.chapterOf(next) == chapter
+    val next = status?.onward
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(if (relit) 2600 else 1600, easing = FastOutSlowInEasing)) }
 
+    val acknowledged = remember(state.enemy.id) { androidx.compose.runtime.mutableStateOf(false) }
+    val ready = enter.value >= .99f
+    if (ready && rewards.leveledUp && !acknowledged.value) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { acknowledged.value = true },
+            containerColor = Palette.NightHigh,
+            title = { Text("✦ Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}", color = Palette.Gold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (level in rewards.levelFrom + 1..rewards.levelTo) {
+                        val reward = Levels.reward(level) ?: continue
+                        Text("${reward.label} · ${reward.describe()}", color = Palette.GoldPale)
+                    }
+                }
+            },
+            confirmButton = { androidx.compose.material3.Button({ acknowledged.value = true }) { Text("Onward") } },
+        )
+    }
     val newCharms = (rewards.charms + rewards.achievements.mapNotNull { it.reward }).distinct()
     val chips = buildList {
-        if (rewards.xp > 0) add(Reward("+${rewards.xp} XP", Palette.Mint, Palette.Ink))
+        if (rewards.xp > 0) add(Reward("+${(rewards.xp * (enter.value * 1.1f).coerceAtMost(1f)).toInt()} XP", Palette.Mint, Palette.Ink))
         if (rewards.leveledUp) add(Reward("Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}", Palette.Gold, Palette.Ink))
         state.drops.groupingBy { it }.eachCount().forEach { (item, n) ->
-            add(Reward("${item.label} ×$n", Palette.NightHigh, Palette.GoldPale, Palette.Rose) { drawItemIcon(item) })
+            add(Reward("${item.label} ×$n", Palette.NightHigh, Palette.GoldPale, Palette.Rose, InfoText.item(item, n, null)) { drawItemIcon(item) })
         }
         if (state.stolen.isNotEmpty()) add(Reward("Recovered: " + state.stolen.joinToString(", ") { it.label }, Palette.NightHigh, Palette.GoldPale, Palette.Teal))
-        newCharms.forEach { c -> add(Reward((if (c.familiar) "New familiar · " else "New charm · ") + c.label, Palette.NightHigh, Palette.Teal, Palette.Teal) { drawCharmIcon(c, true) }) }
+        newCharms.forEach { c -> add(Reward((if (c.familiar) "New familiar · " else "New charm · ") + c.label, Palette.NightHigh, Palette.Teal, Palette.Teal, InfoText.charm(c)) { drawCharmIcon(c, true) }) }
         rewards.achievements.forEach { u ->
             val col = Palette.tier(u.tier, u.achievement.isLadder)
             add(Reward(u.title, Palette.NightHigh, col, col) { val r = size.minDimension / 2; drawPath(starPath(center.x, center.y, r, r * 0.38f), col) })
         }
-        state.finish?.let { g -> add(Reward("${g.label}! A ${g.star.label.lowercase()} tile waits on the next board", Palette.NightHigh, starColor(g.star), starColor(g.star))) }
+        status?.let { add(Reward(it.mastery, Palette.NightHigh, Palette.GoldPale, Palette.Gold)) }
+        if (relit && state.enemy.companion) add(Reward("${state.enemy.name} joins you", Palette.Mint, Palette.Ink))
+        if (next != null) state.finish?.let { g -> add(Reward("${g.label}! A ${g.star.label.lowercase()} tile waits on the next board", Palette.NightHigh, starColor(g.star), starColor(g.star))) }
     }
 
     Box(
@@ -112,18 +137,28 @@ internal fun WinOverlay(
         if (stage.height > 0f) with(density) {
             Box(Modifier.fillMaxWidth().padding(top = stage.bottom.toDp()).fillMaxSize().background(Palette.Night.copy(alpha = 0.55f * enter.value)))
         }
-        // Over the stage: the star named, then the rewards rising one by one.
+        // Keep the recap clear of the characters and scroll long lists above the controls.
         if (stage.height > 0f) with(density) {
             Column(
-                Modifier.padding(top = stage.top.toDp() + 92.dp, start = 16.dp, end = 16.dp).fillMaxWidth(),
+                Modifier.padding(top = if (anchors.sceneMode == com.starwright.game.ui.adaptive.SplitMode.STACKED) stage.bottom.toDp() else 48.dp,
+                    bottom = 166.dp, start = 16.dp, end = 16.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).background(Palette.NightHigh.copy(alpha = .96f), RoundedCornerShape(20.dp)).padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val named = if (relit) "${info?.constellation ?: chapter?.title}, every star named" else "“${state.enemy.name}” named"
                 StarNamed(named, enter.value, relit)
+                (listOfNotNull(state.bestWord) + state.runnersUp).forEachIndexed { index, best ->
+                    Text((if (index == 0) "Best word  ·  " else "") + "${best.word}  ✦  ${best.damage}", color = Palette.GoldPale,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.holdForInfo({ InfoText.result(best) })
+                            .background(Palette.Night.copy(alpha = .86f), RoundedCornerShape(8.dp)).padding(6.dp))
+                    if (best.details.isNotEmpty()) Text(best.details, color = Color.White, fontSize = 13.sp,
+                        modifier = Modifier.background(Palette.Night.copy(alpha = .86f)).padding(4.dp))
+                }
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     chips.forEachIndexed { i, r -> RewardChip(r, ((enter.value * (chips.size + 2) - i - 1)).coerceIn(0f, 1f)) }
                 }
+                if (relit) RelitCard(state, chapter, info?.constellation, beaten)
             }
         }
         // At the foot: walk on, or back to the chart.
@@ -133,24 +168,20 @@ internal fun WinOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (relit) RelitCard(state, chapter, info?.constellation, beaten)
-            val primary = when {
-                next != null && sameChapter -> "Walk on · ${next.name}"
-                next != null -> "Next chapter · ${Campaign.chapterOf(next)?.title ?: next.name}"
-                else -> if (backLabel == "Map") "Back to the chart" else "Back to ${backLabel.lowercase()}"
-            }
+
+            val primary = next ?: if (backLabel == "Map") "Back to the chart" else "Back to ${backLabel.lowercase()}"
             val glow by rememberInfiniteTransition(label = "go").animateFloat(0.4f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "g")
             Box(
                 Modifier.fillMaxWidth().height(54.dp)
                     .background(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.35f * glow), Color.Transparent)), RoundedCornerShape(27.dp))
                     .padding(3.dp)
                     .background(Palette.Gold, RoundedCornerShape(27.dp))
-                    .clickable { if (next != null) onNext() else onMap() },
+                    .clickable(enabled = !rewards.leveledUp || acknowledged.value) { if (next != null) onNext() else onMap() },
                 contentAlignment = Alignment.Center,
             ) { Text(primary, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1) }
             if (next != null) Text(
                 if (backLabel == "Map") "‹ Back to the chart" else "‹ Back to ${backLabel.lowercase()}", color = Palette.Mist, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
-                modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onMap).padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.heightIn(min = 48.dp).clickable(enabled = !rewards.leveledUp || acknowledged.value, onClick = onMap).padding(horizontal = 16.dp, vertical = 14.dp),
             )
         }
     }
@@ -181,6 +212,7 @@ private fun RewardChip(r: Reward, t: Float) {
     Row(
         Modifier
             .graphicsLayer { alpha = t; translationY = (1f - t) * 40f; scaleX = 0.8f + 0.2f * t; scaleY = scaleX }
+            .then(if (r.info != null) Modifier.holdForInfo({ r.info }) else Modifier)
             .background(r.bg, RoundedCornerShape(50))
             .then(if (r.edge != null) Modifier.border(1.5.dp, r.edge, RoundedCornerShape(50)) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),

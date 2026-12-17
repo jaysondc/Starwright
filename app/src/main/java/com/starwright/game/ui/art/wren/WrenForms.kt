@@ -63,15 +63,16 @@ internal fun Gfx.scoop(env: Env, c: CastShape, t: Float, layer: String, word: St
     if (layer != "front") return
     val n = word.length; val g0 = c.ph[0]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
     val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val e = hitAt(env)
-    val step = clamp((env.edgeX - rx - 50f) / max(1, n), 11f, 19f)
+    val step = min(20f, (env.edgeX - rx - 24f) / max(1, n - 1))
+    val size = min(.85f, step / 23f)
     val st = stagger(n, r, 110f, 0.55f); val fl = r - (n - 1) * st
     val settle = Ease.io(ramp(t, g0, tR))
     for (i in 0 until n) {
-        val rs = tR + (n - 1 - i) * st
+        val rs = tR + i * st
         if (t < rs) {
             val home = V(rx + 20 + i * step, -16 + 5 * settle - abs(sin(t * 0.007f + i)) * 3)
             val g = gatherAt(i, n, g0, t, home)
-            tile(g[0], g[1], face(word, i), 0.85f, g[3], g[2], col, 0.1f + 0.4f * settle)
+            tile(g[0], g[1], face(word, i), size, g[3], g[2], col, 0.1f + 0.4f * settle)
         } else {
             val p = ramp(t, rs, rs + fl)
             if (p < 1) {
@@ -113,7 +114,9 @@ internal fun Gfx.ribbon(env: Env, c: CastShape, t: Float, layer: String, word: S
     val n = word.length; val g0 = c.ph[0]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
     val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val e = hitAt(env)
     val st = stagger(n, r, 40f, 0.3f); val fl = r - (n - 1) * st
-    fun home(i: Int, tt: Float) = V(rx + 16 - i * 13, -98f + i * 6 + sin(tt * 0.012f - i * 0.9f) * (2 + 6 * Ease.io(ramp(tt, g0, tR))))
+    val step = min(19f, (env.edgeX + 20f) / max(1, n - 1))
+    fun home(i: Int, tt: Float) = V(rx - 44 + i * step,
+        -98f + sin(tt * 0.012f - i * 0.9f) * (2 + 6 * Ease.io(ramp(tt, g0, tR))))
     val shown = ArrayList<FloatArray>()
     for (i in 0 until n) {
         val rs = tR + i * st
@@ -134,7 +137,7 @@ internal fun Gfx.ribbon(env: Env, c: CastShape, t: Float, layer: String, word: S
         shown.forEachIndexed { j, s -> if (j == 0) p.moveTo(s[0], s[1]) else p.lineTo(s[0], s[1]) }
         stroke(p, rgba(col, 0.45f), 2.6f)
     }
-    shown.forEach { s -> tile(s[0], s[1], face(word, s[4].toInt()), 0.85f, s[2], s[3], col, 0.15f + 0.5f * ramp(t, g0, tR)) }
+    shown.forEach { s -> tile(s[0], s[1], face(word, s[4].toInt()), min(0.85f, step / 23f), s[2], s[3], col, 0.15f + 0.5f * ramp(t, g0, tR)) }
     zapIfZ(env, word, t - tI)
 }
 
@@ -149,7 +152,9 @@ internal fun Gfx.drill(env: Env, c: CastShape, t: Float, layer: String, word: St
     val s0 = V(rx + 34, -100f); val fc = foeAt(env)
     val dist = hypot(fc.x - s0.x, fc.y - s0.y).coerceAtLeast(1f)
     val ux = (fc.x - s0.x) / dist; val uy = (fc.y - s0.y) / dist; val vx = -uy; val vy = ux
-    val sp = 9f; val o0 = 14f
+    val o0 = 14f
+    val sp = min(17f, (dist - 32 - o0).coerceAtLeast(1f) / max(1, n - 1))
+    val plate = min(.8f, sp / 23f)
     val tc = max(0f, min(t, tR) - g0); val cpk = tc / ch
     var spin = 0.25f * tc + (1.55f / 3) * ch * cpk * cpk * cpk
     if (t > tR) spin += 1.8f * (t - tR)
@@ -184,11 +189,11 @@ internal fun Gfx.drill(env: Env, c: CastShape, t: Float, layer: String, word: St
     for (i in 0 until n) {
         val o = o0 + i * sp; val th = tHit(i)
         when {
-            t < g0 -> { val g = gatherAt(i, n, g0, t, at(o)); tile(g[0], g[1], face(word, i), 0.9f, g[3], g[2], col, 0.2f) }
-            t < th -> { val f = at(min(dc, o + dmv)); tile(f.x, f.y, face(word, i), 0.9f, deg(spin) + i * 0.44f, 1f, col, 0.3f + 0.5f * ramp(t, g0, tR)) }
+            t < g0 -> { val g = gatherAt(i, n, g0, t, at(o)); tile(g[0], g[1], face(word, i), plate, g[3], g[2], col, 0.2f) }
+            t < th -> { val f = at(min(dc, o + dmv)); tile(f.x, f.y, face(word, i), plate, deg(spin) + i * 0.44f, 1f, col, 0.3f + 0.5f * ramp(t, g0, tR)) }
             else -> {
                 val gg = ramp(t, th, th + gi * 0.9f + 1)
-                if (gg < 1) { grinding = true; val f = at(dc + 6 * gg); tile(f.x, f.y, face(word, i), 0.9f * (1 - 0.55f * gg), deg(spin) + i * 0.44f, 1 - 0.6f * gg, col, 0.8f) }
+                if (gg < 1) { grinding = true; val f = at(dc + 6 * gg); tile(f.x, f.y, face(word, i), plate * (1 - 0.55f * gg), deg(spin) + i * 0.44f, 1 - 0.6f * gg, col, 0.8f) }
             }
         }
     }
@@ -218,21 +223,22 @@ internal fun Gfx.drill(env: Env, c: CastShape, t: Float, layer: String, word: St
 internal fun Gfx.starwing(env: Env, c: CastShape, t: Float, layer: String, word: String) {
     val n = word.length; val g0 = c.ph[0]; val tR = c.tR; val tI = c.tI
     val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val e = hitAt(env)
+    val wingSize = min(.88f, 4.4f / max(1, n - 1))
     fun wing(i: Int, tt: Float): V {
         val wc = Ease.io(ramp(tt, g0, tR))
-        val a = deg(-100f - (if (n > 1) i * 80f / (n - 1) else 40f) - 28 * wc)
-        val r = (52f + (i % 2) * 18) * (1 - 0.14f * wc)
+        val a = deg(-180f + (if (n > 1) i * 100f / (n - 1) else 50f) - 8 * wc)
+        val r = 64f * (1 - 0.14f * wc)
         return V(rx - 6 - 8 * wc + cos(a) * r, -58 + sin(a) * r)
     }
     val cp = ramp(t, g0, tR); val rp = ramp(t, tR, tI)
     if ((layer == "back") == (t < tR)) for (i in 0 until n) {
         if (t < tR) {
             val g = gatherAt(i, n, g0, t, wing(i, t))
-            tile(g[0], g[1], face(word, i), 0.9f, g[3] - 0.35f * cp, g[2], col, 0.2f + 0.6f * cp)
+            tile(g[0], g[1], face(word, i), wingSize, g[3] - 0.35f * cp, g[2], col, 0.2f + 0.6f * cp)
         } else if (t < tI) {
             val p = rp * rp * rp
             val q = bzV(wing(i, tR), V(lerp(rx, env.edgeX, 0.45f) + i * 5, -205f + i * 6), e, p)
-            tile(q.x, q.y, face(word, i), 0.9f * (1 + 0.2f * p), -0.35f + p * 3.5f, 1f, col, 0.8f)
+            tile(q.x, q.y, face(word, i), wingSize * (1 + 0.2f * p), -0.35f + p * 3.5f, 1f, col, 0.8f)
         }
     }
     if (layer != "front") return
@@ -261,7 +267,7 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
     val n = word.length; val g0 = c.ph[0]; val tI = c.tI
     val col = TIERS[c.tierIdx].color; val rx = env.sk.rx
     // The shot is all but instant: everything before it is the forging and the held breath.
-    val tF = tI - 70; val ct = tF - g0; val cp = ramp(t, g0, tF)
+    val tF = c.launch; val ct = tF - g0; val cp = ramp(t, g0, tF)
     val fc = foeAt(env); val br0 = V(rx + 24, -58f)
     val dl = hypot(fc.x - br0.x, fc.y - br0.y).coerceAtLeast(1f); val ux = (fc.x - br0.x) / dl; val uy = (fc.y - br0.y) / dl
     val aim = atan2(uy, ux)
@@ -331,7 +337,7 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
         env.fx.shake += 3 * exp(-dd2 / 80)
     }
     // A held breath: the barrel spools up. Rings pulse along it with lightning between them, the muzzle gathers light
-    // and a sight line locks onto the foe.
+    // and the reticle locks onto the foe. Only the launched shot connects barrel and target.
     if (qH > 0 && t < tF) {
         val cs = ArrayList<V>(3)
         for (k in 0..2) {
@@ -345,7 +351,6 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
         val bk = (t / 45).toInt()
         for (k in 0..1) jagA(cs[k].x, cs[k].y - 9, cs[k + 1].x, cs[k + 1].y + 9, 4, 3f, bk * 3 + k, WC.white, 0.75f * qH * (if (hash(bk + k, 17) > 0.3f) 1f else 0f), 1.1f)
         glow(mz.x, mz.y, 8 + 16 * qH, col, 0.65f * qH)
-        lineA(mz.x, mz.y, fc.x, fc.y, col, (0.25f + 0.45f * qH) * (if (hash(bk, 9) > 0.2f) 1f else 0.4f), 1.2f)
         ringA(fc.x, fc.y, 30 - 16 * Ease.o(qH), col, 0.7f * qH, 1.4f)
         for (k in 0 until 4) {
             val a = k * PIf / 2 + PIf / 4; val r0 = 30 - 16 * Ease.o(qH)
@@ -518,9 +523,11 @@ internal fun Gfx.quickdraw(env: Env, c: CastShape, t: Float, layer: String, word
     val dirX = -0.966f; val dirY = 0.259f; val bdX = -0.5f; val bdY = -0.866f
     val homeX = if (t < tD) rx else 0f
     val hip = V(homeX + 16, -38f)
-    fun slotA(j: Int) = V(hip.x + dirX * (10 + j * 11.5f), hip.y + dirY * (10 + j * 11.5f))
+    val pitch = min(14f, 78f / max(1, n - 1))
+    val bladeSize = min(.6f, pitch / 23f)
+    fun slotA(j: Int) = V(hip.x + dirX * (10 + j * pitch), hip.y + dirY * (10 + j * pitch))
     val hand = V(lastEdgeX + 100 + 20, -66f)
-    fun slotB(j: Int) = V(hand.x + bdX * (10 + j * 11.5f), hand.y + bdY * (10 + j * 11.5f))
+    fun slotB(j: Int) = V(hand.x + bdX * (10 + j * pitch), hand.y + bdY * (10 + j * pitch))
     val fade = 1 - ramp(t, ht + 450, ht + 600)
     val swing = ramp(t, tD, tD + 140)
     if (layer == "back") {
@@ -532,7 +539,7 @@ internal fun Gfx.quickdraw(env: Env, c: CastShape, t: Float, layer: String, word
             lineA(hand.x, hand.y, tip.x + bdX * 14, tip.y + bdY * 14, WC.goldPale, 0.55f * bo, 2f)
             fill(circle(hand.x, hand.y, 4f), rgba(WC.gold, bo))
         }
-        if (swing >= 1) for (i in 0 until n) { val b = slotB(n - 1 - i); tile(b.x, b.y, face(word, i), 0.6f, deg(60f), fade, col, 0.4f) }
+        if (swing >= 1) for (i in 0 until n) { val b = slotB(n - 1 - i); tile(b.x, b.y, face(word, i), bladeSize, deg(60f), fade, col, 0.4f) }
         return
     }
     // The scabbard and hilt at her hip, until the draw.
@@ -553,12 +560,12 @@ internal fun Gfx.quickdraw(env: Env, c: CastShape, t: Float, layer: String, word
         val j = n - 1 - i; val a = slotA(j)
         val jit = if (!calm && t > g0) (hash(i * 3 + (t / 40).toInt(), 11) - 0.5f) * 2 * cp else 0f
         when {
-            t < g0 -> { val g = gatherAt(i, n, g0, t, a); tile(g[0], g[1], face(word, i), 0.6f + 0.1f * (1 - ramp(t, 0f, g0)), g[3], g[2], col, 0.2f) }
-            t < tD -> tile(a.x + jit, a.y + jit * 0.5f, face(word, i), 0.6f, deg(-15f), 1f, col, 0.2f + 0.6f * cp)
+            t < g0 -> { val g = gatherAt(i, n, g0, t, a); tile(g[0], g[1], face(word, i), bladeSize + 0.1f * (1 - ramp(t, 0f, g0)), g[3], g[2], col, 0.2f) }
+            t < tD -> tile(a.x + jit, a.y + jit * 0.5f, face(word, i), bladeSize, deg(-15f), 1f, col, 0.2f + 0.6f * cp)
             swing < 1 -> {
                 val m = lpV(sa, sb, if (n > 1) i / (n - 1f) else 0.5f); val b = slotB(j)
                 val p0 = if (swing < 0.5f) lpV(a, m, swing * 2) else lpV(m, b, swing * 2 - 1)
-                tile(p0.x, p0.y, face(word, i), 0.62f, deg(lerp(-15f, 60f, swing)), 1f, col, 0.9f)
+                tile(p0.x, p0.y, face(word, i), bladeSize, deg(lerp(-15f, 60f, swing)), 1f, col, 0.9f)
             }
         }
     }
@@ -613,13 +620,14 @@ internal fun Gfx.nameTheSky(env: Env, c: CastShape, t: Float, layer: String, wor
     val n = word.length; val g0 = c.ph[0]; val ch = c.ph[1]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
     val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val fc = foeAt(env); val gy = 4f
     val cp = ramp(t, g0, tR); val rise = Ease.io(cl01(cp / 0.5f))
-    val step = clamp(170f / n, 10f, 18f)
+    val step = min(170f / n, 18f)
+    val plate = min(.75f, step / 23f)
     for (i in 0 until n) {
         val home = V(rx - 70 + i * step, -150f)
-        if (t < g0) { val g = gatherAt(i, n, g0, t, home); tile(g[0], g[1], face(word, i), 0.75f, g[3], g[2], col, 0.3f) }
+        if (t < g0) { val g = gatherAt(i, n, g0, t, home); tile(g[0], g[1], face(word, i), plate, g[3], g[2], col, 0.3f) }
         else {
             val y = -150 - 170 * rise + sin(t * 0.006f + i) * 2
-            tile(home.x + sin(t * 0.004f + i * 0.8f) * 3 * rise, y, face(word, i), 0.75f, 0f, cl01((y + 250) / 70), col, 0.4f + 0.6f * rise)
+            tile(home.x + sin(t * 0.004f + i * 0.8f) * 3 * rise, y, face(word, i), plate, 0f, cl01((y + 250) / 70), col, 0.4f + 0.6f * rise)
         }
     }
     // Wren chants the word, a letter at a time.

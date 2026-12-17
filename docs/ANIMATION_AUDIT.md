@@ -11,7 +11,7 @@ debug **Animation tester**.
 |---|---|
 | Composed, Strained, Fading idles; 0.5 s crossfade between bands | Built. After a win she crossfades to a pleased idle (`content`) whatever her health (**added**) |
 | Gather by tier (staff lifts, star swells, glyph circle from Brilliant, eyes close at Stellar, glow at Supernova) | Built |
-| Casts: Glance, Bearing, Meridian, Solstice, Ecliptic, Zenith, with the sheet's phase timings | Built |
+| Casts: Glance, Bearing, Meridian, Solstice, Ecliptic, Zenith, with extended charge | Built |
 | Flinch (under 15%), Stagger (15% and up) | Built |
 | Moonshawl then ward (Halo tile), Dewfall (Nebula tile) | Built |
 | Barbs: each cast pricks her hand once | **Added** (`prick`, played as the word leaves) |
@@ -24,8 +24,8 @@ debug **Animation tester**.
 ## Wren's attacks (UI polish mockup)
 
 All 18 of the board's choreographies are in the game, three per tier, and a battle picks one per strike (from the
-strike's id, so a replay looks the same). Each plays with the board's own phase timings, Wren's cast keyframes are
-fitted to them, and the damage lands on the board's main hit. The tester's **Letter choreography** buttons force one;
+strike's id, so a replay looks the same). Charge now lasts 200 ms longer in all 18 forms. Wren’s keyframes,
+damage and fusion cues follow the same timing. The tester's **Letter choreography** buttons force one;
 **Random** goes back to the battle's pick. Reworked on 2026-12-13 to match the board:
 
 | Tier | Choreographies |
@@ -55,11 +55,13 @@ fitted to them, and the damage lands on the board's main hit. The tester's **Let
   the foe, and Galaxy's lightning core for a Z. The staff isn't hidden or levelled (Quickdraw, Star forge fires from a
   barrel of light at Wren's side instead).
 - Star forge fires like a railgun (**changed** from the board's slug that stops in the foe): the barrel spools up with
-  lightning, the slug goes clean through the foe and off the stage, and its beam spirals and throws shock rings as it
+  lightning and a targeting ring. At launch the trail appears, the slug goes clean through the foe and off the stage, and its beam spirals and throws shock rings as it
   fades, with a burst going in, a cone of sparks out the far side and a glowing hole that closes.
 - A killing blow leaves the foe standing, reeling, until its dissolve starts (it used to vanish at the hit and
   reappear for the dissolve).
-- Letter plates fly at the canvas's size (about 1.6× the old ones).
+- Repeated letters and Qu use one plate per selected tile, with the corresponding celestial effect.
+  Readable rows follow spelling order. Constellation wraps into rows and longer formations tighten
+  their spacing and scale. Orbiting and scattered formations retain their motion.
 - Rare letters: the Z crackles with lightning on impact (**added**).
 - Celestial tile signatures, all seven **added** (they play over the foe after the hit): Star (light pours in, a second
   sun), Halo (a crescent flies back and closes into a ward), Moon (a wave crashes over the foe), Meteor (a glint in
@@ -75,7 +77,7 @@ fitted to them, and the damage lands on the board's main hit. The tester's **Let
 - Moon's "knocks its next move off the intent" **added**: spelling a word with a Moon tile previews the wash on the
   intent (the shown move struck through, an arrow to the one after), and when the word lands a wave sweeps the old
   move off and the new one comes in behind it.
-- Not carried over from the board: the star letters showing their element while they fly, the persistent status
+- The remaining differences are the persistent status
   look a fusion leaves (sun-white or frost-blue burning, a gold or teal ward; the game shows burn and ward its own
   way), and the foe being shoved by a fusion.
 

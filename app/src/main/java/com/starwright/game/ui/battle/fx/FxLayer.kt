@@ -50,12 +50,24 @@ private const val TAU = (2 * PI).toFloat()
 
 /** A clock in milliseconds that runs from 0 to [durationMs] each time [key] changes. */
 @Composable
-fun rememberFxClock(key: Any?, durationMs: Int): State<Float> {
+fun rememberFxClock(key: Any?, durationMs: Int, impact: Int = 0, slow: Int = 0, enemy: EnemyTiming? = null): State<Float> {
     val anim = remember(key) { Animatable(0f) }
     LaunchedEffect(key) {
         if (key != null) {
             anim.snapTo(0f)
-            anim.animateTo(durationMs.toFloat(), tween(durationMs, easing = LinearEasing))
+            suspend fun reach(ms: Int, time: Int) = anim.animateTo(ms.toFloat(), tween(time, easing = LinearEasing))
+            when {
+                enemy != null -> {
+                    reach(enemy.impactMs, enemy.windupMs)
+                    reach(enemy.totalMs, enemy.durationMs - enemy.windupMs)
+                }
+                slow > 0 -> {
+                    reach(impact, impact)
+                    reach(impact + 130, slow + 130)
+                    reach(durationMs - slow, durationMs - slow - impact - 130)
+                }
+                else -> reach(durationMs, durationMs)
+            }
         }
     }
     return anim.asState()
@@ -80,8 +92,8 @@ fun FxLayer(
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
-    val strikeClock = rememberFxClock(strike?.id, strike?.let { StrikeTiming.totalMs(it) } ?: 0)
-    val enemyClock = rememberFxClock(enemyAct?.id, enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0)
+    val strikeClock = rememberFxClock(strike?.id, strike?.let { StrikeTiming.totalMs(it) } ?: 0, strike?.let { StrikeTiming.impactMs(it) } ?: 0, strike?.let { StrikeTiming.slowMs(it) } ?: 0)
+    val enemyClock = rememberFxClock(enemyAct?.id, enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0, enemy = enemyAct?.let { EnemyTiming.of(it.move) })
     val dissolveClock = rememberFxClock(dissolveKey, 1700)
 
     Canvas(modifier) {
@@ -268,7 +280,7 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
             }
             val stamp = if (gt < 160) 1.8f - 0.8f * (gt / 160f) else 1f
             val alpha = if (q > 0.75f) 1f - (q - 0.75f) / 0.25f else 1f
-            val title = measurer.measure(grade.label.uppercase(), TextStyle(fontSize = (22 + grade.ordinal * 3).sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif, letterSpacing = 3.sp))
+            val title = measurer.measure(if (grade.ordinal >= 2) "DECIMATED" else "VANQUISHED", TextStyle(fontSize = (22 + grade.ordinal * 3).sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif, letterSpacing = 3.sp))
             val sub = measurer.measure("overkill ✦ ${grade.star.label.lowercase()} tile forged", TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold))
             val at = enemy + Offset(0f, anchors.enemySize * 0.05f)
             scale(stamp, pivot = at) {

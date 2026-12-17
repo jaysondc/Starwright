@@ -154,7 +154,7 @@ class RulesTest {
     }
 
     @Test
-    fun newLettersKeepLitAndRootedTiles() {
+    fun plainRefillAloneKeepsLitAndRootedTiles() {
         val board = Board.generate(Random(3)).light(2).withHazard(listOf(5), Hazard.ROOTED, 2).withHazard(listOf(7), Hazard.HOLLOWED)
         val redrawn = board.redrawPlain(Random(4))
         assertEquals(board[2], redrawn[2])
@@ -239,9 +239,9 @@ class RulesTest {
     fun tappingASelectedTileTakesItOut() {
         var state = spell(battleOn(boardOf("STAR")), 0..3)
         state = BattleEngine.toggleTile(state, 1)
-        assertEquals("SAR", state.word)
+        assertEquals("S", state.word)
         state = BattleEngine.removeLetter(state, 0)
-        assertEquals("AR", state.word)
+        assertEquals("", state.word)
     }
 
     @Test
@@ -359,7 +359,7 @@ class RulesTest {
         var inv = Inventory.STARTING
         repeat(10) { inv = inv.add(Item.DEWDROP); inv = inv.add(Item.EMBER_VIAL) }
         assertEquals(Item.DEWDROP.cap, inv[Item.DEWDROP])
-        assertEquals(4, inv[Item.EMBER_VIAL])
+        assertEquals(10, inv[Item.EMBER_VIAL])
         assertEquals(inv, Inventory.decode(inv.encode()))
         assertNull(Inventory.decode(null))
     }

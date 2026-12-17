@@ -9,7 +9,7 @@ enum class HitKind { DAMAGE, HEAL, WARD }
 /** A number that pops over a combatant. [id] changes every time so the UI can animate each one. */
 data class Hit(val id: Long, val amount: Int, val kind: HitKind)
 
-data class BestWord(val word: String, val damage: Int)
+data class BestWord(val word: String, val damage: Int, val details: String = "")
 
 /** The word being spelled, whether it counts, and how its damage adds up. */
 data class WordPreview(
@@ -109,6 +109,7 @@ data class BattleState(
     val heroHit: Hit? = null,
     val wordsCast: Int = 0,
     val bestWord: BestWord? = null,
+    val runnersUp: List<BestWord> = emptyList(),
     val drops: List<Item> = emptyList(),
     val freshlyLit: Set<Long> = emptySet(),
     val damageTaken: Int = 0,
@@ -169,7 +170,23 @@ data class BattleState(
     val lastLightUsed: Boolean = false,
     /** Celestial tiles the enemy took; they're forged back onto the board when it's beaten. */
     val stolenStars: List<StarKind> = emptyList(),
+    val belt: List<Item> = Item.entries,
+    val enhancedCharmSlots: Int = 0,
+    val companion: Charm? = null,
+    val temporaryDewdrop: Boolean = false,
+    val longestCast: WordRecord? = null,
+    /** Only expedition battles track lifetime strikes here. Legacy screens have their own stats path. */
+    val expeditionStats: Stats? = null,
 ) {
+    fun available(item: Item): Int = when {
+        item !in belt -> 0
+        item == Item.DEWDROP && temporaryDewdrop -> inventory[item] + 1
+        else -> inventory[item]
+    }
+
+    fun isEnhanced(charm: Charm): Boolean =
+        !charm.familiar && charms.indexOf(charm) in 0 until enhancedCharmSlots
+
     /** The stage the enemy is in, if it has passed into one. */
     val currentPhase: EnemyPhase? get() = if (stage > 0) enemy.phases.getOrNull(stage - 1) else null
     val stage2: Boolean get() = stage > 0
@@ -178,8 +195,8 @@ data class BattleState(
     val traits: Traits get() = currentPhase?.traits ?: enemy.traits
     val pattern: List<EnemyMove> get() = currentPhase?.pattern ?: enemy.pattern
 
-    /** The familiar Wren brought, if any (the first one worn). */
-    val familiar: Charm? get() = charms.firstOrNull { it.familiar }
+    /** Legacy battles still store a familiar in the charm list. */
+    val familiar: Charm? get() = companion ?: charms.firstOrNull { it.familiar }
 
     /** How many more of Wren's turns before an escaping enemy flies off, or null if it never does. */
     val turnsToEscape: Int? get() = traits.escapeTurn.takeIf { it > 0 }?.let { (it - turn + 1).coerceAtLeast(0) }
@@ -299,13 +316,12 @@ object BattleEngine {
 
     /**
      * The end of Wren's turn, for the tiles still on [board]: the blight spreads (unless she wears the Gardener's
-     * Gloves), shadows put out the stars they touch, the stars around the word thaw, every countdown drops, and the
+     * Gloves), the stars around the word thaw, every countdown drops, and the
      * rime the word shattered hollows what it touched.
      */
     private fun endTurn(state: BattleState, board: Board, reach: Reach, random: Random): Board {
         val spread = if (Charm.GLOVES in state.charms) board else board.spreadBlight(random).first
-        val dimmed = reach.goingOut.fold(spread) { b, p -> b.withStar(p, null) }
-        val ticked = dimmed.clearHazards(reach.thawing).tickHazards()
+        val ticked = spread.clearHazards(reach.thawing).tickHazards()
         return ticked.withHazard(reach.hollowing.filter { ticked[it].hazard == null }, Hazard.HOLLOWED, hazardTurns(state, Hazard.HOLLOWED))
     }
 
@@ -313,14 +329,14 @@ object BattleEngine {
 
     fun toggleTile(state: BattleState, position: Int): BattleState {
         if (state.phase != Phase.PLAYER_TURN) return state
-        if (position in state.selection) return state.copy(selection = state.selection - position)
+        if (position in state.selection) return state.copy(selection = state.selection.takeWhile { it != position })
         if (!state.board[position].selectable) return state
         return state.copy(selection = state.selection + position)
     }
 
     fun removeLetter(state: BattleState, index: Int): BattleState {
         if (state.phase != Phase.PLAYER_TURN || index !in state.selection.indices) return state
-        return state.copy(selection = state.selection.filterIndexed { i, _ -> i != index })
+        return state.copy(selection = state.selection.take(index))
     }
 
     fun clearSelection(state: BattleState): BattleState = state.copy(selection = emptyList())
@@ -410,13 +426,27 @@ object BattleEngine {
         val freshlyLit = (state.selection + listOfNotNull(overkillAt, eliteAt) + returnedAt).map { refilled[it] }.filter { it.lit }.map { it.id }.toSet()
         // What the word does to the tiles around it, read off the board it was spelled on. A win ends every hazard.
         val reach = if (won) Reach() else state.board.reach(state.selection)
-        val ended = if (won) refilled.clearHazards() else endTurn(state, refilled, reach, random)
+        val ended = (if (won) refilled.clearHazards() else endTurn(state, refilled, reach, random)).settleColumns(state.selection)
         val (drops, rolled) = if (won) rollDrops(state, random) else emptyList<Item>() to state.luck
         // Tinder Box: about one word in four sets the enemy burning, on its own fair die. Flare tiles always do.
         val (lit, luck) = if (!won && Charm.TINDER_BOX in state.charms) rolled.oneIn(Luck.TINDER, Charms.TINDER_CHANCE, random) else false to rolled
         val kindled = if (won) 0 else tiles.count { it.shining == StarKind.FLARE } * maxOf(Stars.FLARE_MIN, total * Stars.FLARE_PCT / 100)
         val alight = (if (lit) maxOf(2, total * Charms.TINDER_PCT / 100) else 0) + kindled
-        val best = if (state.bestWord == null || total > state.bestWord.damage) BestWord(preview.word, total) else state.bestWord
+        val castWord = BestWord(
+            preview.word, total, buildList {
+                tiles.forEach { t ->
+                    t.star?.let { add("${Letters.face(t.letter)} · ${it.label}" + if (t.suppressed) " (dim)" else "") }
+                    t.hazard?.let { add("${Letters.face(t.letter)} · ${it.label}") }
+                }
+                addAll(preview.parts.boosts.map { "${it.first} ${it.second}%" })
+                addAll(preview.parts.flats.map { "${it.first} +${it.second}" })
+                if (preview.parts.halved) add("Thick hide")
+                if (preview.parts.muffled) add("Muffled")
+                if (state.brace > 0) add("Brace −${state.brace}")
+            }.joinToString("  /  ")
+        )
+        val best = (listOfNotNull(state.bestWord) + state.runnersUp + castWord)
+            .sortedByDescending { it.damage }.distinctBy { it.word }.take(3)
 
         val notes = buildList {
             // Focus applies to every word, so it isn't repeated in each message (the damage card lists it).
@@ -441,7 +471,6 @@ object BattleEngine {
                     else -> "thorns"
                 } + " −$thorn",
             )
-            if (reach.goingOut.isNotEmpty()) add("shadows put out ${reach.goingOut.size} celestial tile${if (reach.goingOut.size > 1) "s" else ""}")
             if (reach.hollowing.isNotEmpty()) add("the rime shatters")
             if (reach.thawing.isNotEmpty()) add("a star thaws")
             if (forged.isNotEmpty() && !won) add("${forged.size} celestial tile${if (forged.size > 1) "s" else ""} forged")
@@ -505,7 +534,10 @@ object BattleEngine {
             enemyHit = enemyHit,
             heroHit = heroHit,
             wordsCast = state.wordsCast + 1,
-            bestWord = best,
+            bestWord = best.first(),
+            longestCast = longer(state.longestCast, WordRecord(strike.word, strike.totalDamage)),
+            expeditionStats = state.expeditionStats?.afterStrike(strike),
+            runnersUp = best.drop(1),
             // A win also returns anything the enemy stole.
             inventory = state.inventory.addAll(drops).addAll(if (won) state.stolen else emptyList()),
             drops = drops,
@@ -530,7 +562,9 @@ object BattleEngine {
      */
     fun rollDrops(state: BattleState, random: Random): Pair<List<Item>, Luck> {
         // Whether it drops at all depends on its role (regulars sometimes, bosses always), on its own fair die.
-        val (drops0, luck0) = state.luck.chance(Luck.DROP_CHANCE, state.enemy.role.dropChance, random).let { (hit, l) ->
+        val guaranteed = state.expeditionStats != null && state.enemy.role == Role.ELITE
+        val (drops0, luck0) = if (guaranteed) state.enemy.drops.rollFair(state.luck, random)
+        else state.luck.chance(Luck.DROP_CHANCE, state.enemy.role.dropChance, random).let { (hit, l) ->
             if (hit) state.enemy.drops.rollFair(l, random) else emptyList<Item>() to l
         }
         var drops = drops0
@@ -566,22 +600,12 @@ object BattleEngine {
         return order
     }
 
-    /** Swaps every plain tile for a fresh letter; celestial tiles and rooted tiles stay. Costs the turn. */
+    /** A voluntary redraw clears hazards before any end-of-turn effects, even on celestial tiles. */
     fun newLetters(state: BattleState, random: Random, playable: (Board) -> Boolean = ANY_BOARD): BattleState {
         if (state.phase != Phase.PLAYER_TURN) return state
-        val redrawn = state.board.redrawPlain(random, playable)
-        // Only a lure under a celestial tile is still there to burst.
-        val burst = lureBurst(state.copy(board = redrawn), used = emptyList())
-        val absorbed = minOf(state.ward, burst)
-        val hurt = if (state.invincible) 0 else minOf(burst - absorbed, state.heroHp - 1)
-        val id = state.eventCounter + 1
+        val redrawn = state.board.clearHazards().redrawPlain(random, playable)
         return state.copy(
-            board = endTurn(state, redrawn, redrawn.reach(emptyList()), random),
-            heroHp = state.heroHp - hurt,
-            ward = state.ward - absorbed,
-            heroHit = if (hurt > 0) Hit(id, hurt, HitKind.DAMAGE) else state.heroHit,
-            eventCounter = if (hurt > 0) id else state.eventCounter,
-            damageTaken = state.damageTaken + hurt,
+            board = redrawn,
             hardened = (state.hardened - 1).coerceAtLeast(0),
             muted = (state.muted - 1).coerceAtLeast(0),
             barbTurns = (state.barbTurns - 1).coerceAtLeast(0),
@@ -589,9 +613,10 @@ object BattleEngine {
             familiarCharge = chargeFamiliar(state, won = false),
             selection = emptyList(),
             phase = Phase.ENEMY_TURN,
-            message = "You draw new letters. Celestial tiles stay." + if (hurt > 0) " The lure bursts for $hurt." else "",
+            message = "New letters drawn. Hazards cleared. Celestial tiles stay.",
             freshlyLit = emptySet(),
             usedNewLetters = true,
+            expeditionStats = state.expeditionStats?.let { it.copy(newLetters = it.newLetters + 1) },
         )
     }
 
@@ -603,7 +628,8 @@ object BattleEngine {
 
     /** Why an item can't be used right now, or null if it can. */
     fun whyNot(state: BattleState, item: Item): String? = when {
-        state.inventory[item] == 0 -> "You don't have any. Defeated enemies sometimes drop items."
+        item !in state.belt -> "Pack this item before battle."
+        state.available(item) == 0 -> "You don't have any. Defeated enemies sometimes drop items."
         state.phase == Phase.ENEMY_TURN -> "Wait for your turn."
         state.phase != Phase.PLAYER_TURN -> "The battle is over."
         state.itemUsed -> "One item per turn. You can use another next turn."
@@ -655,7 +681,13 @@ object BattleEngine {
     /** Uses an item. It doesn't end the turn, but it's the only item this turn. [targets] are Lantern Oil's tiles. */
     fun useItem(state: BattleState, item: Item, targets: Collection<Int> = emptyList()): BattleState {
         if (!canUse(state, item)) return state
-        val spent = state.copy(inventory = state.inventory.remove(item), itemUsed = true, spent = state.spent + item)
+        val complimentary = item == Item.DEWDROP && state.temporaryDewdrop
+        val spent = state.copy(
+            inventory = if (complimentary) state.inventory else state.inventory.remove(item),
+            temporaryDewdrop = state.temporaryDewdrop && !complimentary,
+            itemUsed = true,
+            spent = state.spent + item,
+        )
         return when (item) {
             Item.DEWDROP -> {
                 val healed = minOf(dewdropHeal(state), state.heroMaxHp - state.heroHp)
@@ -701,11 +733,13 @@ object BattleEngine {
         if (burn > 0 && state.enemyHp == 0) {
             val (drops, luck) = rollDrops(state, random)
             val id = state.eventCounter + 1
-            val (board, returned) = returnStars(state.board, state.stolenStars, random)
+            val (rewarded, halo) = if (state.enemy.role == Role.ELITE)
+                Overkill.forge(state.board, StarKind.HALO, random) else state.board to null
+            val (board, returned) = returnStars(rewarded, state.stolenStars, random)
             return state.copy(
                 phase = Phase.VICTORY,
                 board = board,
-                freshlyLit = returned.map { board[it].id }.toSet(),
+                freshlyLit = (returned + listOfNotNull(halo)).map { board[it].id }.toSet(),
                 stolenStars = emptyList(),
                 enemyScorch = 0,
                 drops = drops,
@@ -771,8 +805,9 @@ object BattleEngine {
             }
             is EnemyMove.Daze -> {
                 rawHits = listOf(move.damage)
-                if (!state.salted) dazed = true
-                action = if (state.salted) "strikes, but the salt keeps Wren's head clear" else "dazes Wren"
+                val resisted = Charm.SILVER_THIMBLE in state.charms || (Charm.THIMBLE in state.charms && random.nextBoolean())
+                if (!state.salted && !resisted) dazed = true
+                action = if (resisted) "strikes, but Wren resists Daze" else if (state.salted) "strikes, but the salt keeps Wren's head clear" else "dazes Wren"
             }
             is EnemyMove.Mend -> { enemyHeal = minOf(move.amount, state.enemy.maxHp - state.enemyHp); action = "mends" }
             is EnemyMove.Harden -> { hardened = move.turns; action = "hardens" }
@@ -786,7 +821,7 @@ object BattleEngine {
                 rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
                 // A star thief takes the best stars first; with none on the board it settles for an item.
                 val stars = if (move.stars > 0) board.tiles.indices.filter { board[it].lit }.sortedBy { STAR_WORTH.indexOf(board[it].star) }.take(move.stars) else emptyList()
-                val item = Item.entries.filter { inventory[it] > 0 }.maxByOrNull { inventory[it] }
+                val item = state.belt.filter { inventory[it] > 0 }.maxByOrNull { inventory[it] }
                 when {
                     stars.isNotEmpty() -> {
                         targets = stars

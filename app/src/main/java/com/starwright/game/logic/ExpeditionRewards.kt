@@ -1,0 +1,99 @@
+package com.starwright.game.logic
+
+private val byLength = compareBy<WordRecord> { it.word.length }.thenBy { it.damage }
+private val byPower = compareBy<WordRecord> { it.damage }.thenBy { it.word.length }
+
+internal fun longer(a: WordRecord?, b: WordRecord?) = listOfNotNull(a, b).maxWithOrNull(byLength)
+
+internal fun ExpeditionRecords.include(battle: BattleState): ExpeditionRecords {
+    val best = battle.bestWord?.let { WordRecord(it.word, it.damage) }
+    return copy(
+        turns = turns + battle.turn,
+        damageTaken = damageTaken + battle.damageTaken,
+        itemsUsed = itemsUsed + battle.spent.size,
+        longest = longer(longest, battle.longestCast ?: best),
+        strongest = listOfNotNull(strongest, best).maxWithOrNull(byPower),
+    )
+}
+
+data class AreaRecords(
+    val completions: Int = 0,
+    val fewestTurns: Int? = null,
+    val longest: WordRecord? = null,
+    val strongest: WordRecord? = null,
+    val flawless: Boolean = false,
+    val unaided: Boolean = false,
+) {
+    internal fun include(run: ExpeditionRecords) = AreaRecords(
+        completions + 1,
+        minOf(fewestTurns ?: run.turns, run.turns),
+        longer(longest, run.longest),
+        listOfNotNull(strongest, run.strongest).maxWithOrNull(byPower),
+        flawless || run.damageTaken == 0,
+        unaided || run.itemsUsed == 0,
+    )
+}
+
+/** Permanent rewards travel with the attempt. Inventory and luck already live on Expedition. */
+data class ExpeditionHistory(
+    val xp: Int = 0,
+    val stats: Stats = Stats(),
+    val achievements: Map<Achievement, Int> = emptyMap(),
+    val owned: Set<Charm> = emptySet(),
+    val progress: ExpeditionProgress = ExpeditionProgress(),
+    val areas: Map<Int, AreaRecords> = emptyMap(),
+    val eliteClaims: Map<String, Charm> = emptyMap(),
+) {
+    val hero get() = Levels.stats(Levels.levelFor(xp))
+
+    private fun give(charm: Charm?): ExpeditionHistory {
+        if (charm == null || charm in owned || Charms.upgrades[charm] in owned) return this
+        return copy(owned = Loadout(owned).give(charm).owned)
+    }
+
+    private fun update(next: Stats): ExpeditionHistory {
+        val earned = Achievement.newlyReached(next, achievements)
+        val tiers = achievements + earned.associate { it.achievement to it.tier }
+        return earned.fold(copy(stats = next, achievements = tiers)) { h, unlock -> h.give(unlock.reward) }
+    }
+
+    internal fun enter(opening: BattleState): ExpeditionHistory {
+        val enemy = opening.enemy
+        val seen = stats.copy(seen = stats.seen + enemy.id)
+            .noteLoadout(Loadout(owned, opening.charms)).noteInventory(opening.inventory)
+        val history = update(seen)
+        // Boss treasures appear on arrival. Companions join only after winning their trial.
+        val treasure = Charms.firstClearReward[enemy.id]?.takeUnless { it.familiar }
+        return if (enemy.boss) history.give(treasure) else history
+    }
+
+    internal fun leave(battle: BattleState): ExpeditionHistory {
+        val live = battle.expeditionStats ?: stats
+        val next = live.copy(itemsUsed = live.itemsUsed + battle.spent.size).noteInventory(battle.inventory)
+        return update(if (battle.isOver) next.afterBattle(battle) else next)
+    }
+
+    /** Called only by the transition out of a won encounter. The battle already credited its drops. */
+    internal fun victory(run: Expedition, enemy: EnemyDef, eliteRewards: Map<String, Charm>): ExpeditionHistory {
+        var awarded = creditWin(enemy)
+        if (enemy.role == Role.ELITE) awarded = awarded.claimElite(enemy.id, eliteRewards)
+        if (!run.cleared) return awarded
+        val best = (areas[run.area] ?: AreaRecords()).include(run.records)
+        return awarded.copy(progress = progress.record(run), areas = areas + (run.area to best))
+    }
+
+    /** Legacy encounters also award XP and gear, but never count as whole expeditions. */
+    internal fun creditWin(enemy: EnemyDef): ExpeditionHistory {
+        val first = stats.defeated[enemy.id] == 1
+        val gained = Levels.xpForWin(requireNotNull(Campaign.chapterOf(enemy)).number, enemy.role, first)
+        val result = copy(xp = xp + gained)
+        return if (first) result.give(Charms.firstClearReward[enemy.id]) else result
+    }
+
+    /** Missing catalog entries remain claimable when content arrives, without replaying the fight. */
+    fun claimElite(id: String, rewards: Map<String, Charm>): ExpeditionHistory {
+        if (id in eliteClaims || Campaign.byId(id)?.role != Role.ELITE || (stats.defeated[id] ?: 0) == 0) return this
+        val reward = rewards[id] ?: return this
+        return give(reward).copy(eliteClaims = eliteClaims + (id to reward))
+    }
+}

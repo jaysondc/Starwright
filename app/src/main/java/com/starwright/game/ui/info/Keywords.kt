@@ -48,7 +48,7 @@ object KeyColors {
 enum class Keyword(val label: String, val color: Color, val definition: String? = null, val aliases: List<String> = emptyList()) {
     POWER("Power", KeyColors.Stat, "Each letter's strength, 1 to 5. Rarer letters have more."),
     DAMAGE("damage", KeyColors.Stat),
-    CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forged by words of *6*+ letters. The first lands on the last letter's square. Kept until used, even through {New letters}.", listOf("celestial tiles", "celestial tile")),
+    CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forged by words of *6*+ letters. The first falls into the last letter's column. Kept until used, even through {New letters}.", listOf("celestial tiles", "celestial tile")),
     STAR("Star", KeyColors.Star, "*+2* {Power}."),
     HALO("Halo", KeyColors.Halo, "*+1* {Power}. Gain *${Stars.HALO_WARD}* {Ward} (*${Stars.haloWard(11)}* in Act II, *${Stars.haloWard(21)}* in Act III)."),
     MOON("Moon", KeyColors.Moon, "*+1* {Power}. Washes the move the enemy shows out of its plan (a wind-up goes with it): it skips ahead to the move after. Spell the word to see what it does next."),
@@ -67,7 +67,7 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     DRIFTING("Drifting", KeyColors.Hazard, "Its letter changes every turn.", listOf("Drift")),
     THORNED("Thorned", KeyColors.Hazard, "Using it costs Wren *${Board.THORN_DAMAGE}* HP.", listOf("Thorn")),
     BLIGHTED("Blighted", KeyColors.Hazard, "Worth *0* {Power}. Spreads to a neighbor at the end of your turn unless used.", listOf("Blight")),
-    SHADOWED("Shadowed", KeyColors.Hazard, "At the end of your turn, {celestial tiles} touching it go out, unless you used it.", listOf("Shadow")),
+    SHADOWED("Shadowed", KeyColors.Hazard, "Disables its own and adjacent {celestial tiles} until removed. Never fades.", listOf("Shadow")),
     LURING("Luring", KeyColors.Hazard, "Using it costs Wren HP, twice as much each turn. Left unused, it bursts for its last price.", listOf("Lure")),
     RIMED("Rimed", KeyColors.Hazard, "When used, it shatters: tiles touching it that aren't in the word are {Hollowed}.", listOf("Rime")),
     FROZEN("Frozen", KeyColors.Hazard, "A {celestial tile} that gives no bonus until it thaws. Use a tile touching it to thaw it.", listOf("Freeze")),
