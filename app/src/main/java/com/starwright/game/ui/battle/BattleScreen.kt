@@ -624,7 +624,10 @@ private fun EndSummary(state: BattleState, won: Boolean, status: ExpeditionStatu
         Text(it, color = Palette.GoldPale, textAlign = TextAlign.Center)
         Text(status.mastery, color = Palette.Mist, textAlign = TextAlign.Center)
     }
-    state.bestWord?.let { Text("Best word: ${it.word} (${it.damage})", color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+    state.bestWord?.let { best ->
+        Text("Best word: ${best.word} (${best.damage})", color = Color.White, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center, modifier = Modifier.holdForInfo({ InfoText.result(best) }))
+    }
     // A graded finish left a celestial tile on the board for the next battle.
     if (won) state.finish?.let { grade ->
         Row(verticalAlignment = Alignment.CenterVertically) {

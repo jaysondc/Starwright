@@ -52,6 +52,9 @@ import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Role
 import com.starwright.game.ui.Rewards
+import com.starwright.game.ui.info.InfoCard
+import com.starwright.game.ui.info.InfoText
+import com.starwright.game.ui.info.holdForInfo
 import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.art.svg.StripArt
 import com.starwright.game.ui.battle.fx.FxAnchors
@@ -61,7 +64,7 @@ import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 
 /** One reward, floated up over the stage. */
-private class Reward(val text: String, val bg: Color, val ink: Color, val edge: Color? = null, val icon: (androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)? = null)
+private class Reward(val text: String, val bg: Color, val ink: Color, val edge: Color? = null, val info: InfoCard? = null, val icon: (androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)? = null)
 
 /**
  * A win, without a card to close: the star is named, the rewards float up over the stage as chips, and the board dims
@@ -113,10 +116,10 @@ internal fun WinOverlay(
         if (rewards.xp > 0) add(Reward("+${(rewards.xp * (enter.value * 1.1f).coerceAtMost(1f)).toInt()} XP", Palette.Mint, Palette.Ink))
         if (rewards.leveledUp) add(Reward("Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}", Palette.Gold, Palette.Ink))
         state.drops.groupingBy { it }.eachCount().forEach { (item, n) ->
-            add(Reward("${item.label} ×$n", Palette.NightHigh, Palette.GoldPale, Palette.Rose) { drawItemIcon(item) })
+            add(Reward("${item.label} ×$n", Palette.NightHigh, Palette.GoldPale, Palette.Rose, InfoText.item(item, n, null)) { drawItemIcon(item) })
         }
         if (state.stolen.isNotEmpty()) add(Reward("Recovered: " + state.stolen.joinToString(", ") { it.label }, Palette.NightHigh, Palette.GoldPale, Palette.Teal))
-        newCharms.forEach { c -> add(Reward((if (c.familiar) "New familiar · " else "New charm · ") + c.label, Palette.NightHigh, Palette.Teal, Palette.Teal) { drawCharmIcon(c, true) }) }
+        newCharms.forEach { c -> add(Reward((if (c.familiar) "New familiar · " else "New charm · ") + c.label, Palette.NightHigh, Palette.Teal, Palette.Teal, InfoText.charm(c)) { drawCharmIcon(c, true) }) }
         rewards.achievements.forEach { u ->
             val col = Palette.tier(u.tier, u.achievement.isLadder)
             add(Reward(u.title, Palette.NightHigh, col, col) { val r = size.minDimension / 2; drawPath(starPath(center.x, center.y, r, r * 0.38f), col) })
@@ -146,7 +149,8 @@ internal fun WinOverlay(
                 StarNamed(named, enter.value, relit)
                 (listOfNotNull(state.bestWord) + state.runnersUp).forEachIndexed { index, best ->
                     Text((if (index == 0) "Best word  ·  " else "") + "${best.word}  ✦  ${best.damage}", color = Palette.GoldPale,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.background(Palette.Night.copy(alpha = .86f), RoundedCornerShape(8.dp)).padding(6.dp))
+                        fontWeight = FontWeight.Bold, modifier = Modifier.holdForInfo({ InfoText.result(best) })
+                            .background(Palette.Night.copy(alpha = .86f), RoundedCornerShape(8.dp)).padding(6.dp))
                     if (best.details.isNotEmpty()) Text(best.details, color = Color.White, fontSize = 13.sp,
                         modifier = Modifier.background(Palette.Night.copy(alpha = .86f)).padding(4.dp))
                 }
@@ -208,6 +212,7 @@ private fun RewardChip(r: Reward, t: Float) {
     Row(
         Modifier
             .graphicsLayer { alpha = t; translationY = (1f - t) * 40f; scaleX = 0.8f + 0.2f * t; scaleY = scaleX }
+            .then(if (r.info != null) Modifier.holdForInfo({ r.info }) else Modifier)
             .background(r.bg, RoundedCornerShape(50))
             .then(if (r.edge != null) Modifier.border(1.5.dp, r.edge, RoundedCornerShape(50)) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),

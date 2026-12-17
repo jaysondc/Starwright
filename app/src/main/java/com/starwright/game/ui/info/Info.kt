@@ -3,6 +3,9 @@ package com.starwright.game.ui.info
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,11 +47,10 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
@@ -84,19 +86,29 @@ class InfoController {
     var sticky by mutableStateOf(false)
         private set
 
-    /** What is being held, in window pixels: a held card sits right beside it. Null for cards opened from a button. */
-    var anchor by mutableStateOf<Rect?>(null)
+    /** Pointer in window pixels, or null for a button or accessibility action. */
+    var anchor by mutableStateOf<Offset?>(null)
         private set
 
     /** Height of the screen in px, so a card can avoid covering what is being held. */
     var screenHeight by mutableFloatStateOf(0f)
 
-    fun show(card: InfoCard, anchorY: Float, sticky: Boolean = false, anchor: Rect? = null) {
+    fun show(card: InfoCard, anchorY: Float, sticky: Boolean = false, anchor: Offset? = null) {
+        if (this.card != card) heldScroll = null
         this.card = card
         // Without an anchor, put the card on the half of the screen away from the finger.
         this.showAtBottom = screenHeight > 0f && anchorY < screenHeight / 2
         this.sticky = sticky
         this.anchor = anchor
+    }
+
+    internal var heldScroll: ScrollState? = null
+
+    // A large accessibility font may leave too little room for the full glossary.
+    fun release() {
+        val limit = heldScroll?.maxValue ?: 0
+        if (limit in 1 until Int.MAX_VALUE) sticky = true else hide()
+        heldScroll = null
     }
 
     fun hide() {
@@ -124,16 +136,16 @@ fun Modifier.holdForInfo(
     val info = LocalInfo.current
     val haptics = LocalHapticFeedback.current
     var anchorY by remember { mutableFloatStateOf(0f) }
-    var bounds by remember { mutableStateOf<Rect?>(null) }
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val currentCard by rememberUpdatedState(card)
     val currentTap by rememberUpdatedState(onTap)
     val currentTapEnabled by rememberUpdatedState(tapEnabled)
 
     this
-        .onGloballyPositioned { val b = it.boundsInWindow(); anchorY = b.center.y; bounds = b }
+        .onGloballyPositioned { val b = it.boundsInWindow(); anchorY = b.center.y; coordinates = it }
         .pointerInput(Unit) {
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
+                val down = awaitFirstDown(requireUnconsumed = false)
                 var released = false
                 val beforeTimeout = withTimeoutOrNull(minOf(HOLD_MS, viewConfiguration.longPressTimeoutMillis)) {
                     released = waitForUpOrCancellation() != null
@@ -142,9 +154,23 @@ fun Modifier.holdForInfo(
                 if (beforeTimeout == null) {
                     // Held: explain until the finger lifts.
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    info.show(currentCard(), anchorY, anchor = bounds)
-                    waitForUpOrCancellation()
-                    info.hide()
+                    val shown = currentCard()
+                    fun showAt(position: Offset) {
+                        val point = coordinates?.takeIf { it.isAttached }?.localToWindow(position) ?: return
+                        info.show(shown, point.y, anchor = point)
+                    }
+                    showAt(currentEvent.changes.firstOrNull { it.id == down.id }?.position ?: down.position)
+                    try {
+                        // Own the gesture through lift, including moves over neighbouring plates.
+                        do {
+                            val event = awaitPointerEvent()
+                            event.changes.firstOrNull { it.id == down.id && it.pressed }?.let { showAt(it.position) }
+                            event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                        info.release()
+                    } finally {
+                        info.hide()
+                    }
                 } else if (released && currentTapEnabled) {
                     currentTap?.invoke()
                 }
@@ -155,9 +181,12 @@ fun Modifier.holdForInfo(
                 while (true) {
                     val event = awaitPointerEvent()
                     val type = event.changes.firstOrNull()?.type
-                    if (type != PointerType.Mouse && type != PointerType.Stylus) continue
+                    if (info.sticky || type != PointerType.Mouse && type != PointerType.Stylus) continue
                     when (event.type) {
-                        PointerEventType.Enter -> info.show(currentCard(), anchorY, anchor = bounds)
+                        PointerEventType.Enter, PointerEventType.Move -> {
+                            val point = coordinates?.takeIf { it.isAttached }?.localToWindow(event.changes.first().position) ?: continue
+                            info.show(currentCard(), point.y, anchor = point)
+                        }
                         PointerEventType.Exit -> info.hide()
                     }
                 }
@@ -174,55 +203,38 @@ fun Modifier.holdForInfo(
 fun InfoOverlay(modifier: Modifier = Modifier) {
     val info = LocalInfo.current
     val card = info.card
-    if (info.sticky && card != null) {
-        // A sticky card (help, or opened by a screen reader) closes with a tap anywhere.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.35f))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { info.dismiss() },
-        )
-    }
     val anchor = info.anchor
-    if (anchor != null && !info.sticky) {
-        // Held: the card sits right by what's held, above it when there's room (the finger comes from below),
-        // otherwise under it, centered on it and kept on screen.
-        var origin by remember { mutableStateOf(Offset.Zero) }
+    if (anchor != null && !info.sticky && card != null) {
+        var origin by remember { mutableStateOf<Offset?>(null) }
+        val scroll = rememberScrollState()
+        androidx.compose.runtime.SideEffect { info.heldScroll = scroll }
         BoxWithConstraints(modifier.fillMaxSize().safeDrawingPadding().padding(12.dp).onGloballyPositioned { origin = it.positionInWindow() }) {
             val wide = maxWidth >= 720.dp
-            val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
             Layout(
-                content = {
-                    AnimatedVisibility(visible = card != null, enter = fadeIn(), exit = fadeOut()) {
-                        card?.let { CardBlock(it, sticky = false, wide = wide) }
-                    }
-                },
+                content = { Box(Modifier.verticalScroll(scroll)) { CardBlock(card, sticky = false, wide = wide) } },
                 modifier = Modifier.fillMaxSize(),
             ) { measurables, constraints ->
-                val placeable = measurables.firstOrNull()?.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val point = anchor - (origin ?: Offset.Zero)
+                val space = inspectionSpace(constraints.maxHeight, point.y.toInt(), 48.dp.roundToPx())
+                val box = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = space.available))
                 layout(constraints.maxWidth, constraints.maxHeight) {
-                    if (placeable == null) return@layout
-                    val a = anchor.translate(-origin.x, -origin.y)
-                    val above = a.top.toInt() - gap - placeable.height
-                    val below = a.bottom.toInt() + gap
-                    val y = when {
-                        above >= 0 -> above
-                        below + placeable.height <= constraints.maxHeight -> below
-                        else -> (constraints.maxHeight - placeable.height).coerceAtLeast(0)
-                    }
-                    val x = (a.center.x.toInt() - placeable.width / 2).coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0))
-                    placeable.place(x, y)
+                    if (origin != null) box.place(inspectionLeft(constraints.maxWidth, point.x.toInt(), box.width), space.top(box.height))
                 }
             }
         }
         return
     }
-    BoxWithConstraints(modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), contentAlignment = if (info.showAtBottom) Alignment.BottomCenter else Alignment.TopCenter) {
+    // Put dismissal on the parent so a tap inside a scrollable card closes it too.
+    val scrim = if (info.sticky && card != null) Modifier
+        .background(Color.Black.copy(alpha = 0.35f))
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { info.dismiss() }
+    else Modifier
+    BoxWithConstraints(modifier.fillMaxSize().then(scrim).safeDrawingPadding().padding(12.dp), contentAlignment = if (info.showAtBottom) Alignment.BottomCenter else Alignment.TopCenter) {
         // Wide screens put the glossary beside the card; phones stack it underneath.
         val wide = maxWidth >= 720.dp
         AnimatedVisibility(visible = card != null, enter = fadeIn(), exit = fadeOut()) {
             val shown = card ?: return@AnimatedVisibility
-            CardBlock(shown, info.sticky, wide)
+            Box(Modifier.verticalScroll(rememberScrollState())) { CardBlock(shown, info.sticky, wide) }
         }
     }
 }

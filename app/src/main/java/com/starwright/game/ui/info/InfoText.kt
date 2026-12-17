@@ -52,10 +52,14 @@ object InfoText {
 
     private fun key(k: Keyword) = "{${k.label}}"
 
+    fun result(word: com.starwright.game.logic.BestWord) = InfoCard(
+        word.word, listOf("*${word.damage}* {damage}.", word.details).filter { it.isNotBlank() },
+    )
+
     /** [lurePrices] are what a luring tile costs this turn and then on each turn it has left. */
     fun tile(tile: Tile, freshlyLit: Boolean, lurePrices: List<Int> = emptyList()): InfoCard {
         val lines = buildList {
-            add("*${tile.power}* {Power}" + (tile.shining?.takeIf { !tile.drained }?.let { " (*${Letters.power(tile.letter)}* + *${it.bonus}*)." } ?: "."))
+            add("*${tile.power}*" + (tile.shining?.takeIf { !tile.drained }?.let { " (*${Letters.power(tile.letter)}* + *${it.bonus}*)" } ?: ""))
             if (tile.letter == Letters.QU) add("Counts as *2* letters.")
             tile.star?.let { add("${key(starKeyword(it))} {celestial tile}." + if (freshlyLit) " Just forged." else "") }
             if (tile.suppressed) add("Shadow nearby · celestial bonus disabled.")
