@@ -239,13 +239,13 @@ internal fun starTint(kind: StarKind): Color = when (kind) {
 
 /** The glyph engraved in each celestial tile (16-unit box). */
 internal fun starGlyph(kind: StarKind): Pair<String, Boolean> = when (kind) {
-    StarKind.STAR -> "M8 4.6a3.4 3.4 0 1 0 0.01 0Z M8 0.8v2 M8 13.2v2 M0.8 8h2 M13.2 8h2 M2.9 2.9l1.4 1.4 M11.7 11.7l1.4 1.4 M13.1 2.9l-1.4 1.4 M4.3 11.7l-1.4 1.4" to true
-    StarKind.HALO -> "M10.8 1.6A6.6 6.6 0 1 0 14.6 12.4A5.4 5.4 0 0 1 10.8 1.6Z" to true
-    StarKind.MOON -> "M1 6.5Q4 2.5 7 6.5T13 6.5 M1 11.5Q4 7.5 7 11.5T13 11.5" to false
-    StarKind.METEOR -> "M11 2.4a2.6 2.6 0 1 0 0.01 0Z M9.2 6.8L2 14 M10.6 8.2L5 13.8 M7.8 5.4L2.2 11" to true
-    StarKind.FLARE -> "M8 1.2C9 4.2 12.4 5.6 12.4 9.6A4.4 4.4 0 0 1 3.6 9.6C3.6 7.4 4.8 6.2 5.8 5.2C5.8 6.8 6.6 7.8 7.4 7.8C7.4 5.8 6.8 3.8 8 1.2Z" to true
-    StarKind.COMET -> "M8 1v14 M2 4.5l12 7 M14 4.5l-12 7 M6.4 2.2L8 3.6L9.6 2.2 M6.4 13.8L8 12.4L9.6 13.8" to false
-    StarKind.NEBULA -> "M8 1.4C10.6 5 13 7.6 13 10.2A5 5 0 0 1 3 10.2C3 7.6 5.4 5 8 1.4Z" to true
+    StarKind.STAR -> "M8 0L10 6L16 8L10 10L8 16L6 10L0 8L6 6Z" to true
+    StarKind.HALO -> "M1 8a7 4 0 1 0 14 0a7 4 0 1 0 -14 0M8 1V4M8 12V15" to false
+    StarKind.MOON -> "M10 1A7 7 0 1 0 15 11A6 6 0 0 1 10 1Z" to true
+    StarKind.METEOR -> "M15 1L11 12L7 15L2 13L1 8L5 5L4 9L10 2L9 7Z" to true
+    StarKind.FLARE -> "M8 0Q15 7 13 12Q8 18 3 12Q1 9 4 5L6 9Z" to true
+    StarKind.COMET -> "M1 14L5 9M2 10L4 8M6 14L8 12M10 1V11M5 6H15M6 2L14 10M14 2L6 10" to false
+    StarKind.NEBULA -> "M14 8Q16 1 8 3Q1 5 3 11Q5 16 11 13Q15 10 10 7Q6 5 6 9L8 10" to false
 }
 
 private val glyphCache = HashMap<String, androidx.compose.ui.graphics.Path>()
@@ -507,6 +507,7 @@ fun LetterTile(
     sketch: Boolean = false,
     /** The celestial tile this square would get from the word. */
     forging: StarKind? = null,
+    recap: Boolean = false,
     onClick: () -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -515,7 +516,7 @@ fun LetterTile(
     val selected = selectedOrder != null
     val power = Letters.power(tile.letter)
     val star = tile.star
-    val glowT = if (tile.shining != null) {
+    val glowT = if (!recap && (tile.star != null || tile.hazard != null || tile.glow)) {
         val t by rememberInfiniteTransition(label = "lit").animateFloat(0f, 1f, infiniteRepeatable(tween(if (fresh) 600 else 1600, easing = LinearEasing), RepeatMode.Reverse), label = "glow")
         t
     } else 0f
@@ -525,27 +526,32 @@ fun LetterTile(
     } else 1f
 
     // Face, ink, rim and the shadow under the plate.
-    data class Look(val face: Brush, val ink: Color, val ring: Color, val ringW: Dp, val under: Color, val glow: Color?)
-    val ivory = IVORY
+    data class Look(val face: Brush, val ink: Color, val under: Color, val glow: Color?)
+    val ivory = when {
+        tile.suppressed -> Brush.verticalGradient(listOf(Color(0xFF9086BF), Color(0xFFE3DDF7), Color(0xFF9086BF)))
+        tile.shining != null -> Brush.linearGradient(listOf(Palette.IvoryLight, starTint(tile.shining!!), Palette.Ivory))
+        tile.glow -> Brush.verticalGradient(listOf(Palette.GoldPale, Palette.Ivory))
+        else -> IVORY
+    }
     val look = when {
-        tile.hazard == Hazard.ROOTED -> Look(Brush.linearGradient(listOf(Color(0xFF5C6B4A), Color(0xFF3D4A35))), Color(0xFFDDE8C8), Color(0xFF4FA36B), 2.dp, Color(0xFF2B3A25), null)
-        tile.hazard == Hazard.HOLLOWED -> Look(HOLLOW, Color(0x8CB9BEDF), rim(1), 2.dp, rimDark(1), null)
-        tile.hazard == Hazard.SHADOWED -> Look(Brush.linearGradient(listOf(Color(0xFF5A5286), Color(0xFF2A2648))), Color(0xFFD9D2FF), Color(0xFF8A7AC8), 2.dp, Color(0xFF1B1834), null)
-        tile.hazard == Hazard.FROZEN -> Look(Brush.linearGradient(listOf(Color(0xFFE6F6FF), Color(0xFF9CC9E4))), Color(0xFF3A6580), Color(0xFFBFE6FF), 3.dp, Color(0xFF5F93B2), null)
-        tile.hazard == Hazard.RIMED -> Look(ivory, Palette.Ink, Color(0xFF8FD0F0), 2.5.dp, Color(0xFF5F93B2), null)
-        tile.hazard == Hazard.LURING -> Look(ivory, Color(0xFFA02A5A), LURE, 2.dp, Color(0xFF8A2A52), LURE)
-        tile.hazard == Hazard.BLIGHTED -> Look(Brush.linearGradient(listOf(Color(0xFF6E7A4A), Color(0xFF3E4628))), Color(0xFFD8E0B0), Color(0xFFB8D060), 2.dp, Color(0xFF2B3A25), null)
-        tile.hazard == Hazard.DRIFTING -> Look(ivory, Palette.Drift, Palette.Drift, 2.dp, rimDark(1), null)
-        star != null -> Look(ivory, Palette.Ink, starTint(star), 2.dp, rimDark(1), starTint(star))
-        else -> Look(ivory, Palette.Ink, RIMS[1], 2.dp, RIM_DARK[1], null)
+        tile.hazard == Hazard.ROOTED -> Look(Brush.linearGradient(listOf(Color(0xFF5C6B4A), Color(0xFF3D4A35))), Color(0xFFDDE8C8), Color(0xFF2B3A25), null)
+        tile.hazard == Hazard.HOLLOWED -> Look(HOLLOW, Color(0xFFE9E4FF), rimDark(1), null)
+        tile.hazard == Hazard.SHADOWED -> Look(Brush.linearGradient(listOf(Color(0xFF5A5286), Color(0xFF2A2648))), Color(0xFFD9D2FF), Color(0xFF1B1834), null)
+        tile.hazard == Hazard.FROZEN -> Look(Brush.linearGradient(listOf(Color(0xFFE6F6FF), Color(0xFF9CC9E4))), Color(0xFF3A6580), Color(0xFF5F93B2), null)
+        tile.hazard == Hazard.RIMED -> Look(ivory, Palette.Ink, Color(0xFF5F93B2), null)
+        tile.hazard == Hazard.LURING -> Look(ivory, Color(0xFFA02A5A), Color(0xFF8A2A52), LURE)
+        tile.hazard == Hazard.BLIGHTED -> Look(Brush.linearGradient(listOf(Color(0xFF6E7A4A), Color(0xFF3E4628))), Color(0xFFD8E0B0), Color(0xFF2B3A25), null)
+        tile.hazard == Hazard.DRIFTING -> Look(Brush.verticalGradient(listOf(Color(0xFFB8E6FA), Palette.Ivory)), Color(0xFF244979), rimDark(1), null)
+        star != null -> Look(ivory, Palette.Ink, rimDark(1), tile.shining?.let(::starTint))
+        else -> Look(ivory, Palette.Ink, RIM_DARK[1], null)
     }
     val ring = when {
         pick == PickMark.PICKED -> KeyColors.Star
         pick == PickMark.CHOICE -> KeyColors.Star.copy(alpha = choiceGlow)
         selected -> Palette.Gold
-        else -> look.ring
+        else -> Palette.Brass
     }
-    val ringW = if (selected || pick != PickMark.NONE) 3.dp else look.ringW
+    val ringW = if (selected || pick != PickMark.NONE) 3.dp else minOf(2.dp, width * .04f)
     val glow = when {
         selected -> Palette.Gold.copy(alpha = 0.6f)
         look.glow != null && tile.shining != null -> look.glow.copy(alpha = 0.35f + 0.25f * glowT)
@@ -574,24 +580,12 @@ fun LetterTile(
                     style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
             } else Modifier.border(BorderStroke(ringW, ring), shape))
             .clip(shape)
-            .holdForInfo(card = { InfoText.tile(tile, fresh, price) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}"),
+            .then(if (recap) Modifier else Modifier.holdForInfo(card = { InfoText.tile(tile, fresh, price) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}")),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val w = size.width; val h = size.height
-            // Specks in the ivory.
-            if (tile.hazard == null || tile.hazard == Hazard.THORNED || tile.hazard == Hazard.RIMED || tile.hazard == Hazard.LURING || tile.hazard == Hazard.DRIFTING) {
-                drawCircle(Palette.Ink.copy(alpha = 0.22f), radius = 1.2.dp.toPx(), center = Offset(w * 0.78f, h * 0.24f))
-                drawCircle(Palette.Ink.copy(alpha = 0.16f), radius = 1.dp.toPx(), center = Offset(w * 0.24f, h * 0.74f))
-                drawCircle(Palette.Ink.copy(alpha = 0.12f), radius = 1.dp.toPx(), center = Offset(w * 0.6f, h * 0.82f))
-            }
-            star?.let { k ->
-                if (tile.shining != null) drawCircle(Brush.radialGradient(listOf(starTint(k).copy(alpha = 0.4f), Color.Transparent), center = center, radius = minOf(w, h) * 0.6f), radius = minOf(w, h) * 0.6f)
-                val side = minOf(w, h) * 0.64f
-                val (d, filled) = starGlyph(k)
-                drawGlyph16(d, filled, Palette.Ink.copy(alpha = 0.16f), Offset((w - side) / 2, (h - side) / 2), side)
-            }
             drawHazardMarks(tile)
+            drawInlay(tile, glowT, sketch)
             mark?.let { drawReachMark(it) }
         }
         val fs = with(density) { (minOf(width, height * 1.16f) * if (tile.letter == Letters.QU) 0.32f else 0.4f).toSp() }
@@ -601,11 +595,11 @@ fun LetterTile(
             fontFamily = Fonts.heading,
             fontWeight = FontWeight.SemiBold,
             fontSize = fs,
-            modifier = Modifier.alpha(if (selected && !sketch) 0.4f else 1f),
+            modifier = Modifier.alpha(if (selected && !sketch) 0.78f else 1f),
         )
-        if (tile.hazard != Hazard.HOLLOWED) Text(
+        if (!tile.drained) Text(
             text = "•".repeat(power),
-            color = if (tile.hazard == Hazard.ROOTED || tile.hazard == Hazard.SHADOWED) look.ink else Color(0xFF8E7F5A),
+            color = if (sketch || tile.hazard == Hazard.ROOTED || tile.hazard == Hazard.SHADOWED || tile.drained) Palette.Ivory else Palette.Ink,
             fontSize = with(density) { (minOf(width, height) * 0.13f).toSp() },
             letterSpacing = 1.sp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = width * 0.09f, bottom = height * 0.04f),
@@ -725,7 +719,7 @@ private fun DrawScope.drawHazardMarks(tile: Tile) {
             drawCircle(Brush.radialGradient(listOf(Color(0xFF0B0820).copy(alpha = 0.75f), Color.Transparent), center = at, radius = w * 0.3f), radius = w * 0.3f, center = at)
         }
         // A will-o'-the-wisp over the letter.
-        Hazard.LURING -> drawGlyph16("M8 1.2C9 4.2 12.4 5.6 12.4 9.6A4.4 4.4 0 0 1 3.6 9.6C3.6 7.4 4.8 6.2 5.8 5.2C5.8 6.8 6.6 7.8 7.4 7.8C7.4 5.8 6.8 3.8 8 1.2Z", true, LURE, Offset(w * 0.7f, h * 0.06f), w * 0.24f)
+        Hazard.LURING -> drawGlyph16("M8 1.2C9 4.2 12.4 5.6 12.4 9.6A4.4 4.4 0 0 1 3.6 9.6C3.6 7.4 4.8 6.2 5.8 5.2C5.8 6.8 6.6 7.8 7.4 7.8C7.4 5.8 6.8 3.8 8 1.2Z", true, LURE, Offset(w * 0.07f, h * 0.39f), w * 0.19f)
         // Ice shards growing in from the corners.
         Hazard.RIMED -> scale(w / 76f, h / 76f, pivot = Offset.Zero) {
             val ice = svgPath("M0 0H30L20 7L14 20L7 15L0 32Z M76 0V26L69 17L58 12L50 0Z M76 76H44L56 69L61 56L69 60L76 46Z M0 76V50L8 58L18 64L26 76Z")
@@ -961,7 +955,7 @@ private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (I
         BattleEngine.canUse(state, candidate) && when (candidate) {
             Item.DEWDROP -> state.heroVitality <= .5f
             Item.CLARITY_SALT -> state.hasAilments
-            Item.LANTERN_OIL -> state.board.hazardPositions.size >= 2 || state.board.tiles.any { it.hazard == Hazard.SHADOWED }
+            Item.LANTERN_OIL -> state.board.cleanable.size >= 2 || state.board.cleanable.any { state.board[it].hazard == Hazard.SHADOWED }
             Item.QUIET_BELL -> state.windUp
             Item.EMBER_VIAL -> state.word.length >= 6
             Item.STARSEED -> state.board.tiles.none { it.lit }

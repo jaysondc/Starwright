@@ -13,21 +13,23 @@ object BattleSave {
         Hazard.BLIGHTED to 'B', Hazard.SHADOWED to 'W', Hazard.LURING to 'L', Hazard.RIMED to 'I', Hazard.FROZEN to 'F',
     )
 
-    /** Four characters per tile: letter, star, hazard, the hazard's countdown. The tile count gives the shape. */
+    /** Letter, star, hazard, countdown. Lowercase letter marks Glow and lowercase hazard marks resistance. */
     fun encodeBoard(board: Board): String = board.tiles.joinToString("") { t ->
-        "${t.letter}${t.star?.let { STAR_CODES[it] } ?: '-'}${t.hazard?.let { HAZARD_CODES[it] } ?: '-'}${t.hazardTurns.coerceIn(0, 9)}"
+        val code = t.hazard?.let { HAZARD_CODES[it] } ?: '-'
+        "${if (t.glow) t.letter.lowercaseChar() else t.letter}${t.star?.let { STAR_CODES[it] } ?: '-'}${if (t.resistant) code.lowercaseChar() else code}${t.hazardTurns.coerceIn(0, 9)}"
     }
 
     fun decodeBoard(text: String): Board? {
         val size = BoardShape.ofSize(text.length / 4)?.size?.takeIf { text.length % 4 == 0 } ?: return null
         val tiles = (0 until size).map { i ->
-            val letter = text[i * 4]
+            val letter = text[i * 4].uppercaseChar()
             if (letter !in 'A'..'Z') return null
             val star = STAR_CODES.entries.firstOrNull { it.value == text[i * 4 + 1] }?.key
-            val hazard = HAZARD_CODES.entries.firstOrNull { it.value == text[i * 4 + 2] }?.key
+            val hazard = HAZARD_CODES.entries.firstOrNull { it.value == text[i * 4 + 2].uppercaseChar() }?.key
             val turns = text[i * 4 + 3].digitToIntOrNull() ?: 0
             // Saves from before hazards faded kept a countdown only for roots; the rest start a fresh one.
-            Tile(i.toLong(), letter, star, hazard, if (hazard == null) 0 else if (turns > 0) turns else Board.HAZARD_TURNS)
+            Tile(i.toLong(), letter, star, hazard, if (hazard == null) 0 else if (turns > 0) turns else Board.HAZARD_TURNS,
+                glow = text[i * 4].isLowerCase(), resistant = hazard != null && text[i * 4 + 2].isLowerCase())
         }
         return Board(tiles, size.toLong())
     }
@@ -58,6 +60,12 @@ object BattleSave {
         add("enemyHp=${state.enemyHp}")
         add("heroHp=${state.heroHp}")
         add("heroMaxHp=${state.heroMaxHp}")
+        add("streak=${state.plainStreak}")
+        (listOfNotNull(state.bestWord) + state.runnersUp).forEachIndexed { i, best ->
+            add("faces$i=" + best.faces.joinToString(";") { t ->
+                listOf(t.id, t.letter, t.star, t.hazard, t.hazardTurns, t.suppressed, t.glow, t.resistant, t.glowBonus).joinToString(",")
+            })
+        }
         state.runnersUp.forEachIndexed { i, word -> add("runner$i=${word.word}:${word.damage}:${word.details}") }
         add("belt=" + state.belt.joinToString(",") { it.name })
         state.bestWord?.let { add("details=${it.details}") }
@@ -125,6 +133,13 @@ object BattleSave {
         val m = text.lines().mapNotNull { line -> line.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
         fun int(k: String) = m[k]?.toIntOrNull()
         val enemy = m["enemy"]?.let(enemyById) ?: return null
+        fun faces(index: Int) = m["faces$index"].orEmpty().split(';').mapNotNull { row ->
+            val f = row.split(',')
+            if (f.size != 9) return@mapNotNull null
+            Tile(f[0].toLongOrNull() ?: return@mapNotNull null, f[1].singleOrNull() ?: return@mapNotNull null,
+                StarKind.entries.find { it.name == f[2] }, Hazard.entries.find { it.name == f[3] },
+                f[4].toIntOrNull() ?: 0, f[5].toBoolean(), f[6].toBoolean(), f[7].toBoolean(), f[8].toIntOrNull() ?: 0)
+        }
         val board = if (m["snapshot"]?.substringBefore(',') == m["board"] && "snapshot" in m) restoreBoard(m.getValue("snapshot")) ?: return null
             else m["board"]?.let(::decodeBoard) ?: return null
         val heroMaxHp = int("heroMaxHp") ?: return null
@@ -153,13 +168,14 @@ object BattleSave {
             phase = phase,
             turn = int("turn") ?: 1,
             message = m["message"].orEmpty(),
+            plainStreak = int("streak") ?: 0,
             wordsCast = int("wordsCast") ?: 0,
             runnersUp = (0..1).mapNotNull { i ->
                 val fields = m["runner$i"]?.split(":", limit = 3) ?: return@mapNotNull null
                 if (fields.size != 3) return@mapNotNull null
-                BestWord(fields[0], fields[1].toIntOrNull() ?: return@mapNotNull null, fields[2])
+                BestWord(fields[0], fields[1].toIntOrNull() ?: return@mapNotNull null, fields[2], faces(i + 1))
             },
-            bestWord = m["best"]?.split(":")?.takeIf { it.size == 2 }?.let { (w, d) -> d.toIntOrNull()?.let { BestWord(w, it, m["details"].orEmpty()) } },
+            bestWord = m["best"]?.split(":")?.takeIf { it.size == 2 }?.let { (w, d) -> d.toIntOrNull()?.let { BestWord(w, it, m["details"].orEmpty(), faces(0)) } },
             drops = m["drops"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
             damageTaken = int("damageTaken") ?: 0,
             usedNewLetters = m["newLetters"] == "true",

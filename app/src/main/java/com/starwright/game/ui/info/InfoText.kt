@@ -59,13 +59,16 @@ object InfoText {
     /** [lurePrices] are what a luring tile costs this turn and then on each turn it has left. */
     fun tile(tile: Tile, freshlyLit: Boolean, lurePrices: List<Int> = emptyList()): InfoCard {
         val lines = buildList {
-            add("*${tile.power}*" + (tile.shining?.takeIf { !tile.drained }?.let { " (*${Letters.power(tile.letter)}* + *${it.bonus}*)" } ?: ""))
+            add("*${tile.power}*" + (tile.shining?.takeIf { !tile.drained && tile.glowBonus == 0 }?.let { " (*${Letters.power(tile.letter)}* + *${it.bonus}*)" } ?: ""))
+            if (tile.glow) add("Glow · adjacent tiles gain 1, once per tile.")
+            if (tile.glowBonus > 0) add("Includes +1 from Glow.")
+            if (tile.resistant) add("Sealed · Oil and Wick cannot cleanse this hazard.")
             if (tile.letter == Letters.QU) add("Counts as *2* letters.")
             tile.star?.let { add("${key(starKeyword(it))} {celestial tile}." + if (freshlyLit) " Just forged." else "") }
             if (tile.suppressed) add("Shadow nearby · celestial bonus disabled.")
             tile.hazard?.let { hz ->
                 if (hz == Hazard.SHADOWED) add("Shadowed until cleared.") else add(key(hazardKeyword(hz)) + ": ${if (hz == Hazard.LURING) "bursts" else "fades"} in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
-                if (hz == Hazard.SHADOWED) add("Use or cleanse it to restore nearby celestial bonuses.")
+                if (hz == Hazard.SHADOWED && !tile.resistant) add("Use or cleanse it to restore nearby celestial bonuses.")
                 if (hz == Hazard.LURING) lurePrices.takeIf { it.isNotEmpty() }?.let { p ->
                     add("Using it costs *${p.first()}* HP now" + (if (p.size > 1) ", then " + p.drop(1).joinToString(", ") { "*$it*" } else "") + ". If it bursts: *${p.last()}*.")
                 }
@@ -223,7 +226,7 @@ object InfoText {
     }
 
     fun intent(state: BattleState): InfoCard = InfoCard(
-        title = "Next: ${state.nextMove.intent()}",
+        title = "Next: ${state.enemy.namedIntent(state.nextMove)}",
         lines = listOf(
             move(state.nextMove),
             "Then: " + state.upcomingMoves(4).drop(1).joinToString(" → ") { moveTag(it) },
@@ -381,6 +384,7 @@ object InfoText {
         InfoCard("Braced", listOf("$enemyName {Brace|braced}: your next word deals *$amount* less."), subject = Keyword.BRACE)
 
     fun charmEffect(charm: Charm): String = when (charm) {
+        Charm.THREAD, Charm.CLASP, Charm.TELESCOPE, Charm.WAGER -> charm.effect
         Charm.FEATHER -> "Your first word each battle deals *+${Charms.FEATHER_PCT}%* {damage}."
         Charm.LENS -> "{Nouns} deal *+${Charms.LENS_FLAT}* {damage}."
         Charm.DEWCUP -> "{Dewdrops} {heal} *${Charms.DEWCUP_BONUS}* more."
@@ -412,7 +416,7 @@ object InfoText {
         Charm.LAST_LIGHT -> "Once per battle, a hit that would knock Wren out leaves her at *1* HP."
     }
 
-    fun charm(charm: Charm): InfoCard = InfoCard(charm.label, listOf(charmEffect(charm)), subject = Keyword.CHARM)
+    fun charm(charm: Charm): InfoCard = InfoCard(charm.label, listOf(charm.description), subject = Keyword.CHARM)
 
     fun locked(): InfoCard = InfoCard("Unknown", listOf("Win the battle before this one to reveal it."))
 

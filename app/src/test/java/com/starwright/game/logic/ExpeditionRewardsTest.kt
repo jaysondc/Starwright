@@ -71,7 +71,8 @@ class ExpeditionRewardsTest {
     }
 
     @Test fun missingContentCanBeDeliveredLaterWithoutAnotherWin() {
-        val history = elite().win().history
+        val run = elite()
+        val history = run.finish(run.start!!.copy(phase = Phase.VICTORY, enemyHp = 0), emptyMap()).history
         assertTrue(history.eliteClaims.isEmpty())
         val delivered = history.claimElite("old_snapjaw", catalog)
         assertEquals(catalog, delivered.eliteClaims)

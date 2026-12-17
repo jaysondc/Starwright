@@ -43,6 +43,7 @@ data class ExpeditionHistory(
     val progress: ExpeditionProgress = ExpeditionProgress(),
     val areas: Map<Int, AreaRecords> = emptyMap(),
     val eliteClaims: Map<String, Charm> = emptyMap(),
+    val discovered: Set<Item> = Inventory.STARTING.counts.keys,
 ) {
     val hero get() = Levels.stats(Levels.levelFor(xp))
 
@@ -70,7 +71,10 @@ data class ExpeditionHistory(
     internal fun leave(battle: BattleState): ExpeditionHistory {
         val live = battle.expeditionStats ?: stats
         val next = live.copy(itemsUsed = live.itemsUsed + battle.spent.size).noteInventory(battle.inventory)
-        return update(if (battle.isOver) next.afterBattle(battle) else next)
+        return update(if (battle.isOver) next.afterBattle(battle) else next).copy(
+            discovered = discovered + battle.spent + battle.stolen + battle.drops +
+                battle.inventory.counts.filterValues { it > 0 }.keys,
+        )
     }
 
     /** Called only by the transition out of a won encounter. The battle already credited its drops. */
@@ -89,6 +93,9 @@ data class ExpeditionHistory(
         val result = copy(xp = xp + gained)
         return if (first) result.give(Charms.firstClearReward[enemy.id]) else result
     }
+
+    fun claimPastElites(): ExpeditionHistory =
+        Charms.eliteRewards.keys.fold(this) { history, id -> history.claimElite(id, Charms.eliteRewards) }
 
     /** Missing catalog entries remain claimable when content arrives, without replaying the fight. */
     fun claimElite(id: String, rewards: Map<String, Charm>): ExpeditionHistory {

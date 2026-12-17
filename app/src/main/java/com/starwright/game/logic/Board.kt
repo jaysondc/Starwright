@@ -29,6 +29,10 @@ data class Tile(
     /** How many of your turns its hazard has left; it fades when this runs out. */
     val hazardTurns: Int = 0,
     val suppressed: Boolean = false,
+    val glow: Boolean = false,
+    val resistant: Boolean = false,
+    // Derived on read, never carried into a different square.
+    val glowBonus: Int = 0,
 ) {
     val lit: Boolean get() = star != null
 
@@ -39,7 +43,7 @@ data class Tile(
     val drained: Boolean get() = hazard == Hazard.HOLLOWED || hazard == Hazard.BLIGHTED
 
     val power: Int
-        get() = if (drained) 0 else Letters.power(letter) + (shining?.bonus ?: 0)
+        get() = if (drained) 0 else Letters.power(letter) + glowBonus + (shining?.bonus ?: 0)
 
     val selectable: Boolean get() = hazard != Hazard.ROOTED
 }
@@ -86,8 +90,11 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
 
     operator fun get(position: Int): Tile {
         val tile = tiles[position]
-        return if (tile.lit && (tile.hazard == Hazard.SHADOWED || neighbors(position).any { tiles[it].hazard == Hazard.SHADOWED }))
-            tile.copy(suppressed = true) else tile
+        if (!tile.lit && tiles.none { it.glow }) return tile
+        val adjacent = neighbors(position)
+        val dim = tile.lit && (tile.hazard == Hazard.SHADOWED || adjacent.any { tiles[it].hazard == Hazard.SHADOWED })
+        val bonus = if (!tile.drained && adjacent.any { tiles[it].glow }) 1 else 0
+        return if (!dim && bonus == 0) tile else tile.copy(suppressed = tile.suppressed || dim, glowBonus = bonus)
     }
 
     /** Resolve contact effects first. Each fresh tile enters above the survivors in its own column. */
@@ -139,7 +146,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
      */
     fun reshaped(shape: BoardShape, random: Random, playable: (Board) -> Boolean = { true }): Board {
         if (shape == this.shape) return this
-        val stars = tiles.filter { it.lit }.take(shape.size).map { it.copy(hazard = null, hazardTurns = 0) }
+        val stars = tiles.filter { it.lit }.take(shape.size).map { it.copy(hazard = null, hazardTurns = 0, resistant = false) }
         val slots = stars + List(shape.size - stars.size) { Tile(id = -1, letter = 'E') }
         return Board(slots, nextId).refill((stars.size until shape.size).toList(), random, playable = playable).shuffled(random)
     }
@@ -161,14 +168,14 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     fun positionOf(id: Long): Int = tiles.indexOfFirst { it.id == id }
 
     /** Puts [hazard] on the tiles at [positions] for [hazardTurns] of your turns. */
-    fun withHazard(positions: Collection<Int>, hazard: Hazard, hazardTurns: Int = HAZARD_TURNS): Board =
-        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = hazard, hazardTurns = hazardTurns.coerceAtLeast(1)) else t })
+    fun withHazard(positions: Collection<Int>, hazard: Hazard, hazardTurns: Int = HAZARD_TURNS, resistant: Boolean = false): Board =
+        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = hazard, resistant = resistant, hazardTurns = hazardTurns.coerceAtLeast(1)) else t })
 
-    fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, hazardTurns = 0) })
+    fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, hazardTurns = 0, resistant = false) })
 
     /** Cleanses just the tiles at [positions]. */
     fun clearHazards(positions: Collection<Int>): Board =
-        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = null, hazardTurns = 0) else t })
+        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = null, hazardTurns = 0, resistant = false) else t })
 
     /** The tiles next to [position] (up, down, left, right). */
     fun neighbors(position: Int): List<Int> {
@@ -207,13 +214,18 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         )
     }
 
+    val cleanable: List<Int> get() = hazardPositions.filterNot { tiles[it].resistant }
+
+    fun withGlow(position: Int): Board =
+        copy(tiles = tiles.mapIndexed { i, tile -> if (i == position) tile.copy(glow = true) else tile })
+
     val hazardPositions: List<Int> get() = tiles.indices.filter { tiles[it].hazard != null }
 
     /** Makes the tile at [position] a [kind] tile, or a plain one; with no star left there's nothing to keep frozen. */
     fun withStar(position: Int, kind: StarKind?): Board = copy(tiles = tiles.mapIndexed { i, t ->
         when {
             i != position -> t
-            kind == null && t.hazard == Hazard.FROZEN -> t.copy(star = null, hazard = null, hazardTurns = 0)
+            kind == null && t.hazard == Hazard.FROZEN -> t.copy(star = null, hazard = null, hazardTurns = 0, resistant = false)
             else -> t.copy(star = kind)
         }
     })
@@ -228,7 +240,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     fun tickHazards(): Board = copy(tiles = tiles.map { t ->
         when {
             t.hazard == null || t.hazard == Hazard.SHADOWED -> t
-            t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0)
+            t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0, resistant = false)
             else -> t.copy(hazardTurns = t.hazardTurns - 1)
         }
     })

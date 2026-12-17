@@ -215,7 +215,7 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
 }
 
 /** How long the camera takes to pan from one fight's stop to the next (matches the view model's walk beat). */
-internal const val WALK_PAN_MS = 1600
+internal const val WALK_PAN_MS = 3100
 
 /**
  * The painted stage: the chapter's strip behind (or a plain sky where there's none yet), Wren on the left drawn by her
@@ -284,6 +284,9 @@ internal fun BattleStage(
         val boss = state.enemy.boss
         val enemySize = minOf(h * (if (boss) 0.58f else 0.48f), w * 0.46f)
         val enemyDx = base.enemyDx + walkDx + tell.dread * with(density) { 12.dp.toPx() } + tell.tremble.x * tell.dread * with(density) { 2.5f.dp.toPx() }
+        androidx.compose.runtime.SideEffect {
+            anchors.speakerDx = enemyDx + (sfx.shakeX + sfx.foeDx + sfx.foeX) * rigScale
+        }
         val enemyDy = base.enemyDy + tell.tremble.y * tell.dread * with(density) { 1.5f.dp.toPx() }
         // The foe's near edge in Wren's units, where her letters aim.
         val edge = (enemyX + enemyDx - enemySize * 0.32f - heroX) / rigScale
@@ -382,7 +385,7 @@ internal fun BattleStage(
                 val fl = maxOf(base.enemyFlash, sfx.foeFlash)
                 if (fl > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.6f * fl), Color.Transparent), center = center, radius = size.minDimension / 2))
             }
-            HitPopup(state.enemyHit, skipId = remember(state.enemy.id) { state.enemyHit?.id }, modifier = Modifier.align(Alignment.Center))
+            HitPopup(state.enemyHit, skipId = if (stage.enemyAct != null) state.enemyHit?.id else remember(state.enemy.id) { state.enemyHit?.id }, modifier = Modifier.align(Alignment.Center))
 
         }
 
@@ -392,6 +395,7 @@ internal fun BattleStage(
             drawIntoCanvas { c ->
                 val g = gfx.on(c.nativeCanvas)
                 val fx = WrenRig.draw(g, heroX, ground, rigScale, live.source, now, edge)
+                anchors.heroDx = if (stage.scene?.inDialog == true || aim != null) fx.sk.rx * rigScale else 0f
                 sfx.set(fx.stage)
                 WrenRig.drawCallouts(g, fx.callouts, w / 2, h * 0.2f, h * 0.085f)
                 if (fx.screen > 0.005f) drawRect(Color.White.copy(alpha = fx.screen), Offset(-2 * pad, -2 * pad), Size(w + 4 * pad, h + 4 * pad))
@@ -407,11 +411,11 @@ internal fun BattleStage(
                 .onGloballyPositioned { val b = it.boundsInRoot(); anchors.hero = b.center; anchors.heroSize = b.height }
                 .holdForInfo(card = { InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct) }),
         ) {
-            HitPopup(state.heroHit, skipId = remember(state.enemy.id) { state.heroHit?.id }, modifier = Modifier.align(Alignment.Center))
+            HitPopup(state.heroHit, skipId = if (stage.enemyAct != null || stage.strike != null) state.heroHit?.id else remember(state.enemy.id) { state.heroHit?.id }, modifier = Modifier.align(Alignment.Center))
         }
 
         // Health across the top; the enemy's next move under its bar.
-        BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX, enemyX, ground)
+        BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground)
         HealthOverlay(state, stage, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
@@ -481,7 +485,7 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
 @Composable
 private fun IntentLine(state: BattleState, aim: WordPreview?) {
     val move = state.nextMove
-    val text = move.intent() + (if (state.windUp) " ×2" else "")
+    val text = state.enemy.namedIntent(move) + (if (state.windUp) " ×2" else "")
     val compass = com.starwright.game.logic.Charm.COMPASS in state.charms
     val hazard = BattleEngine.hazardTiles(move) > 0 || move is EnemyMove.Scorch || move is EnemyMove.Daze || move is EnemyMove.Mute || move is EnemyMove.Barbs
     val color = if (hazard) Color(0xFFFF9AA5) else Palette.GoldPale
@@ -490,7 +494,6 @@ private fun IntentLine(state: BattleState, aim: WordPreview?) {
     val wash = aim?.takeIf { it.valid && it.moonSkips > 0 }
     val steadied = aim?.takeIf { a -> a.valid && !a.ebb && a.moonSkips == 0 && state.traits.steadfast && !state.traits.moonProof && state.selectedTiles.any { it.shining == StarKind.MOON } }
     val line = buildAnnotatedString {
-        append("Next: ")
         when {
             wash != null -> {
                 withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = color.copy(alpha = 0.55f))) { append(text) }
@@ -532,7 +535,7 @@ private fun IntentLine(state: BattleState, aim: WordPreview?) {
             }
             val come = if (washedBy != null && q < 1f) ((q - 0.35f) / 0.5f).coerceIn(0f, 1f) else 1f
             Text(
-                line, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, textAlign = TextAlign.End, overflow = TextOverflow.Ellipsis,
+                line, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = if (compass || wash != null) 4 else 3, textAlign = TextAlign.End, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.graphicsLayer { alpha = come; translationX = with(density) { (-18).dp.toPx() } * (1f - come) },
             )
             if (washedBy != null && q < 1f) Canvas(Modifier.matchParentSize()) {

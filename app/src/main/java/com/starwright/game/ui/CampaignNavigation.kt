@@ -52,3 +52,14 @@ internal fun ExpeditionHistory.chartMarks(): Set<String> = Campaign.chapters.fla
         else chapter.number in progress.relit
     }.map { it.id }
 }.toSet()
+
+// Stable slots independent of unlock order, upgrades and enum declaration order.
+internal val chestItems = listOf(Item.DEWDROP, Item.EMBER_VIAL, Item.LANTERN_OIL, Item.STARSEED, Item.CLARITY_SALT, Item.QUIET_BELL)
+internal val chestRows = listOf(
+    listOf(Charm.FEATHER, Charm.LENS, Charm.DEWCUP, Charm.THIMBLE, Charm.QUILL, Charm.SKYCHART),
+    listOf(Charm.PRISM, Charm.BOOTS, Charm.LODESTONE, Charm.PEBBLE, Charm.TWIN_BELL, Charm.GLOVES),
+    listOf(Charm.MOON_SHELL, Charm.TINDER_BOX, Charm.HOURGLASS, Charm.ECHO_SHELL, Charm.GLASS_NEEDLE, Charm.STARLING_WING),
+    listOf(Charm.HEARTH_RING, Charm.SILVER_THIMBLE, Charm.FROST_PIN, Charm.DEW_LOCKET, Charm.PILGRIM_QUILL, Charm.COMPASS),
+    listOf(Charm.NAMERS_LOUPE, Charm.WEDDING_BELLS, Charm.LAST_LIGHT, Charm.THREAD, Charm.CLASP, Charm.TELESCOPE),
+    listOf(Charm.WAGER),
+)

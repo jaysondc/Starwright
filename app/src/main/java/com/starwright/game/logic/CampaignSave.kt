@@ -41,7 +41,7 @@ sealed interface CampaignSave {
         }
 
         /** RESULT/RETRY/DEFEAT are settlement markers. Never credit an already settled result. */
-        fun settle(eliteRewards: Map<String, Charm> = emptyMap()): Active {
+        fun settle(eliteRewards: Map<String, Charm> = Charms.eliteRewards): Active {
             if (run.stage != ExpeditionStage.ENCOUNTER || battle?.isOver != true) return this
             val finished = run.finish(battle, eliteRewards)
             val before = run.history
@@ -110,14 +110,14 @@ internal fun migrateCampaign(old: Map<String, *>): CampaignSave {
     val history = ExpeditionHistory(
         xp, stats.copy(defeated = wins, seen = stats.seen + beaten),
         Achievement.decode(text("achievements")), loadout.owned,
-    ).withLegacyClears()
+    ).withLegacyClears().claimPastElites()
     val battle = BattleSave.decode(text("battle_in_progress"), Campaign::byId)
     val inventory = battle?.inventory ?: Inventory.decode(text("inventory")) ?: Inventory.STARTING
     val belt = text("packed")?.split(',')?.mapNotNull { name -> Item.entries.find { it.name == name } }
         ?: battle?.belt ?: Item.entries.take(3)
     val selection = ExpeditionSetup(loadout.equipped.filterNot { it.familiar }, belt,
         loadout.equipped.firstOrNull { it.familiar })
-    val profile = CampaignSave.MapState(history, inventory, Luck.decode(text("luck")),
+    val profile = CampaignSave.MapState(history.copy(discovered = history.discovered + inventory.counts.filterValues { it > 0 }.keys), inventory, Luck.decode(text("luck")),
         ExpeditionEquipment(history.progress, history.owned, inventory).preselect(selection))
     if (battle == null) return profile
     val meta = text("battle_in_progress_stage").orEmpty()

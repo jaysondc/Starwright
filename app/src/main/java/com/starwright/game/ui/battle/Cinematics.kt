@@ -168,21 +168,11 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
                 },
         )
         val speakerX = when (line.speaker) {
-            Speaker.WREN -> anchors.hero.x
-            Speaker.ENEMY -> anchors.enemy.x
+            Speaker.WREN -> anchors.hero.x + anchors.heroDx
+            Speaker.ENEMY -> anchors.enemy.x + anchors.speakerDx
             Speaker.NARRATOR -> null
         }?.takeIf { it > 0f }
         when {
-            enemy.role != com.starwright.game.logic.Role.REGULAR -> {
-                Box(Modifier.fillMaxSize().padding(top = headerBottom).background(Palette.Night.copy(alpha = .78f)).padding(20.dp),
-                    contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(enemy.name, color = Palette.Gold, style = MaterialTheme.typography.headlineSmall)
-                        Spacer(Modifier.size(18.dp))
-                        DialogueBox(line, enemy, stage, shown, onSkip, pointerX = null, modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth())
-                    }
-                }
-            }
             !anchored -> Unit
             anchors.sceneMode == SplitMode.STACKED || anchors.sceneMode == SplitMode.TABLETOP -> {
                 // Scene above the board: the box hangs from the foot of the stage, right under the characters.

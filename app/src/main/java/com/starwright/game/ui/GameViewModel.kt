@@ -121,6 +121,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val active get() = checkpoint as? CampaignSave.Active
     private val _history = MutableStateFlow(ExpeditionHistory())
     val history = _history.asStateFlow()
+    val campFriend = MutableStateFlow<Charm?>(null)
+    private var campVisit = 0
+    fun nextCampPose() = (campVisit++ % 3)
     private val _beaten = MutableStateFlow<Set<String>>(emptySet())
     val beaten: StateFlow<Set<String>> = _beaten.asStateFlow()
 
@@ -248,6 +251,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val confirmArea = MutableStateFlow<Int?>(null)
     val atFork = MutableStateFlow(false)
     val found = MutableStateFlow<Charm?>(null)
+    val trailXp = MutableStateFlow(0)
+    val trailWords = MutableStateFlow<List<BestWord>>(emptyList())
     val trailLoot = MutableStateFlow<List<Item>>(emptyList())
 
     private fun publish(save: CampaignSave) {
@@ -258,6 +263,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun reflect() {
         val profile = checkpoint.profile
         val h = profile.history
+        campFriend.value = profile.lastSetup.companion
         _history.value = h
         _xp.value = h.xp
         _stats.value = h.stats
@@ -332,6 +338,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val from = (_screen.value as? Screen.Battle)?.takeIf { _battle.value?.phase == Phase.VICTORY }?.let { Campaign.battles.getOrNull(it.index) }
         val chapter = Campaign.chapterOf(enemy)
         _walkFrom.value = from?.takeIf { Campaign.chapterOf(it) == chapter }?.let { prev -> chapter?.battles?.indexOfFirst { it.id == prev.id } }
+        trailXp.value = _stage.value.rewards.xp
+        trailWords.value = _battle.value?.takeIf { _walkFrom.value != null }?.let {
+            listOfNotNull(it.bestWord) + it.runnersUp
+        }.orEmpty()
         trailLoot.value = if (_walkFrom.value != null) _battle.value?.drops.orEmpty() else emptyList()
         job?.cancel()
         _leaveAsk.value = false
@@ -831,10 +841,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(board = targets.fold(s.board) { b, p -> b.withStar(p, kind) }, selection = emptyList())
     }
 
-    fun debugHazard(hazard: Hazard) = debugEdit { s ->
+    fun debugGlow() = debugEdit { s ->
+        val positions = s.selection.ifEmpty { listOf(s.board.tiles.indices.random(random)) }
+        s.copy(board = positions.fold(s.board) { board, p -> board.withGlow(p) }, selection = emptyList())
+    }
+
+    fun debugHazard(hazard: Hazard, resistant: Boolean = false) = debugEdit { s ->
         val free = if (hazard == Hazard.FROZEN) BattleEngine.pickTargets(s.board, 1, random, hazard) else s.board.tiles.indices.filter { s.board[it].hazard == null }.shuffled(random).take(1)
         val targets = s.selection.ifEmpty { free }.filter { hazard != Hazard.FROZEN || s.board[it].lit }
-        s.copy(board = s.board.withHazard(targets, hazard, hazardTurns = if (hazard == Hazard.ROOTED) 2 else Board.HAZARD_TURNS), selection = emptyList())
+        s.copy(board = s.board.withHazard(targets, hazard, resistant = resistant, hazardTurns = if (hazard == Hazard.ROOTED) 2 else Board.HAZARD_TURNS), selection = emptyList())
     }
 
     fun debugBoard(letters: String) = debugEdit { s -> Board.fromLetters(letters)?.let { s.copy(board = it, selection = emptyList()) } ?: s }
@@ -1020,7 +1035,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_SHUFFLE_TIP = "shuffle_tip"
         const val KEY_BOARD_SHAPE = "board_shape"
         const val INTRO_TITLE_MS = 2200L
-        const val WALK_MS = 1800L
+        const val WALK_MS = 3400L
         const val OUTRO_DISSOLVE_MS = 1700L
         const val OUTRO_COLLAPSE_MS = 1400L
     }

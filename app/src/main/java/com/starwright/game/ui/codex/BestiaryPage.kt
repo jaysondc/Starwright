@@ -258,6 +258,9 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
                 (if (e.boss) "Chapter boss" else if (e.role == Role.ELITE) "Elite · optional fight" else "Regular") + (chapter?.theme?.let { " · ${it.label} words hit harder here" } ?: ""),
                 color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
+            if (e.role == Role.ELITE && wins > 0) {
+                Text("◆ ${e.name.removePrefix("The ")} seal", color = Palette.Gold)
+            }
             Text(e.blurb, color = Palette.GoldPale, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("♥", Palette.Rose, e.maxHp.toString(), "Health", Modifier.weight(1f))
@@ -269,7 +272,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
                 e.pattern.forEachIndexed { i, m ->
                     val on = i == move
                     Text(
-                        m.intent(), color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                        e.attackName(m), color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.height(36.dp).background(Palette.NightHigh, RoundedCornerShape(18.dp))
                             .border(if (on) 1.5.dp else 1.dp, if (on) Palette.Gold else Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
                             .clickable { move = i }.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -278,9 +281,13 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             }
             e.pattern.getOrNull(move)?.let { m ->
                 Column(Modifier.fillMaxWidth().background(Palette.NightHigh, RoundedCornerShape(14.dp)).border(1.dp, Palette.Mist.copy(alpha = 0.2f), RoundedCornerShape(14.dp)).padding(12.dp)) {
-                    Text("${move + 1} · ${m.intent()}", color = Palette.Lilac, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("${move + 1} · ${e.namedIntent(m)}", color = Palette.Lilac, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(m.explain(), color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
                 }
+            }
+            e.phases.forEach { phase ->
+                Text("At ${phase.atPct}% HP", color = Palette.Mist)
+                phase.pattern.forEach { Text(e.namedIntent(it), color = Palette.GoldPale) }
             }
             e.traits.describe().forEach { line ->
                 Text(com.starwright.game.ui.info.Markup.render(line), fontSize = 13.sp, lineHeight = 18.sp, color = Palette.Mist)

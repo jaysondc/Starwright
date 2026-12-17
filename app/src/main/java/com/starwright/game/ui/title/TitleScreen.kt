@@ -51,7 +51,10 @@ import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Role
 import com.starwright.game.ui.GameViewModel
 import com.starwright.game.ui.art.starPath
-import com.starwright.game.ui.art.wren.WrenFigure
+import com.starwright.game.ui.art.Camp
+import com.starwright.game.ui.art.CampPose
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 import kotlin.math.sin
@@ -107,6 +110,8 @@ fun TitleScreen(vm: GameViewModel) {
     val xp by vm.xp.collectAsStateWithLifecycle()
     val paused by vm.paused.collectAsStateWithLifecycle()
     val progress = remember(beaten, xp) { TitleProgress.of(beaten).let { it.copy(started = it.started || xp > 0) } }
+    val friend by vm.campFriend.collectAsStateWithLifecycle()
+    val pose = remember(vm) { CampPose.entries[vm.nextCampPose()] }
     val ready = words != null
     val tw = rememberInfiniteTransition(label = "title")
     val clock by tw.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "clock")
@@ -117,8 +122,9 @@ fun TitleScreen(vm: GameViewModel) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide = maxWidth > maxHeight * 1.05f
             val screenH = maxHeight
-            val heroH = if (wide) minOf(maxHeight * 0.5f, 300.dp) else minOf(maxHeight * 0.24f, maxWidth * 0.5f, 260.dp)
-            val wren: @Composable (Modifier) -> Unit = { m -> WrenFigure(m.size(heroH * 0.75f, heroH)) }
+            val camp: @Composable (Modifier) -> Unit = { m ->
+                Camp(pose, friend, m.widthIn(max = minOf(screenH * (if (wide) 1.25f else .52f), 600.dp)).fillMaxWidth())
+            }
             val text: @Composable (Modifier) -> Unit = { m ->
                 Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     TitleWords(progress, xp)
@@ -128,17 +134,17 @@ fun TitleScreen(vm: GameViewModel) {
             }
             if (wide) {
                 Row(Modifier.fillMaxSize().padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) { wren(Modifier.padding(bottom = screenH * 0.06f)) }
-                    text(Modifier.weight(1f).widthIn(max = 460.dp))
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) { camp(Modifier.padding(bottom = screenH * 0.06f)) }
+                    text(Modifier.weight(1f).widthIn(max = 460.dp).verticalScroll(rememberScrollState()))
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     // The title sits under the arc of constellations.
                     Spacer(Modifier.weight(1.3f))
-                    text(Modifier.widthIn(max = 440.dp).fillMaxWidth())
+                    text(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = screenH * .65f).verticalScroll(rememberScrollState()))
                     Spacer(Modifier.weight(1f))
-                    // Wren stands on the hill at the foot of the screen.
-                    wren(Modifier.padding(bottom = screenH * 0.075f))
+                    // Leave the arc of lanterns visible behind camp.
+                    camp(Modifier.padding(bottom = screenH * 0.075f))
                 }
             }
             Text(
@@ -153,7 +159,10 @@ fun TitleScreen(vm: GameViewModel) {
 /** The name, and a line that says where the story stands. */
 @Composable
 private fun TitleWords(p: TitleProgress, xp: Int) {
-    Text("STARWRIGHT", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 44.sp, letterSpacing = 3.sp, color = Palette.Gold)
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text("STARWRIGHT", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold,
+            fontSize = minOf(44f, maxWidth.value / 7.4f).sp, letterSpacing = 2.sp, color = Palette.Gold)
+    }
     val line = when {
         !p.started -> "The Hollow is eating the names of the stars.\nSpell them back into the sky."
         p.finished -> "Every star in reach has its name back.\nThe Hollow waits beyond the last gate."
@@ -200,7 +209,7 @@ private fun Buttons(vm: GameViewModel, p: TitleProgress, paused: com.starwright.
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(title, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+        Text(title, color = if (ready) Palette.Ink else Palette.Mist, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 21.sp)
         sub?.let { Text(it, color = Palette.Ink.copy(alpha = 0.75f), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

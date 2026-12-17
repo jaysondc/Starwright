@@ -75,6 +75,9 @@ object Damage {
         previousWord: String = "",
         muffled: Boolean = false,
         lowTide: Boolean = false,
+        context: BattleState? = null,
+        forged: List<StarKind> = emptyList(),
+        wager: Boolean = false,
     ): DamageParts {
         val spelled = tiles.joinToString("") { Letters.spelling(it.letter) }
         val boosts = buildList {
@@ -93,12 +96,28 @@ object Damage {
             if (Charm.TWIN_BELL in charms && Charms.hasDoubleLetter(spelled)) add(Charm.TWIN_BELL.label to Charms.TWIN_BELL_PCT)
             if (Charm.WEDDING_BELLS in charms && Charms.hasDoubleLetter(spelled)) add(Charm.WEDDING_BELLS.label to Charms.WEDDING_BELLS_PCT)
         }
-        val flats = buildList {
+        val flats = buildList<Pair<String, Int>> {
+            if (Charm.THREAD in charms && tiles.isNotEmpty() && tiles.none { it.lit })
+                add(Charm.THREAD.label to minOf(2, (context?.plainStreak ?: 0) + 1))
+            if (Charm.CLASP in charms && tiles.count { it.shining != null } >= 2) add(Charm.CLASP.label to 3)
+            if (Charm.WAGER in charms && wager) add(Charm.WAGER.label to 2)
             if (Charm.LENS in charms && info.noun) add(Charm.LENS.label to Charms.LENS_FLAT)
             if (Charm.NAMERS_LOUPE in charms && info.noun) add(Charm.NAMERS_LOUPE.label to Charms.LOUPE_FLAT)
             if ((Charm.LENS in charms || Charm.NAMERS_LOUPE in charms) && tiles.any { it.letter == 'S' && !it.drained }) add("Silver S" to tiles.count { it.letter == 'S' && !it.drained })
             if (Charm.LODESTONE in charms && tiles.any { Letters.power(it.letter) >= 4 }) add(Charm.LODESTONE.label to Charms.LODESTONE_FLAT)
             if (Charm.GLASS_NEEDLE in charms && wordLength == 4) add(Charm.GLASS_NEEDLE.label to Charms.GLASS_NEEDLE_FLAT)
+            if (context != null) for (charm in charms.take(context.enhancedCharmSlots)) {
+                val extra = when (charm) {
+                    Charm.TELESCOPE -> if (forged.isNotEmpty()) 1 else 0
+                    Charm.SKYCHART -> if (wordLength >= 6) 1 else 0
+                    Charm.HEARTH_RING -> if (StarKind.FLARE in forged) 2 else 0
+                    Charm.FROST_PIN -> if (StarKind.COMET in forged) 2 else 0
+                    Charm.DEW_LOCKET -> if (StarKind.NEBULA in forged) 2 else 0
+                    else -> if (boosts.any { it.first == charm.label } || any { it.first == charm.label } ||
+                        (charm == Charm.LENS || charm == Charm.NAMERS_LOUPE) && any { it.first == "Silver S" }) 1 else 0
+                }
+                if (extra > 0) add("Enhanced ${charm.label}" to extra)
+            }
         }
         return DamageParts(wordPower(tiles), lengthMultiplierPct(wordLength), boosts, flats, brace, halved, muffled)
     }
@@ -109,8 +128,8 @@ object Damage {
      * forges no Star (7 letters).
      */
     fun starsForged(wordLength: Int, charms: List<Charm>, info: WordInfo = WordInfo(false)): List<StarKind> {
-        val base = Stars.forgedBy(wordLength)
-        var stars = if (base.isNotEmpty() && Charm.SKYCHART in charms) base + StarKind.STAR else base
+        val base = Stars.forgedBy(if (Charm.TELESCOPE in charms && wordLength >= 5) wordLength + 1 else wordLength)
+        var stars = if (wordLength >= 6 && Charm.SKYCHART in charms) base + StarKind.STAR else base
         if (stars.isEmpty() || !info.valid) return stars
         val elements = listOfNotNull(
             StarKind.FLARE.takeIf { Charm.HEARTH_RING in charms && info.verb },

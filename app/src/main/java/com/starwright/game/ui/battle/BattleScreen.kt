@@ -175,6 +175,8 @@ fun BattleScreen(vm: GameViewModel) {
     }
     val scene = stage.scene
     val aim = preview.takeIf { it.valid && battle.phase == Phase.PLAYER_TURN && !stage.busy && !leaveAsk }
+    val trailXp by vm.trailXp.collectAsStateWithLifecycle()
+    val trailWords by vm.trailWords.collectAsStateWithLifecycle()
     val trailLoot by vm.trailLoot.collectAsStateWithLifecycle()
     WordChime(aim)
     DriveWren(live, battle, stage, aim)
@@ -231,6 +233,14 @@ fun BattleScreen(vm: GameViewModel) {
                     backLabel = backLabel,
                 )
             } else {
+                if (scene.walk && scene.index < 0 && (trailWords.isNotEmpty() || trailXp > 0 || trailLoot.isNotEmpty())) {
+                    Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(20.dp)
+                        .widthIn(max = 520.dp).fillMaxWidth().background(Palette.NightHigh, RoundedCornerShape(16.dp)).padding(12.dp)) {
+                        ResultWords(trailWords)
+                        Text((listOf("+$trailXp XP") + trailLoot.map { it.label }).joinToString("   ·   "),
+                            color = Palette.Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
                 SceneOverlay(scene, battle.enemy, anchors, vm::advanceScene, vm::skipScene, stage = battle.stage, onSkipWalk = vm::skipWalk)
             }
         }

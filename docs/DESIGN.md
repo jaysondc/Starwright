@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.14)
+# Starwright — design notes (v0.16)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, celestial tiles, achievements, dialogue, levels and numbers here are
@@ -116,6 +116,12 @@ least 5 past). Each grade forges a celestial tile on the board, which carries in
 The grade is stamped under the damage call-out, named on the result card and counted in Records. Holding Cast
 on a finishing word shows the grade and how much more the next one needs.
 
+### Glow and sealed hazards
+
+In Debug, Glow grants +1 to orthogonal neighbors once, using real pre-cast positions even in Shuffle.
+It follows gravity, counts separately from celestial effects and never restores drained power. Sealed hazards
+ignore Oil and Wick. Natural expiry, thaw, spending and New letters still work. See [Phase 2](PHASE_2.md).
+
 ### Hazards
 
 Every hazard except Shadowed fades after a countdown of your turns, shown on the tile: 3 unless the move says otherwise (roots set
@@ -171,6 +177,10 @@ the walk never loses loot. On the trail the items fall from the foe and move to 
 
 | Charm | Effect | Earned by |
 |---|---|---|
+| Linen Thread | Consecutive words spending no celestial tiles gain +1 then +2 damage | Old Snapjaw |
+| Orbit Clasp | Spend at least two shining tiles for +3 damage once | The Fair’s Pickpocket |
+| Telescope | From five letters, forge as if one longer. Sky Chart still needs six | Millrace Golem |
+| Briar Coin | +2 once for spending thorns or lures that cost HP | The Barrow Brock |
 | Starling Feather | First word each battle +100% | First win vs Gloomwisp |
 | Namer's Lens | Nouns +2 damage and each undrained S +1 | First win vs Murk Moth |
 | Dew Cup | Dewdrops heal 8 more | First win vs Brine Lurker |
@@ -228,8 +238,8 @@ before levels are given XP for the wins they already have.
 ### Between battles
 
 Wren starts each battle at full health. The board carries over with hazards cleared. Victory shows the top
-three distinct words and their modifiers, counts up XP, and pauses for stat gains on a level-up. Walk on
-pans along the chapter strip. Bosses and elites have a special entrance and dialogue screen. A boss treasure
+three distinct words as played tiles with final totals (hold for modifiers), counts up XP, and pauses for stat gains on a level-up. Walk on
+pans along the chapter strip for 3.1 seconds with the recap still visible. Bosses and elites have a special entrance and dialogue screen. A boss treasure
 is awarded after locking the battle loadout, so it becomes usable at the next preparation screen.
 Winning a chapter's last fight relights the region on the stage and names its constellation; the final recap returns
 to the Star Chart. The next chapter starts only after a new departure.
@@ -402,7 +412,16 @@ outcome independently of permanent marks.
 Preparation starts with one charm and one item type. Relighting 1 and 5 areas opens the second and third
 charm positions. Item positions open at 3 and 10. Clearing the Lighthouse unlocks Wick and one optional
 companion position. Mastering 1, 8 and 20 areas enhances the first, second and third charm positions.
-Battle rules can query the position assigned at departure. Individual enhanced effects are still pending.
+The tent and Codex list each enhancement. See the [full table](PHASE_2.md#charm-awards-and-enhancements).
+
+Wren opens her chest under the chapter heading. All six consumables and thirty-one charms have fixed
+locations. The chest dims undiscovered pieces with a question mark, shows depleted supplies with ×0,
+and marks packed pieces with a check. An arrow means a charm has been upgraded. Hold for details.
+Tap an available piece to equip it, tap a packed piece to remove it, or choose which position to replace
+when the row is full. The cord marks enhanced positions in gold. Companion selection stays separate.
+The inventory remembers discoveries after the last dose is spent. Earlier checkpoints can identify
+the three starting items and current stock. An exhausted nonstarter from an older save becomes known
+again on the next pickup.
 
 The expedition tent preselects valid choices from the previous setup in order. Empty slots are allowed.
 Departure locks charm order, enhancements, item types and one optional companion. Wick and Pip use the
@@ -427,10 +446,8 @@ Wick and Pip join on victory. Fleeing or losing their fights grants neither comp
 Finishing a battle settles it before animation. Each enemy's first victory pays full XP. Later wins pay
 half rounded up, even after abandoning the previous expedition. Drops already in the battle inventory
 carry forward once. An expedition elite always rolls its drop table and awards a Halo when space permits.
-First-win collectibles are tracked by elite ID independently of mastery. Unmapped rewards remain unclaimed
-until the content catalog supplies them. B1 and E1 still need to assign the unique first-win elite
-collectibles. B1 also owns the individual effects of enhanced charm positions. Only the positions
-and eligibility checks are implemented so far.
+Every elite awards a named Bestiary seal on its first defeat. Four also grant charms. Older saves
+receive the matching grants on load without changing the locked equipment of an ongoing expedition.
 
 Only a guardian or trial victory publishes area records. Each completion counts once. Fewest turns,
 strongest word by total attack, longest word, zero-damage clears and consumable-free clears include the
@@ -453,6 +470,10 @@ battle keeps its original equipment for one final encounter, then returns to the
 always start in preparation. The title, map and battle screens share this checkpoint.
 
 ## Enemy moves and traits
+
+The intent, action and Bestiary share an attack name for each enemy and distinct move, including later phases.
+Damage, healing, absorption and status effects appear in staggered groups on their respective sides.
+Dialogue points to the current speaker, including during major encounters.
 
 | Move | Effect |
 |---|---|
@@ -494,7 +515,8 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 - **Stats and records:** words cast, damage, wins and losses, word types, celestial tiles forged and more, plus the 10
   longest and 10 strongest words.
 - **Achievements:** 20, some rewarding charms. They're announced with a banner and listed in the Codex with progress bars.
-- **Title screen:** changes with the campaign. The sky behind it runs from sunset (Act I) through midnight (Act II)
+- **Title screen.** Wren rests with a mug, toasts supper or polishes her staff by the campfire.
+  Returning to the title cycles through the poses. The last locked companion joins her if selected. The sky behind it runs from sunset (Act I) through midnight (Act II)
   toward dawn as chapters are relit; every relit chapter's constellation shines in an arc over the title (the rest wait
   as faint points); the Hollow's dark at the screen's edges recedes as stars are named; and a lantern lights on the
   shore under Wren for each relit chapter. The line under the name gives the current chapter and its subtitle (or the
@@ -512,6 +534,10 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 
 ## Feel
 
+- Tile art uses brass-edged squares with a material wash and inset celestial emblem. Gold rays mark
+  Glow and a tiny gold star marks each recipient. Violet bands and a crossed emblem show suppression.
+  Sealed hazards carry a red lock beside the timer. Motion stops on the victory rows. Shuffle keeps
+  the inlays and darkens the center behind each letter.
 - Tiles: spring pop, ring of light and a haptic tick on select; slide to their places in a shuffle preview and home again (the preview is a sketch:
   dashed tiles on a darker sheet, a little smaller, labelled "Preview"); only new tile identities drop in when refilled.
   Reopening a settled grid places each tile at its saved position, including selected letters.

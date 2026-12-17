@@ -245,6 +245,47 @@ data class EnemyDef(
     val boss: Boolean get() = role == Role.BOSS || role == Role.FINALE
     val secondPhase: EnemyPhase? get() = phases.firstOrNull()
 
+    /** Identical repeats are the same attack. Variants keep stable names across phases. */
+    fun attackName(move: EnemyMove): String {
+        val family = (pattern + phases.flatMap { it.pattern }).distinct().filter { it::class == move::class }
+        val variant = family.indexOf(move)
+        val suffix = when (move) {
+            is EnemyMove.Strike -> "Fang"
+            is EnemyMove.Flurry -> "Volley"
+            is EnemyMove.Hollow -> "Void"
+            is EnemyMove.Root -> "Snare"
+            is EnemyMove.Drift -> "Drift"
+            is EnemyMove.Shadow -> "Eclipse"
+            is EnemyMove.Lure -> "Bait"
+            is EnemyMove.Rime -> "Splinter"
+            is EnemyMove.Freeze -> "Lock"
+            is EnemyMove.Thorn -> "Sting"
+            is EnemyMove.Brace -> "Guard"
+            is EnemyMove.Siphon -> "Drain"
+            is EnemyMove.WindUp -> "Surge"
+            is EnemyMove.Scorch -> "Pyre"
+            is EnemyMove.Daze -> "Flash"
+            is EnemyMove.Mend -> "Balm"
+            is EnemyMove.Harden -> "Shell"
+            is EnemyMove.Pilfer -> "Theft"
+            is EnemyMove.Snuff -> "Dousing"
+            is EnemyMove.Mute -> "Silence"
+            is EnemyMove.Blight -> "Rot"
+            is EnemyMove.Barbs -> "Hooks"
+            is EnemyMove.Babble -> "Riddle"
+            is EnemyMove.Rest -> "Rest"
+        }
+        val prefix = attackThemes[id] ?: name
+        return when (variant) {
+            1 -> "$prefix $suffix Reprise"
+            2 -> "$prefix $suffix Crescendo"
+            3 -> "$prefix $suffix Finale"
+            else -> "$prefix $suffix"
+        }
+    }
+
+    fun namedIntent(move: EnemyMove) = "${attackName(move)} · ${move.intent()}"
+
     /** The stage an enemy at [hp] has reached: how many phase thresholds its health is at or below. */
     fun stageAt(hp: Int): Int = phases.count { hp * 100 <= it.atPct * maxHp }
 }
@@ -390,3 +431,99 @@ val EnemyMove.sigil: String get() = when (this) {
     EnemyMove.WindUp -> "↑"
     EnemyMove.Rest -> "◌"
 }
+
+private val attackThemes = mapOf(
+    "gloomwisp" to "Wisp",
+    "murk_moth" to "Dust",
+    "brine_lurker" to "Salt",
+    "rust_owl" to "Rust",
+    "cinder_jackal" to "Cinder",
+    "lampless_king" to "Crown",
+    "reedling" to "Reed",
+    "bog_lantern" to "Bog",
+    "mire_toad" to "Mire",
+    "old_snapjaw" to "Snapjaw",
+    "marsh_mother" to "Marsh",
+    "pocket_imp" to "Pocket",
+    "wax_wraith" to "Wax",
+    "fair_lantern" to "Wick",
+    "fair_pickpocket" to "Velvet",
+    "candlemonger" to "Tallow",
+    "grist_golem" to "Grist",
+    "scarecrow_husk" to "Straw",
+    "mill_wisp" to "Flour",
+    "millrace_golem" to "Millrace",
+    "millstone_giant" to "Granite",
+    "ember_hare" to "Ember",
+    "smoldering_husk" to "Smoke",
+    "heath_jackal" to "Heath",
+    "heath_blaze" to "Wildfire",
+    "cinder_matriarch" to "Ash",
+    "barrow_shade" to "Barrow",
+    "tomb_beetle" to "Tomb",
+    "thornback_badger" to "Thorn",
+    "barrow_brock" to "Burrow",
+    "barrowwight" to "Grave",
+    "wick" to "Lantern",
+    "night_owlet" to "Down",
+    "hedgerow_badger" to "Hedge",
+    "mossling" to "Moss",
+    "old_hoot" to "Owl",
+    "moonhorn" to "Moon",
+    "gorge_echo" to "Gorge",
+    "gorge_shade" to "Shade",
+    "gate_sentinel" to "Gate",
+    "long_echo" to "Echo",
+    "gorge_choir" to "Choir",
+    "gate_warder" to "Rampart",
+    "dusk_wraith" to "Dusk",
+    "iron_beetle" to "Iron",
+    "gatekeeper" to "Key",
+    "dusk_warden" to "Twilight",
+    "hush_bat" to "Hush",
+    "night_heron" to "Heron",
+    "bramble_knight" to "Bramble",
+    "hush_matron" to "Matron",
+    "antlered_hush" to "Antler",
+    "glowcap_shambler" to "Glowcap",
+    "spore_bat" to "Spore",
+    "mine_wight" to "Mine",
+    "glowcap_herald" to "Fungus",
+    "mycelial_crown" to "Mycelium",
+    "frost_lynx" to "Frost",
+    "rimeling" to "Rime",
+    "fen_heron" to "Fen",
+    "hoarfang" to "Hoarfang",
+    "rime_widow" to "Widow",
+    "drowned_bellringer" to "Bell",
+    "lamp_eater_eel" to "Eel",
+    "silt_rimeling" to "Silt",
+    "deep_ringer" to "Depth",
+    "bell_below" to "Abyss",
+    "briar_knight" to "Briar",
+    "thorn_sow" to "Tusk",
+    "briar_shambler" to "Root",
+    "sir_thistle" to "Thistle",
+    "briar_duke" to "Duke",
+    "moth_acolyte" to "Silk",
+    "belfry_bat" to "Belfry",
+    "spire_gargoyle" to "Stone",
+    "censer_moth" to "Incense",
+    "moth_abbess" to "Abbey",
+    "rook_parliament" to "Rook",
+    "deep_wight" to "Deep",
+    "mine_rook" to "Coal",
+    "pit_eel" to "Pit",
+    "ore_wight" to "Ore",
+    "foreman_of_rust" to "Furnace",
+    "still_water" to "Mirror",
+    "lake_eel" to "Lake",
+    "lake_heron" to "Ripple",
+    "undertow" to "Undertow",
+    "starless_lake" to "Starless",
+    "tower_gargoyle" to "Tower",
+    "spire_acolyte" to "Spire",
+    "spire_knight" to "Lance",
+    "spire_warden" to "Watch",
+    "night_mother" to "Midnight",
+)
