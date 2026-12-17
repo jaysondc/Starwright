@@ -122,14 +122,14 @@ private fun MapScreen(vm: GameViewModel) {
     val beaten by vm.beaten.collectAsStateWithLifecycle()
     val mapChapter by vm.mapChapter.collectAsStateWithLifecycle()
     val paused by vm.paused.collectAsStateWithLifecycle()
-    val xp by vm.xp.collectAsStateWithLifecycle()
+    val history by vm.history.collectAsStateWithLifecycle()
     val chapter = Campaign.chapter(mapChapter) ?: Campaign.chapter1
     BackHandler { vm.openTitle() }
 
     com.starwright.game.ui.map.StarChart(
         beaten = beaten,
         shownChapter = chapter.number,
-        xp = xp,
+        history = history,
         paused = paused,
         onPickChapter = vm::showChapter,
         onArea = vm::prepareArea,

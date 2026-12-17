@@ -27,13 +27,20 @@ data class ExpeditionProgress(
     val wickUnlocked: Boolean get() = LIGHTHOUSE in relit
 
     val capacity: EquipmentCapacity get() = EquipmentCapacity(
-        charmSlots = 1 + listOf(1, 5).count { relit.size >= it },
-        itemSlots = 1 + listOf(3, 10).count { relit.size >= it },
+        charmSlots = 1 + charmThresholds.count { relit.size >= it },
+        itemSlots = 1 + itemThresholds.count { relit.size >= it },
         companionSlots = if (wickUnlocked) 1 else 0,
-        enhancedSlots = listOf(1, 8, 20).count { mastered.size >= it },
+        enhancedSlots = enhancementThresholds.count { mastered.size >= it },
     )
 
+    val nextCharm get() = charmThresholds.firstOrNull { it > relit.size }
+    val nextItem get() = itemThresholds.firstOrNull { it > relit.size }
+    val nextEnhancement get() = enhancementThresholds.firstOrNull { it > mastered.size }
+
     private companion object {
+        val charmThresholds = listOf(1, 5)
+        val itemThresholds = listOf(3, 10)
+        val enhancementThresholds = listOf(1, 8, 20)
         const val LIGHTHOUSE = 7
     }
 }

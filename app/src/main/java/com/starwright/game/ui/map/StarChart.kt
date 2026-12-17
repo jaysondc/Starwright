@@ -34,7 +34,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import com.starwright.game.logic.ExpeditionHistory
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,7 +89,7 @@ private enum class Mark { DONE, NOW, AHEAD, LOCKED }
 fun StarChart(
     beaten: Set<String>,
     shownChapter: Int,
-    xp: Int,
+    history: ExpeditionHistory,
     paused: PausedBattle?,
     onPickChapter: (Int) -> Unit,
     onArea: (Int) -> Unit,
@@ -101,8 +102,7 @@ fun StarChart(
     val chapters = Campaign.chapters.filter { it.act == act }
     val current = Campaign.latestOpen(beaten)
     val acts = Campaign.chapters.map { it.act }.distinct()
-    val actRequired = chapters.flatMap { Campaign.required(it) }
-    val named = actRequired.count { it.id in beaten }
+    val progress = history.progress
     val density = LocalDensity.current
     val tw = rememberInfiniteTransition(label = "chart")
     val halo by tw.animateFloat(0f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "halo")
@@ -145,7 +145,7 @@ fun StarChart(
                     }
                 }
                 Text("Wren's Star Chart", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Palette.GoldPale)
-                Text("$named of ${actRequired.size} stars named · level ${Levels.levelFor(xp)}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("✦ ${progress.relit.size} relit  ◆ ${progress.mastered.size} mastered  ·  Lv ${Levels.levelFor(history.xp)}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Text(
                 "Codex", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp,
@@ -177,6 +177,10 @@ fun StarChart(
                     Text(c.number.toString(), color = if (isCurrent || relit) Palette.Ink else Palette.Mist, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             }
+            if (c.number in progress.mastered) Text(
+                "◆", color = Palette.Gold, fontSize = 14.sp,
+                modifier = Modifier.offset(nodeX + 9.dp, nodeY + 6.dp).background(Palette.Night, CircleShape).padding(horizontal = 3.dp),
+            )
             Text(
                 c.title, color = if (isCurrent || isPicked) Palette.GoldPale else Palette.Mist, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 13.sp,
                 textAlign = if (right) TextAlign.Start else TextAlign.End, maxLines = 2,
@@ -197,7 +201,7 @@ fun StarChart(
         }
 
         ChapterSheet(
-            chapter = selected, beaten = beaten, paused = paused, onArea = onArea, onResume = onResume,
+            chapter = selected, history = history, beaten = beaten, paused = paused, onArea = onArea, onResume = onResume,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetH + 24.dp),
         )
     }
@@ -270,10 +274,12 @@ private fun DrawScope.drawChart(sx: Float, sy: Float, t: Float, act: Act, count:
 
 /** The chapter picked on the chart: its fights in order, its bonus words, and the way on. */
 @Composable
-private fun ChapterSheet(chapter: Chapter, beaten: Set<String>, paused: PausedBattle?, onArea: (Int) -> Unit, onResume: () -> Unit, modifier: Modifier) {
+private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: Set<String>, paused: PausedBattle?, onArea: (Int) -> Unit, onResume: () -> Unit, modifier: Modifier) {
     val open = Campaign.isChapterOpen(chapter, beaten)
     val required = Campaign.required(chapter)
     val cleared = required.count { it.id in beaten }
+    var recordsOpen by remember(chapter.number) { mutableStateOf(false) }
+    if (recordsOpen) AreaDetails(chapter, history) { recordsOpen = false }
     val pausedHere = paused?.takeIf { p -> chapter.battles.any { it.id == p.state.enemy.id } }
     Column(
         modifier
@@ -288,10 +294,15 @@ private fun ChapterSheet(chapter: Chapter, beaten: Set<String>, paused: PausedBa
                 Text("CHAPTER ${chapter.number}", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp)
                 Text(chapter.title, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Palette.GoldPale, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(
-                when { !open -> "Locked"; cleared == required.size -> "✦ Relit"; else -> "$cleared of ${required.size} cleared" },
-                color = if (open) Palette.Mint else Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
-            )
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.clickable { recordsOpen = true }.padding(4.dp)) {
+                Text(when {
+                    chapter.number in history.progress.mastered -> "✦ Relit  ◆ Mastered"
+                    chapter.number in history.progress.relit -> "✦ Relit  ◇"
+                    open -> "Unlit  ◇"
+                    else -> "Locked"
+                }, color = if (open) Palette.Mint else Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Records ›", color = Palette.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
         }
         chapter.theme?.let { theme ->
             Row(Modifier.holdForInfo(card = { InfoText.theme(theme) })) {
