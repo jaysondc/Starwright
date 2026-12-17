@@ -10,7 +10,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.starwright.game.ui.info.*
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import com.starwright.game.ui.art.Camp
+import com.starwright.game.ui.art.CampPose
+import com.starwright.game.ui.battle.drawItemIcon
+import com.starwright.game.ui.codex.drawMedallion
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.starwright.game.logic.*
 import com.starwright.game.ui.theme.Palette
@@ -56,7 +65,6 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
     val gear = visit.selection
     val capacity = visit.capacity
     val options = visit.equipment
-    val stock = visit.profile.inventory
     fun select(next: ExpeditionSetup) { vm.tent.value = visit.select(next) }
     val threats = remember(visit.area) {
         chapter.battles.flatMap { it.pattern + it.phases.flatMap { p -> p.pattern } }
@@ -65,41 +73,118 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
             .map { it.intent().substringBefore(' ') }.distinct()
     }
     EquipmentDialog(chapter.title, { vm.tent.value = null }, vm::depart) {
-        Text("Gear stays locked until the expedition ends.", color = Palette.GoldPale)
-        chapter.theme?.let { Text("Bonus words · ${it.label}") }
-        if (threats.isNotEmpty()) Text("Watch for ${threats.joinToString(", ")}.", color = Palette.Rose)
-        Text("Items   ${gear.belt.size}/${capacity.itemSlots}", color = Palette.Gold)
+        Camp(CampPose.PACK, gear.companion, Modifier.fillMaxWidth())
+        chapter.theme?.let { Text("Bonus words · ${it.label}", color = Palette.Mint) }
+        if (threats.isNotEmpty()) Text("Watch for ${threats.joinToString(", ")}", color = Palette.Rose)
+        Text("Gear locks at departure. Hold a slot for details.", style = MaterialTheme.typography.bodySmall)
+        Text("Belt   ${gear.belt.size}/${capacity.itemSlots}", color = Palette.Gold)
         Slots(gear.belt.map { InfoCard(it.label, listOf(it.effect)) }, capacity.itemSlots, listOf(0, 3, 10))
-        if (options.offersTemporaryDewdrop) Text("Pack Dewdrop for one free dose this run.", color = Palette.Mint)
-        options.items.forEach { item ->
-            val packed = item in gear.belt
-            val count = if (item == Item.DEWDROP && options.offersTemporaryDewdrop) "1 temporary" else "×${stock[item]}"
-            Choice("${item.label}  $count", item.effect, packed, gear.belt.size < capacity.itemSlots) {
-                select(gear.copy(belt = if (packed) gear.belt - item else gear.belt + item))
-            }
-        }
-        Text("Charms   ${gear.charms.size}/${capacity.charmSlots}", color = Palette.Gold)
+        Text("Charm cord   ${gear.charms.size}/${capacity.charmSlots}", color = Palette.Gold)
         Slots(gear.charms.map(InfoText::charm), capacity.charmSlots, listOf(0, 1, 5), capacity.enhancedSlots)
-        if (options.charms.isEmpty()) Text("Your first charm awaits on the shore.")
-        options.charms.forEach { charm ->
-            val worn = charm in gear.charms
-            Choice(charm.label, charm.description, worn, gear.charms.size < capacity.charmSlots) {
-                select(gear.copy(charms = if (worn) gear.charms - charm else gear.charms + charm))
-            }
-        }
-        Text("Companion", color = Palette.Gold)
+        Text("Companion  ·  ${gear.companion?.label ?: "Travel alone"}", color = Palette.Gold)
         if (capacity.companionSlots == 0) {
             Locked("Locked · Lighthouse", "Complete the Lighthouse to recruit Wick and open this slot.")
         } else {
-            Choice("Travel alone", "Leave the companion slot empty.", gear.companion == null, true) {
-                select(gear.copy(companion = null))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Charm.entries.filter { it.familiar }.forEach { c ->
+                    val known = c in options.companions
+                    Socket(c.label, known, known, gear.companion == c, if (known) InfoText.charm(c) else InfoCard("Companion", listOf(c.effect, c.earnedBy)),
+                        Modifier.size(60.dp), icon = { drawMedallion(c, known) }) {
+                        select(gear.copy(companion = c.takeUnless { gear.companion == it }))
+                    }
+                }
+                TextButton({ select(gear.copy(companion = null)) }) { Text("Travel alone", color = Palette.Mist) }
             }
-            options.companions.forEach { friend ->
-                Choice(friend.label, friend.effect, gear.companion == friend, true) {
-                    select(gear.copy(companion = friend.takeUnless { it == gear.companion }))
+        }
+        Text("Wren’s chest", color = Palette.Gold, style = MaterialTheme.typography.titleMedium)
+        Text("Tap to equip or remove. Swap when the belt or cord is full.", style = MaterialTheme.typography.bodySmall)
+        if (options.offersTemporaryDewdrop) Text("One free Dewdrop this run.", color = Palette.Mint)
+        Chest(visit, ::select)
+    }
+}
+
+@Composable
+private fun Chest(visit: TentVisit, select: (ExpeditionSetup) -> Unit) {
+    val gear = visit.selection
+    val stock = visit.profile.inventory
+    val options = visit.equipment
+    var swap by remember { mutableStateOf<Pair<String, (Int) -> Unit>?>(null) }
+    var targets by remember { mutableStateOf<List<String>>(emptyList()) }
+    fun <T> toggle(value: T, label: String, current: List<T>, capacity: Int, name: (T) -> String, apply: (List<T>) -> Unit) {
+        when {
+            value in current -> apply(current - value)
+            current.size < capacity -> apply(current + value)
+            else -> {
+                targets = current.map(name)
+                swap = label to { index -> apply(current.toMutableList().also { it[index] = value }) }
+            }
+        }
+    }
+    swap?.let { (name, replace) ->
+        AlertDialog(onDismissRequest = { swap = null }, title = { Text("Equip $name") },
+            text = { Column { targets.forEachIndexed { i, target ->
+                TextButton({ replace(i); swap = null }) { Text("Replace $target") }
+            } } }, confirmButton = { TextButton({ swap = null }) { Text("Cancel") } })
+    }
+    val wood = RoundedCornerShape(15.dp)
+    Column(Modifier.fillMaxWidth().background(Color(0xFF492832), wood).border(2.dp, Palette.Brass, wood).padding(7.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            chestItems.forEach { item ->
+                val available = item in options.items
+                val known = available || item in visit.profile.history.discovered
+                val count = if (item == Item.DEWDROP && options.offersTemporaryDewdrop) "1★" else "×${stock[item]}"
+                val card = InfoCard(if (known) item.label else "Unfound item",
+                    if (known) listOf(item.effect, if (available) count else "Out of stock") else listOf(item.effect, "Find this in battle."))
+                Socket(item.label, known, available, item in gear.belt, card, Modifier.weight(1f).aspectRatio(.84f),
+                    count, { drawItemIcon(item) }) {
+                    toggle(item, item.label, gear.belt, visit.capacity.itemSlots, Item::label) { select(gear.copy(belt = it)) }
                 }
             }
         }
+        HorizontalDivider(color = Palette.Brass)
+        chestRows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                row.forEach { c ->
+                    val retired = Charms.upgrades[c] in options.charms
+                    val owned = c in options.charms
+                    val card = when {
+                        owned -> InfoText.charm(c)
+                        retired -> InfoCard(c.label, listOf("Upgraded to ${Charms.upgrades[c]?.label}."))
+                        else -> InfoCard("Unfound charm", listOf(c.effect, c.earnedBy))
+                    }
+                    Socket(c.label, owned || retired, owned, c in gear.charms, card, Modifier.weight(1f).aspectRatio(1f),
+                        if (retired) "↑" else "", { drawMedallion(c, owned || retired) }) {
+                        toggle(c, c.label, gear.charms, visit.capacity.charmSlots, Charm::label) { select(gear.copy(charms = it)) }
+                    }
+                }
+                repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Socket(label: String, known: Boolean, available: Boolean, equipped: Boolean, card: InfoCard,
+    modifier: Modifier, count: String = "", icon: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit, choose: () -> Unit) {
+    val info = LocalInfo.current
+    val shape = RoundedCornerShape(9.dp)
+    Box(modifier.background(if (equipped) Color(0xFF195252) else Color(0xFF261926), shape)
+        .border(if (equipped) 2.dp else 1.dp, if (equipped) Palette.Mint else Color(0xFF845045), shape)
+        .holdForInfo({ card }, { if (available) choose() else info.show(card, 0f, sticky = true) },
+            tapLabel = if (known) label else card.title), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxWidth(.74f).aspectRatio(1f).graphicsLayer {
+            alpha = when {
+                available -> 1f
+                known -> .42f
+                else -> .22f
+            }
+        }, onDraw = icon)
+        if (!known) Text("?", color = Palette.Mist, fontWeight = FontWeight.Bold)
+        if (known && count.isNotEmpty()) Text(count, color = Palette.GoldPale, fontSize = 11.sp,
+            modifier = Modifier.align(Alignment.BottomEnd).background(Palette.Night, shape).padding(horizontal = 3.dp))
+        if (equipped) Text("✓", color = Palette.Night, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.TopStart).background(Palette.Mint, shape).padding(horizontal = 3.dp))
     }
 }
 
@@ -109,12 +194,12 @@ private fun EquipmentDialog(title: String, close: () -> Unit, depart: () -> Unit
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val info = remember { InfoController() }
         CompositionLocalProvider(LocalInfo provides info) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().onSizeChanged { info.screenHeight = it.height.toFloat() }, contentAlignment = Alignment.Center) {
                 Box(Modifier.matchParentSize().clickable(onClick = close))
-                Surface(Modifier.safeDrawingPadding().padding(20.dp).widthIn(max = 420.dp),
+                Surface(Modifier.safeDrawingPadding().padding(8.dp).widthIn(max = 540.dp),
                     shape = RoundedCornerShape(24.dp), color = Palette.NightHigh, contentColor = Palette.Mist) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.Gold)
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Wren’s tent  ·  $title", style = MaterialTheme.typography.titleLarge, color = Palette.Gold)
                         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -130,17 +215,6 @@ private fun EquipmentDialog(title: String, close: () -> Unit, depart: () -> Unit
 }
 
 @Composable
-private fun Choice(label: String, effect: String, selected: Boolean, room: Boolean, toggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().holdForInfo({ InfoCard(label, listOf(effect)) }, toggle, selected || room, label).padding(vertical = 4.dp)) {
-        Text(if (selected) "✦  " else "◇  ", color = if (selected) Palette.Gold else Palette.Mist)
-        Column {
-            Text(label, color = if (selected) Palette.Mint else Palette.Mist)
-            Text(effect, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
 private fun Slots(slots: List<InfoCard>, open: Int, milestones: List<Int>, enhanced: Int = 0) {
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         milestones.forEachIndexed { i, threshold ->
@@ -151,7 +225,7 @@ private fun Slots(slots: List<InfoCard>, open: Int, milestones: List<Int>, enhan
                 } else {
                     val bright = i < enhanced
                     val ink = if (bright) Palette.Gold else Palette.Mist
-                    val card = slots.getOrNull(i) ?: InfoCard("Empty slot", listOf("Choose equipment from the list below."))
+                    val card = slots.getOrNull(i) ?: InfoCard("Empty slot", listOf("Choose equipment from the chest."))
                     Text((if (bright) "✦ " else "") + (slots.getOrNull(i)?.title ?: "Empty"),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                             .holdForInfo({ card })

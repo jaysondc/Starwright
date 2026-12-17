@@ -117,7 +117,7 @@ internal fun migrateCampaign(old: Map<String, *>): CampaignSave {
         ?: battle?.belt ?: Item.entries.take(3)
     val selection = ExpeditionSetup(loadout.equipped.filterNot { it.familiar }, belt,
         loadout.equipped.firstOrNull { it.familiar })
-    val profile = CampaignSave.MapState(history, inventory, Luck.decode(text("luck")),
+    val profile = CampaignSave.MapState(history.copy(discovered = history.discovered + inventory.counts.filterValues { it > 0 }.keys), inventory, Luck.decode(text("luck")),
         ExpeditionEquipment(history.progress, history.owned, inventory).preselect(selection))
     if (battle == null) return profile
     val meta = text("battle_in_progress_stage").orEmpty()

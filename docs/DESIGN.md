@@ -1,4 +1,4 @@
-# Starwright — design notes (v0.15)
+# Starwright — design notes (v0.16)
 
 Working title. An original word-battle RPG for Android phones and foldables.
 All names, characters, art, enemies, items, charms, celestial tiles, achievements, dialogue, levels and numbers here are
@@ -414,6 +414,15 @@ charm positions. Item positions open at 3 and 10. Clearing the Lighthouse unlock
 companion position. Mastering 1, 8 and 20 areas enhances the first, second and third charm positions.
 The tent and Codex list each enhancement. See the [full table](PHASE_2.md#charm-awards-and-enhancements).
 
+Wren opens her chest under the chapter heading. All six consumables and thirty-one charms have fixed
+locations. The chest dims undiscovered pieces with a question mark, shows depleted supplies with ×0,
+and marks packed pieces with a check. An arrow means a charm has been upgraded. Hold for details.
+Tap an available piece to equip it, tap a packed piece to remove it, or choose which position to replace
+when the row is full. The cord marks enhanced positions in gold. Companion selection stays separate.
+The inventory remembers discoveries after the last dose is spent. Earlier checkpoints can identify
+the three starting items and current stock. An exhausted nonstarter from an older save becomes known
+again on the next pickup.
+
 The expedition tent preselects valid choices from the previous setup in order. Empty slots are allowed.
 Departure locks charm order, enhancements, item types and one optional companion. Wick and Pip use the
 companion position. Only packed types are usable, including drops of those types during the expedition.
@@ -506,7 +515,8 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 - **Stats and records:** words cast, damage, wins and losses, word types, celestial tiles forged and more, plus the 10
   longest and 10 strongest words.
 - **Achievements:** 20, some rewarding charms. They're announced with a banner and listed in the Codex with progress bars.
-- **Title screen:** changes with the campaign. The sky behind it runs from sunset (Act I) through midnight (Act II)
+- **Title screen.** Wren rests with a mug, toasts supper or polishes her staff by the campfire.
+  Returning to the title cycles through the poses. The last locked companion joins her if selected. The sky behind it runs from sunset (Act I) through midnight (Act II)
   toward dawn as chapters are relit; every relit chapter's constellation shines in an arc over the title (the rest wait
   as faint points); the Hollow's dark at the screen's edges recedes as stars are named; and a lantern lights on the
   shore under Wren for each relit chapter. The line under the name gives the current chapter and its subtitle (or the
@@ -524,6 +534,10 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 
 ## Feel
 
+- Tile art uses brass-edged squares with a material wash and inset celestial emblem. Gold rays mark
+  Glow and a tiny gold star marks each recipient. Violet bands and a crossed emblem show suppression.
+  Sealed hazards carry a red lock beside the timer. Motion stops on the victory rows. Shuffle keeps
+  the inlays and darkens the center behind each letter.
 - Tiles: spring pop, ring of light and a haptic tick on select; slide to their places in a shuffle preview and home again (the preview is a sketch:
   dashed tiles on a darker sheet, a little smaller, labelled "Preview"); only new tile identities drop in when refilled.
   Reopening a settled grid places each tile at its saved position, including selected letters.

@@ -73,6 +73,7 @@ object ExpeditionSave {
         put("xp", h.xp)
         put("stats", h.stats.encode())
         put("achievements", Achievement.encode(h.achievements))
+        put("discovered", h.discovered.joinToString(","))
         put("owned", h.owned.joinToString(","))
         put("relit", h.progress.relit.joinToString(","))
         put("mastered", h.progress.mastered.joinToString(","))
@@ -118,6 +119,8 @@ object ExpeditionSave {
             list("owned").map(Charm::valueOf).toSet(),
             ExpeditionProgress(list("relit").map(String::toInt).toSet(), list("mastered").map(String::toInt).toSet()),
             records, claims,
+            get("discovered")?.split(',')?.filter { it.isNotEmpty() }?.map(Item::valueOf)?.toSet()
+                ?: (Inventory.STARTING.counts.keys + requireNotNull(Inventory.decode(required("stock"))).counts.filterValues { it > 0 }.keys),
         ).claimPastElites()
         val profile = CampaignSave.MapState(history, requireNotNull(Inventory.decode(required("stock"))),
             Luck.decode(required("luck")), setup("last"))

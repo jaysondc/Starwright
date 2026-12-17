@@ -121,6 +121,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val active get() = checkpoint as? CampaignSave.Active
     private val _history = MutableStateFlow(ExpeditionHistory())
     val history = _history.asStateFlow()
+    val campFriend = MutableStateFlow<Charm?>(null)
+    private var campVisit = 0
+    fun nextCampPose() = (campVisit++ % 3)
     private val _beaten = MutableStateFlow<Set<String>>(emptySet())
     val beaten: StateFlow<Set<String>> = _beaten.asStateFlow()
 
@@ -260,6 +263,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun reflect() {
         val profile = checkpoint.profile
         val h = profile.history
+        campFriend.value = profile.lastSetup.companion
         _history.value = h
         _xp.value = h.xp
         _stats.value = h.stats
