@@ -8,7 +8,7 @@ import kotlin.random.Random
  */
 enum class Hazard(val label: String, val effect: String, val endsWhen: String) {
     HOLLOWED("Hollowed", "The tile is worth 0 power.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    ROOTED("Rooted", "The tile can't be selected.", "Fades after its countdown, or Lantern Oil."),
+    ROOTED("Rooted", "The tile can't be selected.", "Fades after its countdown. Lantern Oil or New letters clears it early."),
     DRIFTING("Drifting", "Its letter changes at the start of each of your turns.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     THORNED("Thorned", "Using it in a word costs Wren ${Board.THORN_DAMAGE} HP.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
     BLIGHTED("Blighted", "Worth 0 power. At the end of your turn, the blight spreads to a plain tile next to it.", "Fades after its countdown (a spread tile fades with the one it came from), or ends when the tile is used, replaced or cleansed with Lantern Oil."),

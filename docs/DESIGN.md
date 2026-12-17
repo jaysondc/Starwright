@@ -48,7 +48,7 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 |---|---|---|
 | Shuffle | Free | A **preview** only: shows the tiles in a new order to help spot words, and the board itself never moves. Press again for another order; letters can be picked there. Cast reads "Back to board" until the preview ends, with a small map of the real board lighting the word's squares. Picking tiles for an item, or an item that changes tiles, ends it too. Bottom row, beside New letters |
 | Clear ✕ | Free | Puts the word's letters back |
-| New letters | Your turn | Replaces every plain tile; star and rooted tiles stay |
+| New letters | Your turn | Clears all standard hazards, including roots. Keeps celestial tiles in place and replaces every other letter. |
 
 ### Bonus words
 
@@ -116,7 +116,7 @@ on a finishing word shows the grade and how much more the next one needs.
 ### Hazards
 
 Every hazard except Shadowed fades after a countdown of your turns, shown on the tile: 3 unless the move says otherwise (roots set
-their own). Using or replacing the tile, or Lantern Oil, ends it sooner (rooted tiles can only be cleansed).
+their own). Using or replacing the tile, Lantern Oil or New letters can end it sooner. Rooted tiles cannot be used.
 
 **No marked tiles.** The intent says what's coming ("Root 2 tiles"), but the tiles are picked when the enemy acts,
 from the board Wren's word leaves behind. Clean plain tiles go first, celestial tiles only when nothing else is left. So a
@@ -137,8 +137,8 @@ most hazards. See EXPANSION.md §3b.
 | Frozen | Lands on a celestial tile, which gives no bonus or effect (its letter still counts) until it thaws. Using a tile touching it thaws it after the word lands. With no celestial tile to freeze, only the move's hit lands |
 
 "Touching" is up, down, left or right. Shadows look for plain tiles touching a celestial tile, and Frozen takes only
-celestial tiles; every other hazard takes plain tiles first. New letters counts as a turn: it replaces plain tiles,
-hazards and all, and then shadows, lures and countdowns act on what's left.
+celestial tiles; every other hazard takes plain tiles first. New letters clears hazards before lures burst or blight spreads,
+even on celestial tiles. The enemy acts next and can apply fresh hazards.
 
 **Shown before the cast.** On the real board (never in the shuffle preview) a dashed outline and a badge mark what the
 word would do around it: violet ✕ for a suppressed star, blue ring for a tile rime will hollow, orange sun for a
@@ -366,6 +366,66 @@ chapter's reference damage (×1.05 at chapter 11, ×1.51 at chapter 20), so a la
   previous one is relit. Progress is the set of battles won (older saves' "battles cleared" count is read once).
 - **Map:** one chapter at a time, with numbered tabs for the current act (a ✦ on relit chapters, dim when locked), act pills to switch acts, the act and chapter,
   its bonus words, and "Stars relit". Elite cards have a rose border and say "Elite · optional".
+
+### Expedition progression (rules and storage, awaiting campaign screen integration)
+
+A guardian or trial victory relights the area and opens the next chapter. Mastery requires a single clear
+without a retry or voluntary New letters, including the elite wherever present. Items are allowed.
+Each area counts once per mark. A later replay can add mastery and never removes an earned mark.
+
+Shuffle only changes the preview. Automatic correction of an unplayable board costs no turn and keeps
+mastery available. Choosing New letters forfeits mastery immediately for the entire attempt, including
+after a retry or battle resume. It spends the turn and the enemy acts next. Steady Hand still counts
+each battle separately. Skipping an available elite also ends mastery eligibility for that attempt.
+
+Preparation starts with one charm and one item type. Relighting 1 and 5 areas opens the second and third
+charm positions. Item positions open at 3 and 10. Clearing the Lighthouse unlocks Wick and one optional
+companion position. Mastering 1, 8 and 20 areas enhances the first, second and third charm positions.
+Battle rules can query the position assigned at departure. Individual enhanced effects are still pending.
+
+The expedition tent preselects valid choices from the previous setup in order. Empty slots are allowed.
+Departure locks charm order, enhancements, item types and one optional companion. Wick and Pip use the
+companion position. Only packed types are usable, including drops of those types during the expedition.
+Victory adds drops to permanent stock. Fleeing or retrying keeps items spent.
+
+At zero owned Dewdrops, packing that type grants one temporary dose. It uses a normal belt position,
+is spent before any collected dose, never enters permanent inventory and expires when the attempt ends.
+Retrying preserves the remaining supply. A new departure checks eligibility again.
+
+A fresh departure generates a new board. After victory, the next encounter carries forward the rewarded
+board with hazards cleared, including the elite Halo even on a burn finish when space permits. Wren starts
+at her current maximum health without ailments. The area shares two retries. Each retry restores the same
+encounter opening, including tile identities, enemy script, timers and companion charge, while retaining
+spent supplies and fair dice history. A third faint ends the attempt. Preparing again starts at the first
+enemy with the remaining inventory. Returning to the map and confirmation prompts await UI integration.
+
+#### Expedition rewards and area records
+
+Entry records the encounter and grants existing first-encounter treasures after the loadout locks.
+Finishing a battle settles it before animation. Each enemy's first victory pays full XP. Later wins pay
+half rounded up, even after abandoning the previous expedition. Drops already in the battle inventory
+carry forward once. An expedition elite always rolls its drop table and awards a Halo when space permits.
+First-win collectibles are tracked by elite ID independently of mastery. Unmapped rewards remain unclaimed
+until the content catalog supplies them.
+
+Only a guardian or trial victory publishes area records. Each completion counts once. Fewest turns,
+strongest word by total attack, longest word, zero-damage clears and consumable-free clears include the
+elite if fought and every failed attempt within that expedition. Redraws count as turns and a temporary
+Dewdrop counts as an item. Lifetime word history and achievements survive an abandoned run.
+
+#### Campaign checkpoints
+
+The expedition store writes a single versioned preference containing the map profile, active expedition
+or last legacy fight. An active fight keeps the current battle separate from its retry snapshot. Walking
+and fork checkpoints keep the rewarded board. A terminal battle can resume before settlement. The next
+write includes permanent rewards, result details and the settled stage together. Reopening that result
+does not award it again.
+
+On first load the store imports old wins, XP, inventory, achievements, equipment and lifetime records.
+Completed chapters unlock capacity. Old wins do not establish mastery or area records. A paused legacy
+battle keeps its original equipment for one final encounter, then returns to the map. New attempts
+always start in preparation. The existing screens still use legacy preferences until navigation switches
+to the expedition store.
 
 ## Enemy moves and traits
 

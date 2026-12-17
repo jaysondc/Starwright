@@ -148,11 +148,11 @@ class BoardHazardsTest {
         assertEquals(s.heroHp, warded.heroHp)
         assertEquals(2, warded.ward)
         assertEquals(1, cast(s.copy(heroHp = 3), 0, 1, 2, 3).heroHp)
-        // New letters takes a plain lured tile away; one on a star stays, and bursts.
+        // New letters clears lures before they burst, even on a celestial tile.
         assertEquals(s.heroHp, BattleEngine.newLetters(s, Random(1)).heroHp)
         val starred = s.copy(board = s.board.withStar(15, StarKind.STAR))
-        assertEquals(s.heroHp - 8, BattleEngine.newLetters(starred, Random(1)).heroHp)
-        assertEquals(1, BattleEngine.newLetters(starred.copy(heroHp = 3), Random(1)).heroHp)
+        assertEquals(s.heroHp, BattleEngine.newLetters(starred, Random(1)).heroHp)
+        assertEquals(3, BattleEngine.newLetters(starred.copy(heroHp = 3), Random(1)).heroHp)
     }
 
     @Test

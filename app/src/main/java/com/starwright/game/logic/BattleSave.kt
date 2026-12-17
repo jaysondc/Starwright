@@ -32,6 +32,27 @@ object BattleSave {
         return Board(tiles, size.toLong())
     }
 
+    /** Keep the compact legacy board readable, with exact identities and timers alongside it. */
+    internal fun snapshot(board: Board): String = buildList {
+        add(encodeBoard(board))
+        add(board.nextId.toString())
+        board.tiles.forEach { add("${it.id}:${it.hazardTurns}:${it.suppressed}") }
+    }.joinToString(",")
+
+    internal fun restoreBoard(value: String): Board? {
+        val parts = value.split(',')
+        val board = decodeBoard(parts.first()) ?: return null
+        if (parts.size != board.tiles.size + 2) return null
+        val tiles = board.tiles.mapIndexed { i, tile ->
+            val fields = parts[i + 2].split(':')
+            if (fields.size != 3) return null
+            tile.copy(id = fields[0].toLongOrNull() ?: return null,
+                hazardTurns = fields[1].toIntOrNull() ?: return null,
+                suppressed = fields[2].toBooleanStrictOrNull() ?: return null)
+        }
+        return Board(tiles, parts[1].toLongOrNull() ?: return null)
+    }
+
     fun encode(state: BattleState): String = buildList {
         add("enemy=${state.enemy.id}")
         add("enemyHp=${state.enemyHp}")
@@ -42,6 +63,12 @@ object BattleSave {
         state.bestWord?.let { add("details=${it.details}") }
         add("inventory=${state.inventory.encode()}")
         add("board=${encodeBoard(state.board)}")
+        add("snapshot=${snapshot(state.board)}")
+        add("enhanced=${state.enhancedCharmSlots}")
+        state.companion?.let { add("companion=${it.name}") }
+        add("temporary=${state.temporaryDewdrop}")
+        state.longestCast?.let { add("longest=${it.word}:${it.damage}") }
+        state.expeditionStats?.let { add("expeditionStats=${it.encode()}") }
         add("charms=${state.charms.joinToString(",") { it.name }}")
         add("selection=${state.selection.joinToString(",")}")
         add("moveIndex=${state.moveIndex}")
@@ -98,7 +125,8 @@ object BattleSave {
         val m = text.lines().mapNotNull { line -> line.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
         fun int(k: String) = m[k]?.toIntOrNull()
         val enemy = m["enemy"]?.let(enemyById) ?: return null
-        val board = m["board"]?.let(::decodeBoard) ?: return null
+        val board = if (m["snapshot"]?.substringBefore(',') == m["board"] && "snapshot" in m) restoreBoard(m.getValue("snapshot")) ?: return null
+            else m["board"]?.let(::decodeBoard) ?: return null
         val heroMaxHp = int("heroMaxHp") ?: return null
         val phase = Phase.entries.firstOrNull { it.name == m["phase"] } ?: return null
         val selection = m["selection"].orEmpty().split(",").mapNotNull { it.toIntOrNull() }
@@ -111,6 +139,11 @@ object BattleSave {
             belt = m["belt"]?.split(",")?.mapNotNull { n -> Item.entries.find { it.name == n } } ?: Item.entries.take(3),
             inventory = Inventory.decode(m["inventory"]) ?: Inventory(),
             board = board,
+            enhancedCharmSlots = int("enhanced") ?: 0,
+            companion = Charm.entries.find { it.name == m["companion"] && it.familiar },
+            temporaryDewdrop = m["temporary"] == "true",
+            longestCast = m["longest"]?.let { WordRecord(it.substringBefore(':'), it.substringAfter(':').toIntOrNull() ?: return null) },
+            expeditionStats = m["expeditionStats"]?.let(Stats::decode),
             charms = m["charms"].orEmpty().split(",").mapNotNull { n -> Charm.entries.firstOrNull { it.name == n } },
             selection = selection,
             moveIndex = int("moveIndex") ?: 0,

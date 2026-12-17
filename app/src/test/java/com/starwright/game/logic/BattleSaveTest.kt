@@ -39,8 +39,7 @@ class BattleSaveTest {
             eventCounter = 42,
         )
         val back = BattleSave.decode(BattleSave.encode(state), ::lookup)!!
-        val clean = { s: BattleState -> s.copy(board = Board(s.board.tiles.mapIndexed { i, t -> t.copy(id = i.toLong()) }, Board.SIZE.toLong())) }
-        assertEquals(clean(state), back)
+        assertEquals(state, back)
     }
 
     @Test
