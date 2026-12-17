@@ -156,7 +156,7 @@ class BalanceReport {
             if (!s.isOver) lowest = minOf(lowest, s.heroHp)
         }
         val won = s.phase == Phase.VICTORY
-        val lost = if (won) (s.heroMaxHp - lowest) * 100 / s.heroMaxHp else 100
+        val lost = (s.heroMaxHp - minOf(lowest, s.heroHp)) * 100 / s.heroMaxHp
         return Run(won, turns, dealt, lost, (s.heroMaxHp - lowest) * 100.0 / s.heroMaxHp / maxOf(1, enemyTurns)) to s
     }
 
@@ -197,7 +197,7 @@ class BalanceReport {
     /** First visits with prior chapters cleared once, including elites. No synthetic focus or items. */
     private fun expeditions(shape: BoardShape, trials: Int) {
         val out = StringBuilder("area gear clears mastered retries / $trials attempts per row\n")
-        for (area in listOf(1, 2, 3, 5, 7, 10, 11)) {
+        for (area in 1..11) {
             val prior = Campaign.chapters.filter { it.number < area }
             val xp = prior.sumOf { ch -> ch.battles.sumOf { Levels.xpForWin(ch.number, it.role, true) } }
             val progress = ExpeditionProgress(prior.map { it.number }.toSet())

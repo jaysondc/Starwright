@@ -41,7 +41,7 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         onDismissRequest = vm::pauseBattle,
         title = { Text("Choose your path") },
         text = {
-            Text("The elite gives extra XP, a loot roll and a Halo if there’s room. Your first win also earns its seal. Once you choose it, you must beat it before the guardian. " +
+            Text("${status?.detour.orEmpty()}\n\nThe elite gives extra XP, a loot roll and a Halo if there’s room. Once chosen, it must be beaten before the guardian. " +
                 "You have ${status?.stars} revival stars left.\n\n" +
                 if (status?.eligible == true) "Going straight to the guardian gives up mastery this run."
                 else status?.mastery.orEmpty())

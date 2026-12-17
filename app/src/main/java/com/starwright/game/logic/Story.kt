@@ -20,7 +20,7 @@ object Story {
                 n("The shoreline is dark where the first star went out."),
                 w("Something's moving between the tide pools."),
                 e("Names... so many names. Give me yours."),
-                w("Not a chance. Let's see how you like a few words instead."),
+                w("You can have a word. Three letters, from anywhere."),
             ),
             victory = listOf(e("Too bright... too..."), w("One star back. A whole sky to go.")),
             defeat = listOf(e("Your name tastes like starlight.")),
@@ -78,7 +78,7 @@ object Story {
             victory = listOf(
                 e("Then... let them... shine..."),
                 n("Above the shore, a constellation flickers back to life."),
-                w("The Dimming Shore is bright again. On to the next stretch of sky."),
+                w("Six lamps! Every boat can find its way home."),
             ),
             defeat = listOf(e("Another lamp, snuffed.")),
             flee = listOf(e("Go. The dark will still be here."), w("So will I. Count on it.")),
@@ -87,7 +87,7 @@ object Story {
             intro = listOf(
                 n("Reeds as tall as lampposts lean over the path, whispering to each other."),
                 e("Mine. Mine. All the shallows are mine."),
-                w("I'm only passing through. Probably."),
+                w("Growing things carry magic here. Even a little SEED."),
             ),
             victory = listOf(e("Snapped... at the stem..."), w("Grow back a little friendlier.")),
             defeat = listOf(e("Root and rest, little scribe.")),
@@ -133,13 +133,13 @@ object Story {
             victory = listOf(
                 e("The tide... turns..."),
                 n("A ribbon of stars rises out of the reeds."),
-                w("Saltmarsh Reach is lit. On to the next stretch of sky."),
+                w("Fireflies! I can follow them to the fair."),
             ),
             defeat = listOf(e("Sleep in the reeds, little light.")),
             flee = listOf(e("Go, then. The marsh can wait."), w("So can I. I'll be back.")),
         ),
         "pocket_imp" to EnemyStory(
-            intro = listOf(n("Between the dark stalls, something small giggles and jingles."), e("Ooh, a satchel! What's in the satchel?"), w("Nothing you're having.")),
+            intro = listOf(n("Between the dark stalls, something small giggles and jingles."), e("Ooh, a satchel! What's in the satchel?"), w("Hands off! I'll want those back when we're done.")),
             victory = listOf(e("Fine! Fine! Keep your pockets!"), w("I will, thanks.")),
             defeat = listOf(e("Finders keepers!")),
             flee = listOf(e("Leaving already? Leave the satchel!"), w("Not a chance!")),
@@ -164,12 +164,12 @@ object Story {
         ),
         "candlemonger" to EnemyStory(
             intro = listOf(n("At the center of the fair stands a stall piled high with unlit candles, and a tall shape made of wax behind it."), e("Light, little scribe? I sell it by the inch."), w("You took it from everyone here."), e("And now they'll pay to get it back.")),
-            victory = listOf(e("My stock... melting..."), n("Lantern by lantern, the fair flickers back to life."), w("Lanternfair is lit. Free of charge.")),
+            victory = listOf(e("My stock... melting..."), n("Lantern by lantern, the fair flickers back to life."), w("A turn on the wheel? Free of charge!")),
             defeat = listOf(e("Snuffed. Next customer!")),
             flee = listOf(e("Come back when you can afford the light."), w("I'll bring my own.")),
         ),
         "grist_golem" to EnemyStory(
-            intro = listOf(n("Millstones grind against each other with nothing between them."), e("GRIND. GRIND. GRIND YOU FINE."), w("I'm not flour.")),
+            intro = listOf(n("Millstones grind against each other with nothing between them."), e("GRIND. GRIND. GRIND YOU FINE."), w("While you wind up, I've got time for a longer word.")),
             victory = listOf(e("Grind... stopped..."), w("Take a rest. You've earned it.")),
             defeat = listOf(e("FLOUR.")),
             flee = listOf(e("GRIND LATER."), w("Much later, hopefully!")),
@@ -194,12 +194,12 @@ object Story {
         ),
         "millstone_giant" to EnemyStory(
             intro = listOf(n("At the end of the road, the great mill has stood up on legs of stacked stone."), e("Every star, ground to dust. Every name, ground to nothing."), w("Not mine, and not theirs."), e("Then onto the stone with you.")),
-            victory = listOf(e("The wheel... breaks..."), n("Starlight spills from the cracked stones and climbs into the sky."), w("Old Mill Road is lit. The wheel can rest.")),
+            victory = listOf(e("The wheel... breaks..."), n("Starlight spills from the cracked stones and climbs into the sky."), w("Hear that? Water on the old wheel again.")),
             defeat = listOf(e("Ground. Fine. Done.")),
             flee = listOf(e("The road will wait. The wheel always turns."), w("So does my luck. I'll be back.")),
         ),
         "ember_hare" to EnemyStory(
-            intro = listOf(n("Sparks leap across the heather, and a hare made of embers races after them."), e("Can't catch me! Can't catch fire!"), w("I don't need to catch you. Just spell you.")),
+            intro = listOf(n("Sparks leap across the heather, and a hare made of embers races after them."), e("Can't catch me! Can't catch fire!"), w("I'd better use my best word before I get scorched.")),
             victory = listOf(e("Out of... breath..."), w("Even fire needs a rest.")),
             defeat = listOf(e("Too slow! Too slow!")),
             flee = listOf(e("Run, run! I'm faster!"), w("Not today, you aren't.")),
@@ -229,7 +229,7 @@ object Story {
             flee = listOf(e("Run to the cold, little light."), w("I'll be back, and I'll bring salt.")),
         ),
         "barrow_shade" to EnemyStory(
-            intro = listOf(n("Between the burial mounds, a chill takes the shape of a person."), e("Lie down... the hills are soft... lie down..."), w("I'm not tired.")),
+            intro = listOf(n("Between the burial mounds, a chill takes the shape of a person."), e("Lie down... the hills are soft... lie down..."), w("A daze would spoil my next word. Eyes open, Wren.")),
             victory = listOf(e("Back... to the stones..."), w("Sleep well.")),
             defeat = listOf(e("There. Rest.")),
             flee = listOf(e("Go... but you'll be back... everyone comes back..."), w("Yes, but standing up.")),
@@ -254,7 +254,7 @@ object Story {
         ),
         "barrowwight" to EnemyStory(
             intro = listOf(n("On the highest hill, a crowned figure rises from a barrow lined with frost."), e("Who wakes a king who wished to sleep?"), w("A scribe who wants the stars back."), e("Then sleep beside me, and want nothing.")),
-            victory = listOf(e("At last... I may rest..."), n("Frost lifts from the hills, and a crown of stars rises over the downs."), w("Barrow Downs is lit. Sleep well, old king.")),
+            victory = listOf(e("At last... I may rest..."), n("Frost lifts from the hills, and a crown of stars rises over the downs."), w("Sleep well, old king. I can see the lighthouse now.")),
             defeat = listOf(e("Lie still now.")),
             flee = listOf(e("Go, and the hills will remember you."), w("I hope they remember me fondly.")),
         ),
@@ -267,14 +267,14 @@ object Story {
             ),
             victory = listOf(
                 e("Caught! Fair and square."),
-                e("I'll come along. Somebody has to keep your lamps tidy."),
+                e("I'll come along! Every fourth turn I'll clear two hazards. Roots first!"),
                 n("Wick settles on Wren's shoulder, glowing softly. The lighthouse beam sweeps out across the sea."),
             ),
             defeat = listOf(e("Too slow! Come back and try again, star-scribe!")),
             flee = listOf(e("Leaving already? I was having fun!"), w("I'll be back to catch you.")),
         ),
         "night_owlet" to EnemyStory(
-            intro = listOf(n("Round eyes blink open on every branch at once."), e("Who? Who? Who goes there?"), w("Wren. I keep telling everyone.")),
+            intro = listOf(n("Round eyes blink open on every branch at once."), e("Who? Who? Who goes there?"), w("Wren. A Moon won't wash away your tricks, will it?")),
             victory = listOf(e("Who... was that..."), w("Still Wren.")),
             defeat = listOf(e("Whooo.")),
             flee = listOf(e("Who runs? Who runs?"), w("Me! I run!")),
@@ -299,12 +299,12 @@ object Story {
         ),
         "moonhorn" to EnemyStory(
             intro = listOf(n("In the heart of Owlery Wood, a great owl spreads its wings, two crescent moons rising from its brow."), e("The night belongs to the owls. The stars are ours to hide."), w("You can share the night. Not the stars."), e("Then let us see whose sight is sharper.")),
-            victory = listOf(e("My moons... dimming..."), n("Between the branches, a constellation opens like an eye."), w("Owlery Wood is lit. Sleep well, every one of you.")),
+            victory = listOf(e("My moons... dimming..."), n("Between the branches, a constellation opens like an eye."), w("Every last eye closed. I'll tiptoe out.")),
             defeat = listOf(e("Hide, little light. We see you.")),
             flee = listOf(e("Fly, little light. We'll be watching."), w("Watch for my return, then.")),
         ),
         "gorge_echo" to EnemyStory(
-            intro = listOf(n("A face carved in the cliff wall opens its stone mouth."), e("Who goes there? Who goes there? Who goes there?"), w("Not this again.")),
+            intro = listOf(n("A face carved in the cliff wall opens its stone mouth."), e("Who goes there? Who goes there? Who goes there?"), w("The harder I hit, the louder the echo. Right?")),
             victory = listOf(e("Quiet... quiet... quiet..."), w("That's better.")),
             defeat = listOf(e("Gone... gone... gone...")),
             flee = listOf(e("Running... running... running..."), w("Yes, yes, yes.")),
@@ -359,7 +359,7 @@ object Story {
         ),
         "dusk_warden" to EnemyStory(
             intro = listOf(n("The Dusk Gate stands at the edge of the world, and before it waits a warden cloaked in sunset."), e("Evening ends here, little scribe. Beyond this gate there is only night."), w("Then the night will need its stars."), e("Come and take them, if you can.")),
-            victory = listOf(e("The gate... is yours..."), n("The gate swings open, and the whole evening sky lights up behind it, star by star."), w("The dusk is lit. Now the midnight.")),
+            victory = listOf(e("The gate... is yours..."), n("The gate swings open, and the whole evening sky lights up behind it, star by star."), w("I can see the road into Midnight. Here goes.")),
             defeat = listOf(e("The evening ends. So do you.")),
             flee = listOf(e("Go back to the evening, little light."), w("Only to come back stronger.")),
         ),

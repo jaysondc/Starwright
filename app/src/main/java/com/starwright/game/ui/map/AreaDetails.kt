@@ -39,6 +39,7 @@ internal fun ExpeditionProgress.milestones() = buildList {
 
 @Composable
 internal fun AreaDetails(chapter: Chapter, history: ExpeditionHistory, close: () -> Unit) {
+    val strip = com.starwright.game.ui.art.svg.StripArt.info(androidx.compose.ui.platform.LocalContext.current, chapter.number)
     val progress = history.progress
     val records = history.areas[chapter.number] ?: AreaRecords()
     AlertDialog(
@@ -50,6 +51,13 @@ internal fun AreaDetails(chapter: Chapter, history: ExpeditionHistory, close: ()
                 Text(if (chapter.number in progress.mastered) "◆ Mastered" else "◇ How to master",
                     color = Palette.Gold, fontWeight = FontWeight.Bold)
                 Text(chapter.masteryRule(), color = Palette.GoldPale)
+                if (strip != null && chapter.number in progress.relit) {
+                    Text("✦ ${strip.constellation} · ${strip.stars} stars", color = Palette.Gold)
+                    chapter.battles.singleOrNull { it.role == Role.ELITE }?.let {
+                        val lit = (history.stats.defeated[it.id] ?: 0) > 0
+                        Text(if (lit) "◆ Hidden star · ${it.name}" else "◇ Hidden star · defeat ${it.name}", color = Palette.Mist)
+                    }
+                }
                 HorizontalDivider(color = Palette.Dusk)
                 Text("Completed expeditions", color = Palette.Mint, fontWeight = FontWeight.Bold)
                 for ((label, value) in records.rows()) {

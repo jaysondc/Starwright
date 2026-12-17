@@ -108,7 +108,7 @@ import kotlin.math.sin
 /** Where a battle sits in its chapter: "Chapter 1 · fight 4 of 6". */
 internal fun placeLine(state: BattleState): String {
     val chapter = Campaign.chapterOf(state.enemy) ?: return ""
-    val place = chapter.battles.indexOfFirst { it.id == state.enemy.id } + 1
+    val place = Campaign.required(chapter).indexOfFirst { it.id == state.enemy.id } + 1
     val what = when {
         state.enemy.role == Role.ELITE -> "elite"
         chapter.setPiece -> "trial"
@@ -202,6 +202,7 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
     }
     val scene = stage.scene
     LaunchedEffect(scene?.kind, scene != null && scene.index < 0) {
+        if (scene?.walk != true || scene.index >= 0) live.stopWalk()
         val now = AnimClock.now()
         when {
             // Walking on from the last fight: she keeps walking in place while the strip pans past.
@@ -231,6 +232,7 @@ internal fun BattleStage(
     aim: WordPreview?,
     live: WrenLive,
     cleared: Int,
+    eliteLit: Boolean = false,
     walkFrom: Int?,
     status: com.starwright.game.ui.ExpeditionStatus? = null,
     trailLoot: List<com.starwright.game.logic.Item> = emptyList(),
@@ -249,6 +251,8 @@ internal fun BattleStage(
     // What Wren's cast does to the stage (shake, dim, the foe reeling), as her rig drew it last frame.
     val sfx = remember { com.starwright.game.ui.art.wren.StageFx() }
     // The strip's lights follow the chapter's progress, and a win lights the next one up.
+    val hidden = remember(state.enemy.id) { Animatable(if (eliteLit) 1f else 0f) }
+    LaunchedEffect(eliteLit) { hidden.animateTo(if (eliteLit) 1f else 0f, tween(1000)) }
     val lights = remember(state.enemy.id) { Animatable(cleared.toFloat()) }
     LaunchedEffect(cleared) { lights.animateTo(cleared.toFloat(), tween(if (cleared >= (info?.stops?.size ?: 99)) 2600 else 1400, easing = FastOutSlowInEasing)) }
     // Walking on from the last fight: the camera pans from its stop to this one, and the next foe comes into view with
@@ -271,12 +275,13 @@ internal fun BattleStage(
         val walking = walk.value < 1f
         val base = rememberPoses(state, stage, strikeMs, enemyMs, distance, walking = walkFrom != null)
         // How far right of its spot the foe still is while the camera pans: it stands at its stop on the strip.
-        val camTarget = info?.let { i -> cam0?.let { c -> i.stops[StripArt.stopIndex(i, place)] - (enemyX - w / 2) / c.scale } }
-        val camFrom = info?.let { i -> cam0?.let { c -> walkFrom?.let { f -> i.stops[StripArt.stopIndex(i, f)] - (enemyX - w / 2) / c.scale } } }
+        val camTarget = info?.let { i -> cam0?.let { c -> i.focus(place, w / c.scale) } }
+        val camFrom = info?.let { i -> cam0?.let { c -> walkFrom?.let { f -> i.focus(f, w / c.scale) } } }
         val walkDx = when {
             !walking -> 0f
             info != null && camTarget != null && camFrom != null ->
-                camAt(info, camFrom + (camTarget - camFrom) * walk.value).tx - camAt(info, camTarget).tx
+                maxOf((1f - walk.value) * w * .55f,
+                    camAt(info, camFrom + (camTarget - camFrom) * walk.value).tx - camAt(info, camTarget).tx)
             // No painted strip yet: the foe simply comes in from the right as Wren walks.
             else -> (1f - walk.value) * w * 0.6f
         }
@@ -302,7 +307,7 @@ internal fun BattleStage(
                     val target = camTarget
                     val from = camFrom ?: target
                     val camX = from + (target - from) * walk.value
-                    StripArt.draw(n, strip, camAt(info, camX), now, StripArt.tokens(info, lights.value))
+                    StripArt.draw(n, strip, camAt(info, camX), now, StripArt.tokens(info, lights.value, hidden.value))
                 } else {
                     WrenRig.backdrop(gfx.on(n), w, h + pad, ground + 4 * rigScale, now, state.enemy.id.hashCode())
                 }

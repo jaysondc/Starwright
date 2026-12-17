@@ -1222,15 +1222,15 @@ private fun buildClips() {
     }
     // Walking on to the next fight: she walks in place while the strip pans past, then settles as the foe comes into view.
     clip("walkOn") {
-        cam = Cam(190f, 0.45f, 0.82f); dur = 1900f
+        cam = Cam(190f, 0.45f, 0.82f); dur = 3200f
         keys = listOf(
             k(0, "walk" to 1, "hx" to 30, "hy" to -36, "sa" to 0.26, "sg" to 0.35, "look" to 0.3),
-            k(1450, "walk" to 1, e = "l"),
-            k(1700, plus(RECOVER, "walk" to 0, "look" to 0.2)),
-            k(1900),
+            k(2800, "walk" to 1, e = "l"),
+            k(3040, plus(RECOVER, "walk" to 0, "look" to 0.2)),
+            k(3200),
         )
         proc = { p, t, tA ->
-            if (t < 1450) { p["sa"] = 0.26f + 0.07f * sin(tA * 0.0105f); p["hy"] = -36 - 1.5f * abs(cos(tA * 0.0105f)) }
+            if (t < 2800) { p["sa"] = 0.26f + 0.07f * sin(tA * 0.0105f); p["hy"] = -36 - 1.5f * abs(cos(tA * 0.0105f)) }
             blinkAt(p, t, 900f, 220f)
         }
     }

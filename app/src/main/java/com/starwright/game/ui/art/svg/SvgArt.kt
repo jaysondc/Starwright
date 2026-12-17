@@ -51,6 +51,9 @@ internal sealed class SvgNode {
     var matrix: Matrix? = null
     var opacity = 1f
     var opacityVar: String? = null
+    var inverseOpacity = false
+    var translateXVar: String? = null
+    var direction = 1f
     var anim: Anim? = null
     var origin: String? = null
     var fillBox = false
@@ -197,6 +200,12 @@ object SvgArt {
         a["opacity"]?.let { n.opacity = num(it, 1f) }
         val st = styleMap(a["style"])
         st["opacity"]?.let { o -> VAR.find(o)?.let { n.opacityVar = it.groupValues[1] } ?: run { n.opacity *= num(o, 1f) } }
+        // Retiring a light and sliding the two gate leaves use the strip exporter’s CSS subset.
+        n.inverseOpacity = st["opacity"]?.startsWith("calc(1 - var(") == true
+        st["transform"]?.takeIf { it.startsWith("translateX(") }?.let { x ->
+            n.translateXVar = VAR.find(x)?.groupValues?.get(1)
+            if (x.startsWith("translateX(-")) n.direction = -1f
+        }
         st["animation"]?.let { n.anim = anim(it) }
         st["animation-play-state"]?.let { s -> VAR.find(s)?.let { n.playVar = it.groupValues[1] } }
         st["transform-origin"]?.let { n.origin = it }
@@ -337,10 +346,14 @@ object SvgArt {
 
     private fun node(canvas: Canvas, doc: SvgDoc, n: SvgNode, t: Float, tokens: Tokens, alphaIn: Float) {
         var a = alphaIn * n.opacity
-        n.opacityVar?.let { a *= tokens[it].coerceIn(0f, 1f) }
+        n.opacityVar?.let {
+            val opacity = tokens[it].coerceIn(0f, 1f)
+            a *= if (n.inverseOpacity) 1f - opacity else opacity
+        }
         if (a <= 0.003f) return
         val save = canvas.save()
         n.matrix?.let { canvas.concat(it) }
+        n.translateXVar?.let { canvas.translate(n.direction * tokens[it], 0f) }
         n.anim?.let { an ->
             val running = n.playVar?.let { tokens[it] > 0f } ?: true
             val clock = if (running) t else 0f
