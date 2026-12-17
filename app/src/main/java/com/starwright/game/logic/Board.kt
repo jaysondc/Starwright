@@ -7,19 +7,20 @@ import kotlin.random.Random
  * and all of them end when the battle ends.
  */
 enum class Hazard(val label: String, val effect: String, val endsWhen: String) {
-    HOLLOWED("Hollowed", "The tile is worth 0 power.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    ROOTED("Rooted", "The tile can't be selected.", "Fades after its countdown. Lantern Oil or New letters clears it early."),
-    DRIFTING("Drifting", "Its letter changes at the start of each of your turns.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    THORNED("Thorned", "Using it in a word costs Wren ${Board.THORN_DAMAGE} HP.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    BLIGHTED("Blighted", "Worth 0 power. At the end of your turn, the blight spreads to a plain tile next to it.", "Fades after its countdown (a spread tile fades with the one it came from), or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    SHADOWED("Shadowed", "Suppresses this and adjacent celestial tiles while the shadow remains.", "Use or replace the shadow, cleanse it, or finish the battle."),
-    LURING("Luring", "Using it costs Wren HP, twice as much each turn. Left unused, it bursts for its last price.", "Bursts when its countdown ends, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    RIMED("Rimed", "When used, it shatters and hollows the tiles touching it that aren't in the word.", "Fades after its countdown, or ends when the tile is used, replaced or cleansed with Lantern Oil."),
-    FROZEN("Frozen", "Lands on a celestial tile, which gives no bonus until it thaws. Using a tile touching it thaws it.", "Fades after its countdown, or ends when a tile touching it is used, or with Lantern Oil."),
+    HOLLOWED("Hollowed", "Worth 0 power and contributes nothing to forging.", "Fades, or ends when used, replaced, or purified."),
+    ROOTED("Rooted", "The tile can't be selected.", "Fades, or ends when replaced or purified."),
+    DRIFTING("Drifting", "Worth 0 power. Changes to a less common letter each turn.", "Fades, or ends when used, replaced, or purified."),
+    THORNED("Thorned", "Using it costs ${Board.THORN_PCT}% of Wren’s max HP.", "Fades, or ends when used, replaced, or purified."),
+    BLIGHTED("Blighted", "Using it costs ${Board.THORN_PCT}% of Wren’s max HP. Each unspent tile can infect one plain neighbor per turn.", "Copies share the original countdown. Spending or purifying a tile stops it spreading."),
+    SHADOWED("Shadowed", "This tile and its four neighbors give no power, length, or celestial effects.", "Fades, or ends when the shadow is used, replaced, or purified."),
+    LURING("Luring", "Costs ${Board.LURE_PCT}% of max HP at first, doubling each turn. Bursts at its final cost if unused.", "Bursts at expiry, or ends when used, replaced, or purified."),
+    RIMED("Rimed", "Using it shatters and replaces every unused tile touching it.", "Fades, or ends when used, replaced, or purified."),
+    FROZEN("Frozen", "Locked for up to ${Board.FREEZE_TURNS} turns. Spend a neighboring tile to thaw it.", "Fades, or ends when a neighbor is used, the tile is shattered, or it is purified."),
+
 }
 
 /** The tiles a word changes without using them: stars that shadows put out, tiles that shattering rime hollows, stars that thaw. */
-data class Reach(val goingOut: Set<Int> = emptySet(), val hollowing: Set<Int> = emptySet(), val thawing: Set<Int> = emptySet())
+data class Reach(val goingOut: Set<Int> = emptySet(), val shattering: Set<Int> = emptySet(), val thawing: Set<Int> = emptySet())
 
 data class Tile(
     val id: Long,
@@ -37,15 +38,21 @@ data class Tile(
     val lit: Boolean get() = star != null
 
     /** The celestial tile whose bonus and effect it gives right now: none while it's frozen. */
-    val shining: StarKind? get() = star.takeIf { !suppressed && hazard != Hazard.FROZEN }
+    val shining: StarKind? get() = star.takeIf { !drained && hazard != Hazard.FROZEN }
 
-    /** Hollowed and blighted tiles are worth nothing. */
-    val drained: Boolean get() = hazard == Hazard.HOLLOWED || hazard == Hazard.BLIGHTED
+    /** Hollow, Drift and Shadow erase the tile’s attack contribution. */
+    val drained: Boolean get() = shadowed || hazard == Hazard.HOLLOWED || hazard == Hazard.DRIFTING
+    val shadowed: Boolean get() = suppressed || hazard == Hazard.SHADOWED
+    val forgingWeight: Int get() = when {
+        shadowed || hazard == Hazard.HOLLOWED -> 0
+        hazard == Hazard.DRIFTING || shining == StarKind.AURORA -> 4
+        else -> 4 + Letters.forgeWeight(letter)
+    }
 
     val power: Int
-        get() = if (drained) 0 else Letters.power(letter) + glowBonus + (shining?.bonus ?: 0)
+        get() = if (drained || shining == StarKind.AURORA) 0 else Letters.power(letter) + glowBonus
 
-    val selectable: Boolean get() = hazard != Hazard.ROOTED
+    val selectable: Boolean get() = hazard != Hazard.ROOTED && hazard != Hazard.FROZEN
 }
 
 /**
@@ -90,10 +97,9 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
 
     operator fun get(position: Int): Tile {
         val tile = tiles[position]
-        if (!tile.lit && tiles.none { it.glow }) return tile
         val adjacent = neighbors(position)
-        val dim = tile.lit && (tile.hazard == Hazard.SHADOWED || adjacent.any { tiles[it].hazard == Hazard.SHADOWED })
-        val bonus = if (!tile.drained && adjacent.any { tiles[it].glow }) 1 else 0
+        val dim = tile.shadowed || adjacent.any { tiles[it].hazard == Hazard.SHADOWED }
+        val bonus = if (!dim && !tile.drained && adjacent.any { tiles[it].glow }) 1 else 0
         return if (!dim && bonus == 0) tile else tile.copy(suppressed = tile.suppressed || dim, glowBonus = bonus)
     }
 
@@ -116,23 +122,25 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
      * Replaces the tiles at [positions] with fresh letters, with the given [stars] where [forgeSquares] puts them.
      * If the result fails [playable], the new letters are drawn again (a few times at most).
      */
-    fun refill(positions: Collection<Int>, random: Random, stars: List<StarKind> = emptyList(), playable: (Board) -> Boolean = { true }): Board {
-        var board = refillOnce(positions, random, stars)
+    fun refill(positions: Collection<Int>, random: Random, stars: List<StarKind> = emptyList(), playable: (Board) -> Boolean = { true }, randomForge: Boolean = false, shatter: Set<Int> = emptySet()): Board {
+        val forgeOrder = if (randomForge && stars.isNotEmpty()) positions.shuffled(random) else positions
+        val starSlots = forgeSquares(forgeOrder, stars)
+        val replaced = positions.toSet() + shatter
+        var board = refillOnce(replaced, random, starSlots)
         var tries = 1
         while (!playable(board) && tries < PLAYABLE_TRIES) {
-            board = refillOnce(positions, random, stars)
+            board = refillOnce(replaced, random, starSlots)
             tries++
         }
         return board
     }
 
-    private fun refillOnce(positions: Collection<Int>, random: Random, stars: List<StarKind>): Board {
+    private fun refillOnce(positions: Collection<Int>, random: Random, starSlots: Map<Int, StarKind>): Board {
         if (positions.isEmpty()) return this
         val replace = positions.toSet()
         val slots: MutableList<Tile?> = tiles.mapIndexed { i, t -> if (i in replace) null else t }.toMutableList()
         var id = nextId
         val order = replace.shuffled(random)
-        val starSlots = forgeSquares(positions, stars)
         for (position in order) {
             val letter = drawBalanced(slots.filterNotNull(), random, shape)
             slots[position] = Tile(id = id++, letter = letter, star = starSlots[position])
@@ -189,18 +197,16 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         )
     }
 
-    /**
-     * The blight spreads: one blighted tile infects one plain neighbor (no hazard, no star). The new tile keeps the
-     * countdown of the one it came from, so a patch fades together. At most one new tile per turn. Returns the board
-     * and the tile infected, if any.
-     */
-    fun spreadBlight(random: Random): Pair<Board, Int?> {
-        val sources = tiles.indices.filter { tiles[it].hazard == Hazard.BLIGHTED }.shuffled(random)
-        for (s in sources) {
-            val target = neighbors(s).filter { tiles[it].hazard == null && !tiles[it].lit }.randomOrNull(random) ?: continue
-            return withHazard(listOf(target), Hazard.BLIGHTED, tiles[s].hazardTurns) to target
+    /** Each surviving source can spread once. Copies join in on the next turn and inherit the countdown. */
+    fun spreadBlight(random: Random): Board {
+        var result = this
+        val sources = tiles.indices.filter { tiles[it].hazard == Hazard.BLIGHTED && tiles[it].hazardTurns > 1 }.shuffled(random)
+        for (source in sources) {
+            val target = neighbors(source).filter { result.tiles[it].hazard == null && !result.tiles[it].lit }
+                .randomOrNull(random) ?: continue
+            result = result.withHazard(listOf(target), Hazard.BLIGHTED, tiles[source].hazardTurns)
         }
-        return this to null
+        return result
     }
 
     /** What using the tiles at [used] does to the tiles around them; with none used, what the end of the turn does. */
@@ -208,8 +214,8 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         val rest = tiles.indices.filter { it !in used }
         val rime = used.filter { tiles[it].hazard == Hazard.RIMED }
         return Reach(
-            goingOut = rest.filter { p -> tiles[p].lit && neighbors(p).any { it !in used && tiles[it].hazard == Hazard.SHADOWED } }.toSet(),
-            hollowing = rest.filter { p -> tiles[p].hazard == null && neighbors(p).any { it in rime } }.toSet(),
+            goingOut = rest.filter { p -> tiles[p].hazard != Hazard.SHADOWED && neighbors(p).any { it !in used && tiles[it].hazard == Hazard.SHADOWED } }.toSet(),
+            shattering = rest.filter { p -> neighbors(p).any { it in rime } }.toSet(),
             thawing = rest.filter { p -> tiles[p].hazard == Hazard.FROZEN && neighbors(p).any { it in used } }.toSet(),
         )
     }
@@ -221,11 +227,10 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
 
     val hazardPositions: List<Int> get() = tiles.indices.filter { tiles[it].hazard != null }
 
-    /** Makes the tile at [position] a [kind] tile, or a plain one; with no star left there's nothing to keep frozen. */
+    /** Changes the celestial kind without changing existing hazards. */
     fun withStar(position: Int, kind: StarKind?): Board = copy(tiles = tiles.mapIndexed { i, t ->
         when {
             i != position -> t
-            kind == null && t.hazard == Hazard.FROZEN -> t.copy(star = null, hazard = null, hazardTurns = 0, resistant = false)
             else -> t.copy(star = kind)
         }
     })
@@ -239,19 +244,18 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     /** Counts every hazard down after the player's turn; one that reaches 0 fades from its tile. */
     fun tickHazards(): Board = copy(tiles = tiles.map { t ->
         when {
-            t.hazard == null || t.hazard == Hazard.SHADOWED -> t
+            t.hazard == null -> t
             t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0, resistant = false)
             else -> t.copy(hazardTurns = t.hazardTurns - 1)
         }
     })
 
-    /** Gives every drifting tile a new letter of the same kind (vowel stays vowel). */
-    fun drift(random: Random): Board = copy(tiles = tiles.map { t ->
-        if (t.hazard != Hazard.DRIFTING) t
+    /** Warp to a less common letter, preserving vowel/consonant balance. */
+    fun drift(random: Random): Board = copy(tiles = tiles.map { tile ->
+        if (tile.hazard != Hazard.DRIFTING) tile
         else {
-            var next = Letters.draw(random, vowel = Letters.isVowel(t.letter))
-            repeat(4) { if (next == t.letter) next = Letters.draw(random, vowel = Letters.isVowel(t.letter)) }
-            t.copy(letter = next)
+            val pool = if (Letters.isVowel(tile.letter)) "IUO" else "BFGJKMPQVWXYZ"
+            tile.copy(letter = pool.filter { it != tile.letter }.random(random))
         }
     })
 
@@ -282,16 +286,17 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         const val SIZE = 16
         const val MAX_SAME_CONSONANT = 2
         const val MAX_RARE = 2
-        const val THORN_DAMAGE = 2
+        const val THORN_PCT = 4
+        const val FREEZE_TURNS = 4
         /** How many of your turns a hazard lasts unless its move says otherwise (roots set their own). */
         const val HAZARD_TURNS = 3
-        /** What a fresh luring tile costs in Act I; one more each act (see [BattleEngine.lureCost]). */
-        const val LURE_COST = 2
+        const val LURE_PCT = 4
         /** How many draws a board gets to become playable before the last one is accepted anyway. */
         const val PLAYABLE_TRIES = 6
         private val RARE = setOf('Q', 'Z', 'X', 'J')
         /** Each kind's letter in saves. The letters come from the kinds' first names (Lit, Moonlit, Tidal…): never change them. */
         internal val STAR_CODES = mapOf(
+            StarKind.AURORA to 'A',
             StarKind.STAR to 'L', StarKind.HALO to 'M', StarKind.MOON to 'T', StarKind.METEOR to 'C',
             StarKind.FLARE to 'K', StarKind.COMET to 'F', StarKind.NEBULA to 'D',
         )

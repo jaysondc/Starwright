@@ -7,12 +7,12 @@ import org.junit.Test
 
 class ChestTest {
     @Test fun oneHomeForEachPiece() {
-        val charms = chestRows.flatten()
-        assertEquals(Item.entries.toSet(), chestItems.toSet())
-        assertEquals(Item.entries.size, chestItems.size)
-        assertEquals(Charm.entries.filterNot { it.familiar }.toSet(), charms.toSet())
+        val charms = guardianChestRows.flatten()
+        assertEquals(Items.potions.toSet() + Item.BLANK_PAGE, Items.campaignItems.toSet())
+        assertEquals(4, Items.campaignItems.size)
+        assertEquals(Charms.campaignGear.filterNot { it.familiar }.toSet(), charms.toSet())
         assertEquals(charms.size, charms.distinct().size)
-        assertTrue(chestRows.all { it.size in 1..6 })
+        assertTrue(guardianChestRows.all { it.size in 1..6 })
     }
 
     @Test fun aSpentLastDoseStaysDiscovered() {

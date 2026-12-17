@@ -23,6 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -137,9 +138,28 @@ fun BattleScreen(vm: GameViewModel) {
     BackHandler { if (stage.shuffled != null) vm.backToBoard() else vm.askLeave() }
 
     // Lethal and overkill depend on the enemy's health, so it's part of the key too.
-    val preview = remember(battle.board, battle.selection, battle.emberReady, battle.brace, battle.charms, battle.wordsCast, battle.enemyHp, words) {
+    val preview = remember(battle.board, battle.selection, battle.auroraLetters, battle.emberReady, battle.brace, battle.charms, battle.wordsCast, battle.enemyHp, words) {
         words?.let { com.starwright.game.logic.BattleEngine.preview(battle, it) } ?: WordPreview(battle.word, false, 0)
     }
+    if (stage.auroraPick != null) AlertDialog(
+        onDismissRequest = vm::cancelAurora,
+        title = { Text("Choose an Aurora letter") },
+        text = {
+            Column {
+                ('A'..'Z').chunked(5).forEach { letters ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        for (letter in letters) {
+                            TextButton(onClick = { vm.chooseAurora(letter) }, contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.weight(1f)) {
+                                Text(if (letter == 'Q') "Qu" else letter.toString())
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(vm::cancelAurora) { Text("Cancel") } },
+    )
     val confirmRedraw = remember(battle.enemy.id) { mutableStateOf(false) }
     if (confirmRedraw.value) AlertDialog(
         onDismissRequest = { confirmRedraw.value = false },
@@ -384,10 +404,14 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
 internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
     if (!enemy) {
         state.charms.filter { !it.familiar }.forEach { charm -> Chip(charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm)) }
-        state.familiar?.let { FamiliarChip(it, state.familiarCharge) }
+        state.familiar?.let {
+            if (state.foxForm != null) Chip("Moss Fox · ${state.foxForm.name.lowercase()}", Palette.Mint, InfoText.charm(it))
+            else FamiliarChip(it, state.familiarCharge)
+        }
         state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> Chip("Escapes in $left", KeyColors.Hazard, InfoText.escape(state.enemy.name, left)) }
+        if (state.haloProtection) Chip("Halo protection", KeyColors.Halo, InfoCard("Halo", listOf("Damage is blocked through this enemy turn.")))
         if (state.ward > 0) Chip("Ward ${state.ward}", KeyColors.Guard, InfoText.ward(state.ward))
-        if (state.emberReady) Chip("Ember +${Items.EMBER_BOOST_PCT}%", Palette.Gold, InfoText.ember())
+        if (state.emberReady) Chip("Ember +${if (state.guardianGear) Items.EMBER_BOOST_PCT else Items.LEGACY_EMBER_PCT}%", Palette.Gold, InfoText.ember())
 
         if (state.scorch > 0) Chip("♨ ${state.scorch} · ${state.scorch.burnTurns()}t", KeyColors.Hazard, InfoText.scorched(state.scorch))
         if (state.dazed) Chip("✧ Dazed 1t", KeyColors.Hazard, InfoText.dazed())
@@ -406,6 +430,9 @@ internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
         if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state.enemy.name, state.echo))
         if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
         if (state.stolenStars.isNotEmpty()) Chip("Stars taken ${state.stolenStars.size}", KeyColors.Hazard, InfoText.stolenStars(state.enemy.name, state.stolenStars))
+        if (state.cometTurns > 0) Chip("Chilled ${state.cometTurns}t", KeyColors.Comet, InfoCard("Chilled", listOf("Enemy damage is halved.")))
+        if (state.starPoisonTurns > 0) Chip("Poison ${state.starPoisonTurns}t", KeyColors.Star, InfoCard("Poison", listOf("Deals 1 damage before each enemy move.")))
+        if (state.celestialBurn > 0) Chip("Flare ${state.celestialBurn} · ${state.celestialBurn.burnTurns()}t", KeyColors.Flare, InfoText.burning(state.enemy.name, state.celestialBurn))
         if (state.enemyScorch > 0) Chip("♨ ${state.enemyScorch} · ${state.enemyScorch.burnTurns()}t", KeyColors.Meteor, InfoText.burning(state.enemy.name, state.enemyScorch))
 }
 

@@ -71,12 +71,6 @@ class ExtrasTest {
     }
 
     @Test
-    fun skyChartForgesAnExtraStar() {
-        assertEquals(listOf(StarKind.STAR, StarKind.STAR), Damage.starsForged(6, listOf(Charm.SKYCHART)))
-        assertTrue(Damage.starsForged(5, listOf(Charm.SKYCHART)).isEmpty())
-    }
-
-    @Test
     fun loadoutHasThreeSlotsAndSaves() {
         var l = Loadout()
         Charm.entries.forEach { l = l.give(it) }
@@ -91,26 +85,29 @@ class ExtrasTest {
     @Test
     fun starKindsAreForgedByLength() {
         assertEquals(listOf(StarKind.STAR), Stars.forgedBy(6))
-        assertEquals(listOf(StarKind.HALO), Stars.forgedBy(7))
-        assertEquals(listOf(StarKind.MOON, StarKind.STAR), Stars.forgedBy(8))
-        assertEquals(listOf(StarKind.METEOR, StarKind.STAR), Stars.forgedBy(10))
+        assertEquals(listOf(StarKind.NEBULA), Stars.forgedBy(7))
+        assertEquals(listOf(StarKind.COMET), Stars.forgedBy(8))
+        assertEquals(listOf(StarKind.FLARE), Stars.forgedBy(10))
+        assertEquals(6, Stars.effectiveLength("STARK".mapIndexed { i, c -> Tile(i.toLong(), c) }))
     }
 
     @Test
-    fun haloWardsAndMoonSkipsAndMeteorEchoes() {
+    fun haloProtectsAndMoonSkipsAndMeteorRestores() {
         val board = boardOf("STAR").withStar(0, StarKind.HALO).withStar(1, StarKind.MOON).withStar(2, StarKind.METEOR)
-        val s = spell(battle(board), 0..3)
+        val s = spell(battle(board).copy(heroHp = 10), 0..3)
         val p = BattleEngine.preview(s, words)
-        assertEquals(1, p.echoes.size)
+        assertTrue(p.echoes.isEmpty())
         val after = BattleEngine.cast(s, words, Random(1))
-        assertEquals(Stars.HALO_WARD, after.ward)
+        assertTrue(after.haloProtection)
+        assertEquals(s.heroMaxHp, after.heroHp)
+        assertEquals(s.inventory[Item.DEWDROP] + 1, after.inventory[Item.DEWDROP])
         assertEquals(1, after.moveIndex)
         assertEquals(p.damage + p.echoes.sum(), wisp.maxHp - after.enemyHp)
 
         // The ward soaks up the next hit.
         val hit = BattleEngine.enemyTurn(after.copy(forcedMove = EnemyMove.Strike(4, 4)), Random(1))
         assertEquals(BattleEngine.HERO_MAX_HP, hit.heroHp)
-        assertEquals(Stars.HALO_WARD - 4, hit.ward)
+        assertFalse(hit.haloProtection)
     }
 
     @Test

@@ -253,7 +253,7 @@ object Chapters {
         battles = listOf(
             EnemyDef(
                 id = "wick", name = "Wick", maxHp = 115, look = EnemyLook.WICK,
-                pattern = listOf(Snuff(2), Shadow(2, 0), Hollow(2, 0), Snuff(1), Drift(2, 0), Root(2, 2, 0), Snuff(2), Shadow(2, 0)),
+                pattern = listOf(Snuff(2), Shadow(1, 0), Hollow(2, 0), Snuff(1), Drift(2, 0), Root(2, 2, 0), Snuff(2), Shadow(1, 0)),
                 blurb = "The lighthouse's last flame, a moth that flits from lamp to lamp. Catch it within eight turns and it might stay.",
                 drops = drops(Item.STARSEED to 40, Item.LANTERN_OIL to 30, Item.CLARITY_SALT to 30, count = 2),
                 role = Role.BOSS,
@@ -271,7 +271,7 @@ object Chapters {
         battles = listOf(
             EnemyDef(
                 id = "night_owlet", name = "Night Owlet", maxHp = 49, look = EnemyLook.NIGHT_OWLET,
-                pattern = listOf(Shadow(2, 6), Flurry(2, 8, 10), Strike(13, 16)),
+                pattern = listOf(Shadow(1, 6), Flurry(2, 8, 10), Strike(13, 16)),
                 blurb = "Small, silent and everywhere at once. The tide can't move it.",
                 drops = drops(Item.DEWDROP to 40, Item.LANTERN_OIL to 35, Item.STARSEED to 25),
                 traits = Traits(moonProof = true),
@@ -290,7 +290,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "old_hoot", name = "Old Hoot", maxHp = 101, look = EnemyLook.NIGHT_OWLET,
-                pattern = listOf(Shadow(3, 4), Flurry(3, 4, 6), Daze(8), Strike(13, 16)),
+                pattern = listOf(Shadow(2, 4), Flurry(3, 4, 6), Daze(8), Strike(13, 16)),
                 blurb = "The eldest owlet of the wood. It has seen every word before.",
                 drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.CLARITY_SALT to 30),
                 role = Role.ELITE,
@@ -298,7 +298,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "moonhorn", name = "Moonhorn", maxHp = 158, look = EnemyLook.MOONHORN,
-                pattern = listOf(Shadow(2, 4), Strike(11, 13), Flurry(3, 4, 5), Strike(11, 13), Drift(2, 4)),
+                pattern = listOf(Shadow(1, 4), Strike(11, 13), Flurry(3, 4, 5), Strike(11, 13), Drift(2, 4)),
                 blurb = "A great owl crowned with two crescent moons. No tide can move it.",
                 drops = drops(Item.DEWDROP to 35, Item.STARSEED to 35, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,
@@ -322,7 +322,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "gorge_shade", name = "Gorge Shade", maxHp = 65, look = EnemyLook.BARROW_SHADE,
-                pattern = listOf(Thorn(2, 6), Siphon(13), Shadow(2, 6)),
+                pattern = listOf(Thorn(2, 6), Siphon(13), Shadow(1, 6)),
                 blurb = "A chill that followed the river down from the barrows.",
                 drops = drops(Item.DEWDROP to 40, Item.LANTERN_OIL to 35, Item.CLARITY_SALT to 25),
             ),
@@ -342,7 +342,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "gorge_choir", name = "The Gorge Choir", maxHp = 166, look = EnemyLook.GORGE_CHOIR,
-                pattern = listOf(Daze(4), Flurry(3, 2, 4), Shadow(2, 3), Strike(6, 8), Drift(2, 3), Siphon(6)),
+                pattern = listOf(Daze(4), Flurry(3, 2, 4), Shadow(1, 3), Strike(6, 8), Drift(2, 3), Siphon(6)),
                 blurb = "Three voices carved into one cliff, singing every word you say right back at you.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 35, Item.EMBER_VIAL to 30, count = 2),
                 role = Role.BOSS,
@@ -386,7 +386,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "dusk_warden", name = "The Dusk Warden", maxHp = 225, look = EnemyLook.DUSK_WARDEN,
-                pattern = listOf(Strike(12, 14), Shadow(2, 5), Siphon(9), WindUp, Strike(10, 13)),
+                pattern = listOf(Strike(12, 14), Shadow(1, 5), Siphon(9), WindUp, Strike(10, 13)),
                 blurb = "Keeper of the gate between evening and night. At half its strength, it shows its true face.",
                 drops = drops(Item.DEWDROP to 35, Item.CLARITY_SALT to 35, Item.STARSEED to 30, count = 2),
                 role = Role.FINALE,

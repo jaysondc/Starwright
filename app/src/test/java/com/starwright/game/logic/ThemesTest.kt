@@ -61,18 +61,18 @@ class ThemesTest {
 
     @Test
     fun themedWordsHitHarderAndAreCounted() {
-        // RATS and STAR: 4 power × 1.25 = 5 plain; STAR is a sky word: +50% → 7.5 → 8.
+        // RATS and STAR: 4 power × 1.25 = 5 plain; STAR is a sky word: +25% → 6.25 → 7.
         val plain = BattleEngine.preview(spelled("RATS"), words)
         assertNull(plain.theme)
         assertEquals(5, plain.damage)
         val themed = BattleEngine.preview(spelled("STAR"), words)
         assertEquals(WordTheme.SKY_AND_SHORE, themed.theme)
         assertEquals(listOf(WordTheme.SKY_AND_SHORE.label to Themes.REGION_PCT), themed.parts.boosts)
-        assertEquals(8, themed.damage)
+        assertEquals(7, themed.damage)
 
         val after = BattleEngine.cast(spelled("STAR"), words, Random(1))
         assertEquals(WordTheme.SKY_AND_SHORE, after.lastStrike?.theme)
-        assertTrue(after.message.contains("Sky and shore +50%"))
+        assertTrue(after.message.contains("Sky and shore +25%"))
         val stats = Stats().afterStrike(after.lastStrike!!)
         assertEquals(1, stats.themeWords)
         assertEquals(1, Stats.decode(stats.encode()).themeWords)

@@ -36,10 +36,10 @@ enum class WordTheme(val label: String, val categories: List<String>, val exampl
 
 object Themes {
     /** A chapter's theme words deal this much more to its enemies (it adds to other % boosts). */
-    const val REGION_PCT = 50
+    const val REGION_PCT = 25
 
     /** An enemy's personal weakness; when both apply, the larger counts. */
-    const val WEAKNESS_PCT = 100
+    const val WEAKNESS_PCT = 50
 
     /**
      * The theme boost a word gets against [enemy], if any: its personal weakness, or its chapter's theme, whichever

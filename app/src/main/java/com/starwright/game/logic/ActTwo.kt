@@ -59,14 +59,14 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "hush_matron", name = "The Hush Matron", maxHp = 118, look = EnemyLook.HUSH_BAT,
-                pattern = listOf(Mute(3, 7), Flurry(3, 7, 9), Strike(16, 18), Shadow(2, 7)),
+                pattern = listOf(Mute(3, 7), Flurry(3, 7, 9), Strike(16, 18), Shadow(1, 7)),
                 blurb = "Mother of every bat in the Deepwood. Her silence is very loud.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 35, Item.STARSEED to 30),
                 role = Role.ELITE,
             ),
             EnemyDef(
                 id = "antlered_hush", name = "The Antlered Hush", maxHp = 184, look = EnemyLook.ANTLERED_HUSH,
-                pattern = listOf(Mute(2, 7), Strike(14, 16), Root(2, 2, 6), WindUp, Strike(13, 15), Shadow(2, 6)),
+                pattern = listOf(Mute(2, 7), Strike(14, 16), Root(2, 2, 6), WindUp, Strike(13, 15), Shadow(1, 6)),
                 blurb = "A stag of moss and moonlight. Where it walks, the whole wood holds its breath.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 35, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,
@@ -83,7 +83,7 @@ object ActTwo {
         battles = listOf(
             EnemyDef(
                 id = "glowcap_shambler", name = "Glowcap Shambler", maxHp = 64, look = EnemyLook.GLOWCAP,
-                pattern = listOf(Blight(2, 7), Strike(20, 24), Strike(17, 22)),
+                pattern = listOf(Shadow(1, 7), Strike(20, 24), Strike(17, 22)),
                 blurb = "A walking heap of glowing mushrooms. Its spores get into everything.",
                 drops = drops(Item.LANTERN_OIL to 45, Item.DEWDROP to 35, Item.CLARITY_SALT to 20),
             ),
@@ -101,14 +101,14 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "glowcap_herald", name = "The Glowcap Herald", maxHp = 124, look = EnemyLook.GLOWCAP,
-                pattern = listOf(Blight(2, 6), Strike(14, 17), Mend(10), Strike(16, 18)),
+                pattern = listOf(Blight(1, 6), Strike(14, 17), Mend(10), Strike(16, 18)),
                 blurb = "The tallest glowcap in the hollows, trumpeting spores to wake the rest.",
                 drops = drops(Item.LANTERN_OIL to 40, Item.STARSEED to 30, Item.DEWDROP to 30),
                 role = Role.ELITE,
             ),
             EnemyDef(
                 id = "mycelial_crown", name = "The Mycelial Crown", maxHp = 187, look = EnemyLook.MYCELIAL_CROWN,
-                pattern = listOf(Blight(2, 6), Strike(13, 16), Mute(2, 6), Siphon(11), Blight(2, 7), Strike(15, 17)),
+                pattern = listOf(Blight(1, 6), Strike(13, 16), Mute(2, 6), Siphon(11), Shadow(1, 7), Strike(15, 17)),
                 blurb = "A crown of mushrooms on a body of threads that runs under the whole hollows. Use the blight before it spreads.",
                 drops = drops(Item.LANTERN_OIL to 35, Item.DEWDROP to 35, Item.CLARITY_SALT to 30, count = 2),
                 role = Role.BOSS,
@@ -138,13 +138,13 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "fen_heron", name = "Fen Heron", maxHp = 79, look = EnemyLook.NIGHT_HERON,
-                pattern = listOf(Drift(2, 7), Siphon(13), Strike(15, 17)),
+                pattern = listOf(Freeze(1, 7), Siphon(13), Strike(15, 17)),
                 blurb = "A night heron gone white with frost, still fishing through the ice.",
                 drops = drops(Item.DEWDROP to 40, Item.QUIET_BELL to 15, Item.LANTERN_OIL to 25, Item.CLARITY_SALT to 20),
             ),
             EnemyDef(
                 id = "hoarfang", name = "Hoarfang", maxHp = 129, look = EnemyLook.FROST_LYNX,
-                pattern = listOf(Flurry(2, 8, 10), Rime(3, 9), WindUp, Strike(14, 17)),
+                pattern = listOf(Flurry(2, 8, 10), Rime(2, 9), WindUp, Strike(14, 17)),
                 blurb = "The fen's oldest lynx. Nothing hurries it, and nothing makes it skip a step.",
                 drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.LANTERN_OIL to 30),
                 role = Role.ELITE,
@@ -152,7 +152,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "rime_widow", name = "The Rime Widow", maxHp = 202, look = EnemyLook.RIME_WIDOW,
-                pattern = listOf(Rime(3, 8), Strike(15, 18), Mute(2, 8), Flurry(2, 8, 10), Freeze(1, 10), Siphon(13)),
+                pattern = listOf(Rime(2, 8), Strike(15, 18), Mute(2, 8), Flurry(2, 8, 10), Freeze(1, 10), Siphon(13)),
                 blurb = "A spider of ice who spins her frost across your letters.",
                 drops = drops(Item.QUIET_BELL to 30, Item.LANTERN_OIL to 35, Item.DEWDROP to 35, count = 2),
                 role = Role.BOSS,
@@ -224,7 +224,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "briar_shambler", name = "Briar Shambler", maxHp = 73, look = EnemyLook.GLOWCAP,
-                pattern = listOf(Blight(2, 10), Strike(23, 26), Barbs(4, 8)),
+                pattern = listOf(Blight(1, 10), Strike(23, 26), Barbs(4, 8)),
                 blurb = "A glowcap shambler that wandered into the briars and came out spiked.",
                 drops = drops(Item.LANTERN_OIL to 40, Item.DEWDROP to 35, Item.STARSEED to 25),
             ),
@@ -254,7 +254,7 @@ object ActTwo {
         battles = listOf(
             EnemyDef(
                 id = "moth_acolyte", name = "Moth Acolyte", maxHp = 90, look = EnemyLook.MOTH_ACOLYTE,
-                pattern = listOf(Shadow(2, 10), Mend(8), Strike(24, 28)),
+                pattern = listOf(Shadow(1, 10), Mend(8), Strike(24, 28)),
                 blurb = "A moth in a hooded robe, humming hymns. It won't hear a word of action.",
                 drops = drops(Item.LANTERN_OIL to 40, Item.DEWDROP to 35, Item.CLARITY_SALT to 25),
                 traits = Traits(deafTo = WordType.VERB),
@@ -274,7 +274,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "censer_moth", name = "The Censer Moth", maxHp = 146, look = EnemyLook.MOTH_ACOLYTE,
-                pattern = listOf(Shadow(2, 10), Mend(10), Strike(19, 22), Siphon(18)),
+                pattern = listOf(Shadow(1, 10), Mend(10), Strike(19, 22), Siphon(18)),
                 blurb = "It swings a censer of grey smoke and mends itself with every prayer.",
                 drops = drops(Item.LANTERN_OIL to 35, Item.STARSEED to 35, Item.CLARITY_SALT to 30),
                 role = Role.ELITE,
@@ -282,7 +282,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "moth_abbess", name = "The Moth Abbess", maxHp = 227, look = EnemyLook.MOTH_ABBESS,
-                pattern = listOf(Shadow(2, 8), Strike(18, 21), Mend(11), Mute(2, 7), Daze(11), Strike(18, 21)),
+                pattern = listOf(Shadow(1, 8), Strike(18, 21), Mend(11), Mute(2, 7), Daze(11), Strike(18, 21)),
                 blurb = "Keeper of the cold candle. She hears feelings, but not a single deed.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.LANTERN_OIL to 30, Item.DEWDROP to 35, count = 2),
                 role = Role.BOSS,
@@ -307,7 +307,7 @@ object ActTwo {
         battles = listOf(
             EnemyDef(
                 id = "rook_parliament", name = "The Rook Parliament", maxHp = 320, look = EnemyLook.ROOK_PARLIAMENT,
-                pattern = listOf(Strike(11, 13), Shadow(2, 5)),
+                pattern = listOf(Strike(11, 13), Shadow(1, 5)),
                 blurb = "Five rooks on one long perch, keeping a clockwork owlet as their gavel. Each takes the floor in turn.",
                 drops = drops(Item.QUIET_BELL to 35, Item.STARSEED to 35, Item.CLARITY_SALT to 30, count = 2),
                 role = Role.BOSS,
@@ -316,7 +316,7 @@ object ActTwo {
                     EnemyPhase(80, listOf(Flurry(2, 5, 8), Pilfer(5)), Traits(deafTo = WordType.VERB), "Next speaker! And this one has no ear for verbs."),
                     EnemyPhase(60, listOf(Strike(12, 15), Mute(2, 5)), Traits(deafTo = WordType.ADJECTIVE), "Order! Order! The third rook won't hear a single adjective."),
                     EnemyPhase(40, listOf(Brace(5), Strike(13, 16)), Traits(thickHide = 5), "The fourth rook puffs up its feathers. Short words won't get through."),
-                    EnemyPhase(20, listOf(Daze(9), Strike(13, 16), Shadow(2, 7)), Traits(deafTo = WordType.NOUN, regrowth = 2), "The Speaker rises. It hears no names, and it mends as it talks."),
+                    EnemyPhase(20, listOf(Daze(9), Strike(13, 16), Shadow(1, 7)), Traits(deafTo = WordType.NOUN, regrowth = 2), "The Speaker rises. It hears no names, and it mends as it talks."),
                 ),
             ),
         ),
@@ -423,7 +423,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "spire_acolyte", name = "Spire Acolyte", maxHp = 103, look = EnemyLook.MOTH_ACOLYTE,
-                pattern = listOf(Shadow(2, 13), Mend(10), Daze(16), Strike(26, 30)),
+                pattern = listOf(Shadow(1, 13), Mend(10), Daze(16), Strike(26, 30)),
                 blurb = "A moth acolyte who climbed the spire to be nearer the dark. It still won't hear a deed.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.LANTERN_OIL to 35, Item.DEWDROP to 30),
                 traits = Traits(deafTo = WordType.VERB),
@@ -446,7 +446,7 @@ object ActTwo {
                 id = "night_mother", name = "The Night Mother", maxHp = 338, look = EnemyLook.NIGHT_MOTHER,
                 pattern = listOf(Mute(2, 7), Strike(18, 20), Blight(2, 7), Siphon(15), Lure(9), Strike(19, 21)),
                 blurb = "The midnight itself, wearing a crown of dead stars. She won't hear deeds; at half her strength, she stops hearing names.",
-                drops = drops(Item.DEWDROP to 35, Item.CLARITY_SALT to 35, Item.QUIET_BELL to 30, count = 2),
+                drops = drops(Item.DEWDROP to 30, Item.CLARITY_SALT to 30, Item.QUIET_BELL to 25, Item.BLANK_PAGE to 15, count = 2),
                 role = Role.FINALE,
                 traits = Traits(deafTo = WordType.VERB),
                 phases = listOf(

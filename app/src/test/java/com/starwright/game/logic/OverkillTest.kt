@@ -25,33 +25,15 @@ class OverkillTest {
     }
 
     @Test
-    fun gradesAreShareOfMaxHp() {
-        // Against 24 HP: 25% = 6, 50% = 12, 100% = 24, 150% = 36.
-        assertNull(Overkill.grade(0, 24))
-        assertNull(Overkill.grade(5, 24))
-        assertEquals(OverkillGrade.OVERKILL, Overkill.grade(6, 24))
-        assertEquals(OverkillGrade.OVERKILL, Overkill.grade(11, 24))
-        assertEquals(OverkillGrade.OUTSHINE, Overkill.grade(12, 24))
-        assertEquals(OverkillGrade.ECLIPSE, Overkill.grade(24, 24))
-        assertEquals(OverkillGrade.STARFALL, Overkill.grade(36, 24))
-        assertEquals(OverkillGrade.STARFALL, Overkill.grade(500, 24))
-        // The same excess means less against a bigger enemy.
-        assertNull(Overkill.grade(19, 80))
-        assertEquals(OverkillGrade.OVERKILL, Overkill.grade(20, 80))
-    }
-
-    @Test
-    fun tinyEnemiesStillNeedTheMinimumExcess() {
-        // 25% of 8 HP is 2, but an excess under 5 never grades.
-        assertNull(Overkill.grade(4, 8))
-        assertEquals(OverkillGrade.OUTSHINE, Overkill.grade(5, 8))
-        assertEquals(3 + 5, Overkill.damageFor(OverkillGrade.OVERKILL, 3, 8))
-        assertEquals(3 + 24, Overkill.damageFor(OverkillGrade.ECLIPSE, 3, 24))
-        // damageFor is exactly the threshold.
-        OverkillGrade.entries.forEach { g ->
-            val need = Overkill.damageFor(g, 10, 80)
-            assertEquals(g, Overkill.grade(need - 10, 80))
-            assertTrue((Overkill.grade(need - 11, 80)?.ordinal ?: -1) < g.ordinal)
+    fun tiersUseExcessRegardlessOfEnemyHealth() {
+        val thresholds = listOf(8, 13, 21, 33, 45, 61, 81)
+        for (maxHp in listOf(8, 24, 80)) {
+            assertNull(Overkill.grade(7, maxHp))
+            OverkillGrade.entries.zip(thresholds).forEach { (grade, threshold) ->
+                assertEquals(grade, Overkill.grade(threshold, maxHp))
+                assertEquals(10 + threshold, Overkill.damageFor(grade, 10, maxHp))
+                assertTrue((Overkill.grade(threshold - 1, maxHp)?.ordinal ?: -1) < grade.ordinal)
+            }
         }
     }
 
@@ -64,7 +46,7 @@ class OverkillTest {
         val justEnough = BattleEngine.preview(spelled("STAR", wisp, 5), words)
         assertTrue(justEnough.lethal)
         assertNull(justEnough.grade)
-        // LANTERN = 7 × 2.25 = 16; at 1 HP that's 15 past, which is over 50% of 24.
+        // LANTERN = 7 × 2.25 = 16; at 1 HP that's 15 past, which reaches Outshine.
         val big = BattleEngine.preview(spelled("LANTERN", wisp, 1), words)
         assertEquals(16, big.totalDamage)
         assertTrue(big.lethal)
@@ -79,12 +61,12 @@ class OverkillTest {
         assertEquals(Phase.VICTORY, after.phase)
         assertEquals(OverkillGrade.OUTSHINE, after.finish)
         assertEquals(OverkillGrade.OUTSHINE, after.lastStrike?.grade)
-        // One halo from the 7-letter word, one from the overkill.
-        assertEquals(2, after.board.tiles.count { it.star == StarKind.HALO })
+        // One Nebula from the 7-letter word, one from the overkill.
+        assertEquals(2, after.board.tiles.count { it.star == StarKind.NEBULA })
         assertTrue(after.message.contains("Outshine"))
         // The new star is marked fresh so the board can animate it.
-        val moonIds = after.board.tiles.filter { it.star == StarKind.HALO }.map { it.id }.toSet()
-        assertEquals(moonIds, after.freshlyLit.intersect(moonIds))
+        val nebulaIds = after.board.tiles.filter { it.star == StarKind.NEBULA }.map { it.id }.toSet()
+        assertEquals(nebulaIds, after.freshlyLit.intersect(nebulaIds))
     }
 
     @Test

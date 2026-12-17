@@ -22,8 +22,8 @@ class PhaseTwoTest {
             assertEquals(0, b[0].glowBonus)
             val dim = b.withHazard(listOf(0), Hazard.SHADOWED)
             assertNull(dim[1].shining)
-            assertEquals(Letters.power(dim[1].letter) + 1, dim[1].power)
-            assertEquals(0, dim.withHazard(listOf(1), Hazard.BLIGHTED)[1].power)
+            assertEquals(0, dim[1].power)
+            assertEquals(b[1].power, b.withHazard(listOf(1), Hazard.BLIGHTED)[1].power)
             val moved = b.settleColumns(listOf(shape.columns))
             assertTrue(moved[shape.columns].glow)
             assertFalse(moved[0].glow)
@@ -70,13 +70,6 @@ class PhaseTwoTest {
         assertEquals(1, preview(risky.copy(ward = 4)).parts.flat)
         assertEquals(1, preview(risky.copy(heroHp = 1)).parts.flat)
         assertEquals(1, preview(risky.copy(charms = risky.charms + Charm.GLOVES)).parts.flat)
-    }
-
-    @Test fun telescopeDoesNotLowerChart() {
-        val gear = listOf(Charm.TELESCOPE, Charm.SKYCHART)
-        assertTrue(Damage.starsForged(4, gear).isEmpty())
-        assertEquals(listOf(StarKind.STAR), Damage.starsForged(5, gear))
-        assertEquals(listOf(StarKind.HALO, StarKind.STAR), Damage.starsForged(6, gear))
     }
 
     @Test fun uniqueNamesAcrossBothActs() {

@@ -71,43 +71,55 @@ class StarTilesTest {
     }
 
     @Test
-    fun litAddsPower() {
+    fun celestialTilesBoostDamage() {
         val plain = BattleEngine.preview((0..3).fold(battle(boardOf("STAR"))) { s, p -> BattleEngine.toggleTile(s, p) }, words)
         val lit = BattleEngine.preview((0..3).fold(battle(boardOf("STAR").withStar(0, StarKind.STAR))) { s, p -> BattleEngine.toggleTile(s, p) }, words)
         assertTrue(lit.damage > plain.damage)
     }
 
     @Test
-    fun haloWardsMoreInLaterActs() {
-        assertEquals(6, cast(battle(boardOf("STAR").withStar(1, StarKind.HALO))).ward)
-        val actTwo = Campaign.battles.first { Campaign.chapterOf(it)!!.number == 11 }
-        assertEquals(10, cast(battle(boardOf("STAR").withStar(1, StarKind.HALO), actTwo)).ward)
-        assertEquals(listOf(6, 6, 10, 10, 14), listOf(1, 10, 11, 20, 21).map { Stars.haloWard(it) })
+    fun haloPurifiesAndProtectsForOneEnemyTurn() {
+        val board = boardOf("STAR").withStar(1, StarKind.HALO).withHazard(listOf(15), Hazard.SHADOWED)
+        val after = cast(battle(board).copy(scorch = 4, muted = 2))
+        assertTrue(after.haloProtection)
+        assertEquals(0, after.scorch)
+        assertEquals(0, after.muted)
+        assertTrue(after.board.hazardPositions.isEmpty())
+        val turn = BattleEngine.enemyTurn(after.copy(forcedMove = EnemyMove.Strike(8, 8)), Random(1))
+        assertEquals(after.heroHp, turn.heroHp)
+        assertTrue(!turn.haloProtection)
     }
 
     @Test
-    fun meteorStrikesAgainForHalf() {
-        val start = battle(boardOf("STAR").withStar(2, StarKind.METEOR))
-        val p = BattleEngine.preview((0..3).fold(start) { s, q -> BattleEngine.toggleTile(s, q) }, words)
-        assertEquals(listOf((p.damage + 1) / 2), p.echoes)
-        assertEquals(p.damage + p.echoes.sum(), start.enemyHp - cast(start).enemyHp)
+    fun meteorDoublesBaseDamageAndRestoresSupplies() {
+        val start = battle(boardOf("STAR").withStar(2, StarKind.METEOR)).copy(heroHp = 10)
+        val after = cast(start)
+        assertEquals(10, start.enemyHp - after.enemyHp)
+        assertEquals(start.heroMaxHp, after.heroHp)
+        for (item in listOf(Item.DEWDROP, Item.EMBER_VIAL, Item.LANTERN_OIL)) {
+            assertEquals(start.inventory[item] + 1, after.inventory[item])
+        }
     }
 
     @Test
     fun flareSetsItBurning() {
         val after = cast(battle(boardOf("STAR").withStar(0, StarKind.FLARE)))
-        assertTrue(after.enemyScorch >= Stars.FLARE_MIN)
+        assertTrue(after.celestialBurn >= Stars.FLARE_MIN)
         // It burns before its move.
         val turn = BattleEngine.enemyTurn(after, Random(1))
         assertTrue(turn.enemyHp < after.enemyHp)
     }
 
     @Test
-    fun cometHalvesItsNextHit() {
+    fun cometHalvesDamageForTwoTurns() {
         val after = cast(battle(boardOf("STAR").withStar(0, StarKind.COMET)))
-        assertTrue(after.weakened)
+        assertEquals(2, after.cometTurns)
         val turn = BattleEngine.enemyTurn(after.copy(forcedMove = EnemyMove.Strike(8, 8)), Random(1))
         assertEquals(after.heroHp - 4, turn.heroHp)
+        assertEquals(1, turn.cometTurns)
+        val second = BattleEngine.enemyTurn(turn.copy(phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Strike(8, 8)), Random(1))
+        assertEquals(turn.heroHp - 4, second.heroHp)
+        assertEquals(0, second.cometTurns)
     }
 
     @Test

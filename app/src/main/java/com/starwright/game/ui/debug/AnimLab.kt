@@ -215,7 +215,7 @@ fun AnimLabScreen(vm: GameViewModel) {
                                 val kinds = pair.sortedBy { it.ordinal }
                                 DebugButton("${f.name} · ${kinds[0].label} + ${kinds[1].label}", starColor(kinds[0]).copy(alpha = 0.3f)) { cast(kinds) }
                             }
-                            DebugButton(StarBeats.SEVEN_NAME + " · all seven", Palette.Gold.copy(alpha = 0.35f)) { cast(StarKind.entries) }
+                            DebugButton(StarBeats.SEVEN_NAME + " · all seven", Palette.Gold.copy(alpha = 0.35f)) { cast(StarKind.entries.filter { it != StarKind.AURORA }) }
                         }
                     }
                     Collapsible("Enemy moves", section("moves"), { toggle("moves") }, summary = "Every kind of move, at the board below") {

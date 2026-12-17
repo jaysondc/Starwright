@@ -9,7 +9,7 @@ import kotlin.random.Random
 enum class Item(val label: String, val effect: String, val flavor: String, val cap: Int) {
     DEWDROP(
         label = "Dewdrop",
-        effect = "Restores ${Items.DEWDROP_HEAL_PCT}% of Wren's max HP.",
+        effect = "Restores ${Items.DEWDROP_HEAL} HP.",
         flavor = "Night air, caught where a star touched the grass.",
         cap = 10,
     ),
@@ -21,7 +21,7 @@ enum class Item(val label: String, val effect: String, val flavor: String, val c
     ),
     LANTERN_OIL(
         label = "Lantern Oil",
-        effect = "Cleanses the hazards from up to ${Items.LANTERN_TILES} tiles you pick (rooted ones too).",
+        effect = "Clears Wren’s ailments and all unsealed tile hazards.",
         flavor = "One drop and the shadows let go.",
         cap = 10,
     ),
@@ -43,11 +43,21 @@ enum class Item(val label: String, val effect: String, val flavor: String, val c
         flavor = "One soft ring, and everything listens.",
         cap = 10,
     ),
+    BLANK_PAGE(
+        label = "Blank Page",
+        effect = "Turns a plain tile you pick into an Aurora wildcard.",
+        flavor = "Room for one more letter.",
+        cap = 2,
+    ),
 }
 
 object Items {
+    const val DEWDROP_HEAL = 8
     const val DEWDROP_HEAL_PCT = 30
-    const val EMBER_BOOST_PCT = 40
+    const val LEGACY_EMBER_PCT = 40
+    val potions = listOf(Item.DEWDROP, Item.EMBER_VIAL, Item.LANTERN_OIL)
+    val campaignItems = potions + Item.BLANK_PAGE
+    const val EMBER_BOOST_PCT = 25
     const val LANTERN_TILES = 3
     /** The largest carry limit of any item. */
     val CAP: Int get() = Item.entries.maxOf { it.cap }
@@ -99,6 +109,14 @@ data class Inventory(val counts: Map<Item, Int> = emptyMap()) {
  * depends on its role (see [Role.dropChance]).
  */
 data class DropTable(val weights: List<Pair<Item, Int>>, val count: Int = 1) {
+    fun guardianSupplies(): DropTable = copy(weights = weights.groupingBy { (item, _) ->
+        when (item) {
+            Item.STARSEED -> Item.EMBER_VIAL
+            Item.CLARITY_SALT, Item.QUIET_BELL -> Item.LANTERN_OIL
+            else -> item
+        }
+    }.fold(0) { total, (_, weight) -> total + weight }.toList())
+
     fun roll(random: Random): List<Item> = List(count) {
         val total = weights.sumOf { it.second }
         var r = random.nextInt(total)

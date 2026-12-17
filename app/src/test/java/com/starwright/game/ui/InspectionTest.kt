@@ -29,7 +29,7 @@ class InspectionTest {
             val card = InfoText.tile(tile, false)
             assertTrue(card.lines.first().startsWith("*${tile.power}*"))
             assertFalse(card.lines.first().contains("power", ignoreCase = true))
-            if (tile.star != null) assertTrue(card.lines.first().contains("+"))
+            if (tile.star != null) assertTrue(card.lines.any { it.contains("+50% damage") })
         }
     }
 }

@@ -32,7 +32,7 @@ internal fun ExpeditionProgress.milestones() = buildList {
     val slots = capacity
     nextCharm?.let { add("Charm slot ${slots.charmSlots + 1} · ${relit.size}/$it relit") }
     nextItem?.let { add("Item slot ${slots.itemSlots + 1} · ${relit.size}/$it relit") }
-    if (!wickUnlocked) add("Companion · clear the Lighthouse")
+    if (!wickUnlocked) add("Companion · clear Chapter 3")
     nextEnhancement?.let { add("Enhanced slot ${slots.enhancedSlots + 1} · ${mastered.size}/$it mastered") }
     if (isEmpty()) add("All equipment milestones reached")
 }

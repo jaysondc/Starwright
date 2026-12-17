@@ -1,7 +1,7 @@
 # Starwright — expansion design (proposal)
 
 The plan for growing Starwright from one chapter to a full campaign with roughly the original genre benchmark's
-amount of content: three acts, 30 chapters, about 135 battles, about 40 charms, 7 items, 9 celestial tiles, and
+amount of content: three acts, 30 chapters, about 135 battles, 31 equipment rewards, 4 campaign items, 8 celestial tiles, and
 XP with 40 levels. It also covers a roguelike Run mode and extra playable characters for later.
 
 **Status:** design only, except where marked **(built)**. [DESIGN.md](DESIGN.md) describes what is in the game
@@ -9,7 +9,7 @@ now. Numbers here are starting points: [tools/balance_sim.py](../tools/balance_s
 model, and every table should be retuned in playtests.
 
 **Ground rules** (from the research folder): the research on *Bookworm Adventures Vol. 2* feeds genre-level
-ideas and scale only. Every name, character, list, number, line of text and drawing here is Starwright's own.
+mechanics and scale. Starwright uses its own names, characters, assets, word lists, and campaign.
 Where an idea has a counterpart in the research, the section says so in one line so the reasoning is
 traceable; nothing is copied.
 
@@ -246,8 +246,8 @@ unchanged since the 4 × 4 board, so the top call-outs are rarer than on 5 × 4.
 
 ### 4b. Region bonus words
 
-Each chapter has a word theme. Theme words deal **×1.5** to every enemy in that chapter, and a few enemies have
-a personal weakness at **×2**. Themes come from **WordNet 3.1 lexicographer files** (`noun.plant`,
+Each chapter has a word theme. Theme words deal **+25% damage** to every enemy in that chapter, and a few enemies have
+a personal weakness at **+50% damage**. Themes come from **WordNet 3.1 lexicographer files** (`noun.plant`,
 `verb.motion`, …), the same source as Starwright's word types. That means thousands of words per theme, no
 hand-made lists, and nothing borrowed. **(built)** `tools/wordnet_themes.py` writes
 `assets/themes.txt` (each category's words, counting a word when one of its two most common senses is in it), and
@@ -258,16 +258,16 @@ counterpart: per-chapter ×2 word lists.)
 
 | Ch | Region | Bonus words | Introduces | Fights | Elite | Boss → reward |
 |---|---|---|---|---|---|---|
-| 1 | The Dimming Shore | Sky and shore (noun.object) **(built)** | the basics, all five hazards, charms, bonus words | Gloomwisp, Murk Moth, Brine Lurker, Rust Owl, Cinder Jackal | — | **The Lampless King** → Sky Chart (built) |
-| 2 | Saltmarsh Reach | Growing things (noun.plant) | elites, Regrowth | Reedling, Bog Lantern, Mire Toad | Old Snapjaw (Mire Toad, Thick Hide 4) | **The Marsh Mother** → Twin Bell |
-| 3 | Lanternfair | Food and drink (noun.food) | Pilfer (item theft), hazards fading | Pocket Imp, Wax Wraith, Fair Lantern | The Fair's Pickpocket (Pocket Imp, Pilfer ×2) | **The Candlemonger** → Gardener's Gloves |
-| 4 | Old Mill Road | Made things (noun.artifact) | Wind Up (telegraphed big hit) | Grist Golem, Scarecrow Husk, Mill Wisp | Millrace Golem (Grist Golem, Steadfast) | **The Millstone Giant** → Moon Shell |
-| 5 | Ember Heath | Weather and fire (noun.phenomenon) | Scorch (hero ailment), Clarity Salt | Ember Hare, Smoldering Husk, Heath Jackal | Heath Blaze (Ember Hare, Flurry 3) | **The Cinder Matriarch** → Tinder Box |
-| 6 | Barrow Downs | The body (noun.body) | Daze, Harden | Barrow Shade, Tomb Beetle, Thornback Badger | The Barrow Brock (Thornback, Enrage 6) | **The Barrowwight** → Hourglass |
-| 7 | The Lighthouse | set piece | familiars | — | — | **Wick, the Lamplighter Moth** (companion trial) → Wick |
-| 8 | Owlery Wood | Creatures (noun.animal) | Moon-resistant enemies | Night Owlet, Hedgerow Badger, Mossling | Old Hoot (Night Owlet, Shadow 3) | **Moonhorn** → Echo Shell |
-| 9 | Whispering Gorge | Speaking words (verb.communication) | Echo (hits back a share of your word) | Gorge Echo, Gorge Shade, Gate Sentinel | The Long Echo (Gorge Echo, Regrowth) | **The Gorge Choir** → Glass Needle |
-| 10 | The Dusk Gate | Time (noun.time) | two-phase finale | Gate Warder, Dusk Wraith, Iron Beetle | Gatekeeper (Gate Sentinel, Thick Hide 5) | **The Dusk Warden** (2 phases) → Starling Wing ↑ |
+| 1 | The Dimming Shore | Sky and shore (noun.object) **(built)** | the basics, all five hazards, charms, bonus words | Gloomwisp, Murk Moth, Brine Lurker, Rust Owl, Cinder Jackal | — | **The Lampless King** → Brass Spurs |
+| 2 | Saltmarsh Reach | Growing things (noun.plant) | elites, Regrowth | Reedling, Bog Lantern, Mire Toad | Old Snapjaw (Mire Toad, Thick Hide 4) | **The Marsh Mother** → Painter’s Ledger |
+| 3 | Lanternfair | Food and drink (noun.food) | Pilfer (item theft), hazards fading | Pocket Imp, Wax Wraith, Fair Lantern | The Fair's Pickpocket (Pocket Imp, Pilfer ×2) | **The Candlemonger** → Tansy |
+| 4 | Old Mill Road | Made things (noun.artifact) | Wind Up (telegraphed big hit) | Grist Golem, Scarecrow Husk, Mill Wisp | Millrace Golem (Grist Golem, Steadfast) | **The Millstone Giant** → Vesper Chime |
+| 5 | Ember Heath | Weather and fire (noun.phenomenon) | Scorch (hero ailment) | Ember Hare, Smoldering Husk, Heath Jackal | Heath Blaze (Ember Hare, Flurry 3) | **The Cinder Matriarch** → Steady Brooch |
+| 6 | Barrow Downs | The body (noun.body) | Daze, Harden | Barrow Shade, Tomb Beetle, Thornback Badger | The Barrow Brock (Thornback, Enrage 6) | **The Barrowwight** → Prism Chain |
+| 7 | The Lighthouse | set piece | Snuff and escape timer | — | — | **Wick, the Lamplighter Moth** (trial) → Lantern Moth |
+| 8 | Owlery Wood | Creatures (noun.animal) | Moon-resistant enemies | Night Owlet, Hedgerow Badger, Mossling | Old Hoot (Night Owlet, Shadow 3) | **Moonhorn** → Cloud Cap |
+| 9 | Whispering Gorge | Speaking words (verb.communication) | Echo (hits back a share of your word) | Gorge Echo, Gorge Shade, Gate Sentinel | The Long Echo (Gorge Echo, Regrowth) | **The Gorge Choir** → Clear Mirror |
+| 10 | The Dusk Gate | Time (noun.time) | two-phase finale | Gate Warder, Dusk Wraith, Iron Beetle | Gatekeeper (Gate Sentinel, Thick Hide 5) | **The Dusk Warden** (2 phases) → Bottle Rack |
 
 ### 4d. Act II — Midnight **(built)**
 
@@ -279,31 +279,31 @@ Sir Thistle and the Spire Warden take the "Barbs 4" and "Harden + Regrowth" kits
 
 | Ch | Region | Bonus words | Introduces | Fights | Elite | Boss → reward |
 |---|---|---|---|---|---|---|
-| 11 | The Deepwood | Moving words (verb.motion) | Mute (no items) | Hush Bat, Night Heron, Bramble Knight | Hush Matron (Hush Bat, Mute 3) | **The Antlered Hush** → Hearth Ring |
-| 12 | Glowcap Hollows | Matter (noun.substance) | Blight (spreading hazard) | Glowcap Shambler, Hush Bat, Mine Wight | The Glowcap Herald (Shambler, Blight 3) | **The Mycelial Crown** → Silver Thimble ↑ |
-| 13 | The Frost Fen | Change words (verb.change) | Rime and Freeze, Chill | Frost Lynx, Rimeling, Night Heron | Hoarfang (Frost Lynx, Steadfast) | **The Rime Widow** → Frost Pin |
-| 14 | Sunken Bellhall | Sense words (verb.perception) | tide rhythm boss | Drowned Bellringer, Lamp-eater Eel, Rimeling | The Deep Ringer (Bellringer, Mute + Brace) | **The Bell Below** → Dew Locket |
-| 15 | Thicket of Thorns | Touch words (verb.contact) | Barbs (reflect) | Bramble Knight, Thorn Sow, Glowcap Shambler | Sir Thistle (Bramble Knight, Barbs 4) | **The Briar Duke** → Pilgrim's Quill ↑ |
-| 16 | Moth Cathedral | Feelings (noun.feeling) | Deaf to (a word type) | Moth Acolyte, Hush Bat, Spire Gargoyle | The Censer Moth (Acolyte, Mend 10) | **The Moth Abbess** → Navigator's Compass |
-| 17 | The Rookery | set piece | sequence boss | — | — | **The Rook Parliament** (5 rooks in a row) → Pip |
-| 18 | The Weeping Mines | Making words (verb.creation) | Pilfer (star theft) | Mine Wight, Rook, Lamp-eater Eel | The Ore Wight (Mine Wight, Thick Hide 5) | **The Foreman of Rust** → Namer's Loupe ↑ |
-| 19 | The Starless Lake | Places (noun.location) | Babble (vowel swap) | Still Water, Lamp-eater Eel, Night Heron | The Undertow (Still Water, Siphon ×2) | **The Lake That Drinks Stars** → Wedding Bells ↑ |
-| 20 | Midnight Spire | Shapes (noun.shape) | Deaf-to that switches by phase | Spire Gargoyle, Moth Acolyte, Bramble Knight | The Spire Warden (Gargoyle, Harden + Regrowth) | **The Night Mother** (2 phases) → Last Light |
+| 11 | The Deepwood | Moving words (verb.motion) | Mute (no items) | Hush Bat, Night Heron, Bramble Knight | Hush Matron (Hush Bat, Mute 3) | **The Antlered Hush** → Briar Fang |
+| 12 | Glowcap Hollows | Matter (noun.substance) | Blight (spreading hazard) | Glowcap Shambler, Hush Bat, Mine Wight | The Glowcap Herald (Shambler, Blight 3) | **The Mycelial Crown** → Stone Script |
+| 13 | The Frost Fen | Change words (verb.change) | Rime and Freeze, Chill | Frost Lynx, Rimeling, Night Heron | Hoarfang (Frost Lynx, Steadfast) | **The Rime Widow** → Lark Mentor |
+| 14 | Sunken Bellhall | Sense words (verb.perception) | tide rhythm boss | Drowned Bellringer, Lamp-eater Eel, Rimeling | The Deep Ringer (Bellringer, Mute + Brace) | **The Bell Below** → Wayfarer’s Ledger |
+| 15 | Thicket of Thorns | Touch words (verb.contact) | Barbs (reflect) | Bramble Knight, Thorn Sow, Glowcap Shambler | Sir Thistle (Bramble Knight, Barbs 4) | **The Briar Duke** → Spring Scroll |
+| 16 | Moth Cathedral | Feelings (noun.feeling) | Deaf to (a word type) | Moth Acolyte, Hush Bat, Spire Gargoyle | The Censer Moth (Acolyte, Mend 10) | **The Moth Abbess** → Prism Staff |
+| 17 | The Rookery | set piece | sequence boss | — | — | **The Rook Parliament** (5 rooks in a row) → Moss Fox |
+| 18 | The Weeping Mines | Making words (verb.creation) | Pilfer (star theft) | Mine Wight, Rook, Lamp-eater Eel | The Ore Wight (Mine Wight, Thick Hide 5) | **The Foreman of Rust** → Well Atlas |
+| 19 | The Starless Lake | Places (noun.location) | Babble (vowel swap) | Still Water, Lamp-eater Eel, Night Heron | The Undertow (Still Water, Siphon ×2) | **The Lake That Drinks Stars** → Twin Key |
+| 20 | Midnight Spire | Shapes (noun.shape) | Deaf-to that switches by phase, Blank Page drop | Spire Gargoyle, Moth Acolyte, Bramble Knight | The Spire Warden (Gargoyle, Harden + Regrowth) | **The Night Mother** (2 phases) → Anchor Script |
 
-### 4e. Act III — Before Dawn
+### 4e. Act III — Before Dawn (planned)
 
 | Ch | Region | Bonus words | Introduces | Fights | Elite | Boss → reward |
 |---|---|---|---|---|---|---|
-| 21 | The Cloud Stair | Weather (verb.weather + noun.phenomenon) | Enrage | Stormkite, Starling Swarm, Brass Seraph | Squall Kite (Stormkite, Enrage 5) | **The Thunderhead** → Seven-League Boots ↑ |
-| 22 | Clockwork Observatory | Measures (noun.quantity) | Still (charms off) | Brass Seraph, Gearmite, Page Golem | The Orrery Guard (Seraph, Still 3) | **The Astronomer Engine** (only feels words with the letter it names each turn) → Owl's Eye Monocle |
-| 23 | The Ashen Orchard | Eating words (verb.consumption) | Smolder (burning column) | Ash Dryad, Cinder Owl, Gearmite | The Charcoal Elder (Ash Dryad, 2 smolders) | **The Ash Orchardist** → Fire Lantern ↑ |
-| 24 | Comet's Wake | Contest words (verb.competition) | Spellbind (telegraphed lost turn) | Comet Hound, Stormkite, Starling Swarm | Tailfire (Comet Hound, Flurry 3) | **The Comet Hound Alpha** → Lodestar ↑ |
-| 25 | The Falling Star | Events (noun.event) | glass-cannon boss | Ink Phantom, Brass Seraph, Comet Hound | The Burning Page (Ink Phantom, Scorch) | **The Falling Star** (20 HP, Thick Hide 6, huge hits) → Star Atlas ↑ |
-| 26 | The Sky Road | Owning words (verb.possession) | item and star theft together | Gearmite, Void Moth, Page Golem | The Toll Keeper (Gearmite, Pilfer + Barbs) | **The Road Warden** → Moon Mantle ↑ |
-| 27 | The Mirror Sky | set piece | mirror boss | — | — | **The Hollow Wren** → Star Sprite |
-| 28 | The Unwritten Archive | Thinking words (noun/verb.cognition) | no word twice | Ink Phantom, Page Golem, Void Moth | The Blank Librarian (Page Golem, Babble) | **The Unwritten** (a word you've cast against it does nothing) → Dew Chalice ↑ |
-| 29 | The Last Constellation | People (noun.person) | star-eating | Eclipse Serpent, Dawnless Herald, Void Moth | The Herald of Ends (Herald, Spellbind) | **The Star-Eater** → Painter's Palette ↑ |
-| 30 | The Hollow | — | three-phase finale | — | — | **The Hollow** (§5c) → the ending |
+| 21 | The Cloud Stair | Weather (verb.weather + noun.phenomenon) | Enrage | Stormkite, Starling Swarm, Brass Seraph | Squall Kite (Stormkite, Enrage 5) | **The Thunderhead** → Clock Engine |
+| 22 | Clockwork Observatory | Measures (noun.quantity) | Still (charms off) | Brass Seraph, Gearmite, Page Golem | The Orrery Guard (Seraph, Still 3) | **The Astronomer Engine** (only feels words with the letter it names each turn) → Thorn Relic |
+| 23 | The Ashen Orchard | Eating words (verb.consumption) | Smolder (burning column) | Ash Dryad, Cinder Owl, Gearmite | The Charcoal Elder (Ash Dryad, 2 smolders) | **The Ash Orchardist** → Lantern Keeper |
+| 24 | Comet's Wake | Contest words (verb.competition) | Spellbind (telegraphed lost turn) | Comet Hound, Stormkite, Starling Swarm | Tailfire (Comet Hound, Flurry 3) | **The Comet Hound Alpha** → Sky Helm |
+| 25 | The Falling Star | Events (noun.event) | glass-cannon boss | Ink Phantom, Brass Seraph, Comet Hound | The Burning Page (Ink Phantom, Scorch) | **The Falling Star** (20 HP, Thick Hide 6, huge hits) → Lexicon Seal |
+| 26 | The Sky Road | Owning words (verb.possession) | item and star theft together | Gearmite, Void Moth, Page Golem | The Toll Keeper (Gearmite, Pilfer + Barbs) | **The Road Warden** → Lexicon Case |
+| 27 | The Mirror Sky | set piece | mirror boss | — | — | **The Hollow Wren** → Glass Crow |
+| 28 | The Unwritten Archive | Thinking words (noun/verb.cognition) | no word twice | Ink Phantom, Page Golem, Void Moth | The Blank Librarian (Page Golem, Babble) | **The Unwritten** (a word you've cast against it does nothing) → Twin Crown |
+| 29 | The Last Constellation | People (noun.person) | star-eating | Eclipse Serpent, Dawnless Herald, Void Moth | The Herald of Ends (Herald, Spellbind) | **The Star-Eater** → Supply Case |
+| 30 | The Hollow | — | three-phase finale | — | — | **The Hollow** (§5c) → Trail Trophy |
 
 ---
 
@@ -347,7 +347,7 @@ Existing: Strike, Flurry, Hollow, Root, Drift, Shadow, Lure, Thorn, Brace, Sipho
 | Format | Where | How it plays |
 |---|---|---|
 | Big bar | most bosses | patterns of 5–7 moves, 1–2 traits |
-| Companion trial | Wick (ch7) | Wick never hurts Wren. It snuffs celestial tiles and lays hazards, and escapes after 8 turns. Win the race to recruit it |
+| Companion trial | Wick (ch7) | Wick never hurts Wren. It snuffs celestial tiles and lays hazards, and escapes after 8 turns. Win the race to earn Lantern Moth |
 | Tide rhythm **(built)** | The Bell Below (ch14) | High and low tide alternate each turn, starting high. At high tide it has Thick Hide 6; at low tide it's exposed (+25%). A Moon tile cast at high tide pulls the tide out for that word (it only ebbs, never floods, so it never punishes) |
 | Sequence **(built)** | The Rook Parliament (ch17) | five rooks back to back with no heal. Built as one health bar in five equal parts (320 HP, about ten reference turns, softer hits than regulars): damage past a rook carries on to the next, which can skip a rook. Each is Deaf to a different word type; with only three types, the fourth has Thick Hide 5, and the last (the Speaker) is deaf to nouns with Regrowth 3 |
 | Phases **(built)** | ch10, ch20 | at 50% HP the boss changes pattern and gains a trait (shown with a short scene). Generalized to any number of stages, which the Parliament uses |
@@ -391,24 +391,25 @@ Act I has been playtested.
 
 ### 6a. Hazards (tile states)
 
-**Changed since:** Shadowed, Luring, Rimed and Frozen replaced Shrouded and Tethered (§16b, built).
+**Built.** Tile hazards generally last three player turns. Root has a move-specific timer.
+Freeze lasts four turns unless thawed. Target selection favors clean plain tiles.
 
-**Fairness change:** every hazard fades after **3 of your turns** (Rooted keeps its own count). Today
-hollowed, drifting, shrouded and thorned tiles last until used or replaced. A small number on the tile counts
-down. (Benchmark counterpart: every hostile tile state expires after N rounds.)
+| Hazard | Effect | Campaign placement |
+|---|---|---|
+| Hollowed | No power, celestial effect, or forging length | Act I fundamentals |
+| Rooted | Cannot be selected | Act I fundamentals |
+| Drifting | No power or celestial effect. Warps to a less common letter each turn. Counts as one for forging. | Act I fundamentals |
+| Thorned | Costs 4% max HP when spent | Act I introduces the HP trade |
+| Shadowed | Source and adjacent tiles give zero power, attack length, forging length, and celestial effects | Single-source introduction at the Lighthouse, then broader use in later fights |
+| Luring | Costs 4%, 8%, or 16% max HP. Bursts for the last price if it expires unused. | Act I introduces the deadline |
+| Blighted | Costs 4% max HP when spent. Each surviving source can infect one plain neighbor each turn. Copies start spreading next turn and share the source’s expiry. | Single-source casts teach it in Glowcap Hollows, while the Night Mother can start two sources |
+| Rimed | Spending it replaces all adjacent letters outside the word, including hazards and unspent celestial tiles | Frost Fen teaches the trade-off |
+| Frozen | Locks a plain or celestial tile for four turns. Using a neighbor or Lantern Oil thaws it. | Fen Heron introduces it before the Rime Widow |
+| Smoldering | Planned moving column threat. Hollow the tile below and Scorch Wren if it reaches the bottom. | Act III, still planned |
 
-| Hazard | Effect | Act | Counters |
-|---|---|---|---|
-| Hollowed | 0 power | I | use it, fade, Lantern Oil, New letters |
-| Rooted | can't be selected | I | count, Lantern Oil, Hourglass |
-| Drifting | letter changes each turn | I | use it, fade, Lantern Oil |
-| **Shadowed** **(built)** | celestial tiles touching it go out at the end of your turn unless it's used | I | use it, spend the star, Lantern Oil, New letters |
-| **Luring** **(built)** | using it costs HP, doubling each turn; unused, it bursts | I | use it early, ward, Hourglass, Lantern Oil, New letters |
-| Thorned | using it costs 2 / 4 / 6 HP (by act) | I | Gardener's Gloves, ward, Lantern Oil |
-| **Blighted** **(built)** | 0 power, and spreads to one plain neighbor at the end of your turn unless used. Built as at most one new tile a turn, which takes the countdown of the tile it spread from (so a patch fades together) | II | use it (stops the spread), Lantern Oil, Gardener's Gloves |
-| **Rimed** **(built)** | when used, hollows the tiles touching it that aren't in the word | II | spell its neighbors too, wait it out, Lantern Oil |
-| **Frozen** **(built)** | a celestial tile that gives nothing until it thaws | II | use a tile touching it, Lantern Oil |
-| **Smoldering** | placed on a top-row tile; each enemy turn it hollows the tile below and moves down. At the bottom it Scorches Wren | III | spell it (puts it out), Lantern Oil |
+HP costs use max HP, round up, and go through ward. The tile costs cannot finish Wren.
+The enemy hit attached to a hazard move still deals its own listed damage. See
+[gear interactions](GEAR_REWORK.md#hazard-follow-up) for resistance and purification.
 
 One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** (celestial tile → plain) and
 **Snuff** (Wick's trial: a celestial tile loses its star).
@@ -417,61 +418,65 @@ One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** 
 
 | Ailment | Effect | Ends |
 |---|---|---|
-| Scorched N | at the start of your turn, take N, then N halves (stops below 1) | runs out, Clarity Salt |
-| Dazed | your next word deals −40% | the next word, Clarity Salt |
-| Muted N **(built)** | no items for N turns | count, Clarity Salt (usable while Muted) |
-| Stilled N | charms and familiars do nothing for N turns | count, Clarity Salt |
-| Spellbound | your next turn is skipped | the skipped turn; prevented by Salt or a Quiet Bell before it lands |
+| Scorched N | at the start of your turn, take N, then N halves (stops below 1) | runs out, Lantern Oil |
+| Dazed | your next word deals −40% | the next word, Lantern Oil |
+| Muted N **(built)** | no items for N turns | count, Lantern Oil (usable while Muted) |
+| Stilled N | charms and familiars do nothing for N turns | count. Purification interaction planned. |
+| Spellbound | your next turn is skipped | the skipped turn. Prevention is planned with the Act III hazard pass. |
 
 ### 6c. Enemy statuses Wren can cause
 
 | Status | From | Effect |
 |---|---|---|
-| Scorched N | Flare tiles, Tinder Box, Ember Fox Kit | N at the end of its turn, halving |
-| Chilled **(built)** | Comet tiles | its next hit −50% |
+| Burn | Flare | Damage before each of the next three enemy turns |
+| Poison | Star | 1 damage before each of the next two enemy turns |
+| Bleed | Briar Fang, Thorn Relic | Damage before the next two enemy turns |
+| Chilled **(built)** | Comet tiles | its damage is halved for two turns |
 | Washed | Moon tiles (built) | its shown move is skipped, and a wind-up goes with it; it moves on to the next |
-| Hushed **(built)** | Quiet Bell, Pip | it skips its next move (Steadfast: −50% instead) |
+| Hushed **(built)** | Lark Mentor | it skips its next move (Steadfast: −50% instead) |
 
 ---
 
 ## 7. Celestial tiles and overkill
 
-### 7a. Celestial tiles
+### 7a. Celestial tiles **(built)**
 
-**Planned change:** these become **celestial tiles**, with new names (§16c).
+A word with an effective length of 6 or more forges one celestial tile on a random replacement
+letter. B/C/F/H/M/P add ¼, V/W/Y add ½, J/K add ¾, X/Z add 1, and Qu adds 1¾
+to the tile count. The total rounds up. Equipped
+charms never change which tile is forged. Celestial tiles survive New letters and carry into the next battle.
+Enemy hazards target plain tiles first.
 
-| Star | Power | Effect when used | Forged by |
-|---|---|---|---|
-| Star | +2 | — | 6 letters; second star on 8+ (built) |
-| Halo | +1 | wards Wren for about half a typical hit: 6 in Act I, 10 in Act II, 14 in Act III (built) | 7 letters (built) |
-| Moon | +1 | washes the enemy's shown move out of its plan, wind-up and all; it skips ahead to the next (previewed on the intent) | 8 letters (built) |
-| Meteor | +2 | strikes again for half | 9+ letters (built) |
-| **Flare** **(built)** | +1 | Scorches the enemy for 10% of the word's damage (at least 2), halving | verbs of 6+ with Hearth Ring |
-| **Comet** **(built)** | +1 | Chills the enemy | nouns of 6+ with Frost Pin |
-| **Nebula** **(built)** | +1 | heals Wren 12% of max HP | adjectives of 6+ with Dew Locket |
-| **Aurora** | 0 | wildcard: choose its letter when you select it | a word using 3 different star kinds; Blank Page |
-| **Nova** | +4 | the word +50%, and cleanses 2 hazards and Wren's ailments | Starfall overkill (once built); Star Sprite upgrades; bosses |
+| Tile | Effective length | Damage bonus | Effect |
+|---|---:|---:|---|
+| Star | 6 | +15% | Deals 1 lingering damage on each of the next two enemy turns |
+| Nebula | 7 | +20% | Heals 12% of Wren's max HP |
+| Comet | 8 | +30% | Halves enemy damage for two turns |
+| Moon | 9 | +25% | Skips the shown move and wind-up, with existing enemy resistances |
+| Flare | 10 | +35% | Burns the enemy over its next three turns |
+| Halo | 11 | +50% | Clears hazards and ailments and prevents damage through the enemy turn |
+| Meteor | 12+ | +100% | Fully heals Wren and gives a Dewdrop, Ember Vial and Lantern Oil |
 
-The three element stars come from charms that **redirect** a word type's forging. That gives builds an
-identity ("the verb deck") without adding forging rules to learn. **(built)** Each element charm that applies turns
-the next Star the word forges into its star; a 7-letter word forges a Halo and no Star, so it gets the element star
-as well. (Tinder Box procs don't forge Flare tiles; they burn directly, as before.)
+**Aurora** is a zero-power wildcard. Select it to choose a letter, including Qu. If Shadow or
+Freeze suppresses it, it reads as its underlying letter until it shines again. Spell a valid word
+using three different shining celestial kinds to forge one Aurora in addition to any length reward.
+Aurora itself does not count toward the three. **Blank Page** also turns a plain tile you select
+into an Aurora. It can drop from the Night Mother in chapter 20, and Wren can carry two.
 
 ### 7b. Overkill **(built)**
 
-Damage past an enemy's last HP grades the finish. The grade forges a celestial tile onto the board, and the board
-carries into the next battle. Grades are measured against the enemy's **max HP**, so they mean the same thing in
-chapter 1 and chapter 30. The excess must be at least 5.
+A word that deals at least 8 HP beyond the enemy's remaining HP awards a second celestial tile.
+| Grade | Excess HP | Forges |
+|---|---:|---|
+| Overkill | 8 | Star |
+| Outshine | 13 | Nebula |
+| Eclipse | 21 | Comet |
+| Starfall | 33 | Moon |
+| Solar Flare | 45 | Flare |
+| Corona | 61 | Halo |
+| Supernova | 81 | Meteor |
 
-| Grade | Excess (share of max HP) | Forges |
-|---|---|---|
-| Overkill | ≥ 25% | Star |
-| Outshine | ≥ 50% | Halo |
-| Eclipse | ≥ 100% | Moon |
-| Starfall | ≥ 150% | Meteor (Nova once built) |
-
-(Benchmark counterpart: excess damage earns a gem graded by size.) The grade is called out on impact, shown on
-the result card, counted in Records, and previewed before casting (§7c).
+The result and Cast inspection show the current grade and the next threshold.
 
 ### 7c. Pre-cast feedback **(built)**
 
@@ -483,105 +488,46 @@ While a valid word is being spelled:
 - **The enemy's health bar previews the hit**: the part the word would take blinks.
 - **Lethal** (the word would finish it): the enemy trembles, shrinks back and sweats. A **Finish** tag sits on
   its bar, and the Cast button reads "Finish: WORD".
-- **Overkill**: the tag names the grade and the star it will forge ("Eclipse ✦ Moon"). The enemy cowers
+- **Overkill**: the tag names the grade and the star it will forge ("Eclipse ✦ Comet"). The enemy cowers
   harder, and the Cast button reads "Overkill: WORD".
 
 ---
 
-## 8. Items (rework)
+## 8. Campaign supplies **(built)**
 
-**What changes and why.** Today every kill drops an item, items are free, and Lantern Oil clears the whole
-board. That makes hazard enemies trivial once a few oils are banked. The benchmark's purify also clears
-everything, and its potions are free too (inferred from its item code, which never ends the turn). There,
-scarcity is the limiter: drops are percentage rolls and many enemies drop nothing. Starwright takes the same
-route and adds a light per-turn rule:
+Supplies are available whenever stocked and do not end the turn. Several potions can be
+used on a turn. Ember Vial cannot stack with itself.
 
-1. **One item per turn.** Items stay free (they don't end the turn), but only one per turn. "Heal or power
-   up?" becomes a real choice.
-2. **Drops are chances.** Regular 40% for one item, elite 80% plus its celestial tile, boss two items. Fair dice keep
-   droughts short.
-3. **Lantern Oil is targeted:** it cleanses **up to 3 tiles you choose**, rooted tiles included. It's still a
-   strong rescue for the word you're building, not a board wipe.
+| Item | Effect | Carry | Source |
+|---|---|---:|---|
+| Dewdrop | Heals 8 HP before charm bonuses | 10 | Starting stock, drops, Tansy, Meteor |
+| Ember Vial | Next word deals +25% damage | 10 | Starting stock, drops, Meteor |
+| Lantern Oil | Clears Wren’s ailments and all unsealed hazards. Works while Muted. | 10 | Starting stock, drops, Meteor |
+| Blank Page | Turns a plain tile you choose into an Aurora | 2 | Night Mother drop in Chapter 20 |
 
-| Item | Effect | Carry | First found |
-|---|---|---|---|
-| Dewdrop | heals 30% of max HP (15 at 50 HP) | 5 | ch1 |
-| Ember Vial | next word +40% (was +50%) | 4 | ch1 |
-| Lantern Oil | cleanses up to 3 tiles you pick | 4 | ch1 |
-| **Starseed** | forges a Star on a tile you pick | 3 | ch4 |
-| **Clarity Salt** | cures Wren's ailments; no new ones this turn | 3 | ch5 |
-| **Quiet Bell** **(built)** | the enemy skips its next move (Steadfast: next hit −50%) | 2 | ch13 |
-| **Blank Page** | a tile you pick becomes an Aurora (wildcard) | 2 | ch21 |
-
-Targeted items use a pick mode: the board dims, valid tiles glow, the player taps them, and Done (or a tap on
-the item again) applies. Chapter 1 enemies drop only the first three.
+Enemy-specific drop weights and fair dice govern supplies. Former utility drops convert
+into the core supplies on new expeditions. Suspended expeditions keep their previous supply rules.
 
 ---
 
-## 9. Charms (equipment)
+## 9. Charms and progression **(built through Act II)**
 
-Three slots, as now. **Upgrades replace** their base charm in the same slot, keeping it equipped, so the
-collection grows without the slot choice getting heavier. (Benchmark counterpart: later treasures that replace
-an earlier one.) **Familiars** act on their own every 4 of Wren's turns; a small ring on their chip fills toward
-the next action.
+Wren starts with Trail Ration and two charm slots. Each chapter guardian awards one piece
+of equipment after the first win. Companions have a separate slot, first opened by
+recruiting Tansy in Chapter 3. Upgrades replace their predecessors. Equipment earned
+in a chapter is available at the next departure. Existing clears are credited toward the
+new catalog. Achievements and elite seals remain records.
 
-**Base charms (23)**
+| Chapters | Guardian rewards in order |
+|---|---|
+| 1–10 | Brass Spurs, Painter’s Ledger, Tansy, Vesper Chime, Steady Brooch, Prism Chain, Lantern Moth, Cloud Cap, Clear Mirror, Bottle Rack |
+| 11–20 | Briar Fang, Stone Script, Lark Mentor, Wayfarer’s Ledger, Spring Scroll, Prism Staff, Moss Fox, Well Atlas, Twin Key, Anchor Script |
+| 21–30 (planned chapters) | Clock Engine, Thorn Relic, Lantern Keeper, Sky Helm, Lexicon Seal, Lexicon Case, Glass Crow, Twin Crown, Supply Case, Trail Trophy |
 
-| Charm | Effect | Earned |
-|---|---|---|
-| Starling Feather | first word each battle +100% | ch1 Gloomwisp (built) |
-| Namer's Lens | nouns +2 | ch1 Murk Moth (built) |
-| Dew Cup | Dewdrops heal +8 | ch1 Brine Lurker (built) |
-| Iron Thimble | enemy hits −1 (min 1) | ch1 Rust Owl (built) |
-| Wayfarer's Quill | verbs +30% | ch1 Cinder Jackal (built) |
-| Sky Chart | 6+ letter words forge an extra Star | ch1 Lampless King (built) |
-| Painter's Prism | adjectives heal 3 | Wordsmith (built) |
-| Long-Road Boots | 7+ letters +30% | Long Haul (built) |
-| Lodestone | words with a power-4/5 letter +3 | Rare Air (built) |
-| Lucky Pebble | one in three kills drop an extra item | Collector (built) |
-| Twin Bell | words with a double letter (LL, EE, …) +25% | ch2 |
-| Gardener's Gloves | thorned and blighted tiles don't hurt or spread | ch3 |
-| Moon Shell | start each battle with ward = 10% max HP | ch4 |
-| Tinder Box | one word in four Scorches the enemy (fair dice) | ch5 |
-| Hourglass | hazards fade a turn sooner; roots let go a turn sooner | ch6 |
-| Echo Shell | a word starting with the last letter of your previous word +30% | ch8 |
-| Glass Needle | words of exactly 4 letters +5 (+3 per act) | ch9 |
-| Hearth Ring **(built)** | verbs of 6+ letters forge Flare instead of Star | ch11 |
-| Frost Pin **(built)** | nouns of 6+ letters forge Comet instead of Star | ch13 |
-| Dew Locket **(built)** | adjectives of 6+ letters forge Nebula instead of Star | ch14 |
-| Navigator's Compass **(built)** | intent shows 3 moves; Moon tiles wash away 2. Built as: the intent badge adds the move after next (the intent's hint already lists what follows) | ch16 |
-| Last Light **(built)** | once per battle, a hit that would drop Wren to 0 leaves her at 1 | ch20 |
-| Owl's Eye Monocle | marks the tiles a hazard move will hit, a turn ahead; drifting tiles show their next letter | ch22 |
-
-**Upgrades (13)**, each replacing its base:
-
-| Upgrade | Replaces | Effect | Earned |
-|---|---|---|---|
-| Starling Wing | Starling Feather | first word +100%, second +50% | ch10 |
-| Silver Thimble **(built)** | Iron Thimble | enemy hits −2 (min 1) | ch12 |
-| Pilgrim's Quill **(built)** | Wayfarer's Quill | verbs +50% | ch15 |
-| Namer's Loupe **(built)** | Namer's Lens | nouns +6 | ch18 |
-| Wedding Bells **(built)** | Twin Bell | double letters +50% | ch19 |
-| Seven-League Boots | Long-Road Boots | 7+ letters +50% | ch21 |
-| Fire Lantern | Tinder Box | one word in two Scorches | ch23 |
-| Lodestar | Lodestone | rare-letter words +9 | ch24 |
-| Star Atlas | Sky Chart | 6+ letter words forge one extra star of a random kind | ch25 |
-| Moon Mantle | Moon Shell | start with ward = 20% max HP | ch26 |
-| Dew Chalice | Dew Cup | Dewdrops heal +50% and cure Scorch | ch28 |
-| Painter's Palette | Painter's Prism | adjectives heal 8 | ch29 |
-| Lucky Geode | Lucky Pebble | one in two kills drop an extra item | Collector (Gold) |
-
-**Familiars (4)**
-
-| Familiar | Every 4 turns | Earned |
-|---|---|---|
-| Wick, the Lamplighter Moth | cleanses 2 hazards (rooted first) | ch7 trial |
-| Pip, the Clockwork Owlet **(built)** | Hushes the enemy (Steadfast: −50% next hit) | ch17 |
-| Ember Fox Kit | Scorches the enemy for 10% of its max HP (every 3 turns) | Slow Burn (Gold) |
-| Star Sprite | upgrades the best celestial tile one step (Star → Halo → Moon → Meteor → Nova); a plain tile becomes Star if there's none | ch27 |
-
-Flat bonuses fall behind as HP grows. Glass Needle scales by act, and the upgrades step flats up, so no charm is
-dead weight by Act III.
+Act III's entries are in the catalog. The final reward, Trail Trophy, still needs a scored
+replay mode. See the [equipment baseline](GEAR_REWORK.md) for upgrade and migration details
+and the [hazard follow-up](GEAR_REWORK.md#hazard-follow-up) for purification, ailments,
+and Hollow and Root resistance.
 
 ---
 
@@ -608,11 +554,13 @@ dead weight by Act III.
 
 ## 11. Achievements to add
 
+The reward column records older proposals. The current equipment roster only unlocks through guardian victories (§9).
+
 Existing ladders stay. Additions, each with four tiers unless noted:
 
 | Achievement | Measure | Tiers | Reward |
 |---|---|---|---|
-| Outshine | best overkill grade reached | Overkill / Outshine / Eclipse / Starfall | — |
+| Outshine | best overkill grade reached | Overkill / Outshine / Eclipse / Starfall / Solar Flare / Corona / Supernova | — |
 | One Fell Word | wins in a single word | 1 / 5 / 15 / 40 | — |
 | Echoes | words in a row starting with the same letter | 3 / 5 / 8 / 12 | — |
 | Theme Reader | bonus-theme words cast | 10 / 50 / 150 / 400 | — |
@@ -720,6 +668,8 @@ character. Once a character proves fun in runs, it could get a campaign side sto
 
 ## 15. Build order
 
+Completed rows describe their original releases. The current supply, equipment, and celestial rules are in §§7–9.
+
 | Phase | Contents | Notes |
 |---|---|---|
 | 0 | Overkill grades, pre-cast feedback, charge and dread animations | **built** |
@@ -730,6 +680,7 @@ character. Once a character proves fun in runs, it could get a campaign side sto
 | 4b | 4 × 4 board | **built**: 4 × 4 is the standard board, 5 × 4 an option for new battles (Debug screen until there's a settings screen). Enemy HP rescaled to the 4 × 4 reference curve (§3b), hazards a fifth smaller, Mend/Regrowth/Brace ×0.8, letter rules for 16 tiles, `tools/balance_sim.py` gained the search model and `--board` |
 | 4c | Redesign, chapter 1 slice | **built** on `redesign-ch1`: the UI polish canvas's battle screen (letter plates, word bar, the painted strip as the stage), Wren's animation rig (idles by health, six cast choreographies, reactions, ailments, battle beats), the chapter 1 strip and creature portraits as SVG assets, the battle-to-battle walk and the relight, the Star Chart map, and the Charms / Bestiary / Logbook codex. Telegraphed hazards (since removed, §3b) and the rebalance above. Fredoka and Nunito |
 | 4d | Board redesign (§16) | static board and shuffle preview, four new hazards, celestial tile names. **Built**, enemies retuned (§3b). Done before phase 5, because Act III's hazards build on fixed positions |
+| Equipment and celestial rework | Effective length, overkill, Aurora, and guardian rewards | **Built** for Acts I–II. Act III reward entries are defined. See §§7–9. |
 | 5 | Act III | Still, Smolder, Spellbind, Enrage; puzzle, glass-cannon, mirror and finale bosses |
 | 6 | Run mode MVP: one act, map, persistent HP, letter bag, rewards | `LetterSource` refactor first |
 | 7 | Characters in Run mode; Eclipse levels; Daily Run | |
@@ -744,7 +695,7 @@ loadout need version tags and tolerant decoding, as they have now.
 Decided on 2026-12-14, after hazards stopped being telegraphed (§3b). The aim is hazards that put pressure on the
 board and on Wren, and get in the way of spelling less. The details that were still open were settled the same day, so
 everything in 16a–16d is **decided** except the list of ideas at the end of 16d. 16a–16c are **built**, and
-[DESIGN.md](DESIGN.md) describes them as they play. The Owl's Eye Monocle (16d) waits for its chapter.
+[DESIGN.md](DESIGN.md) describes them as they play. The targeting aid in §16d remains a separate idea.
 
 ### 16a. Static board
 
@@ -774,79 +725,36 @@ Effects that depend on position would be meaningless, or would reward pressing S
 
 "Touching" below means up, down, left or right, as Blight already works.
 
-**Where forged celestial tiles land (decided).** No longer a random square the word used: the first new tile lands on
-the **last letter's square**, a second on the letter before it, and so on back through the word. The board marks those
-squares before the cast, so the player steers them by choosing the word and which copy of a letter to use.
+**Forge placement.** A cast forges onto random replacement letters (§7a).
+Overkill uses an available tile on the resulting board (§7b).
 
-### 16b. Hazards: Shrouded and Tethered are replaced
+### 16b. Hazards after the board redesign
 
-Shrouded only annoyed the player a little, and Tethered limited which words could be spelled. Four hazards take
-their place (rules **decided**):
+The current rules and campaign introductions are in §6a. The board preview highlights
+Shadow’s reach, letters Rime would replace, and tiles the current word would thaw.
+Shrouded and Tethered are retired.
 
-| Hazard | Rule | Replaces | The choice it creates |
-|---|---|---|---|
-| **Shadowed** | at the end of Wren's turn, any celestial tile touching an unused shadowed tile goes out (becomes plain) | Shroud | spend the celestial tile now, or use the shadowed tile to save it |
-| **Luring** | using it costs Wren 2 HP on the first turn, 4 on the second, 8 on the third; still unused after that, it bursts | Shroud | pay a little now, or a lot later |
-| **Rimed** | when used, it shatters and Hollows the tiles touching it that weren't in the same word | Tether | spell its neighbors into the word, use it beside weak letters, or wait it out |
-| **Frozen** | lands on a celestial tile, which does nothing until it thaws; using a tile touching it thaws it | Tether | thaw it with one word, cash it in with the next |
+### 16c. Celestial tile names
 
-Luring lines up with the 3-turn countdown every hazard already shows: 3 left costs 2, 2 left costs 4, 1 left costs 8.
-A Luring move lays **one tile** (decided), not Shroud's usual two. Every enemy listed for it below repeats the move at
-most every third turn, so one tile is used or bursts before the next one lands.
+The current effects and forging rules are in §7. Nova belonged to an earlier proposal.
 
-**Details (decided)**
-- Shadowed, Rimed and Frozen fade after 3 turns like other hazards. Lantern Oil cleanses all four.
-- **Luring's cost grows by act** and still doubles each turn: 2 / 4 / 8 in Act I, 3 / 6 / 12 in Act II, 4 / 8 / 16 in
-  Act III. That keeps the last step at about 13–18% of Wren's max HP. The burst equals the last step.
-- Ward absorbs Luring's cost and burst, and neither can finish Wren (1 HP at worst), the same as thorns.
-- **Hourglass and Story difficulty** halve Luring's cost and burst (1 / 2 / 4, burst 4 in Act I) and leave its
-  three-turn clock alone. Other hazards fade a turn sooner, as before.
-- Shadows prefer plain tiles touching a celestial tile: placed at random, two shadows miss a given star about 60% of
-  the time. A celestial tile is safe from Shadowed on the turn it's forged.
-- A shattering Rimed tile Hollows only neighbors that have no hazard.
-- A frozen tile can still be spelled with; it just gives no bonus or effect. Thawing happens after the word lands, so
-  using a frozen tile and its neighbor together doesn't thaw it in time.
-- Frozen is the one hazard that looks for celestial tiles; with none on the board, only the move's hit lands. The others
-  still take plain tiles first.
-
-**Who uses them (decided).** Shroud's 21 enemies and Tether's 7:
-
-| Hazard | Enemies |
+| Earlier name | Current name |
 |---|---|
-| Luring | Act I before chapter 7: the Lampless King, Bog Lantern, the Marsh Mother, Fair Lantern, the Candlemonger, Mill Wisp, the Barrowwight; and the Night Mother, in place of Tether. New players often have no celestial tiles for Shadowed to threaten |
-| Shadowed | Wick (its trial never hurts Wren, which rules out Luring), then chapter 8 on: Night Owlet, Old Hoot, Moonhorn, Gorge Shade, the Gorge Choir, the Dusk Warden, the Hush Matron, the Antlered Hush, Moth Acolyte, the Censer Moth, the Moth Abbess, the Rook Parliament (its first rook and the Speaker, who loses Tether), Spire Acolyte |
-| Rimed | Frost Lynx, Rimeling, Silt Rimeling, Hoarfang, the Rime Widow |
-| Frozen | the Rime Widow, as her second frost move |
+| Lit | Star |
+| Moonlit | Halo |
+| Tidal | Moon |
+| Comet | Meteor |
+| Kindled | Flare |
+| Frostlit | Comet |
+| Dewlit | Nebula |
+| Aurora | Aurora |
 
-### 16c. Celestial tiles: new names
-
-**Decided.** Powered tiles are called **celestial tiles**, not star tiles, because Star is now one of them. Effects and
-forging don't change (§7a).
-
-| Old name | New name | Effect |
-|---|---|---|
-| Lit | **Star** | +2 power |
-| Moonlit | **Halo** | wards Wren |
-| Tidal | **Moon** | the enemy skips its shown move |
-| Comet | **Meteor** | the word strikes again for half |
-| Kindled | **Flare** | burns the enemy |
-| Frostlit | **Comet** | the enemy's next hit is halved |
-| Dewlit | **Nebula** | heals Wren |
-| Aurora (not built) | **Aurora** | wildcard |
-| Nova (not built) | **Nova** | +4 power, the word +50%, and its cleanse (§7a) |
-
-- **Two names change meaning.** Comet was the second strike and becomes the frost tile. Moon was the ward
-  (`StarKind.MOON`) and becomes the move skip. Rename the code's kinds in the same change, or the two will get mixed up.
-- **Related names:** Comet Rider becomes Meteor Rider (it counts what is now Meteor), and the fusion attacks Moonshot,
-  Harvest moon and Winter moon become Haloshot, Harvest halo and Winter halo. Moon Shell and the planned Moon Mantle
-  keep their names.
-- New glyphs wait for the later, more elaborate tile redesign.
+New glyphs remain separate work.
 
 ### 16d. Owl's Eye Monocle, and ideas for later
 
-**Owl's Eye Monocle** (§9, chapter 22, not built) can't reveal shrouded tiles any more. It marks the tiles a hazard move
-will hit a turn ahead, and still shows a Drifting tile's next letter (decided). Those marks were too easy as a rule for
-everyone (§3b); here they cost one of three charm slots, late in the game.
+**Owl's Eye Monocle** is a deferred concept outside the guardian reward roster. The proposal is to mark the tiles
+a hazard will hit and reveal the next letter on Drifting tiles. Revisit both ideas in the hazard pass.
 
 **Ideas a static board makes possible (not decided):** a bonus for using a whole row or column in one word; a tile that
 clears its row; a long word that clears hazards touching it; fixed bonus squares; enemy moves with shapes ("Root a

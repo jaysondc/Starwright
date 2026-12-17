@@ -2,6 +2,7 @@ package com.starwright.game.ui.codex
 
 import androidx.compose.ui.graphics.Color
 import com.starwright.game.logic.Charm
+import com.starwright.game.logic.Charms
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 
@@ -28,7 +29,7 @@ enum class CharmTag(val label: String, val color: Color) {
     HELP("Helpers", Color(0xFF8BE9A8)),
 }
 
-class CharmLook(
+data class CharmLook(
     val rim: Rim,
     val tag: CharmTag,
     val short: String,
@@ -42,7 +43,7 @@ class CharmLook(
 )
 
 object CharmArt {
-    val looks: Map<Charm, CharmLook> = mapOf(
+    private val legacyLooks: Map<Charm, CharmLook> = mapOf(
         Charm.THREAD to CharmLook(Rim.FIGHT, CharmTag.WORDS, "Plain streak +1 / +2", Charm.THREAD.earnedBy,
             "M7 6H17V18H7Z", "M5 5H19 M5 19H19 M7 5V19 M17 5V19 M7 10L17 7 M7 14L17 11 M7 18L17 15L21 20",
             Color(0xFFF3BB83), null, null),
@@ -173,6 +174,20 @@ object CharmArt {
             "M12 2l2.6 6.6 6.9.4-5.3 4.4 1.8 6.8-6-3.8-6 3.8 1.8-6.8L2.5 9l6.9-.4Z M12 9.6c1.2 1.6 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 .8-2 2-3.6Z",
             Color(0xFFFF8A4C), "M12 2l2.6 6.6 6.9.4-5.3 4.4 1.8 6.8-6-3.8-6 3.8 1.8-6.8L2.5 9l6.9-.4Z", Color(0xFFFFE3A8)),
     )
+
+    val looks = legacyLooks + Charms.campaignGear.zip(listOf(
+        Charm.THREAD, Charm.LODESTONE, Charm.PRISM, Charm.PIP, Charm.HOURGLASS, Charm.THIMBLE,
+        Charm.CLASP, Charm.WICK, Charm.TELESCOPE, Charm.NAMERS_LOUPE, Charm.PEBBLE, Charm.TINDER_BOX,
+        Charm.GLOVES, Charm.PIP, Charm.QUILL, Charm.DEWCUP, Charm.SKYCHART, Charm.PIP, Charm.DEW_LOCKET,
+        Charm.TWIN_BELL, Charm.SILVER_THIMBLE, Charm.STARLING_WING, Charm.HEARTH_RING, Charm.WICK,
+        Charm.COMPASS, Charm.LENS, Charm.PILGRIM_QUILL, Charm.PIP, Charm.WEDDING_BELLS,
+        Charm.MOON_SHELL, Charm.LAST_LIGHT,
+    )).associate { (charm, template) ->
+        charm to legacyLooks.getValue(template).copy(
+            short = charm.label,
+            hint = charm.earnedBy,
+        )
+    }
 
     fun of(charm: Charm): CharmLook = looks.getValue(charm)
 }

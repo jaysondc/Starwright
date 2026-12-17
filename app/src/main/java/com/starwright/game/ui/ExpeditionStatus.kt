@@ -39,7 +39,7 @@ internal fun CampaignSave.Active.status(): ExpeditionStatus {
     val detour = if (run.stage == ExpeditionStage.FORK) Campaign.chapter(run.area)?.battles
         ?.singleOrNull { it.role == Role.ELITE }?.let { elite ->
             val first = (run.history.stats.defeated[elite.id] ?: 0) == 0
-            val prize = Charms.eliteRewards[elite.id]?.let { " and ${it.label}" }.orEmpty()
+            val prize = Charms.eliteRewards[elite.id]?.takeUnless { run.history.progress.guardianGear }?.let { " and ${it.label}" }.orEmpty()
             val preview = elite.namedIntent(elite.pattern.first())
             "${elite.name} opens with $preview." + if (first) " First win earns the seal$prize." else " Seal collected."
         } else null

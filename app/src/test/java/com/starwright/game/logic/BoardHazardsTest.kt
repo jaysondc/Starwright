@@ -72,7 +72,7 @@ class BoardHazardsTest {
         assertNull(after.board[13].shining)
         // Diagonal isn't touching.
         assertEquals(StarKind.MOON, after.board[14].star)
-        assertEquals(Hazard.SHADOWED, after.board.tickHazards().tickHazards().tickHazards()[9].hazard)
+        assertNull(after.board.tickHazards().tickHazards()[9].hazard)
     }
 
     @Test
@@ -84,19 +84,25 @@ class BoardHazardsTest {
     }
 
     @Test
-    fun aStarIsSafeOnTheTurnItsForged() {
-        // STARLIT's Halo lands on its last letter's square (6), right beside the shadow.
-        val board = clean.withHazard(listOf(10), Hazard.SHADOWED)
-        val forged = cast(battle(board), 0, 1, 2, 3, 4, 5, 6)
-        assertEquals(StarKind.HALO, forged.board[6].star)
-        // The turn after, it isn't.
-        assertEquals(setOf(6), forged.board.reach(emptyList()).goingOut)
+    fun shadowDrainsTheSourceAndOrthogonalNeighborsOnly() {
+        val board = clean.withHazard(listOf(5), Hazard.SHADOWED)
+        for (position in listOf(1, 4, 5, 6, 9)) {
+            assertEquals(0, board[position].power)
+            assertEquals(0, board[position].forgingWeight)
+            assertTrue(board[position].selectable)
+        }
+        assertTrue(board[0].power > 0)
+        val preview = BattleEngine.preview(spell(battle(board), 0, 1, 2, 3), words)
+        assertTrue(preview.valid)
+        assertEquals(3, preview.scoringLength)
     }
 
     @Test
-    fun shadowsLandBesideStarsWhenTheyCan() {
-        val board = clean.withStar(0, StarKind.STAR)
-        repeat(30) { seed -> assertEquals(setOf(1, 4), BattleEngine.pickTargets(board, 2, Random(seed), Hazard.SHADOWED).toSet()) }
+    fun shadowsPreferCleanPlainTilesOutsideAnExistingPatch() {
+        val board = clean.withStar(0, StarKind.STAR).withHazard(listOf(5), Hazard.SHADOWED)
+        val targets = BattleEngine.pickTargets(board, 2, Random(2), Hazard.SHADOWED)
+        assertEquals(2, targets.size)
+        assertTrue(targets.all { !board[it].lit && !board[it].shadowed })
     }
 
     @Test
@@ -108,11 +114,11 @@ class BoardHazardsTest {
     // ---- Luring ----------------------------------------------------------------------------
 
     @Test
-    fun aLureDoublesEachTurnAndCostsMoreEachAct() {
+    fun aLureDoublesEachTurnAndScalesWithMaxHealth() {
         val night = Campaign.battles.first { it.id == "night_mother" }
         fun prices(s: BattleState) = (3 downTo 1).map { BattleEngine.lureCost(s, it) }
         assertEquals(listOf(2, 4, 8), prices(battle(clean)))
-        assertEquals(listOf(3, 6, 12), prices(battle(clean, night)))
+        assertEquals(listOf(3, 6, 12), prices(battle(clean, night).copy(heroMaxHp = 75)))
         // The Hourglass halves the price and leaves the countdown alone.
         val glass = battle(clean).copy(charms = listOf(Charm.HOURGLASS), phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Lure(0))
         assertEquals(listOf(1, 2, 4), prices(glass))
@@ -167,34 +173,29 @@ class BoardHazardsTest {
     // ---- Rimed -----------------------------------------------------------------------------
 
     @Test
-    fun usedRimeHollowsWhatItTouchesOutsideTheWord() {
-        // STAR with the second T (6): 5, 7 and 10 touch it outside the word; 2 is in the word; 7 already has a hazard.
-        val board = clean.withHazard(listOf(6), Hazard.RIMED).withHazard(listOf(7), Hazard.THORNED)
+    fun usedRimeReplacesNeighborsIncludingHazardsAndUnspentStars() {
+        val board = clean.withHazard(listOf(6), Hazard.RIMED)
+            .withHazard(listOf(7), Hazard.LURING, 1).withStar(5, StarKind.METEOR)
+            .withHazard(listOf(10), Hazard.ROOTED, resistant = true)
         val after = cast(battle(board), 0, 6, 2, 3)
-        assertEquals(setOf(5, 10), after.board.hazardPositions.filter { after.board[it].hazard == Hazard.HOLLOWED }.toSet())
-        assertEquals(3, after.board[5].hazardTurns)
-        assertEquals(Hazard.THORNED, after.board[7].hazard)
-        // Left alone, it does nothing and fades.
+        assertTrue(after.board.tiles.none { it.id in setOf(5L, 7L, 10L) })
+        assertEquals(0, after.damageTaken)
+        assertTrue(after.board.hazardPositions.isEmpty())
         val idle = cast(battle(clean.withHazard(listOf(15), Hazard.RIMED, 1)), 0, 1, 2, 3)
         assertTrue(idle.board.hazardPositions.isEmpty())
+        assertTrue(idle.board.tiles.any { it.id == 15L })
     }
 
-    // ---- Frozen ----------------------------------------------------------------------------
-
     @Test
-    fun aFrozenStarIsJustItsLetter() {
-        val star = clean.withStar(1, StarKind.METEOR)
-        val bright = BattleEngine.preview(spell(battle(star), 0, 1, 2, 3), words)
-        val cold = BattleEngine.preview(spell(battle(star.withHazard(listOf(1), Hazard.FROZEN)), 0, 1, 2, 3), words)
-        val plain = BattleEngine.preview(spell(battle(clean), 0, 1, 2, 3), words)
-        assertEquals(1, bright.echoes.size)
-        assertTrue(cold.valid)
-        assertEquals(plain.totalDamage, cold.totalDamage)
-        // The other effects are cold too.
-        val halo = battle(clean.withStar(1, StarKind.HALO).withHazard(listOf(1), Hazard.FROZEN))
-        assertEquals(0, cast(halo, 0, 1, 2, 3).ward)
-        val moon = battle(clean.withStar(1, StarKind.MOON).withHazard(listOf(1), Hazard.FROZEN))
-        assertEquals(0, BattleEngine.preview(spell(moon, 0, 1, 2, 3), words).moonSkips)
+    fun aFrozenLetterCannotBeSelectedUntilPurified() {
+        val star = clean.withStar(1, StarKind.METEOR).withHazard(listOf(1), Hazard.FROZEN)
+        val cold = battle(star)
+        assertFalse(star[1].selectable)
+        assertNull(star[1].shining)
+        assertEquals(cold, BattleEngine.toggleTile(cold, 1))
+        val purified = BattleEngine.useItem(cold, Item.LANTERN_OIL)
+        assertTrue(purified.board[1].selectable)
+        assertEquals(StarKind.METEOR, purified.board[1].shining)
     }
 
     @Test
@@ -208,14 +209,27 @@ class BoardHazardsTest {
     }
 
     @Test
-    fun frostOnlyTakesStarsAndLeavesWithThem() {
+    fun frostLocksAPlainTileEvenWhenNoStarIsPresent() {
         val freeze = battle(clean).copy(phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Freeze(1, 3))
-        val none = BattleEngine.enemyTurn(freeze, Random(1))
-        assertTrue(none.board.hazardPositions.isEmpty())
-        assertEquals(3, none.lastEnemy!!.damage)
-        val one = BattleEngine.enemyTurn(freeze.copy(board = clean.withStar(8, StarKind.HALO)), Random(1))
-        assertEquals(listOf(8), one.board.hazardPositions)
-        assertFalse(one.board.withStar(8, null).hazardPositions.contains(8))
+        val after = BattleEngine.enemyTurn(freeze, Random(1))
+        val position = after.board.hazardPositions.single()
+        assertFalse(after.board[position].selectable)
+        assertEquals(Board.FREEZE_TURNS, after.board[position].hazardTurns)
+        assertEquals(3, after.lastEnemy!!.damage)
+        val mirror = BattleEngine.enemyTurn(freeze.copy(charms = listOf(Charm.CLEAR_MIRROR)), Random(1))
+        assertEquals(3, mirror.board[mirror.board.hazardPositions.single()].hazardTurns)
+    }
+
+    @Test
+    fun hollowLosesForgingLengthAndDriftLosesPower() {
+        val selected = spell(battle(clean.withHazard(listOf(0, 4), Hazard.HOLLOWED)), 0, 1, 2, 3, 4, 5, 6)
+        assertTrue(BattleEngine.preview(selected, words).forges.isEmpty())
+        for (seed in 0..15) {
+            val drift = clean.withHazard(listOf(0, 2), Hazard.DRIFTING).drift(Random(seed))
+            assertTrue(drift[0].letter in "BFGJKMPQVWXYZ")
+            assertTrue(drift[2].letter in "IUO")
+            assertEquals(0, drift[0].power)
+        }
     }
 
     @Test

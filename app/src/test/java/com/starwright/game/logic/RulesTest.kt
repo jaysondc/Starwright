@@ -51,12 +51,12 @@ class RulesTest {
     @Test
     fun litHollowEmberAndBrace() {
         val cat = listOf(tile('C', lit = true), tile('A'), tile('T', hazard = Hazard.HOLLOWED))
-        // (2 + 2) + 1 + 0 = 5
-        assertEquals(5, Damage.damage(cat, 3))
-        // +40% → 7
-        assertEquals(7, Damage.damage(cat, 3, boostPct = Items.EMBER_BOOST_PCT))
+        // Base power 3 with a 15% Star boost.
+        assertEquals(4, Damage.damage(cat, 3))
+        // Star and Ember combine for +55%.
+        assertEquals(5, Damage.damage(cat, 3, boostPct = Items.EMBER_BOOST_PCT))
         assertEquals(1, Damage.damage(cat, 3, brace = 50))
-        assertEquals(2, Damage.damage(cat, 3, brace = 3))
+        assertEquals(1, Damage.damage(cat, 3, brace = 3))
     }
 
     @Test
@@ -137,20 +137,18 @@ class RulesTest {
     }
 
     @Test
-    fun forgedTilesLandFromTheLastLetterBack() {
-        assertEquals(
-            mapOf(2 to StarKind.METEOR, 9 to StarKind.STAR),
-            Board.forgeSquares(listOf(5, 1, 9, 2), listOf(StarKind.METEOR, StarKind.STAR)),
-        )
-        // Spelled from scattered squares, the Halo lands where the last letter was, whatever the dice say.
-        val scrambled = boardOf("NRETNAL")
+    fun forgingPlacesOneTileOnAReplacementLetter() {
+        val positions = mutableSetOf<Int>()
+        val state = spell(battleOn(boardOf("NRETNAL")), listOf(6, 5, 4, 3, 2, 1, 0))
+        assertEquals("LANTERN", state.word)
         repeat(20) { seed ->
-            val state = spell(battleOn(scrambled), listOf(6, 5, 4, 3, 2, 1, 0))
-            assertEquals("LANTERN", state.word)
             val after = BattleEngine.cast(state, words, Random(seed))
-            assertEquals(StarKind.HALO, after.board[0].star)
-            assertEquals(1, after.board.tiles.count { it.lit })
+            val position = after.board.tiles.indices.single { after.board[it].lit }
+            assertEquals(StarKind.NEBULA, after.board[position].star)
+            assertTrue(after.board[position].id in after.freshlyLit)
+            positions.add(position)
         }
+        assertTrue(positions.size > 1)
     }
 
     @Test
@@ -230,7 +228,7 @@ class RulesTest {
         val p = BattleEngine.preview(state, words)
         assertEquals(6, p.parts.power)
         assertEquals(150, p.parts.lengthPct)
-        assertEquals(Items.EMBER_BOOST_PCT, p.parts.boostPct)
+        assertEquals(Items.LEGACY_EMBER_PCT, p.parts.boostPct)
         // 6 × 1.5 × 1.4 = 12.6 → 13, minus 2
         assertEquals(11, p.damage)
     }
@@ -262,8 +260,8 @@ class RulesTest {
     fun longWordsForgeLitTiles() {
         val state = spell(battleOn(boardOf("LANTERN")), 0..6)
         val after = BattleEngine.cast(state, words, Random(5))
-        // LANTERN has 7 letters: one halo tile.
-        assertEquals(listOf(StarKind.HALO), after.board.tiles.mapNotNull { it.star })
+        // LANTERN has 7 letters: one Nebula tile.
+        assertEquals(listOf(StarKind.NEBULA), after.board.tiles.mapNotNull { it.star })
         assertEquals(after.board.tiles.filter { it.lit }.map { it.id }.toSet(), after.freshlyLit)
     }
 

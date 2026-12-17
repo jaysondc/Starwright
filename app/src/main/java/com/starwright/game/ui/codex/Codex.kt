@@ -281,10 +281,6 @@ internal fun AchievementCard(a: Achievement, reached: Int, stats: com.starwright
             Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(if (done) color else Palette.Teal, RoundedCornerShape(50)))
         }
         Text(if (done) (if (a.isLadder) "All tiers reached" else "Unlocked") else "${minOf(now, goal)} / $goal", color = Palette.Mist, fontSize = 12.sp)
-        a.rewards.forEach { (tier, charm) ->
-            val prefix = if (a.isLadder) "${a.tierLabel(tier)} reward" else "Reward"
-            Text("$prefix: ${charm.label}" + if (tier <= reached) " ✓" else "", color = Palette.Teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        }
     }
 }
 
@@ -320,7 +316,7 @@ private fun ItemCard(item: Item, count: Int) {
             Text("×$count", color = Palette.Gold, fontWeight = FontWeight.Bold)
         }
         Body("Free to use: it doesn't end your turn.")
-        val droppers = Campaign.battles.filter { e -> e.drops.weights.any { it.first == item } }.sortedByDescending { e -> e.drops.weights.first { it.first == item }.second }
+        val droppers = Campaign.battles.filter { e -> e.drops.guardianSupplies().weights.any { it.first == item } }.sortedByDescending { e -> e.drops.guardianSupplies().weights.first { it.first == item }.second }
         Body("Dropped most by: " + droppers.take(3).joinToString(", ") { it.name })
         Text(item.flavor, color = Palette.Mist, fontStyle = FontStyle.Italic, fontSize = 13.sp)
     }
@@ -385,7 +381,7 @@ private fun BestiaryCard(enemy: com.starwright.game.logic.EnemyDef, seen: Boolea
         if (seen) {
             Body("Health ${enemy.maxHp} · Defeated $defeated time${if (defeated == 1) "" else "s"}")
             Body("Moves: " + enemy.pattern.joinToString(" → ") { enemy.namedIntent(it) })
-            Body((if (enemy.role.dropChance >= 100) "Drops: " else "Drops on ${enemy.role.dropChance}% of wins: ") + enemy.drops.describe())
+            Body((if (enemy.role.dropChance >= 100) "Drops: " else "Drops on ${enemy.role.dropChance}% of wins: ") + enemy.drops.guardianSupplies().describe())
         }
     }
 }

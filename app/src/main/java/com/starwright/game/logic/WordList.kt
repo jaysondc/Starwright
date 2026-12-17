@@ -64,12 +64,14 @@ class WordList(
      */
     fun isPlayable(board: Board, minWords: Int = PLAYABLE_WORDS, longWord: Int = PLAYABLE_LONG): Boolean {
         val have = IntArray(26)
-        board.tiles.filter { it.selectable }.forEach { have[it.letter - 'A']++ }
+        val selectable = board.tiles.indices.map { board[it] }.filter { it.selectable }
+        val wildcards = selectable.count { it.shining == StarKind.AURORA }
+        selectable.filter { it.shining != StarKind.AURORA }.forEach { have[it.letter - 'A']++ }
         val need = IntArray(26)
         var found = 0
         var long = false
         for (w in words) {
-            if (!canSpell(w, have, need)) continue
+            if (!canSpell(w, have, need, wildcards)) continue
             found++
             if (w.length >= longWord) long = true
             if (found >= minWords && long) return true
@@ -80,14 +82,17 @@ class WordList(
     /** Every word the board's selectable tiles can spell (in any order, since any tiles can be picked). */
     fun spellable(board: Board): List<String> {
         val have = IntArray(26)
-        board.tiles.filter { it.selectable }.forEach { have[it.letter - 'A']++ }
+        val selectable = board.tiles.indices.map { board[it] }.filter { it.selectable }
+        val wildcards = selectable.count { it.shining == StarKind.AURORA }
+        selectable.filter { it.shining != StarKind.AURORA }.forEach { have[it.letter - 'A']++ }
         val need = IntArray(26)
-        return words.filter { canSpell(it, have, need) }
+        return words.filter { canSpell(it, have, need, wildcards) }
     }
 
     /** Whether tile counts [have] (Q is the Qu tile) can spell [word]; [need] is scratch space. */
-    private fun canSpell(word: String, have: IntArray, need: IntArray): Boolean {
+    private fun canSpell(word: String, have: IntArray, need: IntArray, wildcards: Int): Boolean {
         need.fill(0)
+        var missing = 0
         var i = 0
         while (i < word.length) {
             val c = word[i]
@@ -101,7 +106,7 @@ class WordList(
             }
             if (k !in 0..25) return false
             need[k]++
-            if (need[k] > have[k]) return false
+            if (need[k] > have[k] && ++missing > wildcards) return false
         }
         return true
     }

@@ -105,7 +105,7 @@ object StarBeats {
     fun fusion(a: StarKind, b: StarKind): Fusion = FUSIONS.getValue(setOf(a, b))
 
     /** The kinds of star in a word, once each, in the stars' own order. */
-    fun kinds(e: StrikeEvent): List<StarKind> = e.letters.mapNotNull { it.star }.distinct().sortedBy { it.ordinal }
+    fun kinds(e: StrikeEvent): List<StarKind> = e.letters.mapNotNull { it.star }.filter { it != StarKind.AURORA }.distinct().sortedBy { it.ordinal }
 
     /** A fusion beat is longer for stronger words. */
     fun pairMs(tier: Int) = 1400 + 160 * tier.coerceIn(0, 5)
@@ -121,7 +121,7 @@ object StarBeats {
         val kinds = kinds(e)
         if (kinds.size < 2) return emptyList()
         var t = StrikeTiming.impactMs(e) + leadMs(e)
-        if (kinds.size == StarKind.entries.size) return listOf(Beat(Kind.SEVEN, kinds, t, SEVEN_MS, null))
+        if (kinds.size == StarKind.entries.size - 1) return listOf(Beat(Kind.SEVEN, kinds, t, SEVEN_MS, null))
         val out = ArrayList<Beat>()
         for (q in kinds.indices step 2) {
             val b = if (q + 1 < kinds.size) Beat(Kind.PAIR, listOf(kinds[q], kinds[q + 1]), t, pairMs(e.tier), fusion(kinds[q], kinds[q + 1]))
@@ -200,7 +200,7 @@ private const val AMBER = 0xFFFFB347.toInt()
 private val RB = intArrayOf(0xFFFF6B7A.toInt(), 0xFFFF8A4C.toInt(), 0xFFF2C14E.toInt(), 0xFF8BE9A8.toInt(), 0xFF6FD3C7.toInt(), 0xFF7AA8FF.toInt(), 0xFFB48CFF.toInt())
 
 private fun starC(k: StarKind): Int = when (k) {
-    STAR -> STAR_C; HALO -> HALO_C; MOON -> MOON_C; METEOR -> METEOR_C; FLARE -> FLARE_C; COMET -> COMET_C; NEBULA -> NEBULA_C
+    STAR -> STAR_C; HALO -> HALO_C; MOON -> MOON_C; METEOR -> METEOR_C; FLARE -> FLARE_C; COMET -> COMET_C; NEBULA -> NEBULA_C; StarKind.AURORA -> NEBULA_C
 }
 
 private fun cl(v: Float) = clamp(v, 0f, 1f)
@@ -1297,6 +1297,7 @@ private class Sky(
         if (df < 0 || df > 700) return
         flashStar(gx, gy, df, 260f, 8f, 40 + 20 * kz, WHITE, 0.22f)
         when (id) {
+            StarKind.AURORA -> Unit
             STAR -> { rays(X.x, X.y - 10, df, 400f, 10, 20f, 120f, STAR_C, 3f, 0f, 421); gdisc(X.x, X.y - 10, 30 * eout(win(df, 0f, 120f)), Gr.BALL, 1 - win(df, 200f, 500f)) }
             HALO -> { val p = win(df, 0f, 360f); if (p < 1) { val p0 = toWren(V(gx, gy), mid(0.54f, 40f), p); crescent(p0.x, p0.y, 12f, p * 540, WHITE, 1f, HALO_C) } }
             MOON -> { drops(X.x, X.y - 20, df, 600f, 12, 300f, METEOR_C, 431, 3.5f); expRing(X.x, X.y, df, 360f, 16f, 100f, MOON_C, 5f) }

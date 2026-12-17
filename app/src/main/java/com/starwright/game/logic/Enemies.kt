@@ -36,7 +36,7 @@ sealed interface EnemyMove {
     data class Snuff(val stars: Int, val damage: Int = 0) : EnemyMove
     /** Wren can't use items for [turns] of her turns (Clarity Salt still works, and cures it). */
     data class Mute(val turns: Int, val damage: Int = 0) : EnemyMove
-    /** Blights [tiles] tiles: worth 0 power, and the blight spreads to a neighbor at the end of Wren's turn. */
+    /** Blights [tiles] tiles: costs max HP to use, and the blight spreads to a neighbor at the end of Wren's turn. */
     data class Blight(val tiles: Int, val damage: Int = 0) : EnemyMove
     /** For [Enemies.BARBS_TURNS] of Wren's turns, every word she casts costs her [amount] HP. */
     data class Barbs(val amount: Int, val damage: Int = 0) : EnemyMove
@@ -78,21 +78,21 @@ fun EnemyMove.intent(): String = when (this) {
 fun EnemyMove.explain(): String = when (this) {
     is EnemyMove.Strike -> "Hits Wren for $min–$max damage."
     is EnemyMove.Flurry -> "Hits Wren $hits times for $min–$max each."
-    is EnemyMove.Hollow -> "Hollows $tiles tiles: they're worth 0 power until used or cleared" +
+    is EnemyMove.Hollow -> "Hollows $tiles tiles: they give no power or forging length" +
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Root -> "Roots $tiles tiles so they can't be used for $turns of your turns" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Drift -> "Sets $tiles tiles adrift: their letters change at the start of each of your turns" +
+    is EnemyMove.Drift -> "Sets $tiles tiles adrift: they give no power and change to less common letters each turn" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Shadow -> "Shadows $tiles tiles: at the end of your turn, celestial tiles touching one you didn't use go out" +
+    is EnemyMove.Shadow -> "Shadows $tiles tiles: they and adjacent letters give no power, length, or celestial effect" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Lure -> "Puts a lure on 1 tile: using it costs Wren HP, twice as much each turn, and it bursts if it's never used" +
+    is EnemyMove.Lure -> "Puts a lure on 1 tile: using it costs ${Board.LURE_PCT}% of Wren’s max HP at first, doubling each turn, and it bursts if it's never used" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Rime -> "Rimes $tiles tiles: using one hollows the tiles touching it that aren't in the word" +
+    is EnemyMove.Rime -> "Rimes $tiles tiles: using one shatters all adjacent tiles outside the word" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Freeze -> "Freezes $tiles celestial tile${if (tiles == 1) "" else "s"}: no bonus until you use a tile touching it" +
+    is EnemyMove.Freeze -> "Freezes $tiles tiles: locked until they thaw or you use a tile touching them" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Thorn -> "Grows thorns on $tiles tiles: using one costs Wren ${Board.THORN_DAMAGE} HP" +
+    is EnemyMove.Thorn -> "Grows thorns on $tiles tiles: using one costs Wren ${Board.THORN_PCT}% of her max HP" +
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Brace -> "Braces: your next word deals $amount less damage."
     is EnemyMove.Siphon -> "Drains $amount HP from Wren and heals itself by the same amount."
@@ -108,7 +108,7 @@ fun EnemyMove.explain(): String = when (this) {
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Mute -> "Mutes Wren: she can't use items for $turns of her turns (Clarity Salt still works)" +
         if (damage > 0) ", and hits her for $damage." else "."
-    is EnemyMove.Blight -> "Blights $tiles tiles: they're worth 0 power, and the blight spreads at the end of your turn unless used" +
+    is EnemyMove.Blight -> "Blights $tiles tiles: each costs ${Board.THORN_PCT}% of Wren’s max HP to use and can infect one plain neighbor per turn" +
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Barbs -> "Grows barbs: for ${Enemies.BARBS_TURNS} turns, every word you cast costs Wren $amount HP" +
         if (damage > 0) ", and hits her for $damage." else "."

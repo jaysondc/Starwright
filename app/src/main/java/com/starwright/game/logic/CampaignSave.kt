@@ -17,6 +17,10 @@ sealed interface CampaignSave {
         val luck: Luck = Luck(),
         val lastSetup: ExpeditionSetup = ExpeditionSetup(),
     ) : CampaignSave {
+        fun withGuardianGear(): MapState = copy(
+            history = history.copy(progress = history.progress.copy(guardianGear = true)).backfillCampaignGear(),
+        )
+
         fun prepare(area: Int) = Expedition.prepare(area, inventory, luck, history)
 
         fun preselect() = ExpeditionEquipment(history.progress, history.owned, inventory).preselect(lastSetup)

@@ -2,16 +2,15 @@ package com.starwright.game.logic
 
 import kotlin.random.Random
 
-/**
- * How far a finishing word went past the enemy's last HP, measured against the enemy's max HP so a grade
- * means the same thing against a 24-HP wisp and an 80-HP king. Each grade forges a celestial tile that carries
- * into the next battle.
- */
-enum class OverkillGrade(val label: String, val minPct: Int, val star: StarKind) {
-    OVERKILL("Overkill", 25, StarKind.STAR),
-    OUTSHINE("Outshine", 50, StarKind.HALO),
-    ECLIPSE("Eclipse", 100, StarKind.MOON),
-    STARFALL("Starfall", 150, StarKind.METEOR),
+/** One celestial reward for each tier of excess finishing damage. */
+enum class OverkillGrade(val label: String, val minExcess: Int, val star: StarKind) {
+    OVERKILL("Overkill", 8, StarKind.STAR),
+    OUTSHINE("Outshine", 13, StarKind.NEBULA),
+    ECLIPSE("Eclipse", 21, StarKind.COMET),
+    STARFALL("Starfall", 33, StarKind.MOON),
+    SOLAR_FLARE("Solar Flare", 45, StarKind.FLARE),
+    CORONA("Corona", 61, StarKind.HALO),
+    SUPERNOVA("Supernova", 81, StarKind.METEOR),
 }
 
 /**
@@ -31,17 +30,11 @@ object Callouts {
 }
 
 object Overkill {
-    /** Smaller excesses never grade, however small the enemy. */
-    const val MIN_EXCESS = 5
+    fun grade(excess: Int, enemyMaxHp: Int): OverkillGrade? =
+        OverkillGrade.entries.lastOrNull { excess >= it.minExcess && enemyMaxHp > 0 }
 
-    fun grade(excess: Int, enemyMaxHp: Int): OverkillGrade? {
-        if (excess < MIN_EXCESS || enemyMaxHp <= 0) return null
-        return OverkillGrade.entries.lastOrNull { excess * 100L >= it.minPct.toLong() * enemyMaxHp }
-    }
-
-    /** The least damage a word needs, against an enemy at [enemyHp], to reach [grade]. */
     fun damageFor(grade: OverkillGrade, enemyHp: Int, enemyMaxHp: Int): Int =
-        enemyHp + maxOf(MIN_EXCESS, (grade.minPct * enemyMaxHp + 99) / 100)
+        enemyHp + grade.minExcess
 
     /**
      * Forges [star] on a random tile without a star, preferring tiles without hazards (hazards end with the

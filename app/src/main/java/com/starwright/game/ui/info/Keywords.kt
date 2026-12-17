@@ -6,9 +6,9 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import com.starwright.game.logic.Board
+import com.starwright.game.logic.Hazard
 import com.starwright.game.logic.Levels
-import com.starwright.game.logic.Stars
+import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.Themes
 import com.starwright.game.ui.theme.Palette
 
@@ -22,6 +22,7 @@ object KeyColors {
     val Meteor = Color(0xFFFF9A5C)
     val Flare = Color(0xFFFF7A4A)
     val Comet = Color(0xFFBDF4FF)
+    val Aurora = Color(0xFFEDACFF)
     val Nebula = Color(0xFF9CF0C8)
     /** Anything bad an enemy does to the board. */
     val Hazard = Palette.Rose
@@ -49,28 +50,29 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     POWER("Power", KeyColors.Stat, "Each letter's strength, 1 to 5. Rarer letters have more."),
     DAMAGE("damage", KeyColors.Stat),
     CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forged by words of *6*+ letters. The first falls into the last letter's column. Kept until used, even through {New letters}.", listOf("celestial tiles", "celestial tile")),
-    STAR("Star", KeyColors.Star, "*+2* {Power}."),
-    HALO("Halo", KeyColors.Halo, "*+1* {Power}. Gain *${Stars.HALO_WARD}* {Ward} (*${Stars.haloWard(11)}* in Act II, *${Stars.haloWard(21)}* in Act III)."),
-    MOON("Moon", KeyColors.Moon, "*+1* {Power}. Washes the move the enemy shows out of its plan (a wind-up goes with it): it skips ahead to the move after. Spell the word to see what it does next."),
-    METEOR("Meteor", KeyColors.Meteor, "*+2* {Power}. The word strikes again for half."),
-    FLARE("Flare", KeyColors.Flare, "*+1* {Power}. Sets the enemy burning for *${Stars.FLARE_PCT}%* of the word's {damage}."),
-    COMET("Comet", KeyColors.Comet, "*+1* {Power}. {Chilled|Chills} the enemy: its next hit deals half."),
-    NEBULA("Nebula", KeyColors.Nebula, "*+1* {Power}. {Heal|Heals} Wren *${Stars.NEBULA_HEAL_PCT}%* of her max HP."),
+    STAR("Star", KeyColors.Star, StarKind.STAR.effect),
+    HALO("Halo", KeyColors.Halo, StarKind.HALO.effect),
+    MOON("Moon", KeyColors.Moon, StarKind.MOON.effect),
+    METEOR("Meteor", KeyColors.Meteor, StarKind.METEOR.effect),
+    FLARE("Flare", KeyColors.Flare, StarKind.FLARE.effect),
+    COMET("Comet", KeyColors.Comet, StarKind.COMET.effect),
+    NEBULA("Nebula", KeyColors.Nebula, StarKind.NEBULA.effect),
+    AURORA("Aurora", KeyColors.Aurora, StarKind.AURORA.effect),
     OVERKILL(
         "Overkill", KeyColors.Stat,
-        "Damage past the enemy's last HP. *25%*+ of its max HP forges a {celestial tile} for the next battle; more forges better ones.",
-        listOf("Outshine", "Eclipse", "Starfall"),
+        "Damage past the enemy's last HP. *8* or more excess damage forges a {celestial tile} for the next battle; more forges better ones.",
+        listOf("Outshine", "Eclipse", "Starfall", "Solar Flare", "Corona", "Supernova"),
     ),
     HAZARD("Hazard", KeyColors.Hazard, "A tile spoiled by an enemy. Fades when the number on it runs out (it counts your turns), or with {Lantern Oil}.", listOf("hazards", "hazard")),
-    HOLLOWED("Hollowed", KeyColors.Hazard, "Worth *0* {Power}.", listOf("Hollow")),
-    ROOTED("Rooted", KeyColors.Hazard, "Can't be selected until it fades.", listOf("Root")),
-    DRIFTING("Drifting", KeyColors.Hazard, "Its letter changes every turn.", listOf("Drift")),
-    THORNED("Thorned", KeyColors.Hazard, "Using it costs Wren *${Board.THORN_DAMAGE}* HP.", listOf("Thorn")),
-    BLIGHTED("Blighted", KeyColors.Hazard, "Worth *0* {Power}. Spreads to a neighbor at the end of your turn unless used.", listOf("Blight")),
-    SHADOWED("Shadowed", KeyColors.Hazard, "Disables its own and adjacent {celestial tiles} until removed. Never fades.", listOf("Shadow")),
-    LURING("Luring", KeyColors.Hazard, "Using it costs Wren HP, twice as much each turn. Left unused, it bursts for its last price.", listOf("Lure")),
-    RIMED("Rimed", KeyColors.Hazard, "When used, it shatters: tiles touching it that aren't in the word are {Hollowed}.", listOf("Rime")),
-    FROZEN("Frozen", KeyColors.Hazard, "A {celestial tile} that gives no bonus until it thaws. Use a tile touching it to thaw it.", listOf("Freeze")),
+    HOLLOWED("Hollowed", KeyColors.Hazard, Hazard.HOLLOWED.effect, listOf("Hollow")),
+    ROOTED("Rooted", KeyColors.Hazard, Hazard.ROOTED.effect, listOf("Root")),
+    DRIFTING("Drifting", KeyColors.Hazard, Hazard.DRIFTING.effect, listOf("Drift")),
+    THORNED("Thorned", KeyColors.Hazard, Hazard.THORNED.effect, listOf("Thorn")),
+    BLIGHTED("Blighted", KeyColors.Hazard, Hazard.BLIGHTED.effect, listOf("Blight")),
+    SHADOWED("Shadowed", KeyColors.Hazard, Hazard.SHADOWED.effect, listOf("Shadow")),
+    LURING("Luring", KeyColors.Hazard, Hazard.LURING.effect, listOf("Lure")),
+    RIMED("Rimed", KeyColors.Hazard, Hazard.RIMED.effect, listOf("Rime")),
+    FROZEN("Frozen", KeyColors.Hazard, Hazard.FROZEN.effect, listOf("Freeze")),
     WARD("Ward", KeyColors.Guard, "Blocks damage Wren would take, then fades."),
     BRACE("Brace", KeyColors.Guard, "Your next word deals less {damage}.", listOf("Braced")),
     HEAL("Heal", KeyColors.Heal, aliases = listOf("heal", "heals", "HP")),
@@ -85,6 +87,7 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     DEWDROP("Dewdrop", KeyColors.Heal, aliases = listOf("Dewdrops")),
     EMBER_VIAL("Ember Vial", KeyColors.Meteor),
     LANTERN_OIL("Lantern Oil", KeyColors.Star),
+    BLANK_PAGE("Blank Page", KeyColors.Aurora),
     STARSEED("Starseed", KeyColors.Star),
     CLARITY_SALT("Clarity Salt", KeyColors.Heal),
     QUIET_BELL("Quiet Bell", KeyColors.Guard),
