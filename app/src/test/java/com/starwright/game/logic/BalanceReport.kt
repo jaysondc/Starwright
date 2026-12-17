@@ -236,4 +236,24 @@ class BalanceReport {
         }
         File("build/expeditions-${shape.name}.txt").writeText(out.toString())
     }
+
+    /** Paired starting boards against the same mix of hazards and celestial tiles. */
+    @Test fun charmComparison() {
+        assumeTrue(System.getenv("STARWRIGHT_CHARMS") != null)
+        val out = File("build/charms.txt")
+        out.writeText("shape skill charm damage HP-cost forged\n")
+        for (shape in BoardShape.entries) for (skill in listOf(.65, .95, 1.25)) {
+            val samples = (1..96).mapNotNull { seed ->
+                val rng = Random(seed)
+                val s = BattleEngine.start(Campaign.battles.first(), rng, shape = shape)
+                val board = s.board.light(0).withStar(1, StarKind.METEOR).withHazard(listOf(2, 3), Hazard.THORNED)
+                chooseWord(s.copy(board = board, plainStreak = seed % 2), rng, skill)
+            }
+            for (c in listOf(null, Charm.THREAD, Charm.CLASP, Charm.TELESCOPE, Charm.WAGER, Charm.GLOVES, Charm.SKYCHART)) {
+                val casts = samples.map { BattleEngine.preview(it.copy(charms = listOfNotNull(c)), words) }
+                out.appendText("$shape $skill $c " + listOf(casts.map { it.totalDamage }.average(),
+                    casts.map { it.cost }.average(), casts.map { it.forges.size }.average()).joinToString(" ") { "%.3f".format(it) } + "\n")
+            }
+        }
+    }
 }

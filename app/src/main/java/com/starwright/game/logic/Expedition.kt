@@ -135,7 +135,7 @@ data class Expedition private constructor(
         val opening = BattleEngine.start(
             enemy = checkNotNull(Campaign.byId(enemyId)), random = random,
             inventory = inventory, carriedBoard = carriedBoard, shape = shape,
-            charms = gear.charms, hero = hero, luck = luck, playable = playable,
+            charms = gear.charms, enhancedSlots = gear.enhancedSlots, hero = hero, luck = luck, playable = playable,
         ).copy(
             belt = gear.belt, temporaryDewdrop = temporaryDewdrop,
             companion = gear.companion, enhancedCharmSlots = gear.enhancedSlots,
@@ -146,7 +146,7 @@ data class Expedition private constructor(
     }
 
     /** Transition and rewards settle together, before animation. */
-    fun finish(battle: BattleState, eliteRewards: Map<String, Charm> = emptyMap()): Expedition {
+    fun finish(battle: BattleState, eliteRewards: Map<String, Charm> = Charms.eliteRewards): Expedition {
         check(stage == ExpeditionStage.ENCOUNTER)
         require(battle.enemy.id == enemyId && battle.isOver)
         requireSameEquipment(battle)

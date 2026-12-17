@@ -299,7 +299,7 @@ private fun CharmCard(charm: Charm, owned: Boolean, worn: Boolean, onToggle: () 
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Title(if (owned) charm.label else "Unknown charm", if (worn) Palette.Teal else Color.White)
-                Body(if (owned) charm.effect else "Earned by: ${charm.earnedBy}")
+                Body(if (owned) charm.description else "Earned by: ${charm.earnedBy}")
             }
             if (owned) Text(if (worn) "Worn" else "Wear", color = if (worn) Palette.Ink else Color.White, fontWeight = FontWeight.Bold,
                 modifier = Modifier.background(if (worn) Palette.Teal else Palette.Dusk, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp))
@@ -384,7 +384,7 @@ private fun BestiaryCard(enemy: com.starwright.game.logic.EnemyDef, seen: Boolea
         }
         if (seen) {
             Body("Health ${enemy.maxHp} · Defeated $defeated time${if (defeated == 1) "" else "s"}")
-            Body("Moves: " + enemy.pattern.joinToString(" → ") { it.intent() })
+            Body("Moves: " + enemy.pattern.joinToString(" → ") { enemy.namedIntent(it) })
             Body((if (enemy.role.dropChance >= 100) "Drops: " else "Drops on ${enemy.role.dropChance}% of wins: ") + enemy.drops.describe())
         }
     }

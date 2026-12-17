@@ -90,6 +90,9 @@ data class ExpeditionHistory(
         return if (first) result.give(Charms.firstClearReward[enemy.id]) else result
     }
 
+    fun claimPastElites(): ExpeditionHistory =
+        Charms.eliteRewards.keys.fold(this) { history, id -> history.claimElite(id, Charms.eliteRewards) }
+
     /** Missing catalog entries remain claimable when content arrives, without replaying the fight. */
     fun claimElite(id: String, rewards: Map<String, Charm>): ExpeditionHistory {
         if (id in eliteClaims || Campaign.byId(id)?.role != Role.ELITE || (stats.defeated[id] ?: 0) == 0) return this

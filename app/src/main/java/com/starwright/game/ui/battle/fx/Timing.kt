@@ -63,6 +63,7 @@ object StrikeTiming {
     fun totalMs(event: StrikeEvent): Int {
         val kinds = StarBeats.kinds(event).size
         val base = maxOf(
+            if (event.wardGained + event.healed + event.thornDamage > 0) impactMs(event) + 1250 else 0,
             castEndMs(event) + event.echoes.size * ECHO_MS,
             if (kinds == 1) impactMs(event) + SIGNATURE_MS else 0,
             StarBeats.endMs(event),
@@ -81,7 +82,7 @@ object Letters4 {
 /** When an enemy move lands, and when its animation is over. */
 data class EnemyTiming(val impactMs: Int, val totalMs: Int) {
     val windupMs get() = impactMs * 5 / 4
-    val durationMs get() = windupMs + maxOf(850, (totalMs - impactMs) * 3 / 2)
+    val durationMs get() = windupMs + maxOf(1250, (totalMs - impactMs) * 3 / 2)
     companion object {
         fun of(move: EnemyMove): EnemyTiming = when (move) {
             is EnemyMove.Strike -> EnemyTiming(620, 1050)
@@ -103,6 +104,8 @@ class FxAnchors {
     val tiles = mutableStateMapOf<Long, Offset>()
     val slots = mutableStateMapOf<Int, Offset>()
     val wordLetters = mutableStateMapOf<Int, Offset>()
+    var heroDx by mutableStateOf(0f)
+    var speakerDx by mutableStateOf(0f)
     var enemy by mutableStateOf(Offset.Zero)
     var enemySize by mutableStateOf(0f)
     var hero by mutableStateOf(Offset.Zero)

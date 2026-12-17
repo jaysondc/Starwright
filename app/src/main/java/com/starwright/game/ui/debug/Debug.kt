@@ -367,6 +367,8 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                     Caption("Hazards")
                     ButtonFlow {
                         Hazard.entries.forEach { h -> DebugButton(h.label) { vm.debugHazard(h) } }
+                        DebugButton("Glow") { vm.debugGlow() }
+                        Hazard.entries.forEach { h -> DebugButton("Sealed ${h.label}") { vm.debugHazard(h, true) } }
                         DebugButton("Clear hazards") { vm.debugClearHazards() }
                     }
                 }

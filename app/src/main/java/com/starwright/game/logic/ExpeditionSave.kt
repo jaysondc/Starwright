@@ -118,7 +118,7 @@ object ExpeditionSave {
             list("owned").map(Charm::valueOf).toSet(),
             ExpeditionProgress(list("relit").map(String::toInt).toSet(), list("mastered").map(String::toInt).toSet()),
             records, claims,
-        )
+        ).claimPastElites()
         val profile = CampaignSave.MapState(history, requireNotNull(Inventory.decode(required("stock"))),
             Luck.decode(required("luck")), setup("last"))
         return when (required("kind")) {

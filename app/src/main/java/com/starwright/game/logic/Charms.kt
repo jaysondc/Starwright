@@ -3,6 +3,10 @@ package com.starwright.game.logic
 /** Equipment. Wren can wear up to [Loadout.SLOTS] charms; each changes the rules a little. */
 /** Equipment. [familiar] charms act on their own every few turns instead of changing the rules. */
 enum class Charm(val label: String, val effect: String, val flavor: String, val earnedBy: String, val familiar: Boolean = false) {
+    THREAD("Linen Thread", "Spend no celestial tiles for +1 damage, then +2 on consecutive plain words.", "A patient stitch.", "Defeat Old Snapjaw."),
+    CLASP("Orbit Clasp", "Spend two or more shining tiles for +3 damage once.", "Two lights in one orbit.", "Defeat the Fair's Pickpocket."),
+    TELESCOPE("Telescope", "Forge as if one letter longer from five letters. Sky Chart still needs six.", "Tomorrow looks closer.", "Defeat the Millrace Golem."),
+    WAGER("Briar Coin", "Gain +2 damage once when spent thorns or lures cost HP.", "Both sides have teeth.", "Defeat the Barrow Brock."),
     FEATHER("Starling Feather", "Your first word in each battle deals +100% damage.", "Light enough to start anything.", "Defeat the Gloomwisp for the first time."),
     LENS("Namer's Lens", "Nouns deal +2 damage. Each S adds 1 damage.", "Everything looks more like itself through it.", "Defeat the Murk Moth for the first time."),
     DEWCUP("Dew Cup", "Dewdrops heal ${Charms.DEWCUP_BONUS} more.", "It never quite empties.", "Defeat the Brine Lurker for the first time."),
@@ -67,10 +71,32 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     LAST_LIGHT(
         "Last Light", "Once per battle, a hit that would knock Wren out leaves her at 1 HP instead.",
         "The last ember of midnight, kept for when it's needed.", "Encounter the Night Mother for the first time.",
-    ),
+    );
+
+    val enhancement: String get() = when (this) {
+        WICK, PIP -> ""
+        DEWCUP -> "+4 more healing."
+        PRISM -> "+2 more healing."
+        MOON_SHELL -> "+5% starting ward."
+        THIMBLE, SILVER_THIMBLE -> "Reduce hits by 1 more."
+        GLOVES, HOURGLASS, PEBBLE -> "Start with 3 ward."
+        LAST_LIGHT -> "Survive with 5 HP."
+        TINDER_BOX -> "Burn for 40%."
+        COMPASS -> "Wash away one more move."
+        SKYCHART -> "+1 damage on words of 6+ letters."
+        TELESCOPE -> "+1 damage on forging words."
+        HEARTH_RING, FROST_PIN, DEW_LOCKET -> "+2 damage when forging its element."
+        else -> "+1 damage when triggered."
+    }
+    val description get() = if (familiar) effect else "$effect Enhanced · $enhancement"
 }
 
 object Charms {
+    val eliteRewards = mapOf(
+        "old_snapjaw" to Charm.THREAD, "fair_pickpocket" to Charm.CLASP,
+        "millrace_golem" to Charm.TELESCOPE, "barrow_brock" to Charm.WAGER,
+    )
+
     const val QUILL_PCT = 30
     const val BOOTS_PCT = 30
     const val LENS_FLAT = 2

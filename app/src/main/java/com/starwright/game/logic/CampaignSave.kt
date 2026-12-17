@@ -41,7 +41,7 @@ sealed interface CampaignSave {
         }
 
         /** RESULT/RETRY/DEFEAT are settlement markers. Never credit an already settled result. */
-        fun settle(eliteRewards: Map<String, Charm> = emptyMap()): Active {
+        fun settle(eliteRewards: Map<String, Charm> = Charms.eliteRewards): Active {
             if (run.stage != ExpeditionStage.ENCOUNTER || battle?.isOver != true) return this
             val finished = run.finish(battle, eliteRewards)
             val before = run.history
@@ -110,7 +110,7 @@ internal fun migrateCampaign(old: Map<String, *>): CampaignSave {
     val history = ExpeditionHistory(
         xp, stats.copy(defeated = wins, seen = stats.seen + beaten),
         Achievement.decode(text("achievements")), loadout.owned,
-    ).withLegacyClears()
+    ).withLegacyClears().claimPastElites()
     val battle = BattleSave.decode(text("battle_in_progress"), Campaign::byId)
     val inventory = battle?.inventory ?: Inventory.decode(text("inventory")) ?: Inventory.STARTING
     val belt = text("packed")?.split(',')?.mapNotNull { name -> Item.entries.find { it.name == name } }

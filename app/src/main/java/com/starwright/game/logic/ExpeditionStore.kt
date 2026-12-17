@@ -27,7 +27,7 @@ class ExpeditionStore internal constructor(
 
     /** Persist the terminal battle first. If interrupted, repeat from that exact roll. */
     @Synchronized
-    fun settle(checkpoint: CampaignSave, eliteRewards: Map<String, Charm> = emptyMap()): CampaignSave {
+    fun settle(checkpoint: CampaignSave, eliteRewards: Map<String, Charm> = Charms.eliteRewards): CampaignSave {
         val settled = when (checkpoint) {
             is CampaignSave.Active -> checkpoint.settle(eliteRewards)
             is CampaignSave.Legacy -> checkpoint.settle()

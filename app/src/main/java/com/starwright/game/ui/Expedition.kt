@@ -32,7 +32,7 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         onDismissRequest = vm::pauseBattle,
         title = { Text("Choose your path") },
         text = {
-            Text("The elite gives extra XP, a loot roll and a Halo if there’s room. Once you choose it, you must beat it before the guardian. " +
+            Text("The elite gives extra XP, a loot roll and a Halo if there’s room. Your first win also earns its seal. Once you choose it, you must beat it before the guardian. " +
                 "You have ${status?.stars} revival stars left.\n\n" +
                 if (status?.eligible == true) "Going straight to the guardian gives up mastery this run."
                 else status?.mastery.orEmpty())
@@ -47,7 +47,7 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         AlertDialog(
             onDismissRequest = { vm.found.value = null },
             title = { Text("Treasure found · ${charm.label}") },
-            text = { Text("${charm.effect}\n\nAvailable when you next prepare for battle.") },
+            text = { Text("${charm.description}\n\nAvailable when you next prepare for battle.") },
             confirmButton = { TextButton({ vm.found.value = null }) { Text("Stow away") } },
         )
     }
@@ -83,7 +83,7 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         if (options.charms.isEmpty()) Text("Your first charm awaits on the shore.")
         options.charms.forEach { charm ->
             val worn = charm in gear.charms
-            Choice(charm.label, charm.effect, worn, gear.charms.size < capacity.charmSlots) {
+            Choice(charm.label, charm.description, worn, gear.charms.size < capacity.charmSlots) {
                 select(gear.copy(charms = if (worn) gear.charms - charm else gear.charms + charm))
             }
         }

@@ -507,6 +507,7 @@ fun LetterTile(
     sketch: Boolean = false,
     /** The celestial tile this square would get from the word. */
     forging: StarKind? = null,
+    recap: Boolean = false,
     onClick: () -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -574,11 +575,13 @@ fun LetterTile(
                     style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
             } else Modifier.border(BorderStroke(ringW, ring), shape))
             .clip(shape)
-            .holdForInfo(card = { InfoText.tile(tile, fresh, price) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}"),
+            .then(if (recap) Modifier else Modifier.holdForInfo(card = { InfoText.tile(tile, fresh, price) }, onTap = onClick, tapEnabled = enabled, tapLabel = "Use ${Letters.face(tile.letter)}")),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height
+            if (tile.glow) drawCircle(Color(0x88FFB500), w * .43f)
+            if (tile.glowBonus > 0) drawCircle(Color(0xFFFFB500), w * .055f, Offset(w * .15f, h * .5f))
             // Specks in the ivory.
             if (tile.hazard == null || tile.hazard == Hazard.THORNED || tile.hazard == Hazard.RIMED || tile.hazard == Hazard.LURING || tile.hazard == Hazard.DRIFTING) {
                 drawCircle(Palette.Ink.copy(alpha = 0.22f), radius = 1.2.dp.toPx(), center = Offset(w * 0.78f, h * 0.24f))
@@ -592,6 +595,7 @@ fun LetterTile(
                 drawGlyph16(d, filled, Palette.Ink.copy(alpha = 0.16f), Offset((w - side) / 2, (h - side) / 2), side)
             }
             drawHazardMarks(tile)
+            if (tile.resistant) drawLine(Color(0xFFDA4674), Offset(.68f*w,.05f*h), Offset(.95f*w,.32f*h), .07f*w)
             mark?.let { drawReachMark(it) }
         }
         val fs = with(density) { (minOf(width, height * 1.16f) * if (tile.letter == Letters.QU) 0.32f else 0.4f).toSp() }
@@ -961,7 +965,7 @@ private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (I
         BattleEngine.canUse(state, candidate) && when (candidate) {
             Item.DEWDROP -> state.heroVitality <= .5f
             Item.CLARITY_SALT -> state.hasAilments
-            Item.LANTERN_OIL -> state.board.hazardPositions.size >= 2 || state.board.tiles.any { it.hazard == Hazard.SHADOWED }
+            Item.LANTERN_OIL -> state.board.cleanable.size >= 2 || state.board.cleanable.any { state.board[it].hazard == Hazard.SHADOWED }
             Item.QUIET_BELL -> state.windUp
             Item.EMBER_VIAL -> state.word.length >= 6
             Item.STARSEED -> state.board.tiles.none { it.lit }

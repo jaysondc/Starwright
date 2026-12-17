@@ -113,6 +113,8 @@ internal fun WinOverlay(
     }
     val newCharms = (rewards.charms + rewards.achievements.mapNotNull { it.reward }).distinct()
     val chips = buildList {
+        if (state.enemy.role == Role.ELITE && state.expeditionStats?.defeated?.get(state.enemy.id) == null)
+            add(Reward("◆ ${state.enemy.name.removePrefix("The ")} seal", Palette.NightHigh, Palette.Gold))
         if (rewards.xp > 0) add(Reward("+${(rewards.xp * (enter.value * 1.1f).coerceAtMost(1f)).toInt()} XP", Palette.Mint, Palette.Ink))
         if (rewards.leveledUp) add(Reward("Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}", Palette.Gold, Palette.Ink))
         state.drops.groupingBy { it }.eachCount().forEach { (item, n) ->
@@ -147,13 +149,7 @@ internal fun WinOverlay(
             ) {
                 val named = if (relit) "${info?.constellation ?: chapter?.title}, every star named" else "“${state.enemy.name}” named"
                 StarNamed(named, enter.value, relit)
-                (listOfNotNull(state.bestWord) + state.runnersUp).forEachIndexed { index, best ->
-                    Text((if (index == 0) "Best word  ·  " else "") + "${best.word}  ✦  ${best.damage}", color = Palette.GoldPale,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.holdForInfo({ InfoText.result(best) })
-                            .background(Palette.Night.copy(alpha = .86f), RoundedCornerShape(8.dp)).padding(6.dp))
-                    if (best.details.isNotEmpty()) Text(best.details, color = Color.White, fontSize = 13.sp,
-                        modifier = Modifier.background(Palette.Night.copy(alpha = .86f)).padding(4.dp))
-                }
+                ResultWords(listOfNotNull(state.bestWord) + state.runnersUp)
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     chips.forEachIndexed { i, r -> RewardChip(r, ((enter.value * (chips.size + 2) - i - 1)).coerceIn(0f, 1f)) }
@@ -247,6 +243,30 @@ private fun RelitLine(mark: String, title: String, body: String) {
         Column {
             Text(title, color = Palette.GoldPale, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
             Text(body, color = Palette.Mist, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+internal fun ResultWords(words: List<com.starwright.game.logic.BestWord>) {
+    words.forEach { best ->
+        Row(Modifier.fillMaxWidth().holdForInfo({ InfoText.result(best) }).padding(vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
+                if (best.faces.isEmpty()) Text(best.word, color = Palette.GoldPale)
+                else {
+                    val side = minOf(36.dp, maxWidth / minOf(9, best.faces.size) - 3.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        best.faces.chunked(9).forEach { line ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                line.forEach { LetterTile(it, side, recap = true) }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("✦ ${best.damage}", color = Palette.GoldPale, fontWeight = FontWeight.Bold)
         }
     }
 }

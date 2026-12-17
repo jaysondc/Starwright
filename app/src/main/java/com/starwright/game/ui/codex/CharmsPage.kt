@@ -282,7 +282,7 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
             }
             Column(Modifier.fillMaxWidth().background(Palette.Night, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("WHAT IT DOES", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp)
-                Text(if (has) highlightNumbers(charm.effect) else buildAnnotatedString { append("Only its outline shows. Find it to learn what it does.") },
+                Text(if (has) highlightNumbers(charm.description) else buildAnnotatedString { append("Only its outline shows. Find it to learn what it does.") },
                     color = if (has) Palette.GoldPale else Palette.Mist, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 20.sp)
             }
             if (has) Row(verticalAlignment = Alignment.CenterVertically) {
