@@ -218,6 +218,8 @@ enum class EnemyLook {
  */
 enum class Role(val label: String, val xpMultiplier: Int, val dropChance: Int) {
     REGULAR("Regular", 1, 40),
+    VETERAN("Veteran", 1, 50),
+    MID_BOSS("Mid-boss", 2, 70),
     ELITE("Elite", 2, 80),
     BOSS("Boss", 4, 100),
     FINALE("Finale", 6, 100),
@@ -312,11 +314,12 @@ data class Chapter(
     val theme: WordTheme? = null,
     /** A single special battle with its own format (chapter 7 of each act). */
     val setPiece: Boolean = false,
+    val expanded: Boolean = false,
 )
 
 object Campaign {
 
-    val chapter1 = Chapter(
+    private val shore = Chapter(
         number = 1,
         title = "The Dimming Shore",
         subtitle = "Where the first stars went out",
@@ -369,7 +372,13 @@ object Campaign {
         ),
     )
 
-    val chapters: List<Chapter> by lazy { listOf(chapter1) + Chapters.actOne + ActTwo.chapters }
+    // Old checkpoints keep the exact route and role definitions they started with.
+    val original by lazy { listOf(shore) + Chapters.actOne + ActTwo.chapters }
+    val chapters: List<Chapter> by lazy { original }
+    val chapter1 get() = chapters.first()
+    fun route(area: Int, originalRoute: Boolean) =
+        (if (originalRoute) original else chapters).single { it.number == area }
+    fun originalEnemy(id: String) = original.firstNotNullOfOrNull { ch -> ch.battles.find { it.id == id } }
 
     /** Every battle in campaign order. A battle's index in this list is how the game refers to it. */
     val battles: List<EnemyDef> by lazy { chapters.flatMap { it.battles } }
@@ -406,7 +415,7 @@ object Campaign {
     fun latestOpen(beaten: Set<String>): Chapter = chapters.last { isChapterOpen(it, beaten) }
 
     /** Saves from before chapters counted how many chapter 1 battles were cleared, in order. */
-    fun beatenFromCount(cleared: Int): Set<String> = chapter1.battles.take(cleared.coerceAtLeast(0)).map { it.id }.toSet()
+    fun beatenFromCount(cleared: Int): Set<String> = shore.battles.take(cleared.coerceAtLeast(0)).map { it.id }.toSet()
 }
 
 /** Small monochrome symbols shared by the move list and action captions. */

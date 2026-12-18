@@ -45,6 +45,7 @@ data class Expedition private constructor(
     val history: ExpeditionHistory = ExpeditionHistory(),
     val bonusDewdrops: Int = 0,
     val bonusEmber: Boolean = false,
+    val originalRoute: Boolean = false,
 ) {
     companion object {
         private const val INITIAL_RETRIES = 2
@@ -53,9 +54,9 @@ data class Expedition private constructor(
         internal fun restore(
             area: Int, enemyId: String, stage: ExpeditionStage, setup: ExpeditionSetup?,
             start: BattleState?, carried: Board?, profile: CampaignSave.MapState, temporary: Boolean,
-            retries: Int, elite: Boolean, redraw: Boolean, records: ExpeditionRecords, bonusDewdrops: Int = 0, bonusEmber: Boolean = false,
+            retries: Int, elite: Boolean, redraw: Boolean, records: ExpeditionRecords, bonusDewdrops: Int = 0, bonusEmber: Boolean = false, originalRoute: Boolean = true,
         ): Expedition {
-            val chapter = Campaign.chapters.single { it.number == area }
+            val chapter = Campaign.route(area, originalRoute)
             require(chapter.battles.any { it.id == enemyId })
             require(retries in 0..INITIAL_RETRIES)
             require(stage == ExpeditionStage.PREPARATION || stage == ExpeditionStage.ABANDONED || setup != null)
@@ -64,20 +65,21 @@ data class Expedition private constructor(
                 require(start?.enemy?.id == enemyId)
             }
             return Expedition(area, enemyId, stage, setup, start, carried, profile.luck, profile.inventory,
-                temporary, retries, elite, redraw, records, profile.history, bonusDewdrops, bonusEmber)
+                temporary, retries, elite, redraw, records, profile.history, bonusDewdrops, bonusEmber, originalRoute)
         }
 
         fun prepare(
             area: Int, inventory: Inventory = Inventory.STARTING, luck: Luck = Luck(),
             history: ExpeditionHistory = ExpeditionHistory(),
         ): Expedition {
-            val chapter = Campaign.chapters.single { it.number == area }
+            val originalRoute = !history.progress.guardianGear
+            val chapter = Campaign.route(area, originalRoute)
             return Expedition(area, Campaign.required(chapter).first().id, ExpeditionStage.PREPARATION,
-                inventory = inventory, luck = luck, history = history.backfillCampaignGear())
+                inventory = inventory, luck = luck, history = history.backfillCampaignGear(), originalRoute = originalRoute)
         }
     }
 
-    private val chapter get() = Campaign.chapters.single { it.number == area }
+    val chapter get() = Campaign.route(area, originalRoute)
     private val elite get() = chapter.battles.singleOrNull { it.role == Role.ELITE }
 
     val cleared: Boolean get() = stage == ExpeditionStage.COMPLETE ||
@@ -138,13 +140,14 @@ data class Expedition private constructor(
     private fun enter(random: Random, hero: HeroStats, shape: BoardShape, playable: (Board) -> Boolean): Expedition {
         val gear = checkNotNull(setup)
         val opening = BattleEngine.start(
-            enemy = checkNotNull(Campaign.byId(enemyId)), random = random,
+            enemy = chapter.battles.single { it.id == enemyId }, random = random,
             inventory = inventory, carriedBoard = carriedBoard, shape = shape,
             charms = gear.charms, enhancedSlots = gear.enhancedSlots, hero = hero, luck = luck, playable = playable,
         ).copy(
             belt = gear.belt, temporaryDewdrop = temporaryDewdrop,
             companion = gear.companion, enhancedCharmSlots = gear.enhancedSlots,
             guardianGear = history.progress.guardianGear,
+            expandedRoute = !originalRoute && chapter.expanded,
             foxForm = if (gear.companion == Charm.MOSS_FOX) FoxForm.entries.random(random) else null,
         )
         val cloud = opening.tier(Charm.CLOUD_CAP)

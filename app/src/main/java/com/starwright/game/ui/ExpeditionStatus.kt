@@ -37,7 +37,7 @@ internal fun CampaignSave.Active.status(): ExpeditionStatus {
         ExpeditionStage.DEFEAT -> "Expedition over. No revival stars left. Prepare again to restart at fight one."
         else -> null
     }
-    val detour = if (run.stage == ExpeditionStage.FORK) Campaign.chapter(run.area)?.battles
+    val detour = if (run.stage == ExpeditionStage.FORK) run.chapter.battles
         ?.singleOrNull { it.role == Role.ELITE }?.let { elite ->
             val first = (run.history.stats.defeated[elite.id] ?: 0) == 0
             val prize = Charms.eliteRewards[elite.id]?.takeUnless { run.history.progress.guardianGear }?.let { " and ${it.label}" }.orEmpty()

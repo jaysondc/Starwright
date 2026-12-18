@@ -77,6 +77,7 @@ object BattleSave {
         add("temporary=${state.temporaryDewdrop}")
         add("broochUsed=${state.broochUsed}")
         add("anchorUsed=${state.anchorUsed}")
+        add("expandedRoute=${state.expandedRoute}")
         add("bonusEmber=${state.bonusEmber}")
         add("bonusDewdrops=${state.bonusDewdrops}")
         state.longestCast?.let { add("longest=${it.word}:${it.damage}") }
@@ -174,6 +175,7 @@ object BattleSave {
             enhancedCharmSlots = int("enhanced") ?: 0,
             companion = Charm.entries.find { it.name == m["companion"] && it.familiar },
             temporaryDewdrop = m["temporary"] == "true",
+            expandedRoute = m["expandedRoute"] == "true",
             bonusDewdrops = m["bonusDewdrops"]?.toInt() ?: 0, bonusEmber = m["bonusEmber"] == "true",
             broochUsed = m["broochUsed"] == "true", anchorUsed = m["anchorUsed"] == "true",
             longestCast = m["longest"]?.let { WordRecord(it.substringBefore(':'), it.substringAfter(':').toIntOrNull() ?: return null) },

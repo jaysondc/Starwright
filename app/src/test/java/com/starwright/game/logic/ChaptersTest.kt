@@ -60,6 +60,8 @@ class ChaptersTest {
             c.battles.forEach { e ->
                 val (low, high) = when (e.role) {
                     Role.REGULAR -> 2.75 * 0.78 to 2.75 * 1.22
+                    Role.MID_BOSS -> 3.5 to 4.6
+                    Role.VETERAN -> 3.0 to 4.0
                     Role.ELITE -> 4.5 * 0.95 to 4.5 * 1.05
                     Role.BOSS -> 7 * 0.85 to 7 * 1.05
                     Role.FINALE -> 9 * 0.9 to 9 * 1.05

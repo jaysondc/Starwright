@@ -191,6 +191,7 @@ data class BattleState(
     val temporaryDewdrop: Boolean = false,
     val bonusDewdrops: Int = 0,
     val bonusEmber: Boolean = false,
+    val expandedRoute: Boolean = false,
     val broochUsed: Boolean = false,
     val anchorUsed: Boolean = false,
     val longestCast: WordRecord? = null,
@@ -646,10 +647,11 @@ object BattleEngine {
     fun rollDrops(state: BattleState, random: Random): Pair<List<Item>, Luck> {
         // Whether it drops at all depends on its role (regulars sometimes, bosses always), on its own fair die.
         val dropBoost = 25 * state.tier(Charm.BOTTLE_RACK).coerceAtMost(2)
+        val dropChance = if (state.expandedRoute && state.enemy.role == Role.REGULAR) 30 else state.enemy.role.dropChance
         val guaranteed = state.expeditionStats != null && state.enemy.role == Role.ELITE
         val table = if (state.guardianGear) state.enemy.drops.guardianSupplies() else state.enemy.drops
         val (drops0, luck0) = if (guaranteed) table.rollFair(state.luck, random)
-        else state.luck.chance(Luck.DROP_CHANCE, (state.enemy.role.dropChance + dropBoost).coerceAtMost(100), random).let { (hit, l) ->
+        else state.luck.chance(Luck.DROP_CHANCE, (dropChance + dropBoost).coerceAtMost(100), random).let { (hit, l) ->
             if (hit) table.rollFair(l, random) else emptyList<Item>() to l
         }
         var drops = drops0

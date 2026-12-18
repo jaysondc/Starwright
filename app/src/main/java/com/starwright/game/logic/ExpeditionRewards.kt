@@ -79,7 +79,7 @@ data class ExpeditionHistory(
 
     /** Called only by the transition out of a won encounter. The battle already credited its drops. */
     internal fun victory(run: Expedition, enemy: EnemyDef, eliteRewards: Map<String, Charm>): ExpeditionHistory {
-        var awarded = creditWin(enemy)
+        var awarded = creditWin(enemy, run.chapter.takeUnless { run.originalRoute })
         if (!progress.guardianGear && enemy.role == Role.ELITE) awarded = awarded.claimElite(enemy.id, eliteRewards)
         if (!run.cleared) return awarded
         val best = (areas[run.area] ?: AreaRecords()).include(run.records)
@@ -87,9 +87,9 @@ data class ExpeditionHistory(
     }
 
     /** Legacy encounters also award XP and gear, but never count as whole expeditions. */
-    internal fun creditWin(enemy: EnemyDef): ExpeditionHistory {
+    internal fun creditWin(enemy: EnemyDef, route: Chapter? = null): ExpeditionHistory {
         val first = stats.defeated[enemy.id] == 1
-        val gained = Levels.xpForWin(requireNotNull(Campaign.chapterOf(enemy)).number, enemy.role, first)
+        val gained = route?.xp(enemy, first) ?: Levels.xpForWin(requireNotNull(Campaign.chapterOf(enemy)).number, enemy.role, first)
         val result = copy(xp = xp + gained)
         return if (first) result.give((if (progress.guardianGear) Charms.guardianReward else Charms.firstClearReward)[enemy.id]) else result
     }
@@ -106,7 +106,7 @@ data class ExpeditionHistory(
 
     /** Missing catalog entries remain claimable when content arrives, without replaying the fight. */
     fun claimElite(id: String, rewards: Map<String, Charm>): ExpeditionHistory {
-        if (id in eliteClaims || Campaign.byId(id)?.role != Role.ELITE || (stats.defeated[id] ?: 0) == 0) return this
+        if (id in eliteClaims || Campaign.originalEnemy(id)?.role != Role.ELITE || (stats.defeated[id] ?: 0) == 0) return this
         val reward = rewards[id] ?: return this
         return give(reward).copy(eliteClaims = eliteClaims + (id to reward))
     }

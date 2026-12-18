@@ -217,7 +217,7 @@ class BalanceReport {
         for (elite in listOf(false, true)) for (supplies in listOf(false, true)) {
             val prior = Campaign.chapters.filter { it.number < area }
             val xp = prior.sumOf { ch ->
-                (if (elite) ch.battles else Campaign.required(ch)).sumOf { Levels.xpForWin(ch.number, it.role, true) }
+                (if (elite) ch.battles else Campaign.required(ch)).sumOf { ch.xp(it, true) }
             }
             val cleared = prior.map { it.number }.toSet()
             val marks = if (System.getenv("STARWRIGHT_MASTERY") == "1") cleared else emptySet()
