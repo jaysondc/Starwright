@@ -278,16 +278,16 @@ class RulesTest {
     }
 
     @Test
-    fun hazardsSpareLitTilesWhenTheyCan() {
+    fun directHazardsNeverTargetCelestials() {
         var board = Board.generate(Random(2))
         listOf(0, 1, 2, 3).forEach { board = board.light(it) }
         repeat(50) { seed ->
             val targets = BattleEngine.pickTargets(board, 5, Random(seed))
             assertTrue(targets.none { board[it].lit })
         }
-        // When only lit tiles are left, they can be hit.
+        // An all-celestial board has no valid targets.
         val allLit = board.tiles.indices.fold(board) { b, i -> b.light(i) }
-        assertEquals(3, BattleEngine.pickTargets(allLit, 3, Random(1)).size)
+        assertEquals(0, BattleEngine.pickTargets(allLit, 3, Random(1)).size)
     }
 
     @Test

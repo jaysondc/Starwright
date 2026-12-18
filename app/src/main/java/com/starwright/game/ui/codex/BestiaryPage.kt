@@ -90,7 +90,7 @@ private fun noteFor(e: EnemyDef): String = NOTES[e.id] ?: when {
     e.traits.escapeTurn > 0 -> "It runs if I'm slow. Spell big, and early."
     e.weakness != null -> "${e.weakness.label} words hurt it twice as much."
     e.pattern.any { it is EnemyMove.Blight } -> "Blight spreads from any tile I leave unused. Spend those first."
-    e.pattern.any { it is EnemyMove.Freeze } -> "A frozen star does nothing. Spell with the tile beside it, then use the star next time."
+    e.pattern.any { it is EnemyMove.Freeze } -> "Ice locks a letter. Spell with the tile beside it, then use the star next time."
     e.pattern.any { it is EnemyMove.Rime } -> "Rime shatters when I use it. Spell its neighbors into the same word, or wait it out."
     e.pattern.any { it is EnemyMove.Lure } -> "A lure costs a little now, or a lot later. Spend that tile early."
     e.pattern.any { it is EnemyMove.Shadow } -> "Shadows put out the stars beside them. Spend the star, or spend the shadow."

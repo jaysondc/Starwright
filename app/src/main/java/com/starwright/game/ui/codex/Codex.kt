@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.starwright.game.logic.Achievement
 import com.starwright.game.logic.Campaign
+import com.starwright.game.logic.Board
 import com.starwright.game.logic.Charm
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hazard
@@ -346,6 +347,7 @@ private fun HazardCard(hazard: Hazard) {
                 Hazard.SHADOWED -> m is EnemyMove.Shadow
                 Hazard.LURING -> m is EnemyMove.Lure
                 Hazard.RIMED -> m is EnemyMove.Rime
+                Hazard.SMOULDERING -> m is EnemyMove.Smoulder
                 Hazard.FROZEN -> m is EnemyMove.Freeze
                 Hazard.THORNED -> m is EnemyMove.Thorn
                 Hazard.BLIGHTED -> m is EnemyMove.Blight
@@ -354,7 +356,7 @@ private fun HazardCard(hazard: Hazard) {
     }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LetterTile(Tile(-1, 'R', star = if (hazard == Hazard.FROZEN) StarKind.STAR else null, hazard = hazard, hazardTurns = 2), width = 56.dp, enabled = false)
+            LetterTile(Tile(-1, 'R', hazard = hazard, hazardTurns = if (hazard == Hazard.FROZEN) Board.FREEZE_TURNS else 2), width = 56.dp, enabled = false)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { Title(hazard.label, Palette.Rose); Body(hazard.effect) }
         }

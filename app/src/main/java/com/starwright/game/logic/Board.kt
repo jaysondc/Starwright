@@ -15,6 +15,7 @@ enum class Hazard(val label: String, val effect: String, val endsWhen: String) {
     SHADOWED("Shadowed", "This tile and its four neighbors give no power, length, or celestial effects.", "Fades, or ends when the shadow is used, replaced, or purified."),
     LURING("Luring", "Costs ${Board.LURE_PCT}% of max HP at first, doubling each turn. Bursts at its final cost if unused.", "Bursts at expiry, or ends when used, replaced, or purified."),
     RIMED("Rimed", "Using it shatters and replaces every unused tile touching it.", "Fades, or ends when used, replaced, or purified."),
+    SMOULDERING("Smouldering", "Zero power. Each enemy turn the coal burns through the letter below, even a celestial. At the bottom it inflicts ${Board.COAL_SCORCH} Scorch.", "Spend or cleanse the coal to stop it."),
     FROZEN("Frozen", "Locked for up to ${Board.FREEZE_TURNS} turns. Spend a neighboring tile to thaw it.", "Fades, or ends when a neighbor is used, the tile is shattered, or it is purified."),
 
 }
@@ -40,11 +41,11 @@ data class Tile(
     /** The celestial tile whose bonus and effect it gives right now: none while it's frozen. */
     val shining: StarKind? get() = star.takeIf { !drained && hazard != Hazard.FROZEN }
 
-    /** Hollow, Drift and Shadow erase the tile’s attack contribution. */
-    val drained: Boolean get() = shadowed || hazard == Hazard.HOLLOWED || hazard == Hazard.DRIFTING
+    /** Hollow, Drift, Smouldering and Shadow erase the tile’s attack contribution. */
+    val drained: Boolean get() = shadowed || hazard == Hazard.HOLLOWED || hazard == Hazard.SMOULDERING || hazard == Hazard.DRIFTING
     val shadowed: Boolean get() = suppressed || hazard == Hazard.SHADOWED
     val forgingWeight: Int get() = when {
-        shadowed || hazard == Hazard.HOLLOWED -> 0
+        shadowed || hazard == Hazard.HOLLOWED || hazard == Hazard.SMOULDERING -> 0
         hazard == Hazard.DRIFTING || shining == StarKind.AURORA -> 4
         else -> 4 + Letters.forgeWeight(letter)
     }
@@ -109,7 +110,10 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         for (column in 0 until columns) {
             val cells = column until size step columns
             val source = cells.filter { it in used } + cells.filter { it !in used }
-            cells.forEachIndexed { row, dest -> result[dest] = tiles[source[row]] }
+            cells.forEachIndexed { row, dest ->
+                val tile = tiles[source[row]]
+                result[dest] = if (tile.hazard == Hazard.SMOULDERING) tile.copy(hazardTurns = coalTurns(dest)) else tile
+            }
         }
         return copy(tiles = result)
     }
@@ -177,7 +181,12 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
 
     /** Puts [hazard] on the tiles at [positions] for [hazardTurns] of your turns. */
     fun withHazard(positions: Collection<Int>, hazard: Hazard, hazardTurns: Int = HAZARD_TURNS, resistant: Boolean = false): Board =
-        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = hazard, resistant = resistant, hazardTurns = hazardTurns.coerceAtLeast(1)) else t })
+        copy(tiles = tiles.mapIndexed { i, t ->
+            if (i !in positions) t else t.copy(
+                hazard = hazard, resistant = resistant,
+                hazardTurns = if (hazard == Hazard.SMOULDERING) coalTurns(i) else hazardTurns.coerceAtLeast(1),
+            )
+        })
 
     fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, hazardTurns = 0, resistant = false) })
 
@@ -241,10 +250,43 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     fun withLetter(position: Int, letter: Char): Board =
         copy(tiles = tiles.mapIndexed { i, t -> if (i == position) t.copy(letter = letter) else t })
 
+    private fun coalTurns(p: Int) = (rows - 1 - p / columns).coerceAtLeast(1)
+
+    /** Read sources before writing destinations so adjoining coals advance exactly once. */
+    fun advanceCoals(): Pair<Board, Int> {
+        val sources = tiles.indices.filter { tiles[it].hazard == Hazard.SMOULDERING }
+        if (sources.isEmpty()) return this to 0
+        val next = tiles.toMutableList()
+        fun hollow(p: Int) {
+            next[p] = tiles[p].copy(star = null, hazard = Hazard.HOLLOWED, hazardTurns = HAZARD_TURNS, resistant = false)
+        }
+        sources.forEach(::hollow)
+        var scorch = 0
+        for (p in sources) {
+            val below = p + columns
+            if (below >= size - columns) {
+                if (below < size) hollow(below)
+                scorch += COAL_SCORCH
+            } else {
+                next[below] = tiles[below].copy(star = null, hazard = Hazard.SMOULDERING,
+                    hazardTurns = coalTurns(below), resistant = tiles[p].resistant)
+            }
+        }
+        return copy(tiles = next) to scorch
+    }
+
+    /** Surviving letters immediately below a coal after used and shattered tiles fall away. */
+    fun smokeTargets(removed: Collection<Int>): Set<Int> = buildSet {
+        for (p in tiles.indices) {
+            if (tiles[p].hazard != Hazard.SMOULDERING || p in removed) continue
+            ((p + columns) until tiles.size step columns).firstOrNull { it !in removed }?.let { add(it) }
+        }
+    }
+
     /** Counts every hazard down after the player's turn; one that reaches 0 fades from its tile. */
     fun tickHazards(): Board = copy(tiles = tiles.map { t ->
         when {
-            t.hazard == null -> t
+            t.hazard == null || t.hazard == Hazard.SMOULDERING -> t
             t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0, resistant = false)
             else -> t.copy(hazardTurns = t.hazardTurns - 1)
         }
@@ -287,7 +329,8 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         const val MAX_SAME_CONSONANT = 2
         const val MAX_RARE = 2
         const val THORN_PCT = 4
-        const val FREEZE_TURNS = 4
+        const val FREEZE_TURNS = 6
+        const val COAL_SCORCH = 5
         /** How many of your turns a hazard lasts unless its move says otherwise (roots set their own). */
         const val HAZARD_TURNS = 3
         const val LURE_PCT = 4

@@ -394,7 +394,7 @@ private fun hazardColor(move: EnemyMove): Color = when (move) {
     is EnemyMove.Rime -> Color(0xFFA8E4FF)
     is EnemyMove.Freeze -> Color(0xFFD6F2FF)
     is EnemyMove.Thorn -> Color(0xFFC0563B)
-    is EnemyMove.Scorch -> Color(0xFFFF8A4D)
+    is EnemyMove.Smoulder, is EnemyMove.Scorch -> Color(0xFFFF8A4D)
     is EnemyMove.Daze -> Color(0xFFCDB0FF)
     is EnemyMove.Snuff -> Color(0xFF6A6478)
     is EnemyMove.Mute -> Color(0xFFB8C8FF)

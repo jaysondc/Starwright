@@ -10,7 +10,7 @@ object BattleSave {
     /** Older saves also have S (shrouded) and K (tethered); those hazards are gone, so their tiles load plain. Don't reuse the codes. */
     private val HAZARD_CODES = mapOf(
         Hazard.HOLLOWED to 'H', Hazard.ROOTED to 'R', Hazard.DRIFTING to 'D', Hazard.THORNED to 'T',
-        Hazard.BLIGHTED to 'B', Hazard.SHADOWED to 'W', Hazard.LURING to 'L', Hazard.RIMED to 'I', Hazard.FROZEN to 'F',
+        Hazard.BLIGHTED to 'B', Hazard.SHADOWED to 'W', Hazard.LURING to 'L', Hazard.RIMED to 'I', Hazard.FROZEN to 'F', Hazard.SMOULDERING to 'C',
     )
 
     /** Letter, star, hazard, countdown. Lowercase letter marks Glow and lowercase hazard marks resistance. */

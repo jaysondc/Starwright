@@ -41,8 +41,8 @@ internal fun WordChime(aim: WordPreview?) {
 private fun reply(enemy: EnemyDef, move: EnemyMove) = when (move) {
     is EnemyMove.Thorn, is EnemyMove.Barbs -> "A pointed remark."
     is EnemyMove.Daze -> "Which of you said that?"
-    is EnemyMove.Freeze, is EnemyMove.Rime -> "I liked that star warm."
-    is EnemyMove.Scorch -> "My sleeves!"
+    is EnemyMove.Freeze, is EnemyMove.Rime -> "Cold letters!"
+    is EnemyMove.Smoulder, is EnemyMove.Scorch -> "My sleeves!"
     is EnemyMove.Root -> "Mind the garden."
     is EnemyMove.Pilfer -> "That pocket was buttoned!"
     is EnemyMove.Shadow -> "I know where they shine."

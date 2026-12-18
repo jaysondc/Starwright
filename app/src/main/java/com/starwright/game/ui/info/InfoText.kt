@@ -46,6 +46,7 @@ object InfoText {
         Hazard.SHADOWED -> Keyword.SHADOWED
         Hazard.LURING -> Keyword.LURING
         Hazard.RIMED -> Keyword.RIMED
+        Hazard.SMOULDERING -> Keyword.SMOULDERING
         Hazard.FROZEN -> Keyword.FROZEN
         Hazard.THORNED -> Keyword.THORNED
         Hazard.BLIGHTED -> Keyword.BLIGHTED
@@ -69,7 +70,13 @@ object InfoText {
             tile.shining?.takeIf { it.damagePct > 0 }?.let { add("+${it.damagePct}% damage when used.") }
             if (tile.suppressed) add("Shadow drains power, length, and celestial effects.")
             tile.hazard?.let { hz ->
-                add(key(hazardKeyword(hz)) + ": ${if (hz == Hazard.LURING) "bursts" else "fades"} in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
+                val expiry = when (hz) {
+                    Hazard.LURING -> "bursts"
+                    Hazard.SMOULDERING -> "scorches"
+                    else -> "fades"
+                }
+                add(key(hazardKeyword(hz)) + ": $expiry in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
+                if (hz == Hazard.SMOULDERING) add("Spend this coal to stop it. Smoke marks the next letter it will burn.")
                 if (hz == Hazard.SHADOWED && !tile.resistant) add("Use or cleanse it to restore nearby power, length, and bonuses.")
                 if (hz == Hazard.LURING) lurePrices.takeIf { it.isNotEmpty() }?.let { p ->
                     add("Using it costs *${p.first()}* HP now" + (if (p.size > 1) ", then " + p.drop(1).joinToString(", ") { "*$it*" } else "") + ". If it bursts: *${p.last()}*.")
@@ -184,6 +191,7 @@ object InfoText {
             is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: Nearby tiles give no power or length.${hits(move.damage)}"
             is EnemyMove.Lure -> "Makes *1* tile {Luring}: it costs more HP each turn, then bursts.${hits(move.damage)}"
             is EnemyMove.Rime -> "{Rimed|Rimes} *${move.tiles}* tiles: using one replaces the tiles around it.${hits(move.damage)}"
+            is EnemyMove.Smoulder -> "Plants *${move.tiles}* {Smouldering} coals. Spend them before they hit bottom.${hits(move.damage)}"
             is EnemyMove.Freeze -> "{Frozen|Freezes} *${move.tiles}* tiles. Use a neighboring tile to thaw one.${hits(move.damage)}"
             is EnemyMove.Thorn -> "{Thorned|Thorns} *${move.tiles}* tiles.${hits(move.damage)}"
             is EnemyMove.Brace -> "{Brace|Braces}: your next word deals *${move.amount}* less."
@@ -212,6 +220,7 @@ object InfoText {
             is EnemyMove.Shadow -> Keyword.SHADOWED
             is EnemyMove.Lure -> Keyword.LURING
             is EnemyMove.Rime -> Keyword.RIMED
+            is EnemyMove.Smoulder -> Keyword.SMOULDERING
             is EnemyMove.Freeze -> Keyword.FROZEN
             is EnemyMove.Thorn -> Keyword.THORNED
             is EnemyMove.Brace -> Keyword.BRACE

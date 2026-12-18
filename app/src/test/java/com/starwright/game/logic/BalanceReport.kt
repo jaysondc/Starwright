@@ -73,6 +73,7 @@ class BalanceReport {
                 Hazard.THORNED -> -3
                 Hazard.RIMED -> -2
                 Hazard.FROZEN -> -2
+                Hazard.SMOULDERING -> 8
                 else -> 0
             }
         }

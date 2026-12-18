@@ -49,7 +49,7 @@ object KeyColors {
 enum class Keyword(val label: String, val color: Color, val definition: String? = null, val aliases: List<String> = emptyList()) {
     POWER("Power", KeyColors.Stat, "Each letter's strength, 1 to 5. Rarer letters have more."),
     DAMAGE("damage", KeyColors.Stat),
-    CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forged by words of *6*+ letters. The first falls into the last letter's column. Kept until used, even through {New letters}.", listOf("celestial tiles", "celestial tile")),
+    CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forged by words of *6*+ letters. Kept through {New letters}. Direct hazards miss these tiles, but nearby Shadow, Rime and Smouldering still affect them.", listOf("celestial tiles", "celestial tile")),
     STAR("Star", KeyColors.Star, StarKind.STAR.effect),
     HALO("Halo", KeyColors.Halo, StarKind.HALO.effect),
     MOON("Moon", KeyColors.Moon, StarKind.MOON.effect),
@@ -72,6 +72,7 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     SHADOWED("Shadowed", KeyColors.Hazard, Hazard.SHADOWED.effect, listOf("Shadow")),
     LURING("Luring", KeyColors.Hazard, Hazard.LURING.effect, listOf("Lure")),
     RIMED("Rimed", KeyColors.Hazard, Hazard.RIMED.effect, listOf("Rime")),
+    SMOULDERING("Smouldering", KeyColors.Hazard, Hazard.SMOULDERING.effect, listOf("Smoulder")),
     FROZEN("Frozen", KeyColors.Hazard, Hazard.FROZEN.effect, listOf("Freeze")),
     WARD("Ward", KeyColors.Guard, "Blocks damage Wren would take, then fades."),
     BRACE("Brace", KeyColors.Guard, "Your next word deals less {damage}.", listOf("Braced")),
