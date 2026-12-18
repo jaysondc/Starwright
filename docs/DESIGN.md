@@ -88,7 +88,14 @@ Percentage boosts include Ember Vial, charms, Focus and bonus words.
 A word with an effective length of 6 or more forges one celestial tile on a random replacement
 letter. Valuable letters contribute fractions of an extra letter, and the total rounds up. Equipped
 charms never change which tile is forged. Celestial tiles survive New letters and carry into the next battle.
-Enemy hazards target plain tiles first.
+Direct enemy hazards can only target plain tiles.
+
+Each ordinary tile counts once. B, C, F, H, M and P add ¼ each, V, W and Y add ½,
+J and K add ¾, and X and Z add 1. Qu counts as 2¾ in total. Drifting and Aurora count
+as 1 regardless of the letter. Hollowed, Smouldering and shadow-drained tiles count as zero.
+For example, CHARTS totals 6½ and rounds up to 7 for Nebula. Hold Cast to see the calculation.
+The debug workshop awards the same length and Aurora rewards for valid words on Tick.
+Overkill and elite rewards require a battle.
 
 | Tile | Effective length | Damage bonus | Effect |
 |---|---:|---:|---|

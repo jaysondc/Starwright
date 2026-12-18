@@ -24,6 +24,16 @@ class InspectionTest {
         }
     }
 
+    @Test fun castAndDamageShowTheSameRoundingAndReward() {
+        val state = BattleEngine.start(Campaign.chapter1.battles.first(), kotlin.random.Random(1)).copy(
+            board = Board.fromLetters("CHARTSEEEEEEEEEE")!!, selection = (0..5).toList())
+        val preview = BattleEngine.preview(state, WordList(setOf("charts")))
+        val cast = InfoText.cast(preview, state.enemy.name, state.enemyHp, state.enemy.maxHp)
+        for (card in listOf(cast, InfoText.damage(preview))) {
+            assertTrue(card.lines.any { "6½" in it && "*7*" in it && "Nebula" in it })
+        }
+    }
+
     @Test fun tileShowsValueAndBreakdownWithoutPowerLabel() {
         for (tile in listOf(Tile(1, 'A'), Tile(2, 'Q', star = StarKind.HALO))) {
             val card = InfoText.tile(tile, false)

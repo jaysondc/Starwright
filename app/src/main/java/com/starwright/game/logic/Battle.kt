@@ -21,7 +21,7 @@ data class WordPreview(
     /** Extra hits from meteor tiles in the word. */
     val echoes: List<Int> = emptyList(),
     /** Celestial tiles this word would forge. */
-    val forges: List<StarKind> = emptyList(),
+    val forge: ForgePlan = ForgePlan(0, emptyList()),
     /** The word would finish the enemy. */
     val lethal: Boolean = false,
     /** The overkill grade the finishing word would reach, if any. */
@@ -37,6 +37,7 @@ data class WordPreview(
     val freezes: Boolean = false,
     val scoringLength: Int = word.length,
 ) {
+    val forges get() = forge.rewards
     val totalDamage: Int get() = damage + echoes.sum()
 }
 
@@ -381,17 +382,14 @@ object BattleEngine {
         val ebb = traits.tideRhythm && state.highTide && tiles.any { it.shining == StarKind.MOON }
         val hide = if (ebb) state.baseHide else state.thickHide
         val scoringLength = tiles.filterNot { it.shadowed }.sumOf { Letters.spelling(it.letter).length }
-        val forged = if (info.valid) {
-            Stars.forgedBy(Stars.effectiveLength(tiles)) +
-                listOfNotNull(StarKind.AURORA.takeIf { Stars.forgesAurora(tiles) })
-        } else emptyList()
+        val forge = if (info.valid) Stars.plan(tiles) else ForgePlan(0, emptyList())
         val parts = Damage.parts(
             tiles, scoringLength, info, state.charms, state.emberReady, state.wordsCast == 0, state.brace, state.focusPct, themed,
             dazed = state.dazed, halved = word.isNotEmpty() && scoringLength < hide,
             secondWord = state.wordsCast == 1, previousWord = state.lastWord,
             muffled = traits.deafTo?.let { info.valid && info.onlyType(it) } == true,
             lowTide = state.lowTide || ebb,
-            context = state, forged = forged,
+            context = state, forged = forge.rewards,
             wager = Charm.WAGER in state.charms && !state.invincible && state.heroHp > 1 &&
                 thornRaw(state) + lureRaw(state) > state.ward && tiles.none { it.shining == StarKind.HALO },
         )
@@ -402,7 +400,7 @@ object BattleEngine {
         val lethal = valid && total >= state.enemyHp
         val grade = if (lethal) Overkill.grade(total - state.enemyHp, state.enemy.maxHp) else null
         return WordPreview(
-            word, valid, main, parts, info, echoes, forged, lethal, grade, themed?.first,
+            word, valid, main, parts, info, echoes, forge, lethal, grade, themed?.first,
             cost = if (tiles.any { it.shining == StarKind.HALO }) 0 else thornRaw(state) + barbRaw(state) + lureRaw(state), ebb = ebb, tier = if (valid) Callouts.tier(total, Callouts.scalePct(state.enemy)) else 0,
             freezes = valid && !lethal && tiles.any { it.shining == StarKind.COMET }, scoringLength = scoringLength,
         )

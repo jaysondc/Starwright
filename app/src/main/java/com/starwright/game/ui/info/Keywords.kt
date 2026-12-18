@@ -49,7 +49,7 @@ object KeyColors {
 enum class Keyword(val label: String, val color: Color, val definition: String? = null, val aliases: List<String> = emptyList()) {
     POWER("Power", KeyColors.Stat, "Each letter's strength, 1 to 5. Rarer letters have more."),
     DAMAGE("damage", KeyColors.Stat),
-    CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forged by words of *6*+ letters. Kept through {New letters}. Direct hazards miss these tiles, but nearby Shadow, Rime and Smouldering still affect them.", listOf("celestial tiles", "celestial tile")),
+    CELESTIAL_TILE("Celestial tile", KeyColors.Star, "Forge length *6*+ earns one tile. Add bonuses before rounding up. Kept through {New letters}. Direct hazards miss these tiles, but nearby Shadow, Rime and Smouldering still affect them.", listOf("celestial tiles", "celestial tile")),
     STAR("Star", KeyColors.Star, StarKind.STAR.effect),
     HALO("Halo", KeyColors.Halo, StarKind.HALO.effect),
     MOON("Moon", KeyColors.Moon, StarKind.MOON.effect),
