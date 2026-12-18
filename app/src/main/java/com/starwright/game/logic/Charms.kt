@@ -3,7 +3,7 @@ package com.starwright.game.logic
 /** Equipment. Wren can wear up to [Loadout.SLOTS] charms; each changes the rules a little. */
 /** Equipment. [familiar] charms act on their own every few turns instead of changing the rules. */
 enum class Charm(val label: String, val effect: String, val flavor: String, val earnedBy: String, val familiar: Boolean = false) {
-    TRAIL_RATION("Trail Ration", "A keepsake with no combat bonus.", "", "Available from the start."),
+    TRAIL_RATION("Trail Ration", "Start each expedition with one temporary Dewdrop.", "", "Available from the start."),
     BRASS_SPURS("Brass Spurs", "Every word attack gains 1 damage.", "", "Defeat the Chapter 1 guardian."),
     PAINTER_LEDGER("Painter’s Ledger", "An adjective powers up the next word by 25%.", "", "Defeat the Chapter 2 guardian."),
     TANSY("Tansy", "Every four turns, gives Wren a Dewdrop if she has room.", "", "Defeat the Chapter 3 guardian.", familiar = true),
@@ -11,7 +11,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     STEADY_BROOCH("Steady Brooch", "Wren always resists Daze.", "", "Defeat the Chapter 5 guardian."),
     PRISM_CHAIN("Prism Chain", "Celestial tiles add 10 more percentage points of damage and prolong poison and burn.", "", "Defeat the Chapter 6 guardian."),
     MOTH_GUIDE("Lantern Moth", "Every four turns, clears Wren’s ailments and the board’s unsealed hazards when needed.", "", "Defeat the Chapter 7 guardian.", familiar = true),
-    CLOUD_CAP("Cloud Cap", "New letters grants a random celestial tile reward.", "", "Defeat the Chapter 8 guardian."),
+    CLOUD_CAP("Cloud Cap", "Start with a Star. New letters grants a random celestial tile reward.", "", "Defeat the Chapter 8 guardian."),
     CLEAR_MIRROR("Clear Mirror", "Upgrades Vesper Chime. Timed ailments and tile hazards last one fewer turn. Lure keeps its countdown.", "", "Defeat the Chapter 9 guardian."),
     BOTTLE_RACK("Bottle Rack", "Raises the chance an enemy drops a supply by 25 percentage points.", "", "Defeat the Chapter 10 guardian."),
     BRIAR_FANG("Briar Fang", "Word attacks have a 25% chance to make the enemy bleed for two turns.", "", "Defeat the Chapter 11 guardian."),
@@ -27,13 +27,13 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     CLOCK_ENGINE("Clock Engine", "Upgrades Brass Spurs. Every word attack gains 3 damage.", "", "Defeat the Chapter 21 guardian."),
     THORN_RELIC("Thorn Relic", "Upgrades Briar Fang. Word attacks have a 50% chance to make the enemy bleed more heavily for two turns.", "", "Defeat the Chapter 22 guardian."),
     LANTERN_KEEPER("Lantern Keeper", "Every four turns, clears Wren’s ailments and protects her from damage for one enemy turn.", "", "Defeat the Chapter 23 guardian.", familiar = true),
-    SKY_HELM("Sky Helm", "Upgrades Cloud Cap. New letters grants better random celestial rewards.", "", "Defeat the Chapter 24 guardian."),
-    LEXICON_SEAL("Lexicon Seal", "Words about language deal 50% more damage.", "", "Defeat the Chapter 25 guardian."),
+    SKY_HELM("Sky Helm", "Upgrades Cloud Cap. Start with a Nebula. New letters grants better random celestial rewards.", "", "Defeat the Chapter 24 guardian."),
+    LEXICON_SEAL("Lexicon Seal", "Words about language deal 30% more damage.", "", "Defeat the Chapter 25 guardian."),
     LEXICON_CASE("Lexicon Case", "Upgrades Lexicon Seal. Words about language deal 50% more damage.", "", "Defeat the Chapter 26 guardian."),
     GLASS_CROW("Glass Crow", "Every four turns, upgrades the two highest eligible tiles by a celestial tier.", "", "Defeat the Chapter 27 guardian.", familiar = true),
     TWIN_CROWN("Twin Crown", "Upgrades Twin Key. Words with adjacent double letters deal 50% more damage.", "", "Defeat the Chapter 28 guardian."),
     SUPPLY_CASE("Supply Case", "Upgrades Bottle Rack. Raises supply drop chance by 50 percentage points.", "", "Defeat the Chapter 29 guardian."),
-    TRAIL_TROPHY("Trail Trophy", "Upgrades Trail Ration. Reserved for score-based replay.", "", "Defeat the Chapter 30 guardian."),
+    TRAIL_TROPHY("Trail Trophy", "Upgrades Trail Ration. Start with two temporary Dewdrops.", "", "Defeat the Chapter 30 guardian."),
 
     THREAD("Linen Thread", "Spend no celestial tiles for +1 damage, then +2 on consecutive plain words.", "A patient stitch.", "Defeat Old Snapjaw."),
     CLASP("Orbit Clasp", "Spend two or more shining tiles for +3 damage once.", "Two lights in one orbit.", "Defeat the Fair's Pickpocket."),
@@ -105,6 +105,24 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         "The last ember of midnight, kept for when it's needed.", "Encounter the Night Mother for the first time.",
     );
 
+    val baseLevel get() = if (this in Charms.upgrades.values) 2 else 1
+    val upgradedEffect: String get() = when (this) {
+        CLOCK_ENGINE -> "Every word attack gains 4 damage."
+        WAYFARER_LEDGER -> "Verbs and adjectives power up the next word by 30%."
+        CLEAR_MIRROR -> "$effect Start each battle with 4 extra Ward."
+        STEADY_BROOCH -> "$effect Reduce the first incoming hit by 4 each battle."
+        PRISM_STAFF -> "Celestial damage gains 30 percentage points. Keep longer poison and burn."
+        SKY_HELM -> "$effect Gain 5 Ward at departure and on New letters."
+        SUPPLY_CASE -> "$effect Also roll a 20% chance for an extra supply."
+        THORN_RELIC -> "65% chance of heavy Bleed for two turns."
+        ANCHOR_SCRIPT -> "Resist Hollow, Root and the first Freeze each battle."
+        WELL_ATLAS -> "Healing is 75% stronger."
+        TWIN_CROWN -> "Adjacent doubles deal 65% more damage."
+        LEXICON_CASE -> "Language words deal 75% more damage."
+        TRAIL_TROPHY -> "Start with two temporary Dewdrops and a temporary Ember Vial."
+        else -> Charms.upgrades[this]?.effect?.removePrefix("Upgrades $label. ") ?: effect
+    }
+
     val enhancement: String get() = when (this) {
         WICK, PIP -> ""
         DEWCUP -> "+4 more healing."
@@ -120,7 +138,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         HEARTH_RING, FROST_PIN, DEW_LOCKET -> "An extra +2 damage when spending its shining element."
         else -> "+1 damage when triggered."
     }
-    val description get() = if (familiar || this in Charms.campaignGear) effect else "$effect Enhanced · $enhancement"
+    val description get() = if (familiar) effect else if (this in Charms.campaignGear) "Lv. $baseLevel · $effect\n◆ Lv. ${baseLevel + 1} · $upgradedEffect" else "$effect Enhanced · $enhancement"
 }
 
 enum class FoxForm { EMBER, BLOOM, MIST, SPARK, STONE }
@@ -139,18 +157,6 @@ object Charms {
         "millrace_golem" to Charm.TELESCOPE, "barrow_brock" to Charm.WAGER,
     )
 
-
-    fun healingPct(charms: List<Charm>): Int = when {
-        Charm.WELL_ATLAS in charms -> 150
-        Charm.SPRING_SCROLL in charms -> 125
-        else -> 100
-    }
-
-    fun gemBoost(charms: List<Charm>): Int = when {
-        Charm.PRISM_STAFF in charms -> 20
-        Charm.PRISM_CHAIN in charms -> 10
-        else -> 0
-    }
 
     fun ailmentReduction(charms: List<Charm>): Int =
         if (Charm.VESPER_CHIME in charms || Charm.CLEAR_MIRROR in charms) 1 else 0

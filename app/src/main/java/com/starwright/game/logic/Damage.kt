@@ -81,14 +81,14 @@ object Damage {
     ): DamageParts {
         val spelled = tiles.joinToString("") { Letters.spelling(it.letter) }
         val boosts = buildList {
-            addAll(celestialBoosts(tiles, Charms.gemBoost(charms)))
-            if (context?.ledgerReady == true) add((if (Charm.WAYFARER_LEDGER in charms) Charm.WAYFARER_LEDGER else Charm.PAINTER_LEDGER).label to 25)
+            addAll(celestialBoosts(tiles, 10 * charms.tier(Charm.PRISM_CHAIN, context?.enhancedCharmSlots ?: 0)))
+            if (context?.ledgerReady == true) add((if (Charm.WAYFARER_LEDGER in charms) Charm.WAYFARER_LEDGER else Charm.PAINTER_LEDGER).label to if (context.tier(Charm.PAINTER_LEDGER) == 3) 30 else 25)
             if (context?.mentorReady == true) add(Charm.LARK_MENTOR.label to 25)
-            if (Charm.TWIN_KEY in charms && Charms.hasDoubleLetter(spelled)) add(Charm.TWIN_KEY.label to 25)
-            if (Charm.TWIN_CROWN in charms && Charms.hasDoubleLetter(spelled)) add(Charm.TWIN_CROWN.label to 50)
+            if (Charm.TWIN_KEY in charms && Charms.hasDoubleLetter(spelled)) add(Charm.TWIN_KEY.label to if (context?.isEnhanced(Charm.TWIN_KEY) == true) 50 else 25)
+            if (Charm.TWIN_CROWN in charms && Charms.hasDoubleLetter(spelled)) add(Charm.TWIN_CROWN.label to if (context?.isEnhanced(Charm.TWIN_CROWN) == true) 65 else 50)
             if (spelled.lowercase() in Charms.languageWords) {
-                if (Charm.LEXICON_SEAL in charms) add(Charm.LEXICON_SEAL.label to 50)
-                if (Charm.LEXICON_CASE in charms) add(Charm.LEXICON_CASE.label to 50)
+                if (Charm.LEXICON_SEAL in charms) add(Charm.LEXICON_SEAL.label to if (context?.isEnhanced(Charm.LEXICON_SEAL) == true) 50 else 30)
+                if (Charm.LEXICON_CASE in charms) add(Charm.LEXICON_CASE.label to if (context?.isEnhanced(Charm.LEXICON_CASE) == true) 75 else 50)
             }
             if (focusPct > 0) add(FOCUS to focusPct)
             if (dazed) add(DAZED to -Enemies.DAZE_PCT)
@@ -106,8 +106,8 @@ object Damage {
             if (Charm.WEDDING_BELLS in charms && Charms.hasDoubleLetter(spelled)) add(Charm.WEDDING_BELLS.label to Charms.WEDDING_BELLS_PCT)
         }
         val flats = buildList<Pair<String, Int>> {
-            if (Charm.BRASS_SPURS in charms) add(Charm.BRASS_SPURS.label to 1)
-            if (Charm.CLOCK_ENGINE in charms) add(Charm.CLOCK_ENGINE.label to 3)
+            if (Charm.BRASS_SPURS in charms) add(Charm.BRASS_SPURS.label to if (context?.isEnhanced(Charm.BRASS_SPURS) == true) 3 else 1)
+            if (Charm.CLOCK_ENGINE in charms) add(Charm.CLOCK_ENGINE.label to if (context?.isEnhanced(Charm.CLOCK_ENGINE) == true) 4 else 3)
             if (context?.foxForm == FoxForm.SPARK) add(Charm.MOSS_FOX.label to 2)
             if (Charm.THREAD in charms && tiles.isNotEmpty() && tiles.none { it.lit })
                 add(Charm.THREAD.label to minOf(2, (context?.plainStreak ?: 0) + 1))
@@ -124,6 +124,7 @@ object Damage {
             if (Charm.SKYCHART in charms && tiles.count { it.shining != null } >= 2) add(Charm.SKYCHART.label to 2)
             if (Charm.TELESCOPE in charms && forged.isNotEmpty()) add(Charm.TELESCOPE.label to 1)
             if (context != null) for (charm in charms.take(context.enhancedCharmSlots)) {
+                if (charm in Charms.campaignGear) continue
                 val extra = when (charm) {
                     Charm.TELESCOPE -> if (forged.isNotEmpty()) 1 else 0
                     Charm.SKYCHART -> if (tiles.count { it.shining != null } >= 2) 1 else 0

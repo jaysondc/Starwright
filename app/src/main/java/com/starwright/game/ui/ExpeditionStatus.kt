@@ -11,6 +11,7 @@ internal data class ExpeditionStatus(
     val defeat: String?,
     val ended: Boolean,
     val detour: String? = null,
+    val diamonds: Int = 0,
 ) {
     val marks get() = "★".repeat(stars) + "☆".repeat(2 - stars) + if (eligible) " ◆" else " ◇"
 }
@@ -43,7 +44,7 @@ internal fun CampaignSave.Active.status(): ExpeditionStatus {
             val preview = elite.namedIntent(elite.pattern.first())
             "${elite.name} opens with $preview." + if (first) " First win earns the seal$prize." else " Seal collected."
         } else null
-    return ExpeditionStatus(stars, eligible, mastery, onward, defeat, run.stage == ExpeditionStage.DEFEAT, detour)
+    return ExpeditionStatus(stars, eligible, mastery, onward, defeat, run.stage == ExpeditionStage.DEFEAT, detour, run.history.progress.mastered.size)
 }
 
 /** A walk tap can only finish the pan after the destination is committed. */

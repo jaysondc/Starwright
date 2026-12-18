@@ -133,7 +133,7 @@ private fun Label(text: String, modifier: Modifier = Modifier) =
 
 /** Wren's cord: her figure on the left and open slots hanging from a sagging cord. */
 @Composable
-internal fun Cord(worn: List<Charm>, slots: Int = Loadout.SLOTS, onSlot: (Charm) -> Unit) {
+internal fun Cord(worn: List<Charm>, slots: Int = Loadout.SLOTS, diamonds: Int = 0, upgraded: Int = 0, onSlot: (Charm) -> Unit) {
     val pulse by rememberInfiniteTransition(label = "cord").animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "p")
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(200.dp)
@@ -148,7 +148,20 @@ internal fun Cord(worn: List<Charm>, slots: Int = Loadout.SLOTS, onSlot: (Charm)
                 drawCircle(Palette.GoldPale.copy(alpha = 0.3f + 0.5f * ((i * 37 % 10) / 10f)), radius = 1.2f * u, center = Offset(x * u, y * u))
             }
             val cord = Path().apply { moveTo(104 * u, 70 * u); quadraticTo(200 * u, 112 * u, 345 * u, 64 * u) }
-            drawPath(cord, Color(0xFFCFD6E6), style = Stroke(1.6f * u))
+            val thread = when {
+                diamonds >= 30 -> Color(0xFFFFAC85)
+                diamonds >= 20 -> Palette.Mint
+                diamonds >= 15 -> Color(0xFFE4F2FF)
+                diamonds >= 5 -> Palette.Gold
+                else -> Color(0xFFCFD6E6)
+            }
+            drawPath(cord, thread, style = Stroke((if (diamonds >= 5) 3f else 1.6f) * u))
+            if (diamonds >= 8) repeat(5) { i ->
+                val x = (160 + 31 * i) * u
+                val y = (48 - (2 - kotlin.math.abs(i - 2)) * 5) * u
+                drawLine(thread, Offset(x, y - 6*u), Offset(x, y + 6*u), 2*u)
+                drawLine(thread, Offset(x - 4*u, y), Offset(x + 4*u, y), 2*u)
+            }
             listOf(160f to 86f, 250f to 84f, 320f to 70f).forEach { (x, y) -> drawCircle(Palette.Gold.copy(alpha = 0.6f), radius = 1.6f * u, center = Offset(x * u, y * u)) }
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, Palette.Dusk.copy(alpha = 0.5f))), topLeft = Offset(0f, size.height * 0.7f))
         }
@@ -173,6 +186,7 @@ internal fun Cord(worn: List<Charm>, slots: Int = Loadout.SLOTS, onSlot: (Charm)
                 }
                 Box(
                     Modifier.size(64.dp).offset(x = sway.dp)
+                        .then(if (i < upgraded) Modifier.border(2.dp, Palette.Mint, CircleShape) else Modifier)
                         .then(if (c == null) Modifier.border(2.dp, Palette.Mist.copy(alpha = 0.5f), CircleShape) else Modifier)
                         .clickable(enabled = c != null) { c?.let(onSlot) },
                     contentAlignment = Alignment.Center,
