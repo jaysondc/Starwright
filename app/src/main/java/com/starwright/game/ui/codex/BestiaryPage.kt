@@ -1,5 +1,7 @@
 package com.starwright.game.ui.codex
 
+import com.starwright.game.logic.xp
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -255,7 +257,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                (if (e.boss) "Chapter boss" else if (e.role == Role.ELITE) "Elite · optional fight" else "Regular") + (chapter?.theme?.let { " · ${it.label} words hit harder here" } ?: ""),
+                (if (e.boss) "Chapter boss" else if (e.role == Role.ELITE) "Elite · optional fight" else e.role.label) + (chapter?.theme?.let { " · ${it.label} words hit harder here" } ?: ""),
                 color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
             if (e.role == Role.ELITE && wins > 0) {
@@ -265,7 +267,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("♥", Palette.Rose, e.maxHp.toString(), "Health", Modifier.weight(1f))
                 StatTile("★", Palette.Gold, wins.toString(), "Defeated", Modifier.weight(1f))
-                StatTile("✦", Palette.Mint, Levels.xpForWin(chapter?.number ?: 1, e.role, true).toString(), "XP a win", Modifier.weight(1f))
+                StatTile("✦", Palette.Mint, chapter?.xp(e, true).toString(), "XP a win", Modifier.weight(1f))
             }
             Text("ITS MOVES · IN THIS ORDER, THEN AGAIN", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

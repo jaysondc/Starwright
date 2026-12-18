@@ -111,7 +111,8 @@ internal fun placeLine(state: BattleState): String {
     val place = Campaign.required(chapter).indexOfFirst { it.id == state.enemy.id } + 1
     val what = when {
         state.enemy.role == Role.ELITE -> "elite"
-        chapter.setPiece -> "trial"
+        chapter.setPiece && state.enemy.boss -> "trial"
+        state.enemy.role == Role.MID_BOSS || state.enemy.role == Role.VETERAN -> state.enemy.role.label
         else -> "fight $place of ${chapter.battles.count { it.role != Role.ELITE }}"
     }
     return "Chapter ${chapter.number} · $what"

@@ -384,6 +384,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val enemy = Campaign.battles.getOrNull(index) ?: return ""
         val chapter = Campaign.chapterOf(enemy) ?: return ""
         val place = when (enemy.role) {
+            Role.VETERAN, Role.MID_BOSS -> enemy.role.label
             Role.ELITE -> "Elite"
             Role.BOSS, Role.FINALE -> "Boss"
             Role.REGULAR -> "Battle ${chapter.battles.filter { it.role == Role.REGULAR }.indexOfFirst { it.id == enemy.id } + 1}"

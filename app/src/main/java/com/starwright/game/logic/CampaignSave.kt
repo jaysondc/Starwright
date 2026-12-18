@@ -93,7 +93,7 @@ sealed interface CampaignSave {
 
 private fun ExpeditionHistory.withLegacyClears(): ExpeditionHistory {
     val wins = stats.defeated.filterValues { it > 0 }.keys
-    val cleared = Campaign.chapters.filter { Campaign.isRelit(it, wins) }.map { it.number }.toSet()
+    val cleared = Campaign.original.filter { Campaign.isRelit(it, wins) }.map { it.number }.toSet()
     return copy(progress = ExpeditionProgress(cleared))
 }
 
@@ -106,7 +106,7 @@ internal fun migrateCampaign(old: Map<String, *>): CampaignSave {
     val wins = stats.defeated.toMutableMap()
     beaten.forEach { wins[it] = maxOf(1, wins[it] ?: 0) }
     val xp = old["xp"] as? Int ?: wins.entries.sumOf { (id, count) ->
-        val enemy = Campaign.byId(id) ?: return@sumOf 0
+        val enemy = Campaign.originalEnemy(id) ?: return@sumOf 0
         val area = Campaign.chapterOf(enemy)?.number ?: return@sumOf 0
         if (count <= 0) 0 else Levels.xpForWin(area, enemy.role, true) +
             (count - 1) * Levels.xpForWin(area, enemy.role, false)
@@ -115,7 +115,7 @@ internal fun migrateCampaign(old: Map<String, *>): CampaignSave {
         xp, stats.copy(defeated = wins, seen = stats.seen + beaten),
         Achievement.decode(text("achievements")), loadout.owned,
     ).withLegacyClears().claimPastElites()
-    val battle = BattleSave.decode(text("battle_in_progress"), Campaign::byId)
+    val battle = BattleSave.decode(text("battle_in_progress"), Campaign::originalEnemy)
     val inventory = battle?.inventory ?: Inventory.decode(text("inventory")) ?: Inventory.STARTING
     val belt = text("packed")?.split(',')?.mapNotNull { name -> Item.entries.find { it.name == name } }
         ?: battle?.belt ?: Item.entries.take(3)

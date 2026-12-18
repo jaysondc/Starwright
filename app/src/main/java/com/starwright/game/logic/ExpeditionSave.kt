@@ -49,6 +49,7 @@ object ExpeditionSave {
                 }
                 put("live", save.battle?.let(BattleSave::encode))
                 put("area", run.area)
+                put("originalRoute", run.originalRoute)
                 put("enemy", run.enemyId)
                 put("stage", run.stage)
                 run.setup?.let { setup("locked", it) }
@@ -106,7 +107,12 @@ object ExpeditionSave {
             get("$key.companion")?.let(Charm::valueOf), required("$key.enhanced").toInt(),
         )
         fun word(key: String) = get(key)?.let { WordRecord(it.substringBefore(':'), it.substringAfter(':').toInt()) }
-        fun battle(key: String) = get(key)?.let { requireNotNull(BattleSave.decode(it, Campaign::byId)) }
+        val originalRoute = get("originalRoute")?.toBooleanStrict() ?: true
+        fun battle(key: String) = get(key)?.let { text ->
+            requireNotNull(BattleSave.decode(text) { id ->
+                if (originalRoute) Campaign.originalEnemy(id) else Campaign.byId(id)
+            })
+        }
 
         require(required("version") == "1") { "Unsupported expedition save" }
         val records = Campaign.chapters.mapNotNull { chapter ->
@@ -140,7 +146,7 @@ object ExpeditionSave {
                     profile, flag("temporary"), required("retries").toInt(), flag("elite"), flag("redraw"),
                     ExpeditionRecords(required("turns").toInt(), required("damage").toInt(), required("items").toInt(),
                         word("longest"), word("strongest")),
-                    get("bonusDewdrops")?.toInt() ?: 0, get("bonusEmber") == "true",
+                    get("bonusDewdrops")?.toInt() ?: 0, get("bonusEmber") == "true", originalRoute,
                 )
                 val rewards = get("reward.xp")?.let {
                     PendingRewards(it.toInt(), required("reward.from").toInt(), required("reward.to").toInt(),
