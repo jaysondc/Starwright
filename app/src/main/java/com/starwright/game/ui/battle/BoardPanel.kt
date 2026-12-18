@@ -360,7 +360,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         else -> PickMark.DIMMED
                     }
                     AnimatedTile(
-                        tile = state.auroraLetters[pos]?.let { tile.copy(letter = it) } ?: tile,
+                        tile = state.displayTile(pos),
                         target = IntOffset(((place % columns) * stepX).roundToInt(), ((place / columns) * stepY).roundToInt()),
                         column = place % columns,
                         dropFrom = if (arrivals.enters(tile.id)) stepY * (rows + 0.5f) else 0f,
@@ -376,7 +376,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                             Hazard.THORNED, Hazard.BLIGHTED -> listOf(BattleEngine.thornCost(state))
                             else -> emptyList()
                         },
-                        effects = state.board.plateEffects(pos, state.selection, reach, smoke),
+                        effects = state.board.plateEffects(pos, state.selection, reach, smoke, 100f * ((tileW + gap) / tileW)),
                         clock = clock,
                         sketch = sketch,
                         forging = if (sketch) null else forging[pos],
@@ -498,7 +498,7 @@ fun LetterTile(
     val corner = minOf(width, height) * 0.19f
     val shape = RoundedCornerShape(corner)
     val selected = selectedOrder != null
-    val wildcard = tile.shining == StarKind.AURORA && selectedOrder == null && !recap
+    val wildcard = tile.shining == StarKind.AURORA && (selectedOrder == null || tile.letter == '?') && !recap
     val settings = LocalTileSettings.current
     val still = recap || settings.motion == TileMotion.STILL
     val animated = !still && (tile.glowBonus > 0 || tile.lit || tile.hazard != null || tile.suppressed || effects.frost || effects.smoke)
@@ -551,7 +551,7 @@ fun LetterTile(
                 }
             }
             .clip(shape)
-            .then(if (recap) Modifier else Modifier.holdForInfo(card = { InfoText.tile(tile, fresh, price) }, onTap = onClick, tapEnabled = enabled, tapLabel = if (wildcard) "Choose Aurora letter" else "Use ${Letters.face(tile.letter)}")),
+            .then(if (recap) Modifier else Modifier.holdForInfo(card = { InfoText.tile(tile, fresh, price, wildcard) }, onTap = onClick, tapEnabled = enabled, tapLabel = if (wildcard) "Use Aurora wildcard" else "Use ${Letters.face(tile.letter)}")),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -720,8 +720,7 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
                         color = Palette.Mist, fontSize = 12.5.sp * k, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     state.selection.forEachIndexed { i, position ->
-                        val original = state.board[position]
-                        val tile = state.auroraLetters[position]?.let { original.copy(letter = it) } ?: original
+                        val tile = state.displayTile(position)
                         key(tile.id) {
                             val pop = remember { Animatable(0.2f) }
                             LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium)) }
@@ -732,7 +731,7 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
                                     .drawBehind { drawRoundRect(Palette.BrassDark, topLeft = Offset(0f, 2.dp.toPx()), size = size, cornerRadius = CornerRadius(7.dp.toPx())) }
                                     .background(tile.star?.let { Brush.verticalGradient(listOf(Palette.Ivory, starTint(it).copy(alpha = 0.55f))) } ?: Brush.verticalGradient(listOf(Palette.Ivory, Palette.Ivory)), RoundedCornerShape(7.dp))
                                     .onGloballyPositioned { anchors.wordLetters[i] = it.boundsInRoot().center }
-                                    .holdForInfo(card = { InfoText.tile(tile, false) }, onTap = { actions.onWordLetter(i) }, tapLabel = "Remove"),
+                                    .holdForInfo(card = { InfoText.tile(tile, false, wildcard = tile.letter == '?') }, onTap = { actions.onWordLetter(i) }, tapLabel = "Remove"),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(Letters.face(tile.letter), color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = (if (tile.letter == Letters.QU) 13.sp else 18.sp) * k)

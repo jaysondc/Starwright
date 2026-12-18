@@ -229,12 +229,14 @@ data class BattleState(
         val upcoming = if (forcedMove != null) (listOf(forcedMove) + fromPattern).take(count) else fromPattern
         return if (frozen || hushed) (listOf(EnemyMove.Rest) + upcoming.drop(1)).take(count) else upcoming
     }
-    val word: String get() = selectedTiles.joinToString("") { Letters.spelling(it.letter) }
-    val selectedTiles: List<Tile> get() = selection.map { position ->
+    fun displayTile(position: Int): Tile {
         val tile = board[position]
-        val letter = auroraLetters[position]
-        if (tile.shining == StarKind.AURORA && letter != null) tile.copy(letter = letter) else tile
+        if (position !in selection || tile.shining != StarKind.AURORA) return tile
+        return tile.copy(letter = auroraLetters[position] ?: '?')
     }
+
+    val word: String get() = selectedTiles.joinToString("") { Letters.spelling(it.letter) }
+    val selectedTiles: List<Tile> get() = selection.map(::displayTile)
     val isOver: Boolean get() = phase == Phase.VICTORY || phase == Phase.DEFEAT
     val heroVitality: Float get() = heroHp / heroMaxHp.toFloat()
     val enemyVitality: Float get() = enemyHp / enemy.maxHp.toFloat()
@@ -351,15 +353,11 @@ object BattleEngine {
 
     // ---- Spelling -------------------------------------------------------------------------
 
-    fun toggleTile(state: BattleState, position: Int, auroraLetter: Char? = null): BattleState {
+    fun toggleTile(state: BattleState, position: Int): BattleState {
         if (state.phase != Phase.PLAYER_TURN) return state
         if (position in state.selection) return removeLetter(state, state.selection.indexOf(position))
         val tile = state.board.tiles.getOrNull(position) ?: return state
         if (!tile.selectable) return state
-        if (tile.shining == StarKind.AURORA) {
-            if (auroraLetter == null || auroraLetter !in 'A'..'Z') return state
-            return state.copy(selection = state.selection + position, auroraLetters = state.auroraLetters + (position to auroraLetter))
-        }
         return state.copy(selection = state.selection + position)
     }
 
@@ -371,9 +369,28 @@ object BattleEngine {
 
     fun clearSelection(state: BattleState): BattleState = state.copy(selection = emptyList(), auroraLetters = emptyMap())
 
+    /** Re-evaluate all wildcards together, including after backtracking or changing a bonus. */
+    fun resolveAuroras(state: BattleState, words: WordList): BattleState {
+        val wild = state.selection.filter { state.board[it].shining == StarKind.AURORA }
+        if (wild.isEmpty()) return if (state.auroraLetters.isEmpty()) state else state.copy(auroraLetters = emptyMap())
+        val pattern = state.selection.map { if (it in wild) '?' else state.board[it].letter }.toCharArray()
+        val rank = compareBy<WordPreview> { it.damage }.thenBy { it.forge.quarters }.thenByDescending { it.word }
+        var best: WordPreview? = null
+        var result = state.copy(auroraLetters = emptyMap())
+        words.matchTiles(pattern) { letters ->
+            val candidate = state.copy(auroraLetters = wild.associateWith { letters[state.selection.indexOf(it)] })
+            val score = preview(candidate, words)
+            if (score.valid && (best == null || rank.compare(score, best!!) > 0)) {
+                best = score
+                result = candidate
+            }
+        }
+        return result
+    }
+
     fun preview(state: BattleState, words: WordList): WordPreview {
-        val word = state.word
         val tiles = state.selectedTiles
+        val word = tiles.joinToString("") { Letters.spelling(it.letter) }
         val missingChoice = state.selection.any { state.board[it].shining == StarKind.AURORA && it !in state.auroraLetters }
         val info = if (missingChoice || tiles.any { !it.selectable }) WordInfo(false) else words.info(word)
         val themed = Themes.boost(state.enemy, info)

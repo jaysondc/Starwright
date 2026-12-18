@@ -57,7 +57,7 @@ enum class StarKind(val label: String, val damagePct: Int, val effect: String, v
     AURORA(
         label = "Aurora",
         damagePct = 0,
-        effect = "Choose any letter when selected. The wildcard adds no letter power.",
+        effect = "Automatically completes the highest-damage word in your tile order. Adds no letter power.",
         forgedBy = "Spend three different shining celestial kinds in one word, or use Blank Page.",
         flavor = "Every letter is hidden in its light.",
     ),
@@ -106,5 +106,5 @@ object Stars {
         else -> ""
     }
 
-    internal fun roundLength(quarters: Int) = (quarters + 3) / 4
+    internal fun roundLength(quarters: Int) = ((quarters + 3) / 4).coerceAtMost(12)
 }

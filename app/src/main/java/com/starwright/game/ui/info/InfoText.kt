@@ -60,16 +60,17 @@ object InfoText {
     )
 
     /** [lurePrices] are what a luring tile costs this turn and then on each turn it has left. */
-    fun tile(tile: Tile, freshlyLit: Boolean, lurePrices: List<Int> = emptyList()): InfoCard {
+    fun tile(tile: Tile, freshlyLit: Boolean, lurePrices: List<Int> = emptyList(), wildcard: Boolean = false): InfoCard {
         val lines = buildList {
-            add("*${tile.power}* · *${Stars.formatWeight(tile.forgingWeight)}* forge length")
+            if (wildcard) add("*0* · Forge length uses the automatically matched letter.")
+            else add("*${tile.power}* · *${Stars.formatWeight(tile.forgingWeight)}* forge length")
             if (tile.glow) add("Glow · adjacent tiles gain 1, once per tile.")
             if (tile.glowBonus > 0) add("Includes +1 from Glow.")
             if (tile.resistant) add("Sealed · Oil and Wick cannot cleanse this hazard.")
-            if (tile.letter == Letters.QU) add("Counts as *2* letters.")
+            if (!wildcard && tile.letter == Letters.QU) add("Spells *2* letters.")
             tile.star?.let { add("${key(starKeyword(it))} {celestial tile}." + if (freshlyLit) " Just forged." else "") }
             tile.shining?.let { add(it.effect) }
-            if (tile.suppressed) add("Shadow drains power, length, and celestial effects.")
+            if (tile.suppressed) add("Shadow drains power, attack length, forge length and celestial effects.")
             tile.hazard?.let { hz ->
                 val expiry = when (hz) {
                     Hazard.LURING -> "bursts"
@@ -78,7 +79,7 @@ object InfoText {
                 }
                 add(key(hazardKeyword(hz)) + ": $expiry in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
                 if (hz == Hazard.SMOULDERING) add("Spend this coal to stop it. Smoke marks the next letter it will burn.")
-                if (hz == Hazard.SHADOWED && !tile.resistant) add("Use or cleanse it to restore nearby power, length, and bonuses.")
+                if (hz == Hazard.SHADOWED && !tile.resistant) add("Use or cleanse it to restore nearby power, attack length, forge length and bonuses.")
                 if (hz == Hazard.LURING) lurePrices.takeIf { it.isNotEmpty() }?.let { p ->
                     add("Using it costs *${p.first()}* HP now" + (if (p.size > 1) ", then " + p.drop(1).joinToString(", ") { "*$it*" } else "") + ". If it bursts: *${p.last()}*.")
                 }
@@ -88,10 +89,11 @@ object InfoText {
             }
         }
         val title = when {
+            wildcard -> "Aurora"
             tile.letter == Letters.QU -> "Qu"
             else -> tile.letter.toString()
         }
-        return InfoCard(title, lines, subject = if (tile.letter == Letters.QU) Keyword.QU else null)
+        return InfoCard(title, lines, subject = if (!wildcard && tile.letter == Letters.QU) Keyword.QU else null)
     }
 
     private fun itemLine(item: Item, state: BattleState?): String = when (item) {
@@ -197,7 +199,7 @@ object InfoText {
             is EnemyMove.Hollow -> "{Hollowed|Hollows} *${move.tiles}* tiles.${hits(move.damage)}"
             is EnemyMove.Root -> "{Rooted|Roots} *${move.tiles}* tiles for *${move.turns}* turns.${hits(move.damage)}"
             is EnemyMove.Drift -> "Sets *${move.tiles}* tiles {Drifting}.${hits(move.damage)}"
-            is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: Nearby tiles give no power or length.${hits(move.damage)}"
+            is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: Nearby tiles give no power, attack length or forge length.${hits(move.damage)}"
             is EnemyMove.Lure -> "Makes *1* tile {Luring}: it costs more HP each turn, then bursts.${hits(move.damage)}"
             is EnemyMove.Rime -> "{Rimed|Rimes} *${move.tiles}* tiles: using one replaces the tiles around it.${hits(move.damage)}"
             is EnemyMove.Smoulder -> "Plants *${move.tiles}* {Smouldering} coals. Spend them before they hit bottom.${hits(move.damage)}"
@@ -449,7 +451,7 @@ object InfoText {
         listOf(
             "Spell a word of *3*+ letters from any tiles, then {Cast} it.",
             "Longer words and rarer letters deal more {damage}.",
-            "Words with an effective length of *6* or more forge a {celestial tile} on a random replacement letter. Add letter bonuses before rounding up. Hold Cast to check the total.",
+            "Words with an effective length of *6* or more forge a {celestial tile} on a random replacement letter. Hollowed, Smouldering and shadow-drained tiles count as zero. Drifting counts as one without bonuses. Add letter bonuses, round up and cap at 12. Hold Cast to check the total.",
             "Each chapter's {bonus words} deal more. The map shows its theme.",
             "The enemy's next move shows above it. Moves repeat in order.",
             "{Shuffle} only previews a new order. It and items are {Free}. {New letters} {Ends turn|ends your turn}.",

@@ -78,7 +78,6 @@ data class Stage(
     val rewards: Rewards = Rewards(),
     /** An item waiting for the player to pick its tiles (Lantern Oil, Starseed); null when not picking. */
     val pick: ItemPick? = null,
-    val auroraPick: Int? = null,
     /** The shuffle preview: which square's tile each place shows. Null while the real board is up. */
     val shuffled: List<Int>? = null,
     /** The first shuffle preview ever explains itself. */
@@ -550,7 +549,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Battle input ---------------------------------------------------------------------
 
-    private val canAct: Boolean get() = !_stage.value.busy && !_leaveAsk.value && _stage.value.pick == null && _stage.value.auroraPick == null && _battle.value?.phase == Phase.PLAYER_TURN
+    private val canAct: Boolean get() = !_stage.value.busy && !_leaveAsk.value && _stage.value.pick == null && _battle.value?.phase == Phase.PLAYER_TURN
 
     /** Picking tiles for an item: the board is otherwise paused for input. */
     private val canPick: Boolean get() = _stage.value.pick != null && !_stage.value.busy && !_leaveAsk.value && _battle.value?.phase == Phase.PLAYER_TURN
@@ -559,7 +558,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (state != null) _inventory.value = state.inventory
     }
 
-    private fun setBattle(state: BattleState) {
+    private fun setBattle(next: BattleState) {
+        val state = _words.value?.let { BattleEngine.resolveAuroras(next, it) } ?: next
         _battle.value = state
         syncInventory(state)
         settle(state)
@@ -575,19 +575,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (canPick) { pickTile(position); return }
         if (!canAct) return
         val state = _battle.value ?: return
-        val tile = state.board.tiles.getOrNull(position) ?: return
-        if (tile.selectable && tile.shining == StarKind.AURORA && position !in state.selection) {
-            _stage.update { it.copy(auroraPick = position) }
-        } else setBattle(BattleEngine.toggleTile(state, position))
+        setBattle(BattleEngine.toggleTile(state, position))
     }
-
-    fun chooseAurora(letter: Char) {
-        val position = _stage.value.auroraPick ?: return
-        cancelAurora()
-        if (canAct) _battle.value?.let { setBattle(BattleEngine.toggleTile(it, position, letter)) }
-    }
-
-    fun cancelAurora() { _stage.update { it.copy(auroraPick = null) } }
 
     /** Toggles a tile in the item's pick; reaching the item's limit uses it at once. */
     private fun pickTile(position: Int) {
@@ -1018,7 +1007,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Puts a saved battle on screen: same board, health, turn and scene; a pending enemy turn plays out. */
-    private fun enterSaved(state: BattleState, index: Int, meta: Map<String, String>) {
+    private fun enterSaved(saved: BattleState, index: Int, meta: Map<String, String>) {
+        val state = _words.value?.let { BattleEngine.resolveAuroras(saved, it) } ?: saved
         job?.cancel()
         settled = state
         _battle.value = state

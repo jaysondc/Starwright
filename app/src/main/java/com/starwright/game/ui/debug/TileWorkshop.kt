@@ -28,8 +28,13 @@ internal fun TileWorkshop(initial: BoardShape, words: WordList?, back: () -> Uni
     var settings by remember { mutableStateOf(false) }
     val current = LocalTileSettings.current
     var style by remember { mutableStateOf(current) }
-    // Workshop spells use the printed letter for a wildcard, with its normal zero power.
-    val forge = if (words?.contains(board.spell(used)) == true) Stars.plan(used.map { board[it] }) else null
+    // Use the opening encounter for damage comparisons on the standalone board.
+    val encounter = remember { BattleEngine.start(Campaign.chapter1.battles.first(), Random(0)) }
+    val spell = remember(board, used, words) {
+        val state = encounter.copy(board = board, selection = used)
+        words?.let { BattleEngine.resolveAuroras(state, it) } ?: state
+    }
+    val forge = if (words?.contains(spell.word) == true) Stars.plan(spell.selectedTiles) else null
     val reach = board.reach(used)
     val halo = used.any { board[it].shining == StarKind.HALO }
     val smoke = if (halo) emptySet() else board.smokeTargets(used + reach.shattering)
@@ -81,15 +86,15 @@ internal fun TileWorkshop(initial: BoardShape, words: WordList?, back: () -> Uni
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         repeat(board.columns) { c ->
                             val p = r * board.columns + c
-                            LetterTile(board[p], side, selectedOrder = used.indexOf(p).takeIf { it >= 0 }?.plus(1),
-                                effects = board.plateEffects(p, used, reach, smoke), clock = clock, sketch = sketch) { paint(p) }
+                            LetterTile(spell.displayTile(p), side, selectedOrder = used.indexOf(p).takeIf { it >= 0 }?.plus(1),
+                                effects = board.plateEffects(p, used, reach, smoke, 100f * ((side + 6.dp) / side)), clock = clock, sketch = sketch) { paint(p) }
                         }
                     }
                 }
                 val tile = board[focus]
                 Text("$tool  ·  " + if (used.isEmpty()) listOfNotNull(Letters.face(tile.letter), tile.star?.label,
                     tile.hazard?.label, "${tile.power} power").joinToString(" · ")
-                    else "${board.spell(used)}  ·  ${used.sumOf { board[it].power }} power", color = Palette.Mint)
+                    else "${spell.word}  ·  ${used.sumOf { board[it].power }} power", color = Palette.Mint)
                 if (used.isNotEmpty()) Text(forge?.summary ?: "Not a word · no forge", color = Palette.Gold)
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                     fun advance() {

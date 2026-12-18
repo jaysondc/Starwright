@@ -142,25 +142,6 @@ fun BattleScreen(vm: GameViewModel) {
     val preview = remember(battle.board, battle.selection, battle.auroraLetters, battle.emberReady, battle.brace, battle.charms, battle.wordsCast, battle.enemyHp, words) {
         words?.let { com.starwright.game.logic.BattleEngine.preview(battle, it) } ?: WordPreview(battle.word, false, 0)
     }
-    if (stage.auroraPick != null) AlertDialog(
-        onDismissRequest = vm::cancelAurora,
-        title = { Text("Choose an Aurora letter") },
-        text = {
-            Column {
-                ('A'..'Z').chunked(5).forEach { letters ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        for (letter in letters) {
-                            TextButton(onClick = { vm.chooseAurora(letter) }, contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.weight(1f)) {
-                                Text(if (letter == 'Q') "Qu" else letter.toString())
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(vm::cancelAurora) { Text("Cancel") } },
-    )
     val confirmRedraw = remember(battle.enemy.id) { mutableStateOf(false) }
     if (confirmRedraw.value) AlertDialog(
         onDismissRequest = { confirmRedraw.value = false },
