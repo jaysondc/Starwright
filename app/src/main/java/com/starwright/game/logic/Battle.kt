@@ -189,13 +189,18 @@ data class BattleState(
     val enhancedCharmSlots: Int = 0,
     val companion: Charm? = null,
     val temporaryDewdrop: Boolean = false,
+    val bonusDewdrops: Int = 0,
+    val bonusEmber: Boolean = false,
+    val broochUsed: Boolean = false,
+    val anchorUsed: Boolean = false,
     val longestCast: WordRecord? = null,
     /** Only expedition battles track lifetime strikes here. Legacy screens have their own stats path. */
     val expeditionStats: Stats? = null,
 ) {
     fun available(item: Item): Int = when {
         item !in belt -> 0
-        item == Item.DEWDROP && temporaryDewdrop -> inventory[item] + 1
+        item == Item.DEWDROP -> inventory[item] + bonusDewdrops + if (temporaryDewdrop) 1 else 0
+        item == Item.EMBER_VIAL && bonusEmber -> inventory[item] + 1
         else -> inventory[item]
     }
 
@@ -280,7 +285,7 @@ object BattleEngine {
             board = board,
             charms = charms,
             enhancedCharmSlots = enhancedSlots,
-            ward = hero.moonlight + 3 * charms.take(enhancedSlots).count { it in listOf(Charm.GLOVES, Charm.HOURGLASS, Charm.PEBBLE) } +
+            ward = hero.moonlight + (if (charms.tier(Charm.VESPER_CHIME, enhancedSlots) == 3) 4 else 0) + 3 * charms.take(enhancedSlots).count { it in listOf(Charm.GLOVES, Charm.HOURGLASS, Charm.PEBBLE) } +
                 if (Charm.MOON_SHELL in charms) hero.maxHp * (if (Charm.MOON_SHELL in charms.take(enhancedSlots)) 15 else Charms.MOON_SHELL_PCT) / 100 else 0,
             guard = hero.guard,
             focusPct = hero.focusPct,
@@ -328,14 +333,14 @@ object BattleEngine {
     /** The Hourglass shortens hazards by a turn, all but the luring ones (see [lureCost]). */
     private fun hazardTurns(state: BattleState, hazard: Hazard, turns: Int = Board.HAZARD_TURNS): Int =
         when {
-            Charm.CLEAR_MIRROR in state.charms && hazard != Hazard.LURING -> (turns - 1).coerceAtLeast(0)
+            state.tier(Charm.VESPER_CHIME) >= 2 && hazard != Hazard.LURING -> (turns - 1).coerceAtLeast(0)
             Charm.HOURGLASS in state.charms && hazard != Hazard.LURING -> (turns - 1).coerceAtLeast(1)
             else -> turns
         }
 
     private fun resistsHazard(state: BattleState, hazard: Hazard): Boolean = when (hazard) {
         Hazard.HOLLOWED -> Charm.STONE_SCRIPT in state.charms || Charm.ANCHOR_SCRIPT in state.charms
-        Hazard.ROOTED -> Charm.ANCHOR_SCRIPT in state.charms
+        Hazard.ROOTED -> state.tier(Charm.STONE_SCRIPT) >= 2
         else -> false
     }
 
@@ -451,7 +456,7 @@ object BattleEngine {
         // Charm, star and hazard effects on Wren.
         val prism = if (Charm.PRISM in state.charms && preview.info.adjective) (if (state.isEnhanced(Charm.PRISM)) 5 else Charms.PRISM_HEAL) else 0
         val dew = tiles.count { it.shining == StarKind.NEBULA } * Stars.nebulaHeal(state.heroMaxHp)
-        val healed = minOf(if (meteor) state.heroMaxHp else (prism + dew) * Charms.healingPct(state.charms) / 100, state.heroMaxHp - state.heroHp)
+        val healed = minOf(if (meteor) state.heroMaxHp else (prism + dew) * state.healingPct / 100, state.heroMaxHp - state.heroHp)
         // Lures left unused on their last turn burst, unless the word wins.
         val burst = if (won) 0 else lureBurst(state)
         val costs = if (halo) 0 else preview.cost + burst
@@ -479,14 +484,15 @@ object BattleEngine {
         val (drops, rolled) = if (won) rollDrops(state, random) else emptyList<Item>() to state.luck
         // Tinder Box: about one word in four sets the enemy burning, on its own fair die. Flare tiles always do.
         val (lit, tinderLuck) = if (!won && Charm.TINDER_BOX in state.charms) rolled.oneIn(Luck.TINDER, Charms.TINDER_CHANCE, random) else false to rolled
-        val bleedChance = when {
-            Charm.THORN_RELIC in state.charms -> 50
-            Charm.BRIAR_FANG in state.charms -> 25
+        val bleedChance = when (state.tier(Charm.BRIAR_FANG)) {
+            3 -> 65
+            2 -> 50
+            1 -> 25
             else -> 0
         }
         val (bleeding, luck) = if (!won && bleedChance > 0)
             tinderLuck.chance("charm-bleed", bleedChance, random) else false to tinderLuck
-        val gemBoost = Charms.gemBoost(state.charms)
+        val gemBoost = 10 * state.tier(Charm.PRISM_CHAIN).coerceAtMost(2)
         val kindled = if (!won && tiles.any { it.shining == StarKind.FLARE })
             (total * Stars.FLARE_PCT / 100).coerceIn(Stars.FLARE_MIN, Stars.FLARE_MAX) else 0
         val alight = (if (lit) maxOf(2, total * (if (state.isEnhanced(Charm.TINDER_BOX)) 40 else Charms.TINDER_PCT) / 100) else 0)
@@ -615,10 +621,14 @@ object BattleEngine {
             enemyScorch = state.enemyScorch + alight,
             celestialBurn = if (kindled > 0) maxOf(state.celestialBurn, kindled) else state.celestialBurn,
             celestialBurnTurns = if (kindled > 0) maxOf(state.celestialBurnTurns, 3 + gemBoost / 10) else state.celestialBurnTurns,
-            bleedPower = if (bleeding) (if (bleedChance == 50) 4 else 1) else state.bleedPower,
+            bleedPower = if (bleeding) (if (bleedChance >= 50) 4 else 1) else state.bleedPower,
             bleedTurns = if (bleeding) 2 else state.bleedTurns,
-            ledgerReady = (Charm.PAINTER_LEDGER in state.charms && preview.info.adjective) ||
-                (Charm.WAYFARER_LEDGER in state.charms && preview.info.verb),
+            ledgerReady = when (state.tier(Charm.PAINTER_LEDGER)) {
+                1 -> preview.info.adjective
+                2 -> preview.info.verb
+                3 -> preview.info.adjective || preview.info.verb
+                else -> false
+            },
             mentorReady = false,
             starPoisonTurns = if (tiles.any { it.shining == StarKind.STAR }) maxOf(state.starPoisonTurns, 2 + if (gemBoost > 0) 1 else 0) else state.starPoisonTurns,
             moonTurns = maxOf(moonDuration, state.moonTurns),
@@ -635,11 +645,7 @@ object BattleEngine {
      */
     fun rollDrops(state: BattleState, random: Random): Pair<List<Item>, Luck> {
         // Whether it drops at all depends on its role (regulars sometimes, bosses always), on its own fair die.
-        val dropBoost = when {
-            Charm.SUPPLY_CASE in state.charms -> 50
-            Charm.BOTTLE_RACK in state.charms -> 25
-            else -> 0
-        }
+        val dropBoost = 25 * state.tier(Charm.BOTTLE_RACK).coerceAtMost(2)
         val guaranteed = state.expeditionStats != null && state.enemy.role == Role.ELITE
         val table = if (state.guardianGear) state.enemy.drops.guardianSupplies() else state.enemy.drops
         val (drops0, luck0) = if (guaranteed) table.rollFair(state.luck, random)
@@ -648,6 +654,15 @@ object BattleEngine {
         }
         var drops = drops0
         var luck = luck0
+        if (state.tier(Charm.BOTTLE_RACK) == 3) {
+            val (extra, rolled) = luck.chance("supply-case", 20, random)
+            luck = rolled
+            if (extra) {
+                val (more, finalLuck) = table.copy(count = 1).rollFair(luck, random)
+                drops = drops + more
+                luck = finalLuck
+            }
+        }
         if (Charm.PEBBLE in state.charms) {
             val (extra, afterPebble) = luck.oneIn(Luck.PEBBLE, Charms.PEBBLE_CHANCE, random)
             luck = afterPebble
@@ -687,7 +702,7 @@ object BattleEngine {
         val rewards = when {
             roll == null -> emptyList()
             roll >= 90 -> listOf(StarKind.FLARE)
-            Charm.SKY_HELM in state.charms -> when {
+            state.tier(Charm.CLOUD_CAP) >= 2 -> when {
                 roll < 50 -> listOf(StarKind.STAR, StarKind.STAR)
                 roll < 75 -> listOf(StarKind.NEBULA)
                 else -> listOf(StarKind.NEBULA, StarKind.NEBULA)
@@ -704,6 +719,7 @@ object BattleEngine {
         }
         return state.copy(
             board = redrawn,
+            ward = state.ward + if (state.tier(Charm.CLOUD_CAP) == 3) 5 else 0,
             hardened = (state.hardened - 1).coerceAtLeast(0),
             muted = (state.muted - 1).coerceAtLeast(0),
             barbTurns = (state.barbTurns - 1).coerceAtLeast(0),
@@ -724,7 +740,7 @@ object BattleEngine {
     private fun chargeFamiliar(state: BattleState, won: Boolean): Int =
         if (state.familiar != null && state.familiar != Charm.MOSS_FOX && !won) minOf(Charms.FAMILIAR_TURNS, state.familiarCharge + 1) else state.familiarCharge
 
-    fun dewdropHeal(state: BattleState): Int = (if (state.guardianGear) minOf(state.heroMaxHp, Items.DEWDROP_HEAL) else Items.dewdropHeal(state.heroMaxHp)) * Charms.healingPct(state.charms) / 100 + if (Charm.DEWCUP in state.charms) (if (state.isEnhanced(Charm.DEWCUP)) 12 else Charms.DEWCUP_BONUS) else 0
+    fun dewdropHeal(state: BattleState): Int = (if (state.guardianGear) minOf(state.heroMaxHp, Items.DEWDROP_HEAL) else Items.dewdropHeal(state.heroMaxHp)) * state.healingPct / 100 + if (Charm.DEWCUP in state.charms) (if (state.isEnhanced(Charm.DEWCUP)) 12 else Charms.DEWCUP_BONUS) else 0
 
     /** Why an item can't be used right now, or null if it can. */
     fun whyNot(state: BattleState, item: Item): String? = when {
@@ -786,7 +802,10 @@ object BattleEngine {
         if (!state.guardianGear && item == Item.LANTERN_OIL && targets.isNotEmpty() && lanternTargets(state, targets).isEmpty()) return state
         val complimentary = item == Item.DEWDROP && state.temporaryDewdrop
         val spent = state.copy(
-            inventory = if (complimentary) state.inventory else state.inventory.remove(item),
+            bonusDewdrops = if (item == Item.DEWDROP && state.bonusDewdrops > 0) state.bonusDewdrops - 1 else state.bonusDewdrops,
+            bonusEmber = state.bonusEmber && item != Item.EMBER_VIAL,
+            inventory = if (complimentary || (item == Item.DEWDROP && state.bonusDewdrops > 0) ||
+                (item == Item.EMBER_VIAL && state.bonusEmber)) state.inventory else state.inventory.remove(item),
             temporaryDewdrop = state.temporaryDewdrop && !complimentary,
             itemUsed = state.itemUsed || !state.guardianGear || item !in Items.potions,
             spent = state.spent + item,
@@ -885,6 +904,7 @@ object BattleEngine {
         var rawHits: List<Int> = emptyList()
         var enemyHeal = 0
         var brace = state.brace
+        var anchorUsed = state.anchorUsed
         var targets: List<Int> = emptyList()
         var windUp = state.windUp
         var hardened = state.hardened
@@ -922,7 +942,8 @@ object BattleEngine {
                 action = "plants ${targets.size} burning coals"
             }
             is EnemyMove.Freeze -> {
-                place(move.tiles, Hazard.FROZEN, Board.FREEZE_TURNS)
+                if (!anchorUsed && state.tier(Charm.STONE_SCRIPT) == 3) anchorUsed = true
+                else place(move.tiles, Hazard.FROZEN, Board.FREEZE_TURNS)
                 rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
                 action = "freezes ${targets.size} tiles"
             }
@@ -1009,7 +1030,12 @@ object BattleEngine {
         if (state.moonTurns > 0) shaped = shaped.map { (it + 1) / 2 }
         val thimble = (if (state.foxForm == FoxForm.STONE) 1 else 0) + Charms.thimble(state.charms) + if (state.isEnhanced(Charm.THIMBLE) || state.isEnhanced(Charm.SILVER_THIMBLE)) 1 else 0
         val cap = maxOf(1, state.heroMaxHp * Enemies.HIT_CAP_PCT / 100)
-        val hits = shaped.map { minOf(cap, maxOf(1, it - thimble - state.guard)) }
+        val block = state.isEnhanced(Charm.STEADY_BROOCH) && !state.broochUsed &&
+            shaped.isNotEmpty() && !state.invincible && !state.haloProtection
+        val hits = shaped.mapIndexed { index, raw ->
+            val hit = minOf(cap, maxOf(1, raw - thimble - state.guard))
+            if (block && index == 0) (hit - 4).coerceAtLeast(0) else hit
+        }
         val incoming = if (state.invincible || state.haloProtection) 0 else hits.sum()
         val absorbed = minOf(state.ward, incoming)
         val damage = incoming - absorbed
@@ -1019,7 +1045,7 @@ object BattleEngine {
 
         var heroHp = maxOf(0, state.heroHp - damage)
         if (heroHp > 0 && state.foxForm == FoxForm.BLOOM) {
-            heroHp = minOf(state.heroMaxHp, heroHp + 2 * Charms.healingPct(state.charms) / 100)
+            heroHp = minOf(state.heroMaxHp, heroHp + 2 * state.healingPct / 100)
         }
         // Last Light: once per battle, a knockout leaves Wren standing at 1.
         val lastLight = heroHp == 0 && Charm.LAST_LIGHT in state.charms && !state.lastLightUsed
@@ -1147,6 +1173,7 @@ object BattleEngine {
             }, frozen = state.frozen)
 
         val resolved = state.copy(
+            anchorUsed = anchorUsed, broochUsed = state.broochUsed || block,
             heroHp = heroHp,
             enemyHp = hpAfterMove,
             board = finalBoard,

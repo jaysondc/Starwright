@@ -75,6 +75,10 @@ object BattleSave {
         add("enhanced=${state.enhancedCharmSlots}")
         state.companion?.let { add("companion=${it.name}") }
         add("temporary=${state.temporaryDewdrop}")
+        add("broochUsed=${state.broochUsed}")
+        add("anchorUsed=${state.anchorUsed}")
+        add("bonusEmber=${state.bonusEmber}")
+        add("bonusDewdrops=${state.bonusDewdrops}")
         state.longestCast?.let { add("longest=${it.word}:${it.damage}") }
         state.expeditionStats?.let { add("expeditionStats=${it.encode()}") }
         add("charms=${state.charms.joinToString(",") { it.name }}")
@@ -170,6 +174,8 @@ object BattleSave {
             enhancedCharmSlots = int("enhanced") ?: 0,
             companion = Charm.entries.find { it.name == m["companion"] && it.familiar },
             temporaryDewdrop = m["temporary"] == "true",
+            bonusDewdrops = m["bonusDewdrops"]?.toInt() ?: 0, bonusEmber = m["bonusEmber"] == "true",
+            broochUsed = m["broochUsed"] == "true", anchorUsed = m["anchorUsed"] == "true",
             longestCast = m["longest"]?.let { WordRecord(it.substringBefore(':'), it.substringAfter(':').toIntOrNull() ?: return null) },
             expeditionStats = m["expeditionStats"]?.let(Stats::decode),
             charms = m["charms"].orEmpty().split(",").mapNotNull { n -> Charm.entries.firstOrNull { it.name == n } },

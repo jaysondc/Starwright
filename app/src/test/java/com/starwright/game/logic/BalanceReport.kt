@@ -4,7 +4,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
@@ -17,7 +16,7 @@ import kotlin.random.Random
  * Set `STARWRIGHT_BOARD=5x4` for the roomier board. The bot is `tools/balance_sim.py`'s search model: each turn it
  * finds two words (favoring short ones, obscure ones rarely) and casts whichever deals more, celestial tiles, bonus words
  * and traits included. Its skill grows from Beginner at chapter 1 to Casual at chapter 10 and past it after; it has
- * the level the campaign gives, charms as a flat +15% (Act I) or +30% (Act II), and no items.
+ * route-specific first-clear XP and guardian equipment. See docs/EXPEDITION_BASELINE.md.
  */
 class BalanceReport {
 
@@ -50,6 +49,8 @@ class BalanceReport {
         }
     }
 
+    private val masks by lazy { IntArray(entries.size) { entries[it].mask } }
+
     private fun skill(chapter: Int): Double = if (chapter <= 10) 0.65 + 0.30 * (chapter - 1) / 9 else 0.95 + 0.015 * (chapter - 10)
 
     /** How much enemy HP the reference player would give up to save one of Wren's. */
@@ -78,8 +79,8 @@ class BalanceReport {
             }
         }
         return e.tiles.map { letter ->
-            board.tiles.indices.filter { !used[it] && board[it].selectable && board[it].letter == letter }
-                .maxByOrNull(::appeal)?.also { used[it] = true } ?: return null
+            board.tiles.indices.filter { !used[it] && board[it].selectable && (board[it].letter == letter || board[it].shining == StarKind.AURORA) }
+                .maxByOrNull { if (board[it].shining == StarKind.AURORA) -100 else appeal(it) }?.also { used[it] = true } ?: return null
         }
     }
 
@@ -101,9 +102,24 @@ class BalanceReport {
 
     private fun chooseWord(state: BattleState, random: Random, g: Double): BattleState? {
         val have = IntArray(26)
-        state.board.tiles.filter { it.selectable }.forEach { have[it.letter - 'A']++ }
-        val haveMask = have.indices.filter { have[it] > 0 }.fold(0) { m, k -> m or (1 shl k) }
-        val found = entries.filter { e -> e.mask and haveMask.inv() == 0 && e.counts.indices.all { e.counts[it] <= have[it] } }
+        var wild = 0
+        for (tile in state.board.tiles) if (tile.selectable) {
+            if (tile.shining == StarKind.AURORA) wild++ else have[tile.letter - 'A']++
+        }
+        val absent = have.indices.filter { have[it] > 0 }.fold(0) { m, k -> m or (1 shl k) }.inv()
+        // Scan compact masks before touching the dictionary objects.
+        val found = mutableListOf<Entry>()
+        val index = masks
+        for (i in index.indices) {
+            if ((index[i] and absent).countOneBits() > wild) continue
+            val e = entries[i]
+            var missing = 0
+            for (k in have.indices) {
+                missing += (e.counts[k] - have[k]).coerceAtLeast(0)
+                if (missing > wild) break
+            }
+            if (missing <= wild) found += e
+        }
         if (found.isEmpty()) return null
         val weights = found.map { g.pow(it.word.length - 3) * if (it.tagged) 1.0 else 0.15 }
         val total = weights.sum()
@@ -118,7 +134,8 @@ class BalanceReport {
             val picks = List(2) { sample() } + listOfNotNull(if (lured.isEmpty()) null else (1..12).firstNotNullOfOrNull { sample().takeIf { e -> e.tiles.any { c -> c in lured } } })
             val options = picks.mapNotNull { e ->
                 val positions = place(state.board, e) ?: return@mapNotNull null
-                val spelled = positions.fold(state.copy(selection = emptyList())) { s, p -> BattleEngine.toggleTile(s, p) }
+                val selected = positions.fold(state.copy(selection = emptyList())) { s, p -> BattleEngine.toggleTile(s, p) }
+                val spelled = BattleEngine.resolveAuroras(selected, words)
                 val preview = BattleEngine.preview(spelled, words)
                 if (preview.valid) spelled to worth(spelled, preview) else null
             }
@@ -127,27 +144,25 @@ class BalanceReport {
         return null
     }
 
-    private data class Run(val won: Boolean, val turns: Int, val damage: Int, val hpLostPct: Int, val perEnemyTurnPct: Double)
+    private data class Run(val won: Boolean, val turns: Int, val damage: Int, val hpLostPct: Int)
 
-    private fun play(enemy: EnemyDef, chapter: Int, shape: BoardShape, seed: Int): Run {
-        val random = Random(seed)
-        val level = (1 + 1.3 * (chapter - 1)).roundToInt().coerceIn(1, Levels.MAX)
-        val hero = Levels.stats(level)
-        val charms = if (chapter <= 10) 15 else 30
-        val s = BattleEngine.start(enemy, random, Inventory(), hero = hero, playable = { words.isPlayable(it) }, shape = shape)
-        return fight(s.copy(focusPct = s.focusPct + charms), chapter, random).first
-    }
-
-    private fun fight(opening: BattleState, chapter: Int, random: Random): Pair<Run, BattleState> {
+    private fun fight(opening: BattleState, chapter: Int, random: Random, supplies: Boolean): Pair<Run, BattleState> {
         var s = opening
         var turns = 0
         var dealt = 0
         var lowest = s.heroHp
-        var enemyTurns = 0
         while (!s.isOver && turns < 40) {
             s = when (s.phase) {
                 Phase.PLAYER_TURN -> {
                     turns++
+                    if (supplies) {
+                        fun use(item: Item) {
+                            if (BattleEngine.canUse(s, item)) s = BattleEngine.useItem(s, item)
+                        }
+                        if (s.heroHp * 2 <= s.heroMaxHp) use(Item.DEWDROP)
+                        if (s.board.tiles.count { it.hazard != null } >= 3) use(Item.LANTERN_OIL)
+                        if (turns == 1 && s.enemy.role != Role.REGULAR) use(Item.EMBER_VIAL)
+                    }
                     val spelled = chooseWord(s, random, skill(chapter))
                     if (spelled == null) BattleEngine.newLetters(s, random) { words.isPlayable(it) }
                     else {
@@ -155,7 +170,7 @@ class BalanceReport {
                         BattleEngine.cast(spelled, words, random) { words.isPlayable(it) }.also { dealt += (before - it.enemyHp).coerceAtLeast(0) }
                     }
                 }
-                Phase.ENEMY_TURN -> BattleEngine.enemyTurn(s, random).also { enemyTurns++ }
+                Phase.ENEMY_TURN -> BattleEngine.enemyTurn(s, random)
                 else -> s
             }
             // A win heals Wren, so the low point is what the fight cost.
@@ -163,7 +178,7 @@ class BalanceReport {
         }
         val won = s.phase == Phase.VICTORY
         val lost = (s.heroMaxHp - minOf(lowest, s.heroHp)) * 100 / s.heroMaxHp
-        return Run(won, turns, dealt, lost, (s.heroMaxHp - lowest) * 100.0 / s.heroMaxHp / maxOf(1, enemyTurns)) to s
+        return Run(won, turns, dealt, lost) to s
     }
 
     @Test
@@ -171,74 +186,92 @@ class BalanceReport {
         assumeTrue(System.getenv("STARWRIGHT_BALANCE") != null)
         val shape = if (System.getenv("STARWRIGHT_BOARD") == "5x4") BoardShape.WIDE else BoardShape.SQUARE
         val trials = System.getenv("STARWRIGHT_TRIALS")?.toIntOrNull() ?: 16
-        val target = mapOf(Role.REGULAR to "~30%", Role.ELITE to "~50%", Role.BOSS to "~70%", Role.FINALE to "~85%")
-        val out = StringBuilder("${shape.label} board, $trials runs per battle, no items\n")
-        out.append(String.format("%-4s %-28s %-8s %4s %6s %8s %7s %6s %7s %6s  %s%n", "ch", "enemy", "role", "HP", "win%", "turns", "dmg/t", "Dref", "HPlost", "/turn", "target"))
-        val byRole = mutableMapOf<Role, MutableList<Run>>()
-        for (chapter in Campaign.chapters) for (enemy in chapter.battles) {
-            val runs = (1..trials).map { play(enemy, chapter.number, shape, it * 7919 + chapter.number) }
-            if (!chapter.setPiece) byRole.getOrPut(enemy.role) { mutableListOf() } += runs
-            val dref = 12.5 + 1.25 * chapter.number
-            out.append(String.format(
-                "%-4d %-28s %-8s %4d %5d%% %8.1f %7.1f %6.1f %6d%% %5.1f%%  %s%n",
-                chapter.number, enemy.name.take(28), enemy.role.name.lowercase(), enemy.maxHp,
-                runs.count { it.won } * 100 / runs.size, runs.map { it.turns }.average(),
-                runs.sumOf { it.damage }.toDouble() / runs.sumOf { it.turns }, dref, runs.map { it.hpLostPct }.average().roundToInt(),
-                runs.map { it.perEnemyTurnPct }.average(),
-                if (chapter.setPiece) "set piece" else target[enemy.role],
-            ))
-        }
-        out.append("\nBy role (set pieces left out): win%, turns, HP lost, HP lost per enemy turn\n")
-        byRole.forEach { (role, runs) ->
-            out.append(String.format(
-                "%-8s %3d%%  %4.1f  %3d%%  %4.1f%%%n", role.name.lowercase(), runs.count { it.won } * 100 / runs.size,
-                runs.map { it.turns }.average(), runs.map { it.hpLostPct }.average().roundToInt(), runs.map { it.perEnemyTurnPct }.average(),
-            ))
-        }
-        File("build/balance${if (shape == BoardShape.WIDE) "-5x4" else ""}.txt").writeText(out.toString())
-        println(out)
-        expeditions(shape, trials)
-    }
-
-    /** First visits with prior chapters cleared once, including elites. No synthetic focus or items. */
-    private fun expeditions(shape: BoardShape, trials: Int) {
-        val out = StringBuilder("area gear clears mastered retries / $trials attempts per row\n")
-        for (area in (1..13).toList() + 20) {
-            val prior = Campaign.chapters.filter { it.number < area }
-            val xp = prior.sumOf { ch -> ch.battles.sumOf { Levels.xpForWin(ch.number, it.role, true) } }
-            val progress = ExpeditionProgress(prior.map { it.number }.toSet(), guardianGear = true)
-            val history = ExpeditionHistory(xp = xp, progress = progress).backfillCampaignGear()
-            val available = listOf(Charm.STONE_SCRIPT, Charm.BRASS_SPURS, Charm.CLEAR_MIRROR, Charm.VESPER_CHIME,
-                Charm.PAINTER_LEDGER, Charm.TRAIL_RATION).filter { it in history.owned }
-            for (slots in if (area in 2..3) listOf(1, 2) else listOf(progress.capacity.charmSlots)) {
-                val setup = ExpeditionSetup(available.take(slots), companion = listOf(Charm.MOTH_GUIDE, Charm.TANSY).firstOrNull { it in history.owned })
-                var clears = 0
-                var mastered = 0
-                var retries = 0
-                repeat(trials) { i ->
-                    val random = Random((i + 1) * 7919 + area)
-                    var run = Expedition.prepare(area, history = history).depart(setup, random, shape = shape, playable = words::isPlayable)
-                    while (run.stage == ExpeditionStage.ENCOUNTER) {
-                        val battle = fight(checkNotNull(run.start), area, random).second
-                        check(battle.isOver)
-                        run = run.finish(battle)
-                        if (run.cleared || run.stage == ExpeditionStage.DEFEAT) break
-                        if (run.stage == ExpeditionStage.RETRY) {
-                            retries++
-                            run = run.retry()
-                        } else {
-                            run = run.leaveResult()
-                            if (run.stage == ExpeditionStage.FORK) run = run.chooseRoute(true)
-                            run = run.arrive(random, playable = words::isPlayable)
-                        }
+        require(trials > 0)
+        val rows = File("build/expeditions-${shape.name}.txt")
+        val fights = File("build/balance${if (shape == BoardShape.WIDE) "-5x4" else ""}.txt")
+        rows.printWriter().use { out ->
+            fights.printWriter().use { details ->
+                out.println("area route supplies trials clears mastered retries turnsOnClears itemsUsed gear")
+                details.println("area role reached wins meanTurns meanHpLostPct damagePerTurn enemy")
+                val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+                try {
+                    Campaign.chapters.map { chapter ->
+                        pool.submit<Pair<String, String>> { simulate(chapter, shape, trials) }
+                    }.forEach { future ->
+                        val (summary, battles) = future.get()
+                        out.print(summary)
+                        details.print(battles)
+                        out.flush()
                     }
-                    if (run.cleared) clears++
-                    if (run.earnedMastery) mastered++
+                } finally {
+                    pool.shutdownNow()
                 }
-                out.appendLine("$area ${setup.charms.size} $clears $mastered $retries")
             }
         }
-        File("build/expeditions-${shape.name}.txt").writeText(out.toString())
+    }
+
+    private fun simulate(chapter: Chapter, shape: BoardShape, trials: Int): Pair<String, String> {
+        val rows = StringBuilder()
+        val fights = StringBuilder()
+        val area = chapter.number
+        for (elite in listOf(false, true)) for (supplies in listOf(false, true)) {
+            val prior = Campaign.chapters.filter { it.number < area }
+            val xp = prior.sumOf { ch ->
+                (if (elite) ch.battles else Campaign.required(ch)).sumOf { Levels.xpForWin(ch.number, it.role, true) }
+            }
+            val cleared = prior.map { it.number }.toSet()
+            val marks = if (System.getenv("STARWRIGHT_MASTERY") == "1") cleared else emptySet()
+            val progress = ExpeditionProgress(cleared, marks, guardianGear = true)
+            val history = ExpeditionHistory(xp = xp, progress = progress).backfillCampaignGear()
+            val gear = listOf(Charm.BRASS_SPURS, Charm.PRISM_STAFF, Charm.PRISM_CHAIN,
+                Charm.PAINTER_LEDGER, Charm.TRAIL_RATION).filter { it in history.owned }.take(2)
+            val companion = listOf(Charm.LARK_MENTOR, Charm.MOTH_GUIDE, Charm.TANSY).firstOrNull { it in history.owned }
+            val setup = ExpeditionSetup(gear, companion = companion)
+            val results = mutableMapOf<EnemyDef, MutableList<Run>>()
+            var clears = 0
+            var mastered = 0
+            var retries = 0
+            var turnsOnClears = 0
+            var items = 0
+            repeat(trials) { i ->
+                val random = Random((i + 1) * 7919 + area)
+                var run = Expedition.prepare(area, history = history).depart(setup, random, shape = shape, playable = words::isPlayable)
+                var turns = 0
+                var retrying = false
+                while (run.stage == ExpeditionStage.ENCOUNTER) {
+                    val (stats, battle) = fight(checkNotNull(run.start), area, random, supplies)
+                    check(battle.isOver)
+                    if (!retrying) results.getOrPut(battle.enemy) { mutableListOf() } += stats
+                    turns += stats.turns
+                    items += battle.spent.size
+                    run = run.finish(battle)
+                    if (run.cleared || run.stage == ExpeditionStage.DEFEAT) break
+                    retrying = run.stage == ExpeditionStage.RETRY
+                    if (retrying) {
+                        retries++
+                        run = run.retry()
+                    } else {
+                        run = run.leaveResult()
+                        if (run.stage == ExpeditionStage.FORK) run = run.chooseRoute(elite)
+                        run = run.arrive(random, playable = words::isPlayable)
+                    }
+                }
+                check(run.cleared || run.stage == ExpeditionStage.DEFEAT)
+                if (run.cleared) {
+                    clears++
+                    turnsOnClears += turns
+                }
+                if (run.earnedMastery) mastered++
+            }
+            val route = if (elite) "full" else "direct"
+            rows.appendLine("$area $route $supplies $trials $clears $mastered $retries $turnsOnClears $items ${(gear + listOfNotNull(companion)).joinToString(",")}")
+            if (elite && !supplies) for ((enemy, runs) in results) {
+                fights.appendLine(String.format(java.util.Locale.ROOT, "%d %s %d %d %.2f %.2f %.2f %s",
+                    area, enemy.role, runs.size, runs.count { it.won }, runs.map { it.turns }.average(),
+                    runs.map { it.hpLostPct }.average(), runs.sumOf { it.damage }.toDouble() / runs.sumOf { it.turns }, enemy.name))
+            }
+        }
+        return rows.toString() to fights.toString()
     }
 
     /** Paired starting boards against the same mix of hazards and celestial tiles. */

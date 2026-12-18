@@ -27,7 +27,7 @@ data class ExpeditionProgress(
 
     val wickUnlocked: Boolean get() = (if (guardianGear) 3 else LIGHTHOUSE) in relit
 
-    val capacity: EquipmentCapacity get() = if (guardianGear) EquipmentCapacity(2, Items.campaignItems.size, if (wickUnlocked) 1 else 0, 0) else EquipmentCapacity(
+    val capacity: EquipmentCapacity get() = if (guardianGear) EquipmentCapacity(2, Items.campaignItems.size, if (wickUnlocked) 1 else 0, masterySlots.count { mastered.size >= it }) else EquipmentCapacity(
         charmSlots = 1 + charmThresholds.count { relit.size >= it },
         itemSlots = 1 + itemThresholds.count { relit.size >= it },
         companionSlots = if (wickUnlocked) 1 else 0,
@@ -36,9 +36,10 @@ data class ExpeditionProgress(
 
     val nextCharm get() = if (guardianGear) null else charmThresholds.firstOrNull { it > relit.size }
     val nextItem get() = if (guardianGear) null else itemThresholds.firstOrNull { it > relit.size }
-    val nextEnhancement get() = if (guardianGear) null else enhancementThresholds.firstOrNull { it > mastered.size }
+    val nextEnhancement get() = (if (guardianGear) masterySlots else enhancementThresholds).firstOrNull { it > mastered.size }
 
     private companion object {
+        val masterySlots = listOf(3, 10)
         val charmThresholds = listOf(1, 5)
         val itemThresholds = listOf(3, 10)
         val enhancementThresholds = listOf(1, 8, 20)

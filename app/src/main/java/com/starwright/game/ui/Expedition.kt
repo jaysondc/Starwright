@@ -71,12 +71,26 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
             .map { it.intent().substringBefore(' ') }.distinct()
     }
     EquipmentDialog(chapter.title, { vm.tent.value = null }, vm::depart) {
+        val diamonds = visit.profile.history.progress.mastered.size
+        Text("${Mastery.title(diamonds)} · ◆ $diamonds / 30", color = Palette.Gold)
+        Mastery.milestones.entries.firstOrNull { it.key > diamonds }?.let {
+            Text("Next · ${it.value} at ${it.key} diamonds", style = MaterialTheme.typography.bodySmall)
+        }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(Modifier.widthIn(max = 370.dp)) {
-                com.starwright.game.ui.codex.Cord(gear.charms, capacity.charmSlots) { charm ->
+                com.starwright.game.ui.codex.Cord(gear.charms, capacity.charmSlots, diamonds, capacity.enhancedSlots) { charm ->
                     select(gear.copy(charms = gear.charms - charm))
                 }
             }
+        }
+        gear.charms.forEachIndexed { index, charm ->
+            val upgraded = index < capacity.enhancedSlots
+            val label = if (upgraded) "◆ Lv. ${charm.baseLevel} → ${charm.baseLevel + 1}" else "Lv. ${charm.baseLevel}"
+            Text("${charm.label} · $label\n${if (upgraded) charm.upgradedEffect else charm.effect}",
+                color = if (upgraded) Palette.Mint else Palette.GoldPale, style = MaterialTheme.typography.bodySmall)
+        }
+        if (gear.charms.size == 2 && capacity.enhancedSlots == 1) {
+            TextButton(onClick = { select(gear.copy(charms = gear.charms.reversed())) }) { Text("Swap charm positions") }
         }
         chapter.theme?.let { Text("Bonus words · ${it.label}", color = Palette.Mint) }
         if (threats.isNotEmpty()) Text("Watch for ${threats.joinToString(", ")}", color = Palette.Rose)

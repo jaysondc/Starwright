@@ -68,6 +68,12 @@ internal fun AreaDetails(chapter: Chapter, history: ExpeditionHistory, close: ()
                 }
                 HorizontalDivider(color = Palette.Dusk)
                 Text("Equipment milestones", color = Palette.Gold, fontWeight = FontWeight.Bold)
+                if (progress.guardianGear && progress.mastered.isNotEmpty()) {
+                    Text("Diamond collection · ${progress.mastered.size}/30", color = Palette.Mint)
+                    for ((count, reward) in com.starwright.game.logic.Mastery.milestones) {
+                        Text("${if (progress.mastered.size >= count) "◆" else "◇"} $count · $reward", color = Palette.GoldPale)
+                    }
+                }
                 for (line in progress.milestones()) Text(line, color = Palette.GoldPale)
             }
         },

@@ -383,7 +383,7 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
 @Composable
 internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
     if (!enemy) {
-        state.charms.filter { !it.familiar }.forEach { charm -> Chip(charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm)) }
+        state.charms.filter { !it.familiar }.forEach { charm -> Chip((if (state.isEnhanced(charm)) "◆ " else "") + charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm)) }
         state.familiar?.let {
             if (state.foxForm != null) Chip("Moss Fox · ${state.foxForm.name.lowercase()}", Palette.Mint, InfoText.charm(it))
             else FamiliarChip(it, state.familiarCharge)

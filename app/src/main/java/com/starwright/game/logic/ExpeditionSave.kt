@@ -55,6 +55,8 @@ object ExpeditionSave {
                 put("opening", run.start?.let(BattleSave::encode))
                 put("carry", run.carriedBoard?.let(BattleSave::snapshot))
                 put("temporary", run.temporaryDewdrop)
+                put("bonusDewdrops", run.bonusDewdrops)
+                put("bonusEmber", run.bonusEmber)
                 put("retries", run.retriesLeft)
                 put("elite", run.eliteWon)
                 put("redraw", run.usedNewLetters)
@@ -138,6 +140,7 @@ object ExpeditionSave {
                     profile, flag("temporary"), required("retries").toInt(), flag("elite"), flag("redraw"),
                     ExpeditionRecords(required("turns").toInt(), required("damage").toInt(), required("items").toInt(),
                         word("longest"), word("strongest")),
+                    get("bonusDewdrops")?.toInt() ?: 0, get("bonusEmber") == "true",
                 )
                 val rewards = get("reward.xp")?.let {
                     PendingRewards(it.toInt(), required("reward.from").toInt(), required("reward.to").toInt(),

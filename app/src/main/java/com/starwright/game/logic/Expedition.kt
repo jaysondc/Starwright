@@ -43,6 +43,8 @@ data class Expedition private constructor(
     val usedNewLetters: Boolean = false,
     val records: ExpeditionRecords = ExpeditionRecords(),
     val history: ExpeditionHistory = ExpeditionHistory(),
+    val bonusDewdrops: Int = 0,
+    val bonusEmber: Boolean = false,
 ) {
     companion object {
         private const val INITIAL_RETRIES = 2
@@ -51,7 +53,7 @@ data class Expedition private constructor(
         internal fun restore(
             area: Int, enemyId: String, stage: ExpeditionStage, setup: ExpeditionSetup?,
             start: BattleState?, carried: Board?, profile: CampaignSave.MapState, temporary: Boolean,
-            retries: Int, elite: Boolean, redraw: Boolean, records: ExpeditionRecords,
+            retries: Int, elite: Boolean, redraw: Boolean, records: ExpeditionRecords, bonusDewdrops: Int = 0, bonusEmber: Boolean = false,
         ): Expedition {
             val chapter = Campaign.chapters.single { it.number == area }
             require(chapter.battles.any { it.id == enemyId })
@@ -62,7 +64,7 @@ data class Expedition private constructor(
                 require(start?.enemy?.id == enemyId)
             }
             return Expedition(area, enemyId, stage, setup, start, carried, profile.luck, profile.inventory,
-                temporary, retries, elite, redraw, records, profile.history)
+                temporary, retries, elite, redraw, records, profile.history, bonusDewdrops, bonusEmber)
         }
 
         fun prepare(
@@ -113,7 +115,10 @@ data class Expedition private constructor(
         check(stage == ExpeditionStage.PREPARATION)
         val equipment = ExpeditionEquipment(history.progress, history.owned, inventory)
         val locked = equipment.lock(selection)
+        val ration = locked.charms.tier(Charm.TRAIL_RATION, locked.enhancedSlots)
         return copy(
+            bonusDewdrops = ration.coerceAtMost(2),
+            bonusEmber = ration == 3,
             setup = locked,
             temporaryDewdrop = equipment.offersTemporaryDewdrop && Item.DEWDROP in locked.belt,
         ).enter(random, hero, shape, playable)
@@ -142,9 +147,15 @@ data class Expedition private constructor(
             guardianGear = history.progress.guardianGear,
             foxForm = if (gear.companion == Charm.MOSS_FOX) FoxForm.entries.random(random) else null,
         )
-        val entered = history.enter(opening)
+        val cloud = opening.tier(Charm.CLOUD_CAP)
+        val equipped = opening.copy(bonusDewdrops = bonusDewdrops, bonusEmber = bonusEmber)
+        val ready = if (carriedBoard == null && cloud > 0) equipped.copy(
+            board = Overkill.forge(opening.board, if (cloud == 1) StarKind.STAR else StarKind.NEBULA, random).first,
+            ward = opening.ward + if (cloud == 3) 5 else 0,
+        ) else equipped
+        val entered = history.enter(ready)
         return copy(stage = ExpeditionStage.ENCOUNTER, carriedBoard = null, history = entered,
-            start = opening.copy(expeditionStats = entered.stats))
+            start = ready.copy(expeditionStats = entered.stats))
     }
 
     /** Transition and rewards settle together, before animation. */
@@ -164,6 +175,8 @@ data class Expedition private constructor(
             carriedBoard = if (movingOn) battle.board else null,
             luck = battle.luck,
             inventory = battle.inventory,
+            bonusDewdrops = if (retry || movingOn) battle.bonusDewdrops else 0,
+            bonusEmber = battle.bonusEmber && (retry || movingOn),
             temporaryDewdrop = battle.temporaryDewdrop && (retry || movingOn),
             retriesLeft = if (retry) retriesLeft - 1 else retriesLeft,
             eliteWon = eliteWon || (won && enemyId == elite?.id),
@@ -179,6 +192,7 @@ data class Expedition private constructor(
         val opening = checkNotNull(start)
         return copy(stage = ExpeditionStage.ENCOUNTER, start = opening.copy(
             inventory = inventory, temporaryDewdrop = temporaryDewdrop, luck = luck,
+            bonusDewdrops = bonusDewdrops, bonusEmber = bonusEmber,
             expeditionStats = history.stats,
         ))
     }
@@ -219,7 +233,7 @@ data class Expedition private constructor(
             requireSameEquipment(current)
         } else require(current == null)
         return copy(stage = ExpeditionStage.ABANDONED, start = null, carriedBoard = null, luck = current?.luck ?: luck,
-            inventory = current?.inventory ?: inventory, temporaryDewdrop = false,
+            inventory = current?.inventory ?: inventory, temporaryDewdrop = false, bonusDewdrops = 0, bonusEmber = false,
             history = current?.let { history.leave(it) } ?: history)
     }
 }

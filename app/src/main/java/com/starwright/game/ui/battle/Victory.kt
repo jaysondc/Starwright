@@ -147,6 +147,17 @@ internal fun WinOverlay(
                     .verticalScroll(rememberScrollState()).background(Palette.NightHigh.copy(alpha = .96f), RoundedCornerShape(20.dp)).padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if ((status?.diamonds ?: 0) >= 25) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        repeat(12) { i ->
+                            val angle = i * Math.PI / 6
+                            val radius = size.minDimension * enter.value * .43f
+                            val x = center.x + radius * kotlin.math.cos(angle).toFloat()
+                            val y = center.y + radius * kotlin.math.sin(angle).toFloat()
+                            drawPath(starPath(x, y, 6.dp.toPx(), 2.dp.toPx()), Palette.GoldPale)
+                        }
+                    }
+                }
                 val named = if (relit) "${info?.constellation ?: chapter?.title}, every star named" else "“${state.enemy.name}” named"
                 StarNamed(named, enter.value, relit)
                 ResultWords(listOfNotNull(state.bestWord) + state.runnersUp)
