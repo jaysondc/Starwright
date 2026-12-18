@@ -357,7 +357,7 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
         }
         val bk = (t / 45).toInt()
         for (k in 0..1) jagA(cs[k].x, cs[k].y - 9, cs[k + 1].x, cs[k + 1].y + 9, 4, 3f, bk * 3 + k, WC.white, 0.75f * qH * (if (hash(bk + k, 17) > 0.3f) 1f else 0f), 1.1f)
-        glow(mz.x, mz.y, 8 + 16 * qH, col, 0.65f * qH)
+        glow(mz.x, mz.y, 6 + 8 * qH, col, 0.65f * qH)
         ringA(fc.x, fc.y, 30 - 16 * Ease.o(qH), col, 0.7f * qH, 1.4f)
         for (k in 0 until 4) {
             val a = k * PIf / 2 + PIf / 4; val r0 = 30 - 16 * Ease.o(qH)
