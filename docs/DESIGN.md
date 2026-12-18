@@ -118,11 +118,43 @@ In Debug, Glow grants +1 to orthogonal neighbors once, using real pre-cast posit
 It follows gravity, counts separately from celestial effects and never restores drained power. Sealed hazards
 ignore Oil and Wick. Natural expiry, thaw, spending and New letters still work. See [Phase 2](PHASE_2.md).
 
+### Celestial immunity and plate display
+
+Celestial tiles, including Aurora, block direct hazard placement, including Freeze and Blight infection.
+If fewer eligible targets remain, affect fewer tiles. Enemies can still **snuff** or **steal** celestials.
+Neighbor effects still apply. Shadow suppresses power, length and celestial effects until the drain ends.
+Keep any existing hazard and timer during drain. Rime shatters unused neighbors, including celestials.
+Smouldering can burn through a celestial in its column.
+
+Frozen lasts six turns by default. Rooted typically lasts two. Spending an adjacent tile thaws Frozen early.
+
+**Smouldering** (Debug and future Act III encounters). A zero-power coal moves one square down on
+each enemy turn, hollowing the letter it reaches and replacing any celestial or hazard there.
+It leaves a three-turn Hollowed tile behind. Spending the coal stops the fire. On reaching the
+bottom it leaves that letter hollowed and triggers Scorch. A coal placed on the bottom triggers
+on the next enemy turn. Each arrival applies 5 Scorch before defenses. The warning accounts for column gravity.
+
+Use black letters throughout. Plain plates retain their ivory finish. Each celestial gets a distinct
+shimmering face. Use a letter circle at 84% opacity and 58% of tile width.
+Expose both settings under Accessibility. Only lock effects cross the
+letter (Root vines and Frozen cracks). Show only the timer at top left for a direct hazard.
+Hollowed leaves the face empty. Shadow drain adds no timer of its own and leaves a crescent
+opposite the source. Pulse the facing edge in time with Shadow and draw Rime’s spikes from the circle
+toward all four edges, even at board boundaries. Small snowflakes form and fade on neighbors
+that would shatter. Smoke rises across the next tile below a coal. Both warnings use a slow,
+continuous tremor. Lure’s flame grows in equal steps behind the letter as its price doubles.
+Corner pips show usable power. Place them opposite the flame on Luring.
+Hide them on locked or drained letters and zero-power Aurora. Keep damage percentages in inspection only.
+
+Open **Accessibility** on the title screen to adjust opacity (50–100%), diameter (50–72%) and motion.
+Full animates the whole plate. Calm keeps hazard warnings. Still pauses ambient tile motion.
+Selection, casts and refills remain visible in every mode.
+
 ### Hazards
 
-Enemy intent shows the move and tile count. Targets are chosen after Wren casts, with clean
-plain tiles preferred. Adjacent means up, down, left, or right. The standard timer is three
-player turns, with move-specific timers for Root and a four-turn timer for Freeze.
+Enemy intent shows the move and tile count. Targets are chosen after Wren casts, from clean
+non-celestial tiles. Adjacent means up, down, left, or right. The standard timer is three
+player turns, with move-specific timers for Root and a six-turn timer for Freeze.
 
 | Hazard | Effect |
 |---|---|
@@ -134,7 +166,8 @@ player turns, with move-specific timers for Root and a four-turn timer for Freez
 | Blighted | Retains power but costs 4% max HP when spent. Every surviving source can infect one clean plain neighbor after a cast. New copies spread starting next turn and inherit the source timer. |
 | Luring | Costs 4%, 8%, or 16% max HP when spent. An unused Lure bursts at its final cost, unless the cast wins or replaces it. |
 | Rimed | Spending it replaces every adjacent tile outside the word, including hazards and unspent celestial tiles. Neighbors in the word resolve normally. |
-| Frozen | Cannot be selected. Lasts up to four turns, or thaws when an adjacent letter is spent or Lantern Oil clears it. Targets plain tiles as well as celestial tiles. |
+| Smouldering | Zero power and forging length. Spend the coal or cleanse it before it reaches the bottom. |
+| Frozen | Cannot be selected. Lasts up to six turns, or thaws when an adjacent letter is spent or Lantern Oil clears it. Targets plain tiles only. |
 
 Tile damage rounds up, goes through ward, and cannot take Wren below 1 HP. Lantern Oil
 and Lantern Moth clear unsealed hazards, including Frozen. Halo can clear sealed hazards.
@@ -330,7 +363,7 @@ holds every enemy to it). Hits run a little softer than the curve, as in Act I, 
 | Mute N (+dmg) | Wren can't use items for N of her turns. Clarity Salt still works and cures it |
 | Blight N (+dmg) | Blights N tiles (see Hazards) |
 | Rime N (+dmg) | Rimes N tiles (see Hazards) |
-| Freeze N (+dmg) | Freezes up to N celestial tiles (see Hazards) |
+| Freeze N (+dmg) | Freezes up to N plain tiles (see Hazards) |
 | Barbs N (+dmg) | For 2 of Wren's turns, every word she casts costs her N HP. Ward soaks it; it can't knock her out |
 | Babble N (+dmg) | N plain tiles swap vowels for consonants (when the board has 7+ vowels), or consonants for vowels (fewer). Never draws a rare letter |
 | Pilfer N stars (+dmg) | Takes the N best celestial tiles (they become plain); with none on the board it takes an item. Beating it forges the stars back onto the board |
@@ -580,10 +613,8 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   + Comet), Phoenix (Flare + Nebula) and Frost bloom (Comet + Nebula). A fused Meteor strikes inside its fusion,
   and its number shows when it lands. Each pair takes 1.4 to 2.2 s by strength (Seven skies 4.3 s); the enemy waits
   for it. The rules don't change: every star still does exactly what its card says.
-- **Plates:** ivory letter plates, always square, in one brass rim with pips for a letter's worth; celestial tiles have
-  their glyph engraved and glow in their color; each hazard has a plate of its own (rooted green and vined, hollowed
-  a dark pit, shadowed dark violet, luring pink with a flame, rimed with ice at its corners, frozen under cracked ice, drifting blue, thorned in a dashed rose ring). Damage tiers each have an icon and a name,
-  not just a color.
+- **Plates** use [a common letter circle](#celestial-immunity-and-plate-display), distinct celestial light
+  effects, and a single timer on hazards. Selected letters lift with a gold outline and a dashed inner ring.
 - **Board controls:** the items share one row that always fills the width and never scrolls (names, first words or
   just counts, whichever fits all of them). On tablets and unfolded foldables the word bar, items and turn buttons
   scale up (to 1.45×) and take the width the square grid leaves. Holding anything shows its card right beside it,

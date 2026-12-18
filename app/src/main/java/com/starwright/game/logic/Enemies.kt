@@ -13,7 +13,8 @@ sealed interface EnemyMove {
     data class Lure(val damage: Int) : EnemyMove
     /** Rimes [tiles] tiles: a used one shatters and hollows the tiles around it. */
     data class Rime(val tiles: Int, val damage: Int) : EnemyMove
-    /** Freezes up to [tiles] celestial tiles: they do nothing until they thaw. */
+    data class Smoulder(val tiles: Int, val damage: Int = 0) : EnemyMove
+    /** Locks non-celestial tiles until they thaw. */
     data class Freeze(val tiles: Int, val damage: Int) : EnemyMove
     data class Thorn(val tiles: Int, val damage: Int) : EnemyMove
     data class Brace(val amount: Int) : EnemyMove
@@ -56,6 +57,7 @@ fun EnemyMove.intent(): String = when (this) {
     is EnemyMove.Shadow -> "Shadow $tiles tiles" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Lure -> "Lure 1 tile" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Rime -> "Rime $tiles tiles" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Smoulder -> "Smoulder $tiles" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Freeze -> "Freeze $tiles tile${if (tiles == 1) "" else "s"}" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Thorn -> "Thorn $tiles tiles" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Brace -> "Brace $amount"
@@ -90,6 +92,7 @@ fun EnemyMove.explain(): String = when (this) {
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Rime -> "Rimes $tiles tiles: using one shatters all adjacent tiles outside the word" +
         if (damage > 0) ", and hits Wren for $damage." else "."
+    is EnemyMove.Smoulder -> "Plants $tiles burning coals. Spend them before they reach the bottom."
     is EnemyMove.Freeze -> "Freezes $tiles tiles: locked until they thaw or you use a tile touching them" +
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Thorn -> "Grows thorns on $tiles tiles: using one costs Wren ${Board.THORN_PCT}% of her max HP" +
@@ -126,6 +129,7 @@ val EnemyMove.fixedDamage: Int
         is EnemyMove.Shadow -> damage
         is EnemyMove.Lure -> damage
         is EnemyMove.Rime -> damage
+        is EnemyMove.Smoulder -> damage
         is EnemyMove.Freeze -> damage
         is EnemyMove.Thorn -> damage
         is EnemyMove.Scorch -> damage
@@ -258,6 +262,7 @@ data class EnemyDef(
             is EnemyMove.Shadow -> "Eclipse"
             is EnemyMove.Lure -> "Bait"
             is EnemyMove.Rime -> "Splinter"
+            is EnemyMove.Smoulder -> "Cinders"
             is EnemyMove.Freeze -> "Lock"
             is EnemyMove.Thorn -> "Sting"
             is EnemyMove.Brace -> "Guard"
@@ -420,7 +425,7 @@ val EnemyMove.sigil: String get() = when (this) {
     is EnemyMove.Thorn, is EnemyMove.Barbs -> "♯"
     is EnemyMove.Brace, is EnemyMove.Harden -> "◆"
     is EnemyMove.Siphon -> "⇆"
-    is EnemyMove.Scorch -> "♨"
+    is EnemyMove.Smoulder, is EnemyMove.Scorch -> "♨"
     is EnemyMove.Daze -> "✧"
     is EnemyMove.Mend -> "✚"
     is EnemyMove.Pilfer -> "↶"

@@ -93,7 +93,8 @@ fun StarwrightApp(vm: GameViewModel = viewModel()) {
     // In the background the battle waits, as if paused, and is saved in case the app is closed.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.setAppVisible(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.setAppVisible(false) }
-    CompositionLocalProvider(LocalInfo provides info) {
+    val tiles by vm.tileSettings.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalInfo provides info, com.starwright.game.ui.battle.LocalTileSettings provides tiles) {
         Box(
             Modifier
                 .fillMaxSize()

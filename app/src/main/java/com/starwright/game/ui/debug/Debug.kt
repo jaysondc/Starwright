@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.BoardShape
+import com.starwright.game.logic.Board
 import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hazard
@@ -64,6 +65,33 @@ import com.starwright.game.ui.battle.TierIcon
 import com.starwright.game.ui.battle.tierColor
 import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
+
+/** The workshop layout, with the extra column covering the remaining celestial kinds. */
+private fun tileShowcase(shape: BoardShape): Board {
+    val rows = listOf("STARB", "EIONY", "LDWMK", "GCHPU")
+    val letters = rows.joinToString("") { it.take(shape.columns) }
+    fun at(row: Int, col: Int) = row * shape.columns + col
+    var board = requireNotNull(Board.fromLetters(letters))
+        .withStar(0, StarKind.MOON)
+        .withHazard(listOf(1), Hazard.SMOULDERING)
+        .withStar(3, StarKind.HALO)
+        .withHazard(listOf(at(1, 0)), Hazard.RIMED)
+        .withStar(at(1, 1), StarKind.STAR)
+        .withHazard(listOf(at(1, 2)), Hazard.LURING, 1)
+        .withHazard(listOf(at(1, 3)), Hazard.ROOTED, 2)
+        .withStar(at(2, 0), StarKind.NEBULA)
+        .withHazard(listOf(at(2, 1)), Hazard.THORNED)
+        .withStar(at(2, 2), StarKind.FLARE)
+        .withHazard(listOf(at(2, 3)), Hazard.SHADOWED)
+        .withHazard(listOf(at(3, 0)), Hazard.BLIGHTED)
+        .withHazard(listOf(at(3, 1)), Hazard.DRIFTING)
+        .withHazard(listOf(at(3, 2)), Hazard.FROZEN, Board.FREEZE_TURNS)
+    if (shape == BoardShape.WIDE) {
+        board = board.withStar(4, StarKind.COMET).withStar(9, StarKind.METEOR)
+            .withHazard(listOf(14), Hazard.HOLLOWED).withStar(19, StarKind.AURORA)
+    }
+    return board
+}
 
 /** Test boards for each board size: name to letters. */
 internal val PRESET_BOARDS = mapOf(
@@ -82,7 +110,7 @@ internal val PRESET_BOARDS = mapOf(
 /** One of each enemy move, for forcing the next move and for the animation tools. */
 internal val SAMPLE_MOVES = listOf(
     EnemyMove.Strike(4, 6), EnemyMove.Flurry(3, 2, 3), EnemyMove.Hollow(3, 2), EnemyMove.Root(2, 2, 2),
-    EnemyMove.Drift(3, 1), EnemyMove.Shadow(2, 1), EnemyMove.Lure(1), EnemyMove.Rime(2, 1), EnemyMove.Freeze(1, 1), EnemyMove.Thorn(2, 1), EnemyMove.Brace(5), EnemyMove.Siphon(5),
+    EnemyMove.Drift(3, 1), EnemyMove.Shadow(2, 1), EnemyMove.Lure(1), EnemyMove.Rime(2, 1), EnemyMove.Smoulder(1), EnemyMove.Freeze(1, 1), EnemyMove.Thorn(2, 1), EnemyMove.Brace(5), EnemyMove.Siphon(5),
     EnemyMove.WindUp, EnemyMove.Scorch(6), EnemyMove.Daze(3), EnemyMove.Mend(8), EnemyMove.Harden(2), EnemyMove.Pilfer(),
     EnemyMove.Snuff(1), EnemyMove.Mute(2), EnemyMove.Blight(2), EnemyMove.Barbs(3), EnemyMove.Babble(3),
     EnemyMove.Pilfer(stars = 1),
@@ -207,6 +235,9 @@ fun DebugScreen(vm: GameViewModel) {
                 BackPill("Title") { vm.openTitle() }
                 Spacer(Modifier.weight(1f))
                 Text("Debug", color = Palette.Gold, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            }
+            DebugButton("Tile showcase · ${shape.label}", Palette.Vine, Modifier.fillMaxWidth()) {
+                vm.debugStartBattle(enemy, heroHp.toInt(), enemyPct.toInt(), "", tileShowcase(shape))
             }
             val picked = Campaign.battles.getOrNull(enemy)
             Collapsible(

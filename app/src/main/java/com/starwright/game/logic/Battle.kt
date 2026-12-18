@@ -309,6 +309,7 @@ object BattleEngine {
         is EnemyMove.Shadow -> move.tiles
         is EnemyMove.Lure -> 1
         is EnemyMove.Rime -> move.tiles
+        is EnemyMove.Smoulder -> move.tiles
         is EnemyMove.Freeze -> move.tiles
         is EnemyMove.Thorn -> move.tiles
         is EnemyMove.Blight -> move.tiles
@@ -885,7 +886,8 @@ object BattleEngine {
         val name = state.enemy.name
         val traits = state.traits
         val move = state.nextMove
-        var board = state.board
+        val (cooled, coalScorch) = state.board.advanceCoals()
+        var board = cooled
         var rawHits: List<Int> = emptyList()
         var enemyHeal = 0
         var brace = state.brace
@@ -895,6 +897,7 @@ object BattleEngine {
         var inventory = state.inventory
         var stolen = state.stolen
         var scorch = state.scorch
+        if (!state.salted) scorch += coalScorch shr Charms.ailmentReduction(state.charms)
         var dazed = state.dazed
         var muted = state.muted
         var barbs = state.barbs
@@ -919,6 +922,11 @@ object BattleEngine {
             is EnemyMove.Shadow -> { place(move.tiles, Hazard.SHADOWED); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "casts shadows on ${targets.size} tiles" }
             is EnemyMove.Lure -> { place(1, Hazard.LURING); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "sets a lure" }
             is EnemyMove.Rime -> { place(move.tiles, Hazard.RIMED); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "rimes ${targets.size} tiles" }
+            is EnemyMove.Smoulder -> {
+                place(move.tiles, Hazard.SMOULDERING)
+                rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
+                action = "plants ${targets.size} burning coals"
+            }
             is EnemyMove.Freeze -> {
                 place(move.tiles, Hazard.FROZEN, Board.FREEZE_TURNS)
                 rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
@@ -1191,11 +1199,10 @@ object BattleEngine {
     /** Which stars a thief takes first: the most valuable. */
     private val STAR_WORTH = listOf(StarKind.AURORA, StarKind.METEOR, StarKind.MOON, StarKind.HALO, StarKind.FLARE, StarKind.COMET, StarKind.NEBULA, StarKind.STAR)
 
-    /** Random clean tiles, with plain letters preferred and celestial tiles as fallback. */
+    /** Direct placements never target celestials. Neighbor effects resolve separately. */
     internal fun pickTargets(board: Board, count: Int, random: Random, hazard: Hazard? = null): List<Int> {
-        val (plain, starred) = board.tiles.indices.filter {
-            board[it].hazard == null && (hazard != Hazard.SHADOWED || !board[it].shadowed)
-        }.partition { !board[it].lit }
-        return (plain.shuffled(random) + starred.shuffled(random)).take(count)
+        return board.tiles.indices.filter {
+            !board[it].lit && board[it].hazard == null && (hazard != Hazard.SHADOWED || !board[it].shadowed)
+        }.shuffled(random).take(count)
     }
 }

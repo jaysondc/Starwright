@@ -2,6 +2,8 @@ package com.starwright.game.ui
 
 import android.app.Application
 import android.content.Context
+import com.starwright.game.ui.battle.TileSettings
+import com.starwright.game.ui.battle.TileMotion
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -174,6 +176,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
 
     /** The board size new battles use: 4 × 4 unless the player picked 5 × 4. A paused battle keeps the board it had. */
+    private val _tileSettings = MutableStateFlow(TileSettings(
+        prefs.getInt("tileOpacity", 84).coerceIn(50, 100),
+        prefs.getInt("tileDiameter", 58).coerceIn(50, 72),
+        TileMotion.entries.find { it.name == prefs.getString("tileMotion", null) } ?: TileMotion.FULL,
+    ))
+    val tileSettings = _tileSettings.asStateFlow()
+
+    fun setTileSettings(value: TileSettings) {
+        _tileSettings.value = value
+        prefs.edit().putInt("tileOpacity", value.opacity).putInt("tileDiameter", value.diameter)
+            .putString("tileMotion", value.motion.name).apply()
+    }
+
     private val _boardShape = MutableStateFlow(BoardShape.entries.firstOrNull { it.name == prefs.getString(KEY_BOARD_SHAPE, null) } ?: BoardShape.DEFAULT)
     val boardShape: StateFlow<BoardShape> = _boardShape.asStateFlow()
 
@@ -821,7 +836,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Starts any enemy with custom health and an optional custom board (16 or 20 letters, Q = Qu; that sets its size). */
-    fun debugStartBattle(enemyIndex: Int, heroHp: Int, enemyHpPct: Int, letters: String) {
+    fun debugStartBattle(enemyIndex: Int, heroHp: Int, enemyHpPct: Int, letters: String, showcase: Board? = null) {
         val enemy = Campaign.battles.getOrNull(enemyIndex) ?: return
         val custom = Board.fromLetters(letters)
         _fromDebug.value = true
@@ -829,7 +844,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         begin(s.copy(
             heroHp = heroHp.coerceIn(1, s.heroMaxHp),
             enemyHp = (enemy.maxHp * enemyHpPct / 100).coerceIn(1, enemy.maxHp),
-            board = custom ?: s.board,
+            board = showcase ?: custom ?: s.board,
         ))
     }
 
@@ -861,9 +876,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun debugHazard(hazard: Hazard, resistant: Boolean = false) = debugEdit { s ->
-        val free = if (hazard == Hazard.FROZEN) BattleEngine.pickTargets(s.board, 1, random, hazard) else s.board.tiles.indices.filter { s.board[it].hazard == null }.shuffled(random).take(1)
-        val targets = s.selection.ifEmpty { free }.filter { hazard != Hazard.FROZEN || s.board[it].lit }
-        s.copy(board = s.board.withHazard(targets, hazard, resistant = resistant, hazardTurns = if (hazard == Hazard.ROOTED) 2 else Board.HAZARD_TURNS), selection = emptyList())
+        val targets = s.selection.ifEmpty { BattleEngine.pickTargets(s.board, 1, random, hazard) }.filterNot { s.board[it].lit }
+        val turns = when (hazard) {
+            Hazard.ROOTED -> 2
+            Hazard.FROZEN -> Board.FREEZE_TURNS
+            else -> Board.HAZARD_TURNS
+        }
+        s.copy(board = s.board.withHazard(targets, hazard, turns, resistant), selection = emptyList())
     }
 
     fun debugBoard(letters: String) = debugEdit { s -> Board.fromLetters(letters)?.let { s.copy(board = it, selection = emptyList()) } ?: s }

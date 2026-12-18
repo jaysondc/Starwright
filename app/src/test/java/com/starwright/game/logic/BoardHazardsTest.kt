@@ -217,7 +217,7 @@ class BoardHazardsTest {
         assertEquals(Board.FREEZE_TURNS, after.board[position].hazardTurns)
         assertEquals(3, after.lastEnemy!!.damage)
         val mirror = BattleEngine.enemyTurn(freeze.copy(charms = listOf(Charm.CLEAR_MIRROR)), Random(1))
-        assertEquals(3, mirror.board[mirror.board.hazardPositions.single()].hazardTurns)
+        assertEquals(Board.FREEZE_TURNS - 1, mirror.board[mirror.board.hazardPositions.single()].hazardTurns)
     }
 
     @Test
@@ -238,5 +238,52 @@ class BoardHazardsTest {
             val s = battle(clean.withStar(8, StarKind.STAR).withHazard(listOf(8), h)).copy(inventory = Inventory().add(Item.LANTERN_OIL))
             assertTrue(BattleEngine.useItem(s, Item.LANTERN_OIL).board.hazardPositions.isEmpty())
         }
+    }
+
+    @Test
+    fun coalsFollowSettledColumnsAndBurnThroughCelestials() {
+        for (shape in BoardShape.entries) {
+            val c = shape.columns
+            val board = Board.generate(Random(9), shape).withHazard(listOf(0), Hazard.SMOULDERING)
+                .withStar(2*c, StarKind.HALO)
+            assertEquals(setOf(2*c), board.smokeTargets(listOf(c)))
+            val fallen = board.settleColumns(listOf(c))
+            assertEquals(2, fallen[c].hazardTurns)
+            val saved = requireNotNull(BattleSave.restoreBoard(BattleSave.snapshot(fallen)))
+            val (next, early) = saved.advanceCoals()
+            assertEquals(0, early)
+            assertEquals(Hazard.HOLLOWED, next[c].hazard)
+            assertEquals(Hazard.SMOULDERING, next[2*c].hazard)
+            assertNull(next[2*c].star)
+            assertEquals(0, next[2*c].power)
+            assertEquals(0, next[2*c].forgingWeight)
+            val (floor, scorch) = next.advanceCoals()
+            assertEquals(Board.COAL_SCORCH, scorch)
+            assertEquals(Hazard.HOLLOWED, floor[3*c].hazard)
+            assertEquals(0, floor.advanceCoals().second)
+        }
+    }
+
+    @Test
+    fun spendingCoalStopsItAndLeavingItCostsScorch() {
+        val board = clean.withHazard(listOf(0), Hazard.SMOULDERING)
+        assertTrue(board.smokeTargets(listOf(0)).isEmpty())
+        assertTrue(cast(battle(board), 0, 1, 2, 3).board.hazardPositions.isEmpty())
+        val floor = clean.withHazard(listOf(8), Hazard.SMOULDERING)
+        val state = battle(floor).copy(phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Strike(0, 0))
+        val after = BattleEngine.enemyTurn(state, Random(1))
+        assertEquals(Board.COAL_SCORCH, after.lastEnemy!!.scorchTaken)
+        assertEquals(Hazard.HOLLOWED, after.board[12].hazard)
+    }
+
+    @Test
+    fun directPlacementsStopAtTheLastNonCelestialTile() {
+        val board = (1 until clean.size).fold(clean) { b, p -> b.light(p) }
+        for (h in Hazard.entries) assertEquals(listOf(0), BattleEngine.pickTargets(board, 4, Random(5), h))
+        val move = battle(board).copy(phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Smoulder(2))
+        val result = BattleEngine.enemyTurn(move, Random(2))
+        assertEquals(listOf(0), result.board.hazardPositions)
+        assertEquals(3, result.board[0].hazardTurns)
+        assertEquals(Hazard.SMOULDERING, result.board[0].hazard)
     }
 }

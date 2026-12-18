@@ -173,7 +173,7 @@ finales won 95% of the time without items). Rerun the report after changing any 
 ahead (Hollow, Root, Drift, Shroud, Thorn, Blight, Tether), and a marked tile used in the word dodged the hazard. In
 play that was too easy: a player who spent the marked tiles cancelled most hazards, and the move shrank to its hit.
 Now the intent names the move and how many tiles it hits ("Root 2 tiles"), and the tiles are picked when the enemy
-acts, from the board the word leaves behind (clean plain tiles first, celestial tiles last). Hazards are planned around
+acts, from the board the word leaves behind (clean non-celestial tiles only). Hazards are planned around
 (Lantern Oil, spending Blight's neighbours, saving the big word) rather than dodged.
 
 The eight hazard hits raised to pay for dodging went back to their old values. The bot no longer scores dodges.
@@ -392,7 +392,7 @@ Act I has been playtested.
 ### 6a. Hazards (tile states)
 
 **Built.** Tile hazards generally last three player turns. Root has a move-specific timer.
-Freeze lasts four turns unless thawed. Target selection favors clean plain tiles.
+Freeze lasts six turns unless thawed. Direct hazards target only clean plain tiles.
 
 | Hazard | Effect | Campaign placement |
 |---|---|---|
@@ -404,8 +404,8 @@ Freeze lasts four turns unless thawed. Target selection favors clean plain tiles
 | Luring | Costs 4%, 8%, or 16% max HP. Bursts for the last price if it expires unused. | Act I introduces the deadline |
 | Blighted | Costs 4% max HP when spent. Each surviving source can infect one plain neighbor each turn. Copies start spreading next turn and share the source’s expiry. | Single-source casts teach it in Glowcap Hollows, while the Night Mother can start two sources |
 | Rimed | Spending it replaces all adjacent letters outside the word, including hazards and unspent celestial tiles | Frost Fen teaches the trade-off |
-| Frozen | Locks a plain or celestial tile for four turns. Using a neighbor or Lantern Oil thaws it. | Fen Heron introduces it before the Rime Widow |
-| Smoldering | Planned moving column threat. Hollow the tile below and Scorch Wren if it reaches the bottom. | Act III, still planned |
+| Frozen | Locks a plain tile for six turns. Using a neighbor or Lantern Oil thaws it. | Fen Heron introduces it before the Rime Widow |
+| Smouldering | Moving column threat. Hollow the tile below, including celestials, and Scorch Wren on reaching the bottom. See the rules in DESIGN.md. | Available in Debug, planned for Act III |
 
 HP costs use max HP, round up, and go through ward. The tile costs cannot finish Wren.
 The enemy hit attached to a hazard move still deals its own listed damage. See
@@ -696,6 +696,14 @@ Decided on 2026-12-14, after hazards stopped being telegraphed (§3b). The aim i
 board and on Wren, and get in the way of spelling less. The details that were still open were settled the same day, so
 everything in 16a–16d is **decided** except the list of ideas at the end of 16d. 16a–16c are **built**, and
 [DESIGN.md](DESIGN.md) describes them as they play. The targeting aid in §16d remains a separate idea.
+
+### Tile display rework (built)
+
+[Celestial immunity](DESIGN.md#celestial-immunity-and-plate-display)
+supersedes the earlier targeting and adjacency rules in this plan. Celestial tiles block direct placement,
+Freeze and Blight infection. Shadow drain, Rime shattering and Smouldering from above still affect them.
+Frozen normally lasts much longer than Rooted, with early thaw available by spending a neighbor. Snuff and theft remain available to
+enemies. Smouldering is available in Debug ahead of Act III.
 
 ### 16a. Static board
 

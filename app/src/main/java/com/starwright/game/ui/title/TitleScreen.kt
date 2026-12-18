@@ -220,6 +220,9 @@ private fun Buttons(vm: GameViewModel, p: TitleProgress, paused: com.starwright.
         SecondaryButton("Codex", { vm.openCodex() }, enabled = ready)
         if (BuildConfig.DEBUG) SecondaryButton("Debug", vm::openDebug, enabled = ready, color = Palette.Mist)
     }
+    val settings = remember { androidx.compose.runtime.mutableStateOf(false) }
+    SecondaryButton("Accessibility", { settings.value = true }, color = Palette.Mist)
+    if (settings.value) com.starwright.game.ui.battle.TileSettingsDialog(vm::setTileSettings) { settings.value = false }
 }
 
 @Composable
