@@ -146,6 +146,8 @@ data class BattleState(
     val hardened: Int = 0,
     /** Added to the enemy's next attack (Echo). */
     val echo: Int = 0,
+    val echoDelayed: Boolean = false,
+    val antlerInterrupted: Boolean = false,
     /** The enemy's next hit deals half (it shrugged off a skip). */
     val weakened: Boolean = false,
     /** Items the enemy took; Wren gets them back when the battle ends. */
@@ -578,7 +580,8 @@ object BattleEngine {
             else -> state.heroHit
         }
         return state.copy(
-            enemyHp = enemyHp,
+            enemyHp = if (state.enemy.id == "grandmother_mire" && !halo && burst > 0)
+                minOf(state.enemy.maxHp, enemyHp + 8 * (burst / lureCost(state, 1))) else enemyHp,
             heroHp = heroHp,
             board = ended,
             selection = emptyList(),
@@ -586,7 +589,10 @@ object BattleEngine {
             moveIndex = if (phaseShift) 0 else state.moveIndex,
             forcedMove = if (phaseShift) null else state.forcedMove,
             frozen = preview.freezes,
-            windUp = state.windUp && !preview.freezes,
+            windUp = state.windUp && !preview.freezes && !(state.enemy.id == "iron_miller" &&
+                (state.board.tiles.none { it.hazard == Hazard.ROOTED } || halo ||
+                    state.selection.any { p -> state.board.neighbors(p).any { state.board[it].hazard == Hazard.ROOTED } })),
+            antlerInterrupted = state.enemy.id == "hollow_antler" && tiles.any { it.shining != null },
             stage = newStage,
             lastWord = preview.word,
             plainStreak = if (tiles.any { it.lit }) 0 else minOf(2, state.plainStreak + 1),
@@ -595,7 +601,7 @@ object BattleEngine {
             barbTurns = if (halo) 0 else (state.barbTurns - 1).coerceAtLeast(0),
             barbs = if (!halo && state.barbTurns > 1) state.barbs else 0,
             stolenStars = if (won) emptyList() else state.stolenStars,
-            brace = 0,
+            brace = if (state.enemy.id == "wickless_knight" && total >= 15) 5 else 0,
             emberReady = false,
             ward = ward,
             phase = if (won) Phase.VICTORY else Phase.ENEMY_TURN,
@@ -618,7 +624,12 @@ object BattleEngine {
             finish = grade,
             dazed = false,
             hardened = (state.hardened - 1).coerceAtLeast(0),
-            echo = if (!won && traits.echoPct > 0) total * traits.echoPct / 100 else state.echo,
+            echo = when {
+                state.enemy.id == "last_whisper" && state.echo == 0 -> total * 40 / 100
+                !won && traits.echoPct > 0 -> total * traits.echoPct / 100
+                else -> state.echo
+            },
+            echoDelayed = state.enemy.id == "last_whisper" && (state.echo == 0 || state.echoDelayed),
             enemyScorch = state.enemyScorch + alight,
             celestialBurn = if (kindled > 0) maxOf(state.celestialBurn, kindled) else state.celestialBurn,
             celestialBurnTurns = if (kindled > 0) maxOf(state.celestialBurnTurns, 3 + gemBoost / 10) else state.celestialBurnTurns,
@@ -646,12 +657,11 @@ object BattleEngine {
      */
     fun rollDrops(state: BattleState, random: Random): Pair<List<Item>, Luck> {
         // Whether it drops at all depends on its role (regulars sometimes, bosses always), on its own fair die.
-        val dropBoost = 25 * state.tier(Charm.BOTTLE_RACK).coerceAtMost(2)
-        val dropChance = if (state.expandedRoute && state.enemy.role == Role.REGULAR) 30 else state.enemy.role.dropChance
+        val dropChance = state.enemy.supplyChance(state.expandedRoute, state.expeditionStats != null, state.tier(Charm.BOTTLE_RACK))
         val guaranteed = state.expeditionStats != null && state.enemy.role == Role.ELITE
         val table = if (state.guardianGear) state.enemy.drops.guardianSupplies() else state.enemy.drops
         val (drops0, luck0) = if (guaranteed) table.rollFair(state.luck, random)
-        else state.luck.chance(Luck.DROP_CHANCE, (dropChance + dropBoost).coerceAtMost(100), random).let { (hit, l) ->
+        else state.luck.chance(Luck.DROP_CHANCE, dropChance, random).let { (hit, l) ->
             if (hit) table.rollFair(l, random) else emptyList<Item>() to l
         }
         var drops = drops0
@@ -950,7 +960,14 @@ object BattleEngine {
                 action = "freezes ${targets.size} tiles"
             }
             is EnemyMove.Thorn -> { place(move.tiles, Hazard.THORNED); rawHits = listOfNotNull(move.damage.takeIf { it > 0 }); action = "grows thorns on ${targets.size} tiles" }
-            is EnemyMove.Brace -> { brace = move.amount; action = "braces" }
+            is EnemyMove.Brace -> {
+                brace = when {
+                    state.antlerInterrupted -> 0
+                    state.enemy.id == "mask_collector" -> move.amount + 3 * state.stolen.size
+                    else -> move.amount
+                }
+                action = if (brace == 0) "loses its guard" else "braces for $brace"
+            }
             is EnemyMove.Siphon -> {
                 rawHits = listOf(move.amount)
                 enemyHeal = minOf(move.amount, state.enemy.maxHp - state.enemyHp)
@@ -1020,13 +1037,14 @@ object BattleEngine {
 
         // Shaping the hits: a wind-up doubles them, enrage adds half, an echo adds to the first, and a skip the enemy
         // shrugged off halves the first. Then the Thimble and Guard come off, and no hit may take more than the cap.
-        var echo = state.echo
+        var echo = if (state.enemy.id == "black_beacon" && move is EnemyMove.Snuff)
+            6 * targets.size else state.echo
         var weakened = state.weakened
         var shaped = rawHits
         if (shaped.isNotEmpty()) {
             if (windUp && move != EnemyMove.WindUp) { shaped = shaped.map { it * 2 }; windUp = false }
             if (state.enraged) shaped = shaped.map { (it * (100 + Enemies.ENRAGE_PCT) + 99) / 100 }
-            if (echo > 0) { shaped = listOf(shaped.first() + echo) + shaped.drop(1); echo = 0 }
+            if (echo > 0 && !state.echoDelayed) { shaped = listOf(shaped.first() + echo) + shaped.drop(1); echo = 0 }
             if (weakened) { shaped = listOf((shaped.first() + 1) / 2) + shaped.drop(1); weakened = false }
         }
         if (state.moonTurns > 0) shaped = shaped.map { (it + 1) / 2 }
@@ -1200,6 +1218,8 @@ object BattleEngine {
             windUp = windUp,
             hardened = hardened,
             echo = echo,
+            echoDelayed = state.echoDelayed && shaped.isEmpty(),
+            antlerInterrupted = false,
             weakened = weakenedAfter,
             moonTurns = (state.moonTurns - 1).coerceAtLeast(0),
             haloProtection = protection,

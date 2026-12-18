@@ -283,7 +283,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _stats.value = h.stats
         _inventory.value = profile.inventory
         _achievements.value = h.achievements
-        _loadout.value = Loadout(h.owned, profile.lastSetup.charms)
+        _loadout.value = Loadout(h.owned, profile.preselect().charms)
         _beaten.value = h.chartMarks()
         luck = profile.luck
     }

@@ -1,7 +1,7 @@
 # Expedition and mastery rework
 
 Approved direction, December 18, 2026. The [Phase 1 measurements](EXPEDITION_BASELINE.md)
-describe the playable campaign. Everything below is proposed tuning. Keep [current rules](DESIGN.md)
+describe the playable campaign. See the [playtest report](BALANCE_PLAYTEST.md) for implemented changes and remaining targets. Keep [current rules](DESIGN.md)
 and [guardian rewards](GEAR_REWORK.md) as the reference until each phase ships.
 
 ## Campaign rhythm
@@ -19,7 +19,7 @@ offer a unique elite before the guardian. Preserve the difficulty reset going in
 
 Keep chapter 1's five tutorial fights and add the elite. Full lengths for 7, 10, 17, 20, 27 and
 30 are 4, 8, 5, 9, 5 and 6 respectively. Trials and mirror encounters keep their distinct formats.
-Count the three-phase ending once. That gives 61 + 78 + 83 = **222 fights**, including 30 elites.
+Count the three-phase ending once. That gives 68 + 78 + 83 = **229 fights**, including 30 elites.
 Time estimates need human testing. Add variety before raising HP.
 
 ## Encounter sketchbook
@@ -36,7 +36,7 @@ the existing Halo when space permits. Keep equipment tied to guardians.
 | 1 | Existing five | The Wickless Knight | Braces after a large hit |
 | 2 | Marsh Skater | Grandmother Mire | Heals when unused Lures expire |
 | 3 | Ribbon Magpie | The Mask Collector | Steals and guards supplies, returns them on defeat |
-| 4 | Straw Crow | The Iron Miller | Spending Rooted tiles weakens the millstone wind-up |
+| 4 | Straw Crow | The Iron Miller | Spelling beside a Root or clearing all Roots cancels the millstone wind-up |
 | 5 | Coal Salamander | The Ashen Stag | Antlers build Scorch before a heavy attack |
 | 6 | Bone Lantern | The Bellkeeper | Daze, Siphon, then a vulnerable recovery |
 | 7 | Salt Gull, Lantern Crab | The Black Beacon | Snuffs celestial tiles to charge a beam |

@@ -175,7 +175,7 @@ fun BoardPanel(
                         CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.fillMaxWidth(), picking, k)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                             SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.weight(1f), k)
-                            SideButton("New letters", free, { InfoText.newLetters(state.enemy.name) }, actions.onNewLetters, Modifier.weight(1f), k)
+                            SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.weight(1f), k)
                         }
                     }
                 }
@@ -188,7 +188,7 @@ fun BoardPanel(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp * k), verticalAlignment = Alignment.CenterVertically) {
                     SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.width(92.dp * k), k)
                     CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.weight(1f), picking, k)
-                    SideButton("New letters", free, { InfoText.newLetters(state.enemy.name) }, actions.onNewLetters, Modifier.width(92.dp * k), k)
+                    SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.width(92.dp * k), k)
                 }
             }
         }

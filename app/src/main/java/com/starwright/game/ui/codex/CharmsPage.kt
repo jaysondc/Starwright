@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +77,7 @@ private fun shownCharms(loadout: Loadout) = Charms.campaignGear.filter { c -> Ch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CharmsPage(loadout: Loadout, onBack: () -> Unit, onHelp: () -> Unit) {
+internal fun CharmsPage(loadout: Loadout, progress: com.starwright.game.logic.ExpeditionProgress, onBack: () -> Unit, onHelp: () -> Unit) {
     var sel by remember { mutableStateOf<Charm?>(null) }
     var filter by remember { mutableStateOf<CharmTag?>(null) }
     val all = shownCharms(loadout)
@@ -85,7 +86,7 @@ internal fun CharmsPage(loadout: Loadout, onBack: () -> Unit, onHelp: () -> Unit
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            CodexHeader("Charms", "${loadout.owned.size} of ${all.size} found · equip at the tent", onBack, onHelp)
+            CodexHeader("Charms", "${all.count { it in loadout.owned }} of ${all.size} found · equip at the tent", onBack, onHelp)
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 84.dp),
                 modifier = Modifier.fillMaxSize(),
@@ -94,14 +95,17 @@ internal fun CharmsPage(loadout: Loadout, onBack: () -> Unit, onHelp: () -> Unit
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 full {
-                    Cord(loadout.equipped) { sel = it }
+                    Cord(loadout.equipped, 2, progress.mastered.size, progress.capacity.enhancedSlots) { sel = it }
                 }
                 full {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Label("WHAT YOU'RE WEARING")
+                        Label("LAST SETUP · ◆ ${progress.mastered.size} MASTERED")
+                        Text("Three diamonds upgrade the left slot. Ten upgrade both. Each adds one charm level. Companions travel separately.", color = Palette.Mist, fontSize = 13.sp)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            loadout.equipped.forEach { c -> WearChip(CharmArt.of(c).ink, CharmArt.of(c).short, Palette.Gold, Palette.GoldPale, dashed = false) }
-                            repeat(Loadout.SLOTS - loadout.equipped.size) { WearChip("M12 5v14 M5 12h14", "Empty slot", Palette.Mist, Palette.Mist, dashed = true) }
+                            loadout.equipped.forEachIndexed { index, c ->
+                                val level = c.baseLevel + if (index < progress.capacity.enhancedSlots) 1 else 0
+                                WearChip(CharmArt.of(c).ink, "${c.label} · Lv. $level", Palette.Gold, Palette.GoldPale, dashed = false) }
+                            repeat((2 - loadout.equipped.size).coerceAtLeast(0)) { WearChip("M12 5v14 M5 12h14", "Empty slot", Palette.Mist, Palette.Mist, dashed = true) }
                         }
                     }
                 }
@@ -111,7 +115,7 @@ internal fun CharmsPage(loadout: Loadout, onBack: () -> Unit, onHelp: () -> Unit
                         CharmTag.entries.forEach { t -> FilterChip(t.label, t.color, filter == t) { filter = t } }
                     }
                 }
-                full { Row { Label("IN YOUR SATCHEL", Modifier.weight(1f)); Label("${owned.size} of ${loadout.owned.size}") } }
+                full { Row { Label("IN YOUR SATCHEL", Modifier.weight(1f)); Label("${owned.size} of ${all.count { it in loadout.owned }}") } }
                 items(owned) { c -> MedallionCell(c, true, c in loadout.equipped, grows = Charms.upgrades[c]?.let { it !in loadout.owned } ?: false) { sel = c } }
                 if (out.isNotEmpty()) {
                     full { Row { Label("STILL OUT THERE", Modifier.weight(1f)); Label(out.size.toString()) } }
@@ -283,6 +287,7 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
                 .background(Palette.NightHigh, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .border(1.5.dp, Palette.Gold.copy(alpha = 0.55f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .verticalScroll(rememberScrollState())
                 .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -304,7 +309,7 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
                 Text(if (has) highlightNumbers(charm.description) else buildAnnotatedString { append("Only its outline shows. Find it to learn what it does.") },
                     color = if (has) Palette.GoldPale else Palette.Mist, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 20.sp)
             }
-            if (has) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (has && charm.flavor.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon24("M4 12.5 12 4.5h7.5V12l-8 8Z M15.5 8.5h.01", Palette.Brass, 18.dp)
                 Spacer(Modifier.width(8.dp))
                 Text("“${charm.flavor}”", color = Palette.Ivory, fontStyle = FontStyle.Italic, fontSize = 17.sp, lineHeight = 21.sp)
@@ -325,7 +330,7 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
                     Text("GROWS INTO", color = Palette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
                     Text(buildAnnotatedString {
                         append(up.label + "  ")
-                        withStyle(SpanStyle(color = Palette.Gold, fontSize = 12.sp)) { append(CharmArt.of(up).short) }
+                        withStyle(SpanStyle(color = Palette.Gold, fontSize = 12.sp)) { append("Lv. 2") }
                     }, color = Palette.GoldPale, fontFamily = Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     Text(up.earnedBy, color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }

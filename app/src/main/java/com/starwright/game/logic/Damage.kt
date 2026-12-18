@@ -106,6 +106,8 @@ object Damage {
             if (Charm.WEDDING_BELLS in charms && Charms.hasDoubleLetter(spelled)) add(Charm.WEDDING_BELLS.label to Charms.WEDDING_BELLS_PCT)
         }
         val flats = buildList<Pair<String, Int>> {
+            if (context?.enemy?.id == "bellkeeper" && context.pattern[context.moveIndex % context.pattern.size] == EnemyMove.Rest)
+                add("Bell recovery" to 8)
             if (Charm.BRASS_SPURS in charms) add(Charm.BRASS_SPURS.label to if (context?.isEnhanced(Charm.BRASS_SPURS) == true) 3 else 1)
             if (Charm.CLOCK_ENGINE in charms) add(Charm.CLOCK_ENGINE.label to if (context?.isEnhanced(Charm.CLOCK_ENGINE) == true) 4 else 3)
             if (context?.foxForm == FoxForm.SPARK) add(Charm.MOSS_FOX.label to 2)

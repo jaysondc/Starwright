@@ -34,8 +34,8 @@ class ActOneTest {
     @Test
     fun chapterOneKeepsItsPlaceInTheCampaign() {
         assertEquals(listOf(1, 2), Campaign.chapters.take(2).map { it.number })
-        assertEquals(Campaign.chapter1.battles, Campaign.battles.take(6))
-        assertEquals(6, Campaign.indexOf(ch2.battles.first()))
+        assertEquals(Campaign.chapter1.battles, Campaign.battles.take(7))
+        assertEquals(7, Campaign.indexOf(ch2.battles.first()))
         assertEquals(Campaign.battles.size, Campaign.battles.map { it.id }.toSet().size)
     }
 
@@ -44,17 +44,18 @@ class ActOneTest {
         val shore = Campaign.chapter1.battles.map { it.id }.toSet()
         assertTrue(Campaign.isOpen(0, emptySet()))
         assertFalse(Campaign.isOpen(1, emptySet()))
-        assertFalse(Campaign.isOpen(6, shore - "lampless_king"))
-        assertTrue(Campaign.isOpen(6, shore))
-        val regulars = setOf("reedling", "bog_lantern", "mire_toad")
-        val eliteIndex = Campaign.indexOf(ch2.battles.first { it.role == Role.ELITE })
+        assertFalse(Campaign.isOpen(7, shore - "lampless_king"))
+        assertTrue(Campaign.isOpen(7, shore))
+        val required = setOf("reedling", "bog_lantern", "mire_toad", "old_snapjaw", "marsh_skater")
+        val current = Campaign.chapter(2)!!
+        val eliteIndex = Campaign.indexOf(current.battles.first { it.role == Role.ELITE })
         val bossIndex = Campaign.indexOf(ch2.battles.last())
         assertFalse(Campaign.isOpen(bossIndex, shore + "reedling" + "bog_lantern"))
-        // After the three regulars, the elite and the boss are both open; the boss doesn't need the elite.
-        assertTrue(Campaign.isOpen(eliteIndex, shore + regulars))
-        assertTrue(Campaign.isOpen(bossIndex, shore + regulars))
-        assertTrue(Campaign.isRelit(ch2, shore + regulars + "marsh_mother"))
-        assertEquals(ch2, Campaign.latestOpen(shore))
+        // After the mandatory approach, the elite and the boss are both open; the boss doesn't need the elite.
+        assertTrue(Campaign.isOpen(eliteIndex, shore + required))
+        assertTrue(Campaign.isOpen(bossIndex, shore + required))
+        assertTrue(Campaign.isRelit(current, shore + required + "marsh_mother"))
+        assertEquals(current, Campaign.latestOpen(shore))
         assertEquals(Campaign.chapter1, Campaign.latestOpen(emptySet()))
     }
 
@@ -65,7 +66,7 @@ class ActOneTest {
     }
 
     @Test
-    fun chapterTwoIsAFullChapter() {
+    fun originalChapterTwoKeepsItsFork() {
         assertEquals(WordTheme.GROWING_THINGS, ch2.theme)
         assertEquals(listOf(Role.REGULAR, Role.REGULAR, Role.REGULAR, Role.ELITE, Role.BOSS), ch2.battles.map { it.role })
         ch2.battles.forEach { e ->

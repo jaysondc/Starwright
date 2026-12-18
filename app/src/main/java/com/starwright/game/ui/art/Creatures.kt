@@ -23,7 +23,8 @@ import com.starwright.game.ui.theme.Palette
  * drawing from [drawEnemy] until they're redrawn.
  */
 object Creatures {
-    fun asset(look: EnemyLook, id: String? = null): String? = when (look) {
+    fun asset(look: EnemyLook, id: String? = null): String? =
+        if (id in com.starwright.game.logic.DuskRoutes.portraits) id else when (look) {
         EnemyLook.WISP -> "gloomwisp"
         EnemyLook.MOTH -> "murkmoth"
         EnemyLook.LURKER -> "brinelurker"

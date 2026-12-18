@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 
 /** A medallion's rim says where the charm came from. */
 enum class Rim(val color: Color, val dark: Color, val label: String, val glows: Boolean) {
+    START(Color(0xFFD08C55), Color(0xFF8F5A30), "Starting gear", false),
     FIGHT(Color(0xFFD08C55), Color(0xFF8F5A30), "Bronze rim · won in battle", false),
     FEAT(Color(0xFFCFD6E6), Color(0xFF7E879C), "Silver rim · an achievement", false),
     UPGRADE(Color(0xFFF2C14E), Color(0xFFB0831F), "Gold rim · an upgrade", true),
@@ -184,6 +185,19 @@ object CharmArt {
         Charm.MOON_SHELL, Charm.LAST_LIGHT,
     )).associate { (charm, template) ->
         charm to legacyLooks.getValue(template).copy(
+            rim = when {
+                charm == Charm.TRAIL_RATION -> Rim.START
+                charm.familiar -> Rim.FAMILIAR
+                charm.baseLevel == 2 -> Rim.UPGRADE
+                charm == Charm.BOTTLE_RACK -> Rim.FINALE
+                else -> Rim.FIGHT
+            },
+            tag = when (Charms.baseOf(charm) ?: charm) {
+                Charm.VESPER_CHIME, Charm.STEADY_BROOCH, Charm.STONE_SCRIPT, Charm.SPRING_SCROLL -> CharmTag.GUARD
+                Charm.CLOUD_CAP, Charm.PRISM_CHAIN -> CharmTag.STARS
+                Charm.TRAIL_RATION, Charm.BOTTLE_RACK -> CharmTag.HELP
+                else -> if (charm.familiar) CharmTag.HELP else CharmTag.WORDS
+            },
             short = charm.label,
             hint = charm.earnedBy,
         )

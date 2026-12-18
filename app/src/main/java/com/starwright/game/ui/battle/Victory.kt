@@ -111,7 +111,7 @@ internal fun WinOverlay(
             confirmButton = { androidx.compose.material3.Button({ acknowledged.value = true }) { Text("Onward") } },
         )
     }
-    val newCharms = (rewards.charms + rewards.achievements.mapNotNull { it.reward }).distinct()
+    val newCharms = if (state.guardianGear) rewards.charms.toList() else (rewards.charms + rewards.achievements.mapNotNull { it.reward }).distinct()
     val chips = buildList {
         if (state.enemy.role == Role.ELITE && state.expeditionStats?.defeated?.get(state.enemy.id) == null)
             add(Reward("◆ ${state.enemy.name.removePrefix("The ")} seal", Palette.NightHigh, Palette.Gold))

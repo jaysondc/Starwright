@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<ellipse cx="60" cy="111" rx="36" ry="5" fill="#0B1026" opacity=".5"/>
+<g style="animation: cr-float 3s ease-in-out infinite" stroke-linecap="round" stroke-linejoin="round">
+<path d="M48 50Q17 46 9 26L28 35 17 12 38 31 43 9 48 37 57 48Z" fill="#ABF4CD" stroke="#171733" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M48 50Q17 46 9 26L28 35 17 12 38 31 43 9 48 37 57 48Z" fill="#ABF4CD" stroke="#171733" stroke-width="2.5"/></g>
+<path d="M39 54Q21 43 9 54Q15 72 39 68Z" fill="#3D776F" stroke="#171733" stroke-width="2.5"/><path d="M32 59L17 56 30 64Z" fill="#ABF4CD" stroke="none" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M39 54Q21 43 9 54Q15 72 39 68Z" fill="#3D776F" stroke="#171733" stroke-width="2.5"/><path d="M32 59L17 56 30 64Z" fill="#ABF4CD" stroke="none" stroke-width="2.5"/></g>
+<path d="M33 53Q60 32 87 53L78 76 70 98 60 106 50 98 42 76Z" fill="#3D776F" stroke="#171733" stroke-width="2.5"/><path d="M34 56L54 74 51 91 41 76Z" fill="#253550" stroke="none" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M34 56L54 74 51 91 41 76Z" fill="#253550" stroke="none" stroke-width="2.5"/></g><circle cx="46" cy="67" r="7" fill="#171733"/><circle cx="46" cy="67" r="4" fill="#ABF4CD"/><circle cx="45" cy="65" r="1.6" fill="white"/>
+<g transform="translate(120 0) scale(-1 1)"><circle cx="46" cy="67" r="7" fill="#171733"/><circle cx="46" cy="67" r="4" fill="#ABF4CD"/><circle cx="45" cy="65" r="1.6" fill="white"/></g><path d="M52 91Q60 86 68 91L60 98Z" fill="#171733" stroke="#171733" stroke-width="2.5"/>
+<circle cx="60" cy="52" r="12" fill="#253550"/><circle cx="60" cy="52" r="7" fill="#ABF4CD"/><circle cx="63" cy="50" r="6" fill="#253550"/>
+<path d="M21 76l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5Z" fill="#ABF4CD" stroke="none" stroke-width="2.5"/><path d="M52 16l1.2 2.8 2.8 1.2 -2.8 1.2 -1.2 2.8 -1.2 -2.8 -2.8 -1.2 2.8 -1.2Z" fill="#ABF4CD" stroke="none" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M21 76l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5Z" fill="#ABF4CD" stroke="none" stroke-width="2.5"/><path d="M52 16l1.2 2.8 2.8 1.2 -2.8 1.2 -1.2 2.8 -1.2 -2.8 -2.8 -1.2 2.8 -1.2Z" fill="#ABF4CD" stroke="none" stroke-width="2.5"/></g>
+</g>
+</svg>

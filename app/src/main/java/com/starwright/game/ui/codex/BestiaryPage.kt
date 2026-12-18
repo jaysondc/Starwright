@@ -1,6 +1,7 @@
 package com.starwright.game.ui.codex
 
 import com.starwright.game.logic.xp
+import com.starwright.game.ui.info.InfoText
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,11 +71,21 @@ import com.starwright.game.ui.theme.Palette
 
 /** Wren's notes on the creatures she's met: what she'd tell herself before the next fight. */
 private val NOTES = mapOf(
+    "wickless_knight" to "I can use a braced turn to clear awkward letters.",
+    "grandmother_mire" to "I spend the lure before the marsh can feed on it.",
+    "mask_collector" to "I use an Ember Vial before the first theft. A full satchel makes a good shield.",
+    "iron_miller" to "The roots won’t move. A letter touching one can still jam the mill.",
+    "ashen_stag" to "I save my Oil until the taller flames catch.",
+    "bellkeeper" to "I hold a big word for the silent beat.",
+    "black_beacon" to "If I spend my stars now, its beam will be weaker.",
+    "hollow_antler" to "I keep one shining letter for the guard turn.",
+    "last_whisper" to "A little word first. Then a big one before the echo comes back.",
+    "exiled_warden" to "If I can handle the lure, I can keep my Oil for Scorch and Daze.",
     "gloomwisp" to "It only bites. A safe place to try out long words.",
     "murk_moth" to "Hollowed tiles are worth nothing. Tuck them into a short word to clear them out.",
     "brine_lurker" to "Drifting letters change every turn. Use the good ones while they last.",
     "rust_owl" to "Rooted tiles won't budge for a few turns; Lantern Oil pulls them up. When it braces, cast something small and save the big word.",
-    "cinder_jackal" to "Lots of little bites. Thorned tiles cost me 2 HP each, so step around them.",
+    "cinder_jackal" to "Lots of little bites. Thorned tiles cost a share of my max HP, so step around them.",
     "lampless_king" to "Six moves, then he starts over. His Siphon heals him, so don't let it drag on.",
     "reedling" to "Roots again. Keep a Lantern Oil for it.",
     "bog_lantern" to "Its lure costs a little now, or a lot later. Spend that tile early.",
@@ -145,6 +156,9 @@ internal fun BestiaryPage(stats: Stats, beaten: Set<String>, onBack: () -> Unit,
                 )
             }
         }
+        val seals = Campaign.chapters.filter { it.act == act }.flatMap { it.battles }.filter { it.role == Role.ELITE }
+        Text("Elite seals · " + seals.joinToString(" ") { if ((stats.defeated[it.id] ?: 0) > 0) "◆" else "◇" },
+            color = Palette.Gold, modifier = Modifier.padding(horizontal = 16.dp))
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
@@ -203,13 +217,13 @@ private fun CreatureCard(c: Chapter, place: Int, e: EnemyDef, stats: Stats, modi
             else Text("?", color = Palette.Mist.copy(alpha = 0.6f), fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 28.sp, modifier = Modifier.align(Alignment.Center))
             if (wins > 0) Text("×$wins", color = Palette.GoldPale, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).background(Palette.Night.copy(alpha = 0.8f), RoundedCornerShape(9.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
-            if (e.boss || e.role == Role.ELITE) Text(if (e.boss) "Boss" else "Elite", color = Palette.Ink, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
+            if (e.role != Role.REGULAR) Text(e.role.label, color = Palette.Ink, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.align(Alignment.TopStart).padding(5.dp).background(if (e.boss) Color(0xFFFF9AA5) else Palette.Silver, RoundedCornerShape(9.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
         }
         Spacer(Modifier.height(5.dp))
         Text(if (seen) e.name.removePrefix("The ") else "Not yet met", color = if (seen) Palette.GoldPale else Palette.Mist, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         Text(
-            if (seen) "${e.maxHp} HP" + if (wins == 0) " · unbeaten" else "" else if (e.boss) "Boss" else if (e.role == Role.ELITE) "Elite" else "Fight ${place + 1}",
+            if (seen) "${e.maxHp} HP" + if (wins == 0) " · unbeaten" else "" else if (e.boss) "Boss" else if (e.role != Role.REGULAR) e.role.label else "Fight ${place + 1}",
             color = Palette.Mist, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
         )
     }
@@ -242,7 +256,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             Box(Modifier.fillMaxWidth()) {
                 Box(Modifier.fillMaxWidth().height(230.dp).background(chapterSky(chapter?.number ?: 1), RoundedCornerShape(20.dp))) {
                     CreaturePortrait(e, Modifier.align(Alignment.Center).size(170.dp).offset(y = (-6).dp))
-                    Text("Chapter ${chapter?.number ?: "?"} · " + when { e.boss -> "Boss"; e.role == Role.ELITE -> "Elite"; else -> "Fight ${place + 1}" },
+                    Text("Chapter ${chapter?.number ?: "?"} · " + when { e.boss -> "Boss"; e.role != Role.REGULAR -> e.role.label; else -> "Fight ${place + 1}" },
                         color = Palette.GoldPale, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(10.dp).background(Palette.Night.copy(alpha = 0.7f), RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 3.dp))
                     if (wins > 0) Text("Defeated ×$wins", color = Palette.Gold, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
@@ -267,7 +281,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("♥", Palette.Rose, e.maxHp.toString(), "Health", Modifier.weight(1f))
                 StatTile("★", Palette.Gold, wins.toString(), "Defeated", Modifier.weight(1f))
-                StatTile("✦", Palette.Mint, chapter?.xp(e, true).toString(), "XP a win", Modifier.weight(1f))
+                StatTile("✦", Palette.Mint, chapter?.xp(e, true).toString(), "First XP", Modifier.weight(1f))
             }
             Text("ITS MOVES · IN THIS ORDER, THEN AGAIN", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -294,7 +308,8 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             e.traits.describe().forEach { line ->
                 Text(com.starwright.game.ui.info.Markup.render(line), fontSize = 13.sp, lineHeight = 18.sp, color = Palette.Mist)
             }
-            Text((if (e.role.dropChance >= 100) "Drops: " else "Drops on ${e.role.dropChance}% of wins: ") + e.drops.guardianSupplies().describe(), color = Palette.Mist, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(InfoText.payout(e), color = Palette.Mint, fontSize = 13.sp)
+            Text(InfoText.spoils(e), color = Palette.Mist, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             // Wren's note, taped in.
             Box(Modifier.fillMaxWidth().padding(top = 8.dp, start = 6.dp, end = 6.dp)) {
                 Column(

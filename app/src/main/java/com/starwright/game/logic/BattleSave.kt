@@ -111,6 +111,8 @@ object BattleSave {
         add("windUp=${state.windUp}")
         add("hardened=${state.hardened}")
         add("echo=${state.echo}")
+        add("echoDelayed=${state.echoDelayed}")
+        add("antlerInterrupted=${state.antlerInterrupted}")
         add("weakened=${state.weakened}")
         add("stolen=${state.stolen.joinToString(",") { it.name }}")
         add("celestialBurnTurns=${state.celestialBurnTurns}")
@@ -219,6 +221,8 @@ object BattleSave {
             windUp = m["windUp"] == "true",
             hardened = int("hardened") ?: 0,
             echo = int("echo") ?: 0,
+            echoDelayed = m["echoDelayed"] == "true",
+            antlerInterrupted = m["antlerInterrupted"] == "true",
             weakened = m["weakened"] == "true",
             stolen = m["stolen"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
             celestialBurnTurns = int("celestialBurnTurns") ?: 0,
