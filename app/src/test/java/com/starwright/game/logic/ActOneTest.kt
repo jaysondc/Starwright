@@ -179,19 +179,12 @@ class ActOneTest {
     }
 
     @Test
-    fun steadfastAndTideProofResistTheTide() {
-        val tide = boardOf("STAR").withStar(0, StarKind.MOON)
+    fun cometFreezesEvenSteadfastEnemies() {
+        val board = boardOf("STAR").withStar(0, StarKind.COMET)
         val steady = wisp.copy(traits = Traits(steadfast = true))
-        val cast = BattleEngine.cast(spell(battle(steady, tide), "STAR"), words, Random(1))
-        assertEquals(0, cast.moveIndex)
-        assertTrue(cast.weakened)
-        val hit = BattleEngine.enemyTurn(cast.copy(forcedMove = EnemyMove.Strike(8, 8)), Random(1))
-        assertEquals(4, hit.lastEnemy!!.hits.single())
-
-        val proof = wisp.copy(traits = Traits(moonProof = true))
-        val washed = BattleEngine.cast(spell(battle(proof, tide), "STAR"), words, Random(1))
-        assertEquals(0, washed.moveIndex)
-        assertFalse(washed.weakened)
+        val cast = BattleEngine.cast(spell(battle(steady, board), "STAR"), words, Random(1))
+        assertTrue(cast.frozen)
+        assertEquals(cast.heroHp, BattleEngine.enemyTurn(cast, Random(1)).heroHp)
     }
 
     @Test

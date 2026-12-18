@@ -117,7 +117,8 @@ object BattleSave {
         add("foxForm=${state.foxForm}")
         add("celestialBurn=${state.celestialBurn}")
         add("starPoisonTurns=${state.starPoisonTurns}")
-        add("cometTurns=${state.cometTurns}")
+        add("moonTurns=${state.moonTurns}")
+        add("frozen=${state.frozen}")
         add("haloProtection=${state.haloProtection}")
         add("enemyScorch=${state.enemyScorch}")
         add("familiar=${state.familiarCharge}")
@@ -221,7 +222,8 @@ object BattleSave {
             foxForm = FoxForm.entries.firstOrNull { it.name == m["foxForm"] },
             celestialBurn = int("celestialBurn") ?: 0,
             starPoisonTurns = int("starPoisonTurns") ?: 0,
-            cometTurns = int("cometTurns") ?: 0,
+            frozen = m["frozen"] == "true",
+            moonTurns = int("moonTurns") ?: int("cometTurns") ?: 0,
             haloProtection = m["haloProtection"] == "true",
             enemyScorch = int("enemyScorch") ?: 0,
             familiarCharge = int("familiar") ?: 0,

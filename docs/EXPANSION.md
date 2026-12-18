@@ -265,7 +265,7 @@ counterpart: per-chapter ×2 word lists.)
 | 5 | Ember Heath | Weather and fire (noun.phenomenon) | Scorch (hero ailment) | Ember Hare, Smoldering Husk, Heath Jackal | Heath Blaze (Ember Hare, Flurry 3) | **The Cinder Matriarch** → Steady Brooch |
 | 6 | Barrow Downs | The body (noun.body) | Daze, Harden | Barrow Shade, Tomb Beetle, Thornback Badger | The Barrow Brock (Thornback, Enrage 6) | **The Barrowwight** → Prism Chain |
 | 7 | The Lighthouse | set piece | Snuff and escape timer | — | — | **Wick, the Lamplighter Moth** (trial) → Lantern Moth |
-| 8 | Owlery Wood | Creatures (noun.animal) | Moon-resistant enemies | Night Owlet, Hedgerow Badger, Mossling | Old Hoot (Night Owlet, Shadow 3) | **Moonhorn** → Cloud Cap |
+| 8 | Owlery Wood | Creatures (noun.animal) | Shadow and Flurry | Night Owlet, Hedgerow Badger, Mossling | Old Hoot (Night Owlet, Shadow 3) | **Moonhorn** → Cloud Cap |
 | 9 | Whispering Gorge | Speaking words (verb.communication) | Echo (hits back a share of your word) | Gorge Echo, Gorge Shade, Gate Sentinel | The Long Echo (Gorge Echo, Regrowth) | **The Gorge Choir** → Clear Mirror |
 | 10 | The Dusk Gate | Time (noun.time) | two-phase finale | Gate Warder, Dusk Wraith, Iron Beetle | Gatekeeper (Gate Sentinel, Thick Hide 5) | **The Dusk Warden** (2 phases) → Bottle Rack |
 
@@ -337,10 +337,9 @@ Existing: Strike, Flurry, Hollow, Root, Drift, Shadow, Lure, Thorn, Brace, Sipho
 | Weak to *theme* | that theme's words deal ×2 (on top of none for the region: the larger applies) |
 | Fears *letter* | words containing that letter deal +50% (a puzzle hint) |
 | Deaf to *nouns / verbs / adjectives* | those words deal half |
-| Steadfast | can't be made to skip a move; skip effects weaken its next hit by 50% instead |
+| Steadfast | Hush halves its next hit. Comet still freezes it |
 | Enrage N | from turn N its hits deal +50% |
 | Echo | after each word, its next attack adds 25% of that word's damage |
-| Tide-proof | Moon tiles do nothing to it (simpler and clearer than a delay) |
 
 ### 5c. Boss formats
 
@@ -375,7 +374,7 @@ the benchmark re-ranks its creatures. Each new species needs a drawing in `ui/ar
 | I | Ember Hare (skirmisher) | Flurry 3 · Scorch · Strike |
 | I | Barrow Shade (caster) | Thorn 2 · Siphon · Daze |
 | I | Tomb Beetle (bruiser) | Harden · Strike · Strike |
-| I | Night Owlet (skirmisher) | Shadow 2 · Flurry 2; Moon-resistant |
+| I | Night Owlet (skirmisher) | Shadow 2 · Flurry 2 |
 | I | Thornback Badger (bruiser) | Thorn 2 · Strike · Strike |
 | I | Gorge Echo (caster) | Strike · Daze · Strike; Echo |
 | I | Gate Sentinel (bruiser) | Harden · Wind Up · Strike |
@@ -431,8 +430,8 @@ One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** 
 | Burn | Flare | Damage before each of the next three enemy turns |
 | Poison | Star | 1 damage before each of the next two enemy turns |
 | Bleed | Briar Fang, Thorn Relic | Damage before the next two enemy turns |
-| Chilled **(built)** | Comet tiles | its damage is halved for two turns |
-| Washed | Moon tiles (built) | its shown move is skipped, and a wind-up goes with it; it moves on to the next |
+| Moon veil **(built)** | Moon tiles | its damage is halved for two turns |
+| Frozen **(built)** | Comet tiles | loses one turn and any wind-up |
 | Hushed **(built)** | Lark Mentor | it skips its next move (Steadfast: −50% instead) |
 
 ---
@@ -451,11 +450,13 @@ Enemy hazards target plain tiles first.
 |---|---:|---:|---|
 | Star | 6 | +15% | Deals 1 lingering damage on each of the next two enemy turns |
 | Nebula | 7 | +20% | Heals 12% of Wren's max HP |
-| Comet | 8 | +30% | Halves enemy damage for two turns |
-| Moon | 9 | +25% | Skips the shown move and wind-up, with existing enemy resistances |
+| Moon | 8 | +30% | Halves enemy damage for two turns |
+| Comet | 9 | +25% | Freezes the enemy for one turn, cancelling its shown move and wind-up |
 | Flare | 10 | +35% | Burns the enemy over its next three turns |
 | Halo | 11 | +50% | Clears hazards and ailments and prevents damage through the enemy turn |
 | Meteor | 12+ | +100% | Fully heals Wren and gives a Dewdrop, Ember Vial and Lantern Oil |
+
+A Moon and Comet together play Frozen Wave. The frozen turn counts as the first of the two protected turns. Multiple Comets in one word freeze only once.
 
 **Aurora** is a zero-power wildcard. Select it to choose a letter, including Qu. If Shadow or
 Freeze suppresses it, it reads as its underlying letter until it shines again. Spell a valid word
@@ -470,8 +471,8 @@ A word that deals at least 8 HP beyond the enemy's remaining HP awards a second 
 |---|---:|---|
 | Overkill | 8 | Star |
 | Outshine | 13 | Nebula |
-| Eclipse | 21 | Comet |
-| Starfall | 33 | Moon |
+| Eclipse | 21 | Moon |
+| Starfall | 33 | Comet |
 | Solar Flare | 45 | Flare |
 | Corona | 61 | Halo |
 | Supernova | 81 | Meteor |
@@ -488,7 +489,7 @@ While a valid word is being spelled:
 - **The enemy's health bar previews the hit**: the part the word would take blinks.
 - **Lethal** (the word would finish it): the enemy trembles, shrinks back and sweats. A **Finish** tag sits on
   its bar, and the Cast button reads "Finish: WORD".
-- **Overkill**: the tag names the grade and the star it will forge ("Eclipse ✦ Comet"). The enemy cowers
+- **Overkill**: the tag names the grade and the star it will forge ("Eclipse ✦ Moon"). The enemy cowers
   harder, and the Cast button reads "Overkill: WORD".
 
 ---
@@ -675,7 +676,7 @@ Completed rows describe their original releases. The current supply, equipment, 
 | 0 | Overkill grades, pre-cast feedback, charge and dread animations | **built** |
 | 1 | Rules groundwork: hazard fading, one item per turn, targeted items, drop chances, XP/levels/ranks, Guard, act/chapter/elite data, playable-board check | **built**, plus items refunded on a loss and XP backfilled for old saves. Elite map nodes wait for the first elite (phase 3); Story difficulty is still to do |
 | 2 | Bonus-word themes | **built**: `assets/themes.txt` from `tools/wordnet_themes.py` (WordNet 3.1, two most common senses), 26 themes defined in `logic/Themes.kt`, chapter 1 uses Sky and shore; word-bar tab, map line, hints |
-| 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | **built: Act I is complete (10 chapters, 47 battles, 31 enemy looks).** Chapters 8–10 add tide-proof owls, Echo enemies, the two-phase Dusk Warden, Echo Shell, Glass Needle and the first upgrade (Starling Wing). Earlier notes: Built: multi-chapter campaign (progress, map tabs, optional elites), every Act I move and trait, Scorch and Daze, Clarity Salt, Starseed, the 40% hit cap, and chapters 2–6 complete (16 drawings, stories, Twin Bell, Gardener's Gloves, Moon Shell, Tinder Box with enemy burns, Hourglass). The ch6 elite is the Barrow Brock (badger art) rather than a hound. Chapter 7 built too: Wick's companion trial (Snuff, an 8-turn escape timer, recruit-not-dissolve), the familiar system and Wick. Next: chapters 8–10 and the two-phase finale |
+| 3 | Act I chapters 2–10: 14 species, new moves, Scorch/Daze, Clarity Salt, Starseed, 8 charms, familiars (Wick) | **built: Act I is complete (10 chapters, 47 battles, 31 enemy looks).** Chapters 8–10 add owls, Echo enemies, the two-phase Dusk Warden, Echo Shell, Glass Needle and the first upgrade (Starling Wing). Earlier notes: Built: multi-chapter campaign (progress, map tabs, optional elites), every Act I move and trait, Scorch and Daze, Clarity Salt, Starseed, the 40% hit cap, and chapters 2–6 complete (16 drawings, stories, Twin Bell, Gardener's Gloves, Moon Shell, Tinder Box with enemy burns, Hourglass). The ch6 elite is the Barrow Brock (badger art) rather than a hound. Chapter 7 built too: Wick's companion trial (Snuff, an 8-turn escape timer, recruit-not-dissolve), the familiar system and Wick. Next: chapters 8–10 and the two-phase finale |
 | 4 | Act II | **built: Act II is complete (10 chapters, 46 battles, 24 new drawings).** Mute, Blight, Tether (since replaced, §16b), Barbs, Babble, star theft, Deaf-to; the tide-rhythm Bell Below, the Rook Parliament sequence (stages generalized from phases), the two-phase Night Mother; Flare/Comet/Nebula stars, the Quiet Bell, Pip, 6 base charms and 4 upgrades; call-outs scaled by chapter; per-act map tabs; the stage-aware dialogue portrait |
 | 4b | 4 × 4 board | **built**: 4 × 4 is the standard board, 5 × 4 an option for new battles (Debug screen until there's a settings screen). Enemy HP rescaled to the 4 × 4 reference curve (§3b), hazards a fifth smaller, Mend/Regrowth/Brace ×0.8, letter rules for 16 tiles, `tools/balance_sim.py` gained the search model and `--board` |
 | 4c | Redesign, chapter 1 slice | **built** on `redesign-ch1`: the UI polish canvas's battle screen (letter plates, word bar, the painted strip as the stage), Wren's animation rig (idles by health, six cast choreographies, reactions, ailments, battle beats), the chapter 1 strip and creature portraits as SVG assets, the battle-to-battle walk and the relight, the Star Chart map, and the Charms / Bestiary / Logbook codex. Telegraphed hazards (since removed, §3b) and the rebalance above. Fredoka and Nunito |

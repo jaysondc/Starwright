@@ -111,7 +111,11 @@ private fun TitleCard(title: String, enemy: EnemyDef) {
     val card = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         card.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
-        curtain.animateTo(0.35f, tween(900))
+        if (enemy.role != com.starwright.game.logic.Role.REGULAR) {
+            kotlinx.coroutines.delay(800)
+            card.animateTo(0f, tween(300))
+            curtain.animateTo(0f, tween(400))
+        } else curtain.animateTo(0.35f, tween(900))
     }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = curtain.value)), contentAlignment = Alignment.Center) {
         Column(

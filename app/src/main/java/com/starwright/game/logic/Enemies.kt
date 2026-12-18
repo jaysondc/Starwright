@@ -164,14 +164,12 @@ data class Traits(
     val thickHide: Int = 0,
     /** Heals this much at the end of its turn. */
     val regrowth: Int = 0,
-    /** Can't be made to skip a move; a skip weakens its next hit by half instead. */
+    /** Resists hush from items and companions. */
     val steadfast: Boolean = false,
     /** From this turn on, its hits deal +50% (0 = never). */
     val enrageTurn: Int = 0,
     /** After each of Wren's words, its next attack adds this share (in %) of the word's damage. */
     val echoPct: Int = 0,
-    /** Moon tiles don't wash away its moves. */
-    val moonProof: Boolean = false,
     /** It flies off after this many of its turns (0 = never); escaping loses the battle. */
     val escapeTurn: Int = 0,
     /** Words that are only this type deal half (a word that is also another type gets through). */
@@ -183,10 +181,9 @@ data class Traits(
     fun describe(): List<String> = buildList {
         if (thickHide > 0) add("{Thick Hide} *$thickHide*: words under *$thickHide* letters deal half.")
         if (regrowth > 0) add("{Regrowth} *$regrowth*: heals *$regrowth* after each of its turns.")
-        if (steadfast) add("{Steadfast}: can't be made to skip a move; {Moon} tiles halve its next hit instead.")
+        if (steadfast) add("{Steadfast}: hush halves its next hit instead. {Comet} still freezes it.")
         if (enrageTurn > 0) add("{Enrage}: from turn *$enrageTurn*, its hits deal *+${Enemies.ENRAGE_PCT}%*.")
         if (echoPct > 0) add("{Echo}: its next attack adds *$echoPct%* of your last word's damage.")
-        if (moonProof) add("{Moon} tiles don't wash away its moves.")
         if (escapeTurn > 0) add("{Escape}: flies off after *$escapeTurn* turns. Win before then.")
         deafTo?.let { add("{Deaf} to ${it.plural}: words that are only ${it.plural} deal half.") }
         if (tideRhythm) add("{Tide rhythm}: at high tide, words under *${Enemies.HIGH_TIDE_HIDE}* letters deal half; at low tide, words deal *+${Enemies.LOW_TIDE_PCT}%*. The tide turns every turn, and a {Moon} tile pulls it out.")

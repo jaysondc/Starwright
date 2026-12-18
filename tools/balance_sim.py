@@ -47,8 +47,9 @@ MAX_SAME_CONSONANT, MAX_RARE = 2, 2
 # BoardShape in Board.kt: tiles, min vowels, max vowels, copies of one vowel.
 SHAPES = {"4x4": (16, 5, 6, 2), "5x4": (20, 6, 9, 3)}
 
-# Wren's star tiles by word length (Stars.forgedBy).
-STARS = [("Lit", 6), ("Moon", 7), ("Tidal", 8), ("Comet", 9)]
+# Wren's star tiles by effective length (Stars.forgedBy).
+STARS = [("Star", 6), ("Nebula", 7), ("Moon", 8), ("Comet", 9), ("Flare", 10), ("Halo", 11), ("Meteor", 12)]
+FORGE = {c: n for letters, n in (("BCFHMP", 1), ("VWY", 2), ("JK", 3), ("XZ", 4), ("Q", 7)) for c in letters}
 
 # Reach profiles: (name, longest word reliably spotted, how many of the best words they choose among).
 # top = 0 means "any word of that length or one shorter": a player who takes the first word they see.
@@ -137,7 +138,8 @@ def load_words():
             mask |= 1 << (ord(t) - 65)
         power = sum(POWER[t] for t in tiles)
         dmg = math.ceil(power * length_pct(len(w)) / 100)
-        out.append((w, mask, counts, len(w), dmg, len(head) > 1))
+        effective = len(tiles) + (sum(FORGE.get(t, 0) for t in tiles) + 3) // 4
+        out.append((w, mask, counts, len(w), dmg, len(head) > 1, min(12, effective)))
     return out
 
 
@@ -150,10 +152,10 @@ def playable(words, tiles):
 
 
 def search_pick(found, k, g):
-    """The search model's chosen-word distribution: {(damage, length): probability}."""
+    """The search model's chosen-word distribution: {(damage, length, forge tier): probability}."""
     weights = collections.Counter()
     for w in found:
-        weights[(w[4], w[3])] += g ** (w[3] - 3) * (1.0 if w[5] else OBSCURE)
+        weights[(w[4], w[3], w[6])] += g ** (w[3] - 3) * (1.0 if w[5] else OBSCURE)
     total = sum(weights.values())
     out, cdf = {}, 0.0
     for key in sorted(weights):
@@ -193,11 +195,11 @@ def main():
             reach_len[prof].append(pick[3] if pick else 0)
         for prof, k, g in SEARCH:
             acc = search[prof]
-            for (dmg, length), p in search_pick(found, k, g).items():
+            for (dmg, length, tier), p in search_pick(found, k, g).items():
                 acc[0] += p * dmg / n
                 acc[1] += p * length / n
                 for i, (_, at) in enumerate(STARS):
-                    if length >= at:
+                    if tier == at:
                         acc[2][i] += p / n
         # Hazards: a Casual searcher with 2 or 3 tiles out of play (rooted).
         for out in hazard:
@@ -205,7 +207,7 @@ def main():
             rng.shuffle(left)
             left = left[out:]
             dist = search_pick(playable(words, left), 2, 0.95) if out else search_pick(found, 2, 0.95)
-            hazard[out].append(sum(p * d for (d, _), p in dist.items()))
+            hazard[out].append(sum(p * d for (d, _, _), p in dist.items()))
 
     print(f"{name} board: {n} boards, {len(words)} spellable words in the list")
     print(f"longest word on a board: median {statistics.median(longest)}, 10th pct {sorted(longest)[n // 10]}")

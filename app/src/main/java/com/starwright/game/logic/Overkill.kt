@@ -6,8 +6,8 @@ import kotlin.random.Random
 enum class OverkillGrade(val label: String, val minExcess: Int, val star: StarKind) {
     OVERKILL("Overkill", 8, StarKind.STAR),
     OUTSHINE("Outshine", 13, StarKind.NEBULA),
-    ECLIPSE("Eclipse", 21, StarKind.COMET),
-    STARFALL("Starfall", 33, StarKind.MOON),
+    ECLIPSE("Eclipse", 21, StarKind.MOON),
+    STARFALL("Starfall", 33, StarKind.COMET),
     SOLAR_FLARE("Solar Flare", 45, StarKind.FLARE),
     CORONA("Corona", 61, StarKind.HALO),
     SUPERNOVA("Supernova", 81, StarKind.METEOR),

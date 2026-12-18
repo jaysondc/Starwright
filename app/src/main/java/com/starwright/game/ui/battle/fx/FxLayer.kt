@@ -259,7 +259,7 @@ private fun DrawScope.drawStrike(e: StrikeEvent, t: Float, anchors: FxAnchors, m
     // with the cast. Sizes here follow the foe on screen and the design canvas's scale.
     val dt = t - impact
     val big = 1.25f * (anchors.enemySize / 136.dp.toPx()).coerceIn(1f, 2f)
-    if (dt in 0f..900f && e.moonSkips > 0) {
+    if (dt in 0f..900f && e.letters.any { it.star == StarKind.MOON }) {
         val q = dt / 900f
         drawCircle(Color(0xFF7FC8FF).copy(alpha = 0.6f * (1 - q)), radius = anchors.enemySize * (0.3f + q), center = enemy, style = Stroke(width = 10.dp.toPx() * (1 - q)))
     }
@@ -554,7 +554,7 @@ private fun DrawScope.drawSignatures(kinds: List<StarKind>, d: Float, anchors: F
                 }
             }
             StarKind.MOON -> {
-                // A wave rolls in, crashes over the foe in spray, and its next move is washed away.
+                // A wave rolls in, crashes over the foe in spray, softening its attacks.
                 val roll = (d / 650f).coerceIn(0f, 1f)
                 if (roll < 1f) {
                     val front = foe.x - size * 1.4f + size * 1.6f * roll

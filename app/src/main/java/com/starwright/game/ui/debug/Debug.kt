@@ -67,7 +67,7 @@ import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 
 /** The workshop layout, with the extra column covering the remaining celestial kinds. */
-private fun tileShowcase(shape: BoardShape): Board {
+internal fun tileShowcase(shape: BoardShape): Board {
     val rows = listOf("STARB", "EIONY", "LDWMK", "GCHPU")
     val letters = rows.joinToString("") { it.take(shape.columns) }
     fun at(row: Int, col: Int) = row * shape.columns + col
@@ -221,6 +221,13 @@ fun DebugScreen(vm: GameViewModel) {
     var enemyPct by rememberSaveable { mutableFloatStateOf(100f) }
     var letters by rememberSaveable { mutableStateOf("") }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var workshop by rememberSaveable { mutableStateOf(false) }
+    if (workshop) {
+        TileWorkshop(shape, { workshop = false }) { board ->
+            vm.debugStartBattle(enemy, heroHp.toInt(), enemyPct.toInt(), "", board)
+        }
+        return
+    }
     val open = options.open
     fun section(key: String) = key in open
     BackHandler { vm.openTitle() }
@@ -237,7 +244,7 @@ fun DebugScreen(vm: GameViewModel) {
                 Text("Debug", color = Palette.Gold, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp)
             }
             DebugButton("Tile showcase · ${shape.label}", Palette.Vine, Modifier.fillMaxWidth()) {
-                vm.debugStartBattle(enemy, heroHp.toInt(), enemyPct.toInt(), "", tileShowcase(shape))
+                workshop = true
             }
             val picked = Campaign.battles.getOrNull(enemy)
             Collapsible(

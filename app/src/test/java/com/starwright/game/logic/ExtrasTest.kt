@@ -86,14 +86,15 @@ class ExtrasTest {
     fun starKindsAreForgedByLength() {
         assertEquals(listOf(StarKind.STAR), Stars.forgedBy(6))
         assertEquals(listOf(StarKind.NEBULA), Stars.forgedBy(7))
-        assertEquals(listOf(StarKind.COMET), Stars.forgedBy(8))
+        assertEquals(listOf(StarKind.MOON), Stars.forgedBy(8))
+        assertEquals(listOf(StarKind.COMET), Stars.forgedBy(9))
         assertEquals(listOf(StarKind.FLARE), Stars.forgedBy(10))
         assertEquals(6, Stars.effectiveLength("STARK".mapIndexed { i, c -> Tile(i.toLong(), c) }))
     }
 
     @Test
-    fun haloProtectsAndMoonSkipsAndMeteorRestores() {
-        val board = boardOf("STAR").withStar(0, StarKind.HALO).withStar(1, StarKind.MOON).withStar(2, StarKind.METEOR)
+    fun haloProtectsAndCometFreezesAndMeteorRestores() {
+        val board = boardOf("STAR").withStar(0, StarKind.HALO).withStar(1, StarKind.COMET).withStar(2, StarKind.METEOR)
         val s = spell(battle(board).copy(heroHp = 10), 0..3)
         val p = BattleEngine.preview(s, words)
         assertTrue(p.echoes.isEmpty())
@@ -101,7 +102,7 @@ class ExtrasTest {
         assertTrue(after.haloProtection)
         assertEquals(s.heroMaxHp, after.heroHp)
         assertEquals(s.inventory[Item.DEWDROP] + 1, after.inventory[Item.DEWDROP])
-        assertEquals(1, after.moveIndex)
+        assertTrue(after.frozen)
         assertEquals(p.damage + p.echoes.sum(), wisp.maxHp - after.enemyHp)
 
         // The ward soaks up the next hit.

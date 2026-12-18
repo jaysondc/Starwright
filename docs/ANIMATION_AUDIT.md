@@ -74,9 +74,7 @@ damage and fusion cues follow the same timing. The tester's **Letter choreograph
   the scene ("Fusion · chain 1 of 2" when there are more). The darkened sky and anything that rises behind the foe
   (Spring tide's moon and sea, Harvest halo, Seven skies' aurora, ground scorch) are drawn under the combatants; the
   rest over them; flashes, the frost vignette and shake go with them. Sky effects stay under the health bars.
-- Moon's "knocks its next move off the intent" **added**: spelling a word with a Moon tile previews the wash on the
-  intent (the shown move struck through, an arrow to the one after), and when the word lands a wave sweeps the old
-  move off and the new one comes in behind it.
+- Comet crosses out the shown intent and previews Frozen. Moon marks the damage reduction.
 - The remaining differences are the persistent status
   look a fusion leaves (sun-white or frost-blue burning, a gold or teal ward; the game shows burn and ward its own
   way), and the foe being shoved by a fusion.

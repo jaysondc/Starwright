@@ -21,9 +21,9 @@ enum class StarKind(val label: String, val damagePct: Int, val effect: String, v
     ),
     MOON(
         label = "Moon",
-        damagePct = 25,
-        effect = "+25% damage. Skips the shown move and its wind-up. Some enemies resist.",
-        forgedBy = "Effective word length 9 or overkill.",
+        damagePct = 30,
+        effect = "+30% damage. Halves enemy damage for two turns.",
+        forgedBy = "Effective word length 8 or overkill.",
         flavor = "The sky has tides too, and they pull at plans.",
     ),
     METEOR(
@@ -42,9 +42,9 @@ enum class StarKind(val label: String, val damagePct: Int, val effect: String, v
     ),
     COMET(
         label = "Comet",
-        damagePct = 30,
-        effect = "+30% damage. Halves enemy damage for two turns.",
-        forgedBy = "Effective word length 8 or overkill.",
+        damagePct = 25,
+        effect = "+25% damage. Freezes the enemy for one turn, cancelling its move and wind-up.",
+        forgedBy = "Effective word length 9 or overkill.",
         flavor = "Rime on the edges, and the cold gets into whatever it touches.",
     ),
     NEBULA(
@@ -74,7 +74,7 @@ object Stars {
     /** What a Nebula tile heals for a hero with [maxHp] (at least 1). */
     fun nebulaHeal(maxHp: Int): Int = maxOf(1, maxHp * NEBULA_HEAL_PCT / 100)
 
-    private val tiers = listOf(StarKind.STAR, StarKind.NEBULA, StarKind.COMET, StarKind.MOON, StarKind.FLARE, StarKind.HALO, StarKind.METEOR)
+    private val tiers = listOf(StarKind.STAR, StarKind.NEBULA, StarKind.MOON, StarKind.COMET, StarKind.FLARE, StarKind.HALO, StarKind.METEOR)
 
     fun tierOf(kind: StarKind?): Int = tiers.indexOf(kind)
 

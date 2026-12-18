@@ -94,11 +94,13 @@ Enemy hazards target plain tiles first.
 |---|---:|---:|---|
 | Star | 6 | +15% | Deals 1 lingering damage on each of the next two enemy turns |
 | Nebula | 7 | +20% | Heals 12% of Wren's max HP |
-| Comet | 8 | +30% | Halves enemy damage for two turns |
-| Moon | 9 | +25% | Skips the shown move and wind-up, with existing enemy resistances |
+| Moon | 8 | +30% | Halves enemy damage for two turns |
+| Comet | 9 | +25% | Freezes the enemy for one turn, cancelling its shown move and wind-up |
 | Flare | 10 | +35% | Burns the enemy over its next three turns |
 | Halo | 11 | +50% | Clears hazards and ailments and prevents damage through the enemy turn |
 | Meteor | 12+ | +100% | Fully heals Wren and gives a Dewdrop, Ember Vial and Lantern Oil |
+
+A Moon and Comet together play Frozen Wave. The frozen turn counts as the first of the two protected turns. Multiple Comets in one word freeze only once.
 
 **Aurora** is a zero-power wildcard. Select it to choose a letter, including Qu. If Shadow or
 Freeze suppresses it, it reads as its underlying letter until it shines again. Spell a valid word
@@ -226,7 +228,7 @@ the walk never loses loot. On the trail the items fall from the foe and move to 
 | Frost Pin | +2 damage once per word when spending a shining Comet | First encounter with the Rime Widow |
 | Dew Locket | +2 damage once per word when spending a shining Nebula | First encounter with the Bell Below |
 | Pilgrim's Quill (upgrade) | Replaces the Wayfarer's Quill: verbs +50% | First encounter with the Briar Duke |
-| Navigator's Compass | Each Moon tile washes away 2 of the enemy's moves; the intent shows the move after next too | First encounter with the Moth Abbess |
+| Navigator's Compass | Moon protection lasts three turns and intent shows the move after next | First encounter with the Moth Abbess |
 | Pip (familiar) | Every 4 of Wren's turns, hushes the enemy (a Steadfast one's next hit deals half) | Win the Rookery |
 | Namer's Loupe (upgrade) | Replaces the Namer's Lens: nouns +6 and each undrained S +1 | First encounter with the Foreman of Rust |
 | Wedding Bells (upgrade) | Replaces the Twin Bell: words with a double letter +50% | First encounter with the Lake That Drinks Stars |
@@ -315,7 +317,7 @@ Winning recruits it: it drifts over to Wren instead of dissolving, and the card 
 
 | Ch | Region (bonus words) | Fights | Elite | Boss → charm |
 |---|---|---|---|---|
-| 8 | Owlery Wood (Creatures) | Night Owlet 49 (tide-proof), Hedgerow Badger 74, Mossling 53 | Old Hoot 101 (tide-proof, Daze) | **Moonhorn** 158 (tide-proof) → Echo Shell |
+| 8 | Owlery Wood (Creatures) | Night Owlet 49, Hedgerow Badger 74, Mossling 53 | Old Hoot 101 (Daze) | **Moonhorn** 158 → Echo Shell |
 | 9 | Whispering Gorge (Speaking words) | Gorge Echo 65 (Echo 19%), Gorge Shade 65, Gate Sentinel 78 (Harden, Wind Up) | The Long Echo 107 (Echo 25%, Regrowth 2) | **The Gorge Choir** 166 (Echo 20%) → Glass Needle |
 | 10 | The Dusk Gate (Time) | Gate Warder 82, Dusk Wraith 69 (weak to Weather and fire), Iron Beetle 82 | The Gatekeeper 113 (Thick Hide 5) | **The Dusk Warden** 225, the act's **finale** → Starling Wing |
 
@@ -373,7 +375,7 @@ holds every enemy to it). Hits run a little softer than the curve, as in Act I, 
 also another type, or has no type, gets through). The word bar shows "Deaf to nouns: ½" when it applies. **Tide
 rhythm** (the Bell Below): the fight starts at high tide, when words under 6 letters deal half; the tide turns after
 every enemy turn, and at low tide words deal +25%. A Moon tile in a word cast at high tide pulls the tide out first
-(the word lands at low tide, and the tile washes no move away).
+(the word lands at low tide and Moon still halves damage).
 
 **Sequence boss.** The Rook Parliament is five rooks sharing one health bar in five equal parts (notches on the bar,
 "Stage 1/5" in the top bar). Each rook that takes the floor has its own short pattern and rule: deaf to nouns, then
@@ -512,10 +514,9 @@ Dialogue points to the current speaker, including during major encounters.
 |---|---|
 | Thick Hide N | Words shorter than N letters deal half |
 | Regrowth N | Heals N after each of its turns |
-| Steadfast | Moon tiles can't wash away its move; they halve its next hit instead |
+| Steadfast | Hush halves its next hit. Comet still freezes it |
 | Enrage N | From turn N, its hits deal +50% |
 | Echo N% | Its next attack adds N% of Wren's last word's damage |
-| Tide-proof | Moon tiles do nothing to it |
 | Escape N | Flies off after N of its turns; the battle is lost (no harm to Wren) |
 
 No single enemy hit can take more than 40% of Wren's max HP (after Guard). Hits are shaped in this order: wind-up ×2,
@@ -559,8 +560,7 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 
 - Tile art uses brass-edged squares with a material wash and inset celestial emblem. Gold rays mark
   Glow and a tiny gold star marks each recipient. Violet bands and a crossed emblem show suppression.
-  Sealed hazards carry a red lock beside the timer. Motion stops on the victory rows. Shuffle keeps
-  the inlays and darkens the center behind each letter.
+  Sealed hazards carry a red lock beside the timer. Motion stops on the victory rows. Shuffle shows translucent copies of the tiles.
 - Tiles: spring pop, ring of light and a haptic tick on select; slide to their places in a shuffle preview and home again (the preview is a sketch:
   dashed tiles on a darker sheet, a little smaller, labelled "Preview"); only new tile identities drop in when refilled.
   Reopening a settled grid places each tile at its saved position, including selected letters.

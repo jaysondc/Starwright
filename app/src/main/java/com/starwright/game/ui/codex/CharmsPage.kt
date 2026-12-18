@@ -131,9 +131,9 @@ private fun LazyGridScope.full(content: @Composable () -> Unit) = item(span = { 
 private fun Label(text: String, modifier: Modifier = Modifier) =
     Text(text, color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = modifier)
 
-/** Wren's cord: her figure on the left and three slots hanging from a sagging cord. */
+/** Wren's cord: her figure on the left and open slots hanging from a sagging cord. */
 @Composable
-private fun Cord(worn: List<Charm>, onSlot: (Charm) -> Unit) {
+internal fun Cord(worn: List<Charm>, slots: Int = Loadout.SLOTS, onSlot: (Charm) -> Unit) {
     val pulse by rememberInfiniteTransition(label = "cord").animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "p")
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(200.dp)
@@ -153,9 +153,14 @@ private fun Cord(worn: List<Charm>, onSlot: (Charm) -> Unit) {
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, Palette.Dusk.copy(alpha = 0.5f))), topLeft = Offset(0f, size.height * 0.7f))
         }
         Text("ON WREN'S CORD", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = Modifier.padding(start = 14.dp, top = 12.dp))
-        Text("${worn.size} / ${Loadout.SLOTS}", color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 12.dp))
+        Text("${worn.size} / $slots", color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 12.dp))
         WrenFigure(Modifier.offset(x = 6.dp, y = 50.dp).size(96.dp, 140.dp))
-        listOf(Triple(150f, 94.5f, 0f), Triple(228f, 100.7f, 0.5f), Triple(304f, 84.4f, 1f)).forEachIndexed { i, (x, y, d) ->
+        val anchors = when (slots) {
+            1 -> listOf(Triple(225f, 89f, .5f))
+            2 -> listOf(Triple(177f, 88f, 0f), Triple(276f, 82f, 1f))
+            else -> listOf(Triple(150f, 84f, 0f), Triple(228f, 89f, 0.5f), Triple(304f, 76f, 1f))
+        }
+        anchors.forEachIndexed { i, (x, y, d) ->
             val c = worn.getOrNull(i)
             val sway = sin((pulse + d) * 3.14f) * 2f
             Column(

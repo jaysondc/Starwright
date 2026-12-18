@@ -110,7 +110,7 @@ internal fun BoxScope.BattleFeedback(
     val move = act.move
     if (!landed) {
         Box(Modifier.align(Alignment.CenterEnd)) {
-            Burst(move.sigil + "  " + state.enemy.attackName(move), Palette.GoldPale, Alignment.CenterEnd, act.id)
+            Burst(if (act.frozen) "❄ Frozen" else move.sigil + "  " + state.enemy.attackName(move), Palette.GoldPale, Alignment.CenterEnd, act.id)
         }
         return
     }
@@ -122,7 +122,7 @@ internal fun BoxScope.BattleFeedback(
         is EnemyMove.Brace -> "BRACED"
         is EnemyMove.Harden -> "HARDENED"
         is EnemyMove.WindUp -> "CHARGED ×2"
-        is EnemyMove.Rest -> "HUSHED"
+        is EnemyMove.Rest -> if (act.frozen) "FROZEN" else "HUSHED"
         is EnemyMove.Pilfer -> "PILFER"
         else -> if (act.targets.isEmpty()) null else move.intent().substringBefore(' ').uppercase() + " ×${act.targets.size}"
     }

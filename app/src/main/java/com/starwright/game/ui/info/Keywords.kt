@@ -104,7 +104,7 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     WIND_UP("Wind Up", KeyColors.Cost, "The enemy's next attack deals double."),
     THICK_HIDE("Thick Hide", KeyColors.Guard, "Words shorter than its number deal half.", listOf("Harden", "Hardened")),
     REGROWTH("Regrowth", KeyColors.Heal, "The enemy heals this much after each of its turns."),
-    STEADFAST("Steadfast", KeyColors.Guard, "Can't be made to skip a move. Skips halve its next hit instead."),
+    STEADFAST("Steadfast", KeyColors.Guard, "Hush halves its next hit. A Comet still freezes it."),
     ENRAGE("Enrage", KeyColors.Cost, "From that turn on, its hits deal *+50%*."),
     ECHO("Echo", KeyColors.Hazard, "Its next attack adds a share of your last word's damage."),
     PILFER("Pilfer", KeyColors.Hazard, "Takes an item. You get it back when the battle ends."),

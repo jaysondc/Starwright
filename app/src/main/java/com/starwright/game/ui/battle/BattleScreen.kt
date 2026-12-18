@@ -1,5 +1,6 @@
 package com.starwright.game.ui.battle
 
+import com.starwright.game.logic.StarKind
 import androidx.activity.compose.BackHandler
 import com.starwright.game.ui.info.Markup
 import com.starwright.game.ui.info.KeyColors
@@ -196,7 +197,6 @@ fun BattleScreen(vm: GameViewModel) {
     val scene = stage.scene
     val aim = preview.takeIf { it.valid && battle.phase == Phase.PLAYER_TURN && !stage.busy && !leaveAsk }
     val trailXp by vm.trailXp.collectAsStateWithLifecycle()
-    val trailWords by vm.trailWords.collectAsStateWithLifecycle()
     val trailLoot by vm.trailLoot.collectAsStateWithLifecycle()
     WordChime(aim)
     DriveWren(live, battle, stage, aim)
@@ -254,10 +254,9 @@ fun BattleScreen(vm: GameViewModel) {
                     backLabel = backLabel,
                 )
             } else {
-                if (scene.walk && scene.index < 0 && (trailWords.isNotEmpty() || trailXp > 0 || trailLoot.isNotEmpty())) {
+                if (scene.walk && scene.index < 0 && (trailXp > 0 || trailLoot.isNotEmpty())) {
                     Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(20.dp)
                         .widthIn(max = 520.dp).fillMaxWidth().background(Palette.NightHigh, RoundedCornerShape(16.dp)).padding(12.dp)) {
-                        ResultWords(trailWords)
                         Text((listOf("+$trailXp XP") + trailLoot.map { it.label }).joinToString("   ·   "),
                             color = Palette.Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
@@ -425,12 +424,13 @@ internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
         if (state.traits.tideRhythm) Chip(if (state.highTide) "High tide" else "Low tide +${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%", KeyColors.Moon, InfoText.tide(state))
         state.traits.deafTo?.let { Chip("Deaf: ${it.plural}", KeyColors.Guard, InfoText.deaf(state.enemy.name, it)) }
         if (state.baseHide > 0) Chip("◆ Hide ${state.baseHide}" + if (state.hardened > 0) " · ${state.hardened}t" else "", KeyColors.Guard, InfoText.hide(state))
-        if (state.hushed) Chip("◌ Hush 1t", KeyColors.Guard, InfoText.hushed(state.enemy.name))
+        if (state.frozen) Chip("Frozen", KeyColors.Comet, InfoCard("Frozen", listOf(StarKind.COMET.effect)))
+        else if (state.hushed) Chip("◌ Hush 1t", KeyColors.Guard, InfoText.hushed(state.enemy.name))
         if (state.weakened) Chip("Next hit ½", KeyColors.Comet, InfoText.weakened(state.enemy.name))
         if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state.enemy.name, state.echo))
         if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
         if (state.stolenStars.isNotEmpty()) Chip("Stars taken ${state.stolenStars.size}", KeyColors.Hazard, InfoText.stolenStars(state.enemy.name, state.stolenStars))
-        if (state.cometTurns > 0) Chip("Chilled ${state.cometTurns}t", KeyColors.Comet, InfoCard("Chilled", listOf("Enemy damage is halved.")))
+        if (state.moonTurns > 0) Chip("Moon veil ${state.moonTurns}t", KeyColors.Moon, InfoCard("Moon veil", listOf("Enemy damage is halved.")))
         if (state.starPoisonTurns > 0) Chip("Poison ${state.starPoisonTurns}t", KeyColors.Star, InfoCard("Poison", listOf("Deals 1 damage before each enemy move.")))
         if (state.celestialBurn > 0) Chip("Flare ${state.celestialBurn} · ${state.celestialBurn.burnTurns()}t", KeyColors.Flare, InfoText.burning(state.enemy.name, state.celestialBurn))
         if (state.enemyScorch > 0) Chip("♨ ${state.enemyScorch} · ${state.enemyScorch.burnTurns()}t", KeyColors.Meteor, InfoText.burning(state.enemy.name, state.enemyScorch))

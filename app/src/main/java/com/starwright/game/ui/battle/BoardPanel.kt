@@ -467,7 +467,7 @@ enum class PickMark { NONE, CHOICE, PICKED, DIMMED }
 
 /** Shared by the grid. Reading time only in draw/layer blocks avoids recomposing each frame. */
 @Composable
-private fun plateClock(still: Boolean): State<Float> {
+internal fun plateClock(still: Boolean): State<Float> {
     if (still) return remember { mutableFloatStateOf(0f) }
     return rememberInfiniteTransition(label = "plates").animateFloat(
         0f, 3600f, infiniteRepeatable(tween(3600000, easing = LinearEasing)), label = "seconds")
@@ -501,14 +501,33 @@ fun LetterTile(
     val wildcard = tile.shining == StarKind.AURORA && selectedOrder == null && !recap
     val settings = LocalTileSettings.current
     val still = recap || settings.motion == TileMotion.STILL
-    val animated = !still && (tile.lit || tile.hazard != null || tile.suppressed || effects.frost || effects.smoke)
+    val animated = !still && (tile.glowBonus > 0 || tile.lit || tile.hazard != null || tile.suppressed || effects.frost || effects.smoke)
     val timer = clock ?: plateClock(!animated)
     val tremor = !still && (effects.frost || effects.smoke)
     val drift = !still && tile.hazard == Hazard.DRIFTING
+    // Surviving tiles keep their identity through gravity, so resolve contact on the moving plate.
+    var previous by remember(tile.id) { androidx.compose.runtime.mutableStateOf(tile) }
+    val reaction = remember(tile.id) { Animatable(1f) }
+    var tint by remember(tile.id) { androidx.compose.runtime.mutableStateOf(Color.Transparent) }
+    LaunchedEffect(tile.id, tile.hazard, tile.suppressed, tile.glowBonus, still) {
+        val old = previous
+        previous = tile
+        if (still) return@LaunchedEffect
+        tint = when {
+            old.hazard == Hazard.FROZEN && tile.hazard == null -> Color(0xFFB9F7FF)
+            tile.hazard == Hazard.BLIGHTED && old.hazard != tile.hazard -> Color(0xFFADDE65)
+            tile.hazard == Hazard.SMOULDERING && old.hazard != tile.hazard -> Color(0xFFFF983F)
+            old.suppressed != tile.suppressed -> Color(0xFFAC88FF)
+            old.glowBonus < tile.glowBonus -> Palette.Gold
+            else -> return@LaunchedEffect
+        }
+        reaction.snapTo(0f)
+        reaction.animateTo(1f, tween(580, easing = LinearEasing))
+    }
     val art = remember(tile, settings, effects) { PlateArt(tile, settings, effects) }
     Box(
         Modifier.size(width, height)
-            .alpha(if (pick == PickMark.DIMMED) 0.35f else 1f)
+            .alpha(if (pick == PickMark.DIMMED) 0.35f else if (sketch) .62f else 1f)
             .graphicsLayer {
                 if (tremor) {
                     translationX = size.width * .011f * wave(timer.value, 1.15f)
@@ -521,7 +540,7 @@ fun LetterTile(
                     drawRoundRect(art.lip, Offset(0f, size.height * .04f), size, radius)
                 }
                 val choosing = pick == PickMark.CHOICE || pick == PickMark.PICKED
-                if (selected || choosing || fresh) {
+                if (selected || choosing) {
                     val gold = if (choosing) KeyColors.Star else Palette.Gold
                     val pad = size.width * .026f
                     val outer = Size(size.width + 2 * pad, size.height + 2 * pad)
@@ -553,6 +572,16 @@ fun LetterTile(
         )
         Canvas(Modifier.fillMaxSize()) {
             art.paint(this, if (animated) timer.value else 0f, true, selected, sketch)
+            val p = reaction.value
+            if (!still && p < 1f) {
+                val radius = size.minDimension * (.23f + .38f * p)
+                repeat(12) { i ->
+                    val a = i * kotlin.math.PI / 6
+                    val ray = Offset(kotlin.math.cos(a).toFloat(), kotlin.math.sin(a).toFloat())
+                    drawLine(tint.copy(alpha = 1f - p), center + ray * radius, center + ray * (radius * 1.22f),
+                        strokeWidth = size.minDimension * .035f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+            }
         }
         if (tile.hazard != null) {
             Box(Modifier.align(Alignment.TopStart).padding(width * .04f).size(width * .25f)

@@ -34,8 +34,7 @@ data class WordPreview(
     val ebb: Boolean = false,
     /** Its call-out tier (see [Callouts]). */
     val tier: Int = 0,
-    /** How many of the enemy's moves the word's Moon tiles wash away (the enemy skips ahead that far). */
-    val moonSkips: Int = 0,
+    val freezes: Boolean = false,
     val scoringLength: Int = word.length,
 ) {
     val totalDamage: Int get() = damage + echoes.sum()
@@ -56,7 +55,6 @@ data class StrikeEvent(
     val wardGained: Int,
     val healed: Int,
     val thornDamage: Int,
-    val moonSkips: Int,
     val forged: List<StarKind>,
     val killed: Boolean,
     val overkill: Int,
@@ -68,9 +66,6 @@ data class StrikeEvent(
     val phaseShift: Boolean = false,
     /** Its call-out tier (see [Callouts]). */
     val tier: Int = 0,
-    /** The moves the tide washed off the enemy's plan, the one it showed first; and whether a wind-up went with them. */
-    val washed: List<EnemyMove> = emptyList(),
-    val washedCharge: Boolean = false,
 ) {
     val totalDamage: Int get() = damage + echoes.sum()
 }
@@ -88,6 +83,7 @@ data class EnemyEvent(
     val scorchTaken: Int = 0,
     val burned: Int = 0,
     val resisted: Boolean = false,
+    val frozen: Boolean = false,
 )
 
 data class BattleState(
@@ -164,7 +160,8 @@ data class BattleState(
     val foxForm: FoxForm? = null,
     val guardianGear: Boolean = false,
     val starPoisonTurns: Int = 0,
-    val cometTurns: Int = 0,
+    val moonTurns: Int = 0,
+    val frozen: Boolean = false,
     val haloProtection: Boolean = false,
     /** Turns charged toward the familiar's next action (it acts at [Charms.FAMILIAR_TURNS]). */
     val familiarCharge: Int = 0,
@@ -225,17 +222,11 @@ data class BattleState(
     val lowTide: Boolean get() = traits.tideRhythm && !highTide
     val enraged: Boolean get() = traits.enrageTurn in 1..turn
     val hasAilments: Boolean get() = scorch > 0 || dazed || muted > 0
-    val nextMove: EnemyMove get() = if (hushed) EnemyMove.Rest else forcedMove ?: pattern[moveIndex % pattern.size]
-    /**
-     * The move the enemy shows after a Moon word washes [skips] moves away: it skips ahead in its pattern that far
-     * (a forced move goes with the wash). A hushed enemy still rests.
-     */
-    fun washedTo(skips: Int, ahead: Int = 0): EnemyMove =
-        if (hushed && ahead == 0) EnemyMove.Rest else pattern[(moveIndex + skips + ahead - if (hushed) 1 else 0) % pattern.size]
+    val nextMove: EnemyMove get() = if (frozen || hushed) EnemyMove.Rest else forcedMove ?: pattern[moveIndex % pattern.size]
     fun upcomingMoves(count: Int): List<EnemyMove> {
         val fromPattern = List(count) { pattern[(moveIndex + it) % pattern.size] }
         val upcoming = if (forcedMove != null) (listOf(forcedMove) + fromPattern).take(count) else fromPattern
-        return if (hushed) (listOf(EnemyMove.Rest) + upcoming).take(count) else upcoming
+        return if (frozen || hushed) (listOf(EnemyMove.Rest) + upcoming.drop(1)).take(count) else upcoming
     }
     val word: String get() = selectedTiles.joinToString("") { Letters.spelling(it.letter) }
     val selectedTiles: List<Tile> get() = selection.map { position ->
@@ -410,15 +401,10 @@ object BattleEngine {
         val total = main + echoes.sum()
         val lethal = valid && total >= state.enemyHp
         val grade = if (lethal) Overkill.grade(total - state.enemyHp, state.enemy.maxHp) else null
-        // Moon tiles wash the enemy's shown move out of its plan (two with the Compass), unless it's tide-proof; a
-        // steadfast enemy only weakens. Against a tide rhythm at high tide they pull the tide out instead.
-        val tideTiles = tiles.count { it.shining == StarKind.MOON }
-        val perTide = if (state.isEnhanced(Charm.COMPASS)) 3 else if (Charm.COMPASS in state.charms) Charms.COMPASS_SKIPS else 1
-        val moonSkips = if (ebb || traits.moonProof || traits.steadfast) 0 else tideTiles * perTide
         return WordPreview(
             word, valid, main, parts, info, echoes, forged, lethal, grade, themed?.first,
             cost = if (tiles.any { it.shining == StarKind.HALO }) 0 else thornRaw(state) + barbRaw(state) + lureRaw(state), ebb = ebb, tier = if (valid) Callouts.tier(total, Callouts.scalePct(state.enemy)) else 0,
-            moonSkips = moonSkips, scoringLength = scoringLength,
+            freezes = valid && !lethal && tiles.any { it.shining == StarKind.COMET }, scoringLength = scoringLength,
         )
     }
 
@@ -440,15 +426,13 @@ object BattleEngine {
         val halo = tiles.any { it.shining == StarKind.HALO }
         val meteor = tiles.any { it.shining == StarKind.METEOR }
         val gifts = if (meteor) listOf(Item.DEWDROP, Item.EMBER_VIAL, Item.LANTERN_OIL) else emptyList()
-        val tideTiles = tiles.count { it.shining == StarKind.MOON }
-        // Moon tiles wash the enemy's shown move out of its plan, and any wind-up with it (see [preview]).
         val traits = state.traits
-        val washing = if (preview.ebb) 0 else tideTiles
-        val moonSkips = preview.moonSkips
-        val washed = if (moonSkips > 0) listOf(state.nextMove) + (1 until moonSkips).map { state.pattern[(state.moveIndex + it) % state.pattern.size] } else emptyList()
-        val washedCharge = moonSkips > 0 && state.windUp
-        val chilled = tiles.any { it.shining == StarKind.COMET }
-        val weakened = state.weakened || (washing > 0 && traits.steadfast && !traits.moonProof)
+        val moonDuration = when {
+            tiles.none { it.shining == StarKind.MOON } -> 0
+            state.isEnhanced(Charm.COMPASS) -> 4
+            Charm.COMPASS in state.charms -> 3
+            else -> 2
+        }
         // Charm, star and hazard effects on Wren.
         val prism = if (Charm.PRISM in state.charms && preview.info.adjective) (if (state.isEnhanced(Charm.PRISM)) 5 else Charms.PRISM_HEAL) else 0
         val dew = tiles.count { it.shining == StarKind.NEBULA } * Stars.nebulaHeal(state.heroMaxHp)
@@ -520,13 +504,12 @@ object BattleEngine {
             if (state.brace > 0) add("${state.brace} braced")
             if (preview.echoes.isNotEmpty()) add("meteor ×${preview.echoes.size + 1}")
             if (wardGained > 0) add("ward +$wardGained")
-            if (moonSkips > 0) add("the tide washes away " + washed.joinToString(" and ") { it.intent() } + if (washedCharge) " and its wind-up" else "")
-            if (tideTiles > 0 && moonSkips == 0) add(if (traits.moonProof) "the tide can't move it" else "the tide weakens its next hit")
+            if (preview.freezes) add("freezes it for one turn")
             if (healed > 0) add("+$healed HP")
             if (alight + kindled > 0) add("sets it alight")
             if (halo) add("purifies and protects Wren")
             if (meteor) add("supplies restored")
-            if (chilled && !won) add("chills it")
+            if (moonDuration > 0 && !won) add("halves its damage for $moonDuration turns")
             if (bleeding) add("makes it bleed")
             if (thorn > 0) add(
                 when {
@@ -556,7 +539,6 @@ object BattleEngine {
             wardGained = wardGained,
             healed = healed,
             thornDamage = thorn,
-            moonSkips = moonSkips,
             forged = forged,
             killed = won,
             overkill = overkill,
@@ -564,8 +546,6 @@ object BattleEngine {
             theme = preview.theme,
             phaseShift = phaseShift,
             tier = preview.tier,
-            washed = washed,
-            washedCharge = washedCharge,
         )
         val enemyHit = Hit(++counter, total, HitKind.DAMAGE)
         val heroHit = when {
@@ -581,10 +561,10 @@ object BattleEngine {
             board = ended,
             selection = emptyList(),
             auroraLetters = emptyMap(),
-            moveIndex = if (phaseShift) 0 else state.moveIndex + moonSkips,
-            forcedMove = if (moonSkips > 0 || phaseShift) null else state.forcedMove,
-            // A washed-away move takes its wind-up with it.
-            windUp = state.windUp && moonSkips == 0,
+            moveIndex = if (phaseShift) 0 else state.moveIndex,
+            forcedMove = if (phaseShift) null else state.forcedMove,
+            frozen = preview.freezes,
+            windUp = state.windUp && !preview.freezes,
             stage = newStage,
             lastWord = preview.word,
             plainStreak = if (tiles.any { it.lit }) 0 else minOf(2, state.plainStreak + 1),
@@ -617,7 +597,6 @@ object BattleEngine {
             dazed = false,
             hardened = (state.hardened - 1).coerceAtLeast(0),
             echo = if (!won && traits.echoPct > 0) total * traits.echoPct / 100 else state.echo,
-            weakened = weakened,
             enemyScorch = state.enemyScorch + alight,
             celestialBurn = if (kindled > 0) maxOf(state.celestialBurn, kindled) else state.celestialBurn,
             celestialBurnTurns = if (kindled > 0) maxOf(state.celestialBurnTurns, 3 + gemBoost / 10) else state.celestialBurnTurns,
@@ -627,7 +606,7 @@ object BattleEngine {
                 (Charm.WAYFARER_LEDGER in state.charms && preview.info.verb),
             mentorReady = false,
             starPoisonTurns = if (tiles.any { it.shining == StarKind.STAR }) maxOf(state.starPoisonTurns, 2 + if (gemBoost > 0) 1 else 0) else state.starPoisonTurns,
-            cometTurns = if (chilled) 2 else state.cometTurns,
+            moonTurns = maxOf(moonDuration, state.moonTurns),
             haloProtection = (halo || state.haloProtection) && !won,
             salted = state.salted || halo,
             scorch = if (halo) 0 else state.scorch,
@@ -856,7 +835,7 @@ object BattleEngine {
             enemyScorch = 0,
             celestialBurn = 0,
             starPoisonTurns = 0,
-            cometTurns = 0,
+            moonTurns = 0,
             haloProtection = false,
             drops = drops,
             luck = luck,
@@ -998,7 +977,7 @@ object BattleEngine {
                 rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
                 action = "babbles, and ${changed.size} letters change"
             }
-            EnemyMove.Rest -> action = "is hushed and lets its move pass"
+            EnemyMove.Rest -> action = if (state.frozen) "is frozen and loses its turn" else "is hushed and lets its move pass"
         }
 
         // Shaping the hits: a wind-up doubles them, enrage adds half, an echo adds to the first, and a skip the enemy
@@ -1012,7 +991,7 @@ object BattleEngine {
             if (echo > 0) { shaped = listOf(shaped.first() + echo) + shaped.drop(1); echo = 0 }
             if (weakened) { shaped = listOf((shaped.first() + 1) / 2) + shaped.drop(1); weakened = false }
         }
-        if (state.cometTurns > 0) shaped = shaped.map { (it + 1) / 2 }
+        if (state.moonTurns > 0) shaped = shaped.map { (it + 1) / 2 }
         val thimble = (if (state.foxForm == FoxForm.STONE) 1 else 0) + Charms.thimble(state.charms) + if (state.isEnhanced(Charm.THIMBLE) || state.isEnhanced(Charm.SILVER_THIMBLE)) 1 else 0
         val cap = maxOf(1, state.heroMaxHp * Enemies.HIT_CAP_PCT / 100)
         val hits = shaped.map { minOf(cap, maxOf(1, it - thimble - state.guard)) }
@@ -1150,7 +1129,7 @@ object BattleEngine {
                 is EnemyMove.Scorch, is EnemyMove.Mute -> state.salted
                 is EnemyMove.Daze -> !dazed
                 else -> false
-            })
+            }, frozen = state.frozen)
 
         val resolved = state.copy(
             heroHp = heroHp,
@@ -1178,7 +1157,7 @@ object BattleEngine {
             hardened = hardened,
             echo = echo,
             weakened = weakenedAfter,
-            cometTurns = (state.cometTurns - 1).coerceAtLeast(0),
+            moonTurns = (state.moonTurns - 1).coerceAtLeast(0),
             haloProtection = protection,
             mentorReady = mentorReady,
             inventory = inventory,
@@ -1187,6 +1166,7 @@ object BattleEngine {
             barbs = barbs,
             barbTurns = barbTurns,
             stolenStars = stolenStars,
+            frozen = false,
             hushed = hushed,
             highTide = if (traits.tideRhythm) !state.highTide else state.highTide,
             lastLightUsed = state.lastLightUsed || lastLight,
@@ -1197,7 +1177,7 @@ object BattleEngine {
     }
 
     /** Which stars a thief takes first: the most valuable. */
-    private val STAR_WORTH = listOf(StarKind.AURORA, StarKind.METEOR, StarKind.MOON, StarKind.HALO, StarKind.FLARE, StarKind.COMET, StarKind.NEBULA, StarKind.STAR)
+    private val STAR_WORTH = listOf(StarKind.AURORA, StarKind.METEOR, StarKind.COMET, StarKind.HALO, StarKind.FLARE, StarKind.MOON, StarKind.NEBULA, StarKind.STAR)
 
     /** Direct placements never target celestials. Neighbor effects resolve separately. */
     internal fun pickTargets(board: Board, count: Int, random: Random, hazard: Hazard? = null): List<Int> {
