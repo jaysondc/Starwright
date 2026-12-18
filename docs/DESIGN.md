@@ -91,8 +91,8 @@ charms never change which tile is forged. Celestial tiles survive New letters an
 Direct enemy hazards can only target plain tiles.
 
 Each ordinary tile counts once. B, C, F, H, M and P add ¼ each, V, W and Y add ½,
-J and K add ¾, and X and Z add 1. Qu counts as 2¾ in total. Drifting and Aurora count
-as 1 regardless of the letter. Hollowed, Smouldering and shadow-drained tiles count as zero.
+J and K add ¾, and X and Z add 1. Qu counts as 2¾ in total. Aurora uses its chosen letter.
+The rounded total caps at 12. Drifting counts as 1. Hollowed, Smouldering and shadow-drained tiles count as zero.
 For example, CHARTS totals 6½ and rounds up to 7 for Nebula. Hold Cast to see the calculation.
 The debug workshop awards the same length and Aurora rewards for valid words on Tick.
 Overkill and elite rewards require a battle.
@@ -109,7 +109,9 @@ Overkill and elite rewards require a battle.
 
 A Moon and Comet together play Frozen Wave. The frozen turn counts as the first of the two protected turns. Multiple Comets in one word freeze only once.
 
-**Aurora** is a zero-power wildcard. Select it to choose a letter, including Qu. If Shadow or
+**Aurora** is a zero-power wildcard. It automatically fills in the highest-damage valid word
+in the selected tile order, including Qu. Ties favor more forge weight, then alphabetical order.
+It shows ? until a word matches. If Shadow or
 Freeze suppresses it, it reads as its underlying letter until it shines again. Spell a valid word
 using three different shining celestial kinds to forge one Aurora in addition to any length reward.
 Aurora itself does not count toward the three. **Blank Page** also turns a plain tile you select

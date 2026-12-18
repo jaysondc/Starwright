@@ -46,7 +46,7 @@ data class Tile(
     val shadowed: Boolean get() = suppressed || hazard == Hazard.SHADOWED
     val forgingWeight: Int get() = when {
         shadowed || hazard == Hazard.HOLLOWED || hazard == Hazard.SMOULDERING -> 0
-        hazard == Hazard.DRIFTING || shining == StarKind.AURORA -> 4
+        hazard == Hazard.DRIFTING -> 4
         else -> 4 + Letters.forgeWeight(letter)
     }
 

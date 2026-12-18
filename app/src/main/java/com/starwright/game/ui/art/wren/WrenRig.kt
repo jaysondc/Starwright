@@ -125,7 +125,7 @@ internal val NO_STARS = IntArray(0)
 class CastShape(val tierIdx: Int, val form: String, val ph: FloatArray) {
     val tR get() = ph[0] + ph[1]
     val tI get() = tR + ph[2]
-    val launch get() = if (form == "forge") tI - 70f else tR
+    val launch get() = tR
     fun hidesTrail(t: Float) = form == "forge" && t < launch
     val tEnd get() = tI + ph[3]
 }
@@ -913,7 +913,7 @@ private val FORM_PHASES: Map<String, FloatArray> = mapOf(
     "line" to floatArrayOf(300f, 240f, 380f, 450f), "scoop" to floatArrayOf(300f, 280f, 420f, 450f), "bat" to floatArrayOf(300f, 280f, 360f, 450f),
     "orbit" to floatArrayOf(400f, 700f, 420f, 550f), "arc" to floatArrayOf(400f, 520f, 560f, 550f), "ribbon" to floatArrayOf(400f, 580f, 340f, 550f),
     "constellation" to floatArrayOf(500f, 1000f, 220f, 650f), "drill" to floatArrayOf(450f, 1000f, 260f, 650f), "wing" to floatArrayOf(450f, 950f, 240f, 700f),
-    "halo" to floatArrayOf(500f, 1200f, 900f, 700f), "forge" to floatArrayOf(450f, 1700f, 150f, 850f), "cut" to floatArrayOf(450f, 800f, 600f, 650f),
+    "halo" to floatArrayOf(500f, 1200f, 900f, 700f), "forge" to floatArrayOf(450f, 1780f, 70f, 850f), "cut" to floatArrayOf(450f, 800f, 600f, 650f),
     "twin" to floatArrayOf(500f, 1100f, 1000f, 900f), "meteor" to floatArrayOf(500f, 800f, 930f, 900f), "quick" to floatArrayOf(450f, 1100f, 140f, 1500f),
     "sun" to floatArrayOf(700f, 3200f, 2000f, 2800f), "name" to floatArrayOf(600f, 3800f, 1800f, 2400f), "galaxy" to floatArrayOf(600f, 2400f, 2600f, 2400f),
 ).mapValues { (_, phases) ->

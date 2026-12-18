@@ -48,6 +48,38 @@ class WordList(
 
     fun contains(word: String): Boolean = word.length >= MIN_LENGTH && word.lowercase() in words
 
+    /** Match an ordered tile pattern. The callback borrows the buffer for one match. */
+    internal fun matchTiles(pattern: CharArray, accept: (CharArray) -> Unit) {
+        val letters = pattern.copyOf()
+        val blanks = pattern.indices.filter { pattern[it] == '?' }
+        if (pattern.size + pattern.count { it == Letters.QU } + blanks.size < MIN_LENGTH) return
+        // Direct dictionary lookups for common cases, bounded dictionary scan for many Auroras.
+        if (blanks.size <= 2) {
+            fun fill(i: Int) {
+                if (i == blanks.size) {
+                    if (contains(letters.concatToString().replace("Q", "QU"))) accept(letters)
+                } else for (c in 'A'..'Z') {
+                    letters[blanks[i]] = c
+                    fill(i + 1)
+                }
+            }
+            fill(0)
+            return
+        }
+        outer@ for (word in words) {
+            if (word.length !in pattern.size..pattern.size * 2) continue
+            var j = 0
+            for (i in pattern.indices) {
+                if (j >= word.length) continue@outer
+                val c = word[j++].uppercaseChar()
+                if (pattern[i] != '?' && pattern[i] != c) continue@outer
+                if (c == Letters.QU && word.getOrNull(j++) != 'u') continue@outer
+                letters[i] = c
+            }
+            if (j == word.length) accept(letters)
+        }
+    }
+
     fun info(word: String): WordInfo {
         val w = word.lowercase()
         if (word.length < MIN_LENGTH || w !in words) return WordInfo(valid = false)

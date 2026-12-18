@@ -11,6 +11,7 @@ import kotlin.math.*
 
 /** Read on the real board even when shuffle is showing the tiles in a different order. */
 data class PlateEffects(
+    val pitch: Float = 112f,
     val shadows: List<Int> = emptyList(),
     val frost: Boolean = false,
     val armed: Boolean = false,
@@ -18,9 +19,10 @@ data class PlateEffects(
     val smoke: Boolean = false,
 )
 
-internal fun Board.plateEffects(p: Int, used: List<Int>, reach: Reach, smoke: Set<Int>): PlateEffects {
+internal fun Board.plateEffects(p: Int, used: List<Int>, reach: Reach, smoke: Set<Int>, pitch: Float): PlateEffects {
     val near = neighbors(p)
     return PlateEffects(
+        pitch = pitch,
         shadows = near.filter { tiles[it].hazard == Hazard.SHADOWED }.map {
             when (it - p) { -columns -> 0; 1 -> 90; columns -> 180; else -> 270 }
         },
@@ -82,6 +84,12 @@ internal class PlateArt(private val tile: Tile, private val settings: TileSettin
     private val h = tile.hazard
     private val finish = sky[tile.star] ?: hazards[h] ?: ivory
     private val drained = tile.suppressed && h != Hazard.SHADOWED
+    // Rotate from the source-above case. All four cuts share the source centre.
+    private val shadowDisk = if (!drained) null else Path().apply {
+        val r = fx.pitch + 39f
+        val y = 50f - fx.pitch
+        addOval(androidx.compose.ui.geometry.Rect(50f - r, y - r, 50f + r, y + r))
+    }
     val empty = drained || h == Hazard.HOLLOWED
     val lip = finish.lip
     private val still = settings.motion == TileMotion.STILL
@@ -159,9 +167,12 @@ internal class PlateArt(private val tile: Tile, private val settings: TileSettin
     }
 
     private fun DrawScope.eclipse(t: Float) {
+        val disk = shadowDisk ?: return
         val beat = pulse(t, 2.4f)
         for (angle in fx.shadows) rotate(angle.toFloat(), middle) {
-            drawPath(svgPath("M0 61Q50 119 100 61V100H0Z"), finish.base.copy(alpha = .95f - .38f * beat))
+            clipPath(disk, ClipOp.Difference) {
+                drawRect(finish.base.copy(alpha = .9f - .1f * beat), size = square)
+            }
             drawRect(Brush.verticalGradient(listOf(Color(0xff0e0524).copy(alpha = beat), Color.Transparent), 0f, 24f), size = square)
         }
         outline(Color(0xff12092a).copy(alpha = beat), 3f)

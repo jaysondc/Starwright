@@ -38,14 +38,39 @@ class AuroraTest {
         assertTrue("star" in words.spellable(forged.board))
         assertEquals(StarKind.AURORA, Board.decode(forged.board.encode())!![1].star)
         val start = BattleEngine.toggleTile(forged, 0)
-        assertEquals(start, BattleEngine.toggleTile(start, 1))
-        val chosen = BattleEngine.toggleTile(start, 1, 'T')
-        val selected = BattleEngine.toggleTile(BattleEngine.toggleTile(chosen, 2), 3)
+        val chosen = BattleEngine.toggleTile(start, 1)
+        assertEquals("S?", chosen.word)
+        val selected = BattleEngine.resolveAuroras(BattleEngine.toggleTile(BattleEngine.toggleTile(chosen, 2), 3), words)
         assertEquals("STAR", selected.word)
         assertEquals(0, selected.selectedTiles[1].power)
         assertTrue(BattleEngine.preview(selected, words).valid)
         val resumed = BattleSave.decode(BattleSave.encode(selected)) { enemy }!!
         assertEquals("STAR", resumed.word)
         assertEquals(emptyMap<Int, Char>(), BattleEngine.removeLetter(resumed, 1).auroraLetters)
+    }
+
+    @Test fun damageBeatsForgeWeightAndBacktrackingRecalculates() {
+        val start = battle("STARXS")
+        val state = start.copy(board = start.board.withStar(4, StarKind.AURORA), selection = (0..4).toList(),
+            enemy = enemy.copy(traits = Traits(deafTo = WordType.NOUN)))
+        val dictionary = WordList(setOf("stare", "stark", "starks"), mapOf("stark" to WordList.NOUN))
+        val matched = BattleEngine.resolveAuroras(state, dictionary)
+        assertEquals("STARE", matched.word)
+        val longer = BattleEngine.resolveAuroras(BattleEngine.toggleTile(matched, 5), dictionary)
+        assertEquals("STARKS", longer.word)
+        assertEquals("STARE", BattleEngine.resolveAuroras(BattleEngine.removeLetter(longer, 5), dictionary).word)
+        val missing = BattleEngine.resolveAuroras(longer, words)
+        assertEquals("STAR?S", missing.word)
+        assertFalse(BattleEngine.preview(missing.copy(charms = listOf(Charm.LODESTONE)), words).valid)
+    }
+
+    @Test fun multipleWildcardsMatchQuAsOneTileAndPreserveOrder() {
+        val start = battle("XXXT")
+        val board = (0..2).fold(start.board) { b, i -> b.withStar(i, StarKind.AURORA) }
+        val selected = start.copy(board = board, selection = (0..3).toList())
+        val dictionary = WordList(setOf("quiet", "qiat", "zips"))
+        val result = BattleEngine.resolveAuroras(selected, dictionary)
+        assertEquals("QUIET", result.word)
+        assertEquals(mapOf(0 to 'Q', 1 to 'I', 2 to 'E'), result.auroraLetters)
     }
 }

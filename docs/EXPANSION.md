@@ -458,7 +458,9 @@ Enemy hazards target plain tiles first.
 
 A Moon and Comet together play Frozen Wave. The frozen turn counts as the first of the two protected turns. Multiple Comets in one word freeze only once.
 
-**Aurora** is a zero-power wildcard. Select it to choose a letter, including Qu. If Shadow or
+**Aurora** is a zero-power wildcard. It automatically fills in the highest-damage valid word
+in the selected tile order, including Qu. Ties favor more forge weight, then alphabetical order.
+It shows ? until a word matches. If Shadow or
 Freeze suppresses it, it reads as its underlying letter until it shines again. Spell a valid word
 using three different shining celestial kinds to forge one Aurora in addition to any length reward.
 Aurora itself does not count toward the three. **Blank Page** also turns a plain tile you select

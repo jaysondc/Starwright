@@ -11,6 +11,8 @@ import org.junit.Test
 class BattleMotionTest {
     @Test fun forgeOnlyDrawsTheBeamAfterTheSlugExitsTheBarrel() {
         val shape = CastShape(3, "forge", castPhases(3, "forge"))
+        assertEquals(shape.tR, shape.launch, 0f)
+        assertEquals(70f, shape.tI - shape.launch, 0f)
         for (entry in listOf(100f, 160f, 240f)) {
             val speed = (entry - 30f) / (shape.tI - shape.launch)
             for (ms in 0..shape.launch.toInt()) assertNull(forgeHead(ms - shape.launch, speed))

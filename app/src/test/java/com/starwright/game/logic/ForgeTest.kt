@@ -24,18 +24,45 @@ class ForgeTest {
         }
     }
 
-    @Test fun fractionsAreSummedBeforeRoundingAndRespectTileEffects() {
+    @Test fun fractionsAreSummedBeforeRoundingAndCappedAtMeteor() {
         val tiles = "CHARTS".mapIndexed { i, c -> Tile(i.toLong(), c) }
         val plan = Stars.plan(tiles)
         assertEquals("6½", plan.weightLabel)
         assertEquals(7, plan.length)
         assertEquals(listOf(StarKind.NEBULA), plan.rewards)
         assertEquals(11, Tile(0, Letters.QU).forgingWeight)
-        assertEquals(4, Tile(0, Letters.QU, StarKind.AURORA).forgingWeight)
-        assertEquals(4, Tile(0, 'Z', hazard = Hazard.DRIFTING).forgingWeight)
-        for (h in listOf(Hazard.HOLLOWED, Hazard.SMOULDERING, Hazard.SHADOWED)) {
-            assertEquals(0, Tile(0, 'Z', hazard = h).forgingWeight)
+        assertEquals(12, Stars.plan(List(7) { Tile(it.toLong(), 'Z') }).length)
+    }
+
+    @Test fun celestialsKeepLetterWeightAndHazardsApplyTheirPenalties() {
+        for (letter in 'A'..'Z') {
+            val plain = Tile(0, letter)
+            for (kind in StarKind.entries) assertEquals(plain.forgingWeight, plain.copy(star = kind).forgingWeight)
+            for (h in Hazard.entries) {
+                val expected = when (h) {
+                    Hazard.SHADOWED, Hazard.HOLLOWED, Hazard.SMOULDERING -> 0
+                    Hazard.DRIFTING -> 4
+                    else -> plain.forgingWeight
+                }
+                assertEquals("$letter with $h", expected, plain.copy(hazard = h).forgingWeight)
+            }
+            assertEquals(0, plain.copy(suppressed = true, glowBonus = 1).forgingWeight)
         }
+    }
+
+    @Test fun auroraUsesChosenLetterEvenThoughItHasNoPower() {
+        val board = Board.fromLetters("STAREEEEEEEEEEEE")!!.withStar(4, StarKind.AURORA)
+        val start = BattleEngine.start(Campaign.chapter1.battles.first(), Random(1)).copy(
+            board = board, selection = (0..3).toList())
+        val words = WordList(setOf("stare", "stark"))
+        val selected = BattleEngine.toggleTile(start, 4)
+        val easy = BattleEngine.preview(BattleEngine.resolveAuroras(selected, WordList(setOf("stare"))), words)
+        val rare = BattleEngine.preview(BattleEngine.resolveAuroras(selected, words), words)
+        assertEquals("STARK", rare.word)
+        assertEquals(easy.damage, rare.damage)
+        assertEquals(5, easy.forge.length)
+        assertEquals(23, rare.forge.quarters)
+        assertEquals(listOf(StarKind.STAR), rare.forges)
     }
 
     @Test fun overkillIsAnAdditionalRewardAfterGravity() {
