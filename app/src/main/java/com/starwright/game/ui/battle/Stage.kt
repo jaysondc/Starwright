@@ -482,11 +482,6 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
     }
 }
 
-/**
- * "Next: Root 2 tiles", with a small icon for the kind of move. While the spelled word holds a Moon tile it
- * previews the wash ("~~Strike 6–10~~ → Hollow 2 tiles · 4"), and when that word lands the old move is swept off by a
- * wave and the new one comes in behind it.
- */
 @Composable
 private fun IntentLine(state: BattleState, aim: WordPreview?) {
     val move = state.nextMove
@@ -494,71 +489,28 @@ private fun IntentLine(state: BattleState, aim: WordPreview?) {
     val compass = com.starwright.game.logic.Charm.COMPASS in state.charms
     val hazard = BattleEngine.hazardTiles(move) > 0 || move is EnemyMove.Scorch || move is EnemyMove.Daze || move is EnemyMove.Mute || move is EnemyMove.Barbs
     val color = if (hazard) Color(0xFFFF9AA5) else Palette.GoldPale
-    val tide = com.starwright.game.ui.info.KeyColors.Moon
-    // The wash a Moon word would make, unless it finishes the foe or moves it into a new stage (a new pattern).
-    val wash = aim?.takeIf { it.valid && it.moonSkips > 0 }
-    val steadied = aim?.takeIf { a -> a.valid && !a.ebb && a.moonSkips == 0 && state.traits.steadfast && !state.traits.moonProof && state.selectedTiles.any { it.shining == StarKind.MOON } }
+    val freeze = state.frozen || aim?.freezes == true
+    val half = state.moonTurns > 0 || (aim?.valid == true && state.selectedTiles.any { it.shining == StarKind.MOON })
     val line = buildAnnotatedString {
-        when {
-            wash != null -> {
-                withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = color.copy(alpha = 0.55f))) { append(text) }
-                append(" → ")
-                withStyle(SpanStyle(color = tide)) { append(state.washedTo(wash.moonSkips).intent()) }
-                if (compass) append("  ›  " + state.washedTo(wash.moonSkips, 1).intent())
-            }
-            steadied != null -> {
-                append(text)
-                withStyle(SpanStyle(color = tide)) { append(" · half") }
-            }
-            else -> {
-                append(text)
-                if (compass) append("  ›  " + state.upcomingMoves(2).last().intent())
-            }
+        if (freeze && !state.frozen) {
+            withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = color.copy(alpha = .55f))) { append(text) }
+            append(" → ")
         }
+        if (freeze) withStyle(SpanStyle(color = com.starwright.game.ui.info.KeyColors.Comet)) { append("Frozen") }
+        else {
+            append(text)
+            if (half) append(" · half")
+        }
+        if (compass) append("  ›  " + state.upcomingMoves(2).last().intent())
     }
-    // A Moon word just landed: the move it washed away is swept off, and the new one slides in behind the wave.
-    val washedBy = state.lastStrike?.takeIf { it.washed.isNotEmpty() }
-    val sweep = remember { Animatable(1f) }
-    LaunchedEffect(washedBy?.id) { if (washedBy != null) { sweep.snapTo(0f); sweep.animateTo(1f, tween(1400, easing = LinearEasing)) } }
-    val q = sweep.value
-    val density = LocalDensity.current
-    val iconMove = if (wash != null) state.washedTo(wash.moonSkips) else move
     Row(
         Modifier.padding(top = 5.dp).holdForInfo(card = { InfoText.intent(state) }),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(14.dp)) { drawIntentIcon(iconMove, if (wash != null) tide else color) }
+        Canvas(Modifier.size(14.dp)) { drawIntentIcon(move, color) }
         Spacer(Modifier.width(5.dp))
-        Box(contentAlignment = Alignment.CenterEnd) {
-            if (washedBy != null && q < 1f) {
-                val old = washedBy.washed.first().intent() + if (washedBy.washedCharge) " ×2" else ""
-                val out = (q / 0.55f).coerceIn(0f, 1f)
-                Text(
-                    "Next: $old", color = color, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, textDecoration = TextDecoration.LineThrough,
-                    modifier = Modifier.graphicsLayer { translationX = with(density) { 46.dp.toPx() } * out * out; alpha = 1f - out },
-                )
-            }
-            val come = if (washedBy != null && q < 1f) ((q - 0.35f) / 0.5f).coerceIn(0f, 1f) else 1f
-            Text(
-                line, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = if (compass || wash != null) 4 else 3, textAlign = TextAlign.End, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = come; translationX = with(density) { (-18).dp.toPx() } * (1f - come) },
-            )
-            if (washedBy != null && q < 1f) Canvas(Modifier.matchParentSize()) {
-                // The wave: a crest of foam rolling left to right across the line, then draining away.
-                val x = size.width * (-0.2f + 1.4f * q)
-                val fade = 1f - ((q - 0.7f) / 0.3f).coerceIn(0f, 1f)
-                val h = size.height
-                val crest = Path().apply {
-                    moveTo(x - h * 3.2f, h * 0.95f)
-                    quadraticTo(x - h * 1.4f, h * 0.15f, x, h * 0.35f)
-                    quadraticTo(x - h * 0.35f, h * 0.65f, x - h * 0.1f, h * 0.95f)
-                    close()
-                }
-                drawPath(crest, tide.copy(alpha = 0.75f * fade))
-                drawLine(Color.White.copy(alpha = 0.9f * fade), Offset(x - h * 2.6f, h * 0.7f), Offset(x - h * 0.3f, h * 0.36f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                drawRect(tide.copy(alpha = 0.18f * fade), topLeft = Offset(0f, h * 0.9f), size = androidx.compose.ui.geometry.Size(x.coerceIn(0f, size.width), h * 0.1f))
-            }
-        }
+        Text(line, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
+            maxLines = if (compass || freeze) 4 else 3, textAlign = TextAlign.End, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -67,7 +67,7 @@ object InfoText {
             if (tile.resistant) add("Sealed · Oil and Wick cannot cleanse this hazard.")
             if (tile.letter == Letters.QU) add("Counts as *2* letters.")
             tile.star?.let { add("${key(starKeyword(it))} {celestial tile}." + if (freshlyLit) " Just forged." else "") }
-            tile.shining?.takeIf { it.damagePct > 0 }?.let { add("+${it.damagePct}% damage when used.") }
+            tile.shining?.let { add(it.effect) }
             if (tile.suppressed) add("Shadow drains power, length, and celestial effects.")
             tile.hazard?.let { hz ->
                 val expiry = when (hz) {
@@ -421,10 +421,10 @@ object InfoText {
         Charm.WICK -> "{Familiar}: every *${Charms.FAMILIAR_TURNS}* of your turns, cleanses *${Charms.WICK_CLEANSE}* {hazard} tiles, {Rooted} first."
         Charm.HEARTH_RING -> "{Verbs} of *6*+ letters forge a {Flare} tile instead of a {Star} one."
         Charm.SILVER_THIMBLE -> "Enemy hits deal *${Charms.SILVER_THIMBLE_GUARD}* less (never below *1*). Replaces the Iron Thimble."
-        Charm.FROST_PIN -> "{Nouns} of *6*+ letters forge a {Comet} tile instead of a {Star} one."
+        Charm.FROST_PIN -> "Spend a shining {Comet} for *+2* damage once per word."
         Charm.DEW_LOCKET -> "{Adjectives} of *6*+ letters forge a {Nebula} tile instead of a {Star} one."
         Charm.PILGRIM_QUILL -> "{Verbs} deal *+${Charms.PILGRIM_QUILL_PCT}%* {damage}. Replaces the Wayfarer's Quill."
-        Charm.COMPASS -> "Each {Moon} tile washes away *${Charms.COMPASS_SKIPS}* moves. The intent shows the move after next."
+        Charm.COMPASS -> "Moon protection lasts one extra turn. The intent shows the move after next."
         Charm.PIP -> "{Familiar}: every *${Charms.FAMILIAR_TURNS}* of your turns, {Hushed|hushes} the enemy: it skips its next move."
         Charm.NAMERS_LOUPE -> "{Nouns} deal *+${Charms.LOUPE_FLAT}* {damage}. Replaces the Namer's Lens."
         Charm.WEDDING_BELLS -> "Words with a double letter deal *+${Charms.WEDDING_BELLS_PCT}%* {damage}. Replaces the Twin Bell."

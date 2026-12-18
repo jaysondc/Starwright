@@ -37,7 +37,7 @@ These are the working defaults for B1–B4. Each question can be reopened indepe
 | Moon Shell | Open with 15% max HP as ward |
 | Gloves, Hourglass, Lucky Pebble | Open with 3 extra ward apiece |
 | Tinder Box | Burn for 40% on ignition |
-| Navigator's Compass | Skip three moves per Moon when skips apply |
+| Navigator's Compass | Moon protection lasts four turns |
 | Last Light | Survive at 5 HP, capped at maximum |
 
 ## Balance check

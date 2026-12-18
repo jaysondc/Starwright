@@ -185,7 +185,7 @@ class ActTwoTest {
         assertFalse(lowWord.parts.halved)
         assertTrue(Damage.LOW_TIDE to Enemies.LOW_TIDE_PCT in lowWord.parts.boosts)
         assertTrue(enemyDoes(low, Strike(1, 1)).highTide)
-        // At high tide a Moon tile pulls the tide out for the word instead of washing a move away.
+        // At high tide a Moon tile pulls the tide out for the word.
         val moon = high.copy(board = boardOf("STAR").withStar(0, StarKind.MOON))
         val ebb = BattleEngine.preview(spell(moon, "STAR"), words)
         assertTrue(ebb.ebb)
@@ -276,10 +276,10 @@ class ActTwoTest {
     }
 
     @Test
-    fun elementStarsBurnChillAndHeal() {
+    fun elementStarsBurnShieldAndHeal() {
         val flare = BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.FLARE)), "STAR"), words, Random(1))
         assertEquals(4, flare.celestialBurn)
-        assertEquals(2, BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.COMET)), "STAR"), words, Random(1)).cometTurns)
+        assertEquals(2, BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.MOON)), "STAR"), words, Random(1)).moonTurns)
         val nebula = BattleEngine.cast(spell(battle().copy(heroHp = 20, board = boardOf("STAR").withStar(0, StarKind.NEBULA)), "STAR"), words, Random(1))
         assertEquals(20 + Stars.nebulaHeal(50), nebula.heroHp)
         // They survive the carried board's save.
@@ -288,9 +288,9 @@ class ActTwoTest {
     }
 
     @Test
-    fun theCompassWashesAwayTwoMoves() {
+    fun theCompassExtendsMoonProtection() {
         val moon = battle().copy(charms = listOf(Charm.COMPASS), board = boardOf("STAR").withStar(0, StarKind.MOON))
-        assertEquals(moon.moveIndex + 2, BattleEngine.cast(spell(moon, "STAR"), words, Random(1)).moveIndex)
+        assertEquals(3, BattleEngine.cast(spell(moon, "STAR"), words, Random(1)).moonTurns)
     }
 
     @Test

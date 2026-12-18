@@ -149,7 +149,7 @@ object Chapters {
             EnemyDef(
                 id = "millstone_giant", name = "The Millstone Giant", maxHp = 123, look = EnemyLook.MILLSTONE_GIANT,
                 pattern = listOf(WindUp, Strike(9, 11), Root(2, 2, 4), Brace(5), WindUp, Flurry(2, 5, 6), Hollow(2, 3)),
-                blurb = "It grinds the night into flour. Wash away its big swings with the tide.",
+                blurb = "It grinds the night into flour. Freeze it with a Comet before it swings.",
                 drops = drops(Item.DEWDROP to 35, Item.STARSEED to 25, Item.EMBER_VIAL to 25, Item.LANTERN_OIL to 15, count = 2),
                 role = Role.BOSS,
             ),
@@ -272,9 +272,8 @@ object Chapters {
             EnemyDef(
                 id = "night_owlet", name = "Night Owlet", maxHp = 49, look = EnemyLook.NIGHT_OWLET,
                 pattern = listOf(Shadow(1, 6), Flurry(2, 8, 10), Strike(13, 16)),
-                blurb = "Small, silent and everywhere at once. The tide can't move it.",
+                blurb = "Small, silent and everywhere at once. Listen for the rustle of wings.",
                 drops = drops(Item.DEWDROP to 40, Item.LANTERN_OIL to 35, Item.STARSEED to 25),
-                traits = Traits(moonProof = true),
             ),
             EnemyDef(
                 id = "hedgerow_badger", name = "Hedgerow Badger", maxHp = 74, look = EnemyLook.THORNBACK,
@@ -294,15 +293,13 @@ object Chapters {
                 blurb = "The eldest owlet of the wood. It has seen every word before.",
                 drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.CLARITY_SALT to 30),
                 role = Role.ELITE,
-                traits = Traits(moonProof = true),
             ),
             EnemyDef(
                 id = "moonhorn", name = "Moonhorn", maxHp = 158, look = EnemyLook.MOONHORN,
                 pattern = listOf(Shadow(1, 4), Strike(11, 13), Flurry(3, 4, 5), Strike(11, 13), Drift(2, 4)),
-                blurb = "A great owl crowned with two crescent moons. No tide can move it.",
+                blurb = "A great owl crowned with two crescent moons. Its gaze follows every step.",
                 drops = drops(Item.DEWDROP to 35, Item.STARSEED to 35, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,
-                traits = Traits(moonProof = true),
             ),
         ),
     )

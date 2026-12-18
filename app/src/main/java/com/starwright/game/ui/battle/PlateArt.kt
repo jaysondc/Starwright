@@ -97,6 +97,7 @@ internal class PlateArt(private val tile: Tile, private val settings: TileSettin
                 if (h == Hazard.FROZEN) cracks()
                 if (h == Hazard.ROOTED) vines(true)
                 if (fx.frost) snow(t)
+                contact(t)
                 if (fx.thaw) outline(rgb(0xffa448).copy(alpha = .65f + .35f * pulse(t, 1.1f)), 5f)
                 repeat(pips) { i ->
                     val at = Offset(if (h == Hazard.LURING) 12f + i*7f else 88f - i*7f, 90f)
@@ -124,6 +125,36 @@ internal class PlateArt(private val tile: Tile, private val settings: TileSettin
                 drawCircle(rgb(0xfffbf1).copy(alpha = settings.opacity / 100f), radius, middle)
                 if (h == Hazard.ROOTED) vines(false)
             }
+        }
+    }
+
+    // Keep the letter clear. Motion runs from the source edge toward the recipient.
+    private fun DrawScope.contact(t: Float) {
+        if (fx.shadows.isEmpty() && !fx.armed && !fx.thaw && !fx.smoke && tile.glowBonus == 0) return
+        val phase = (t / 1.4f) % 1f
+        val fade = sin(phase * PI.toFloat())
+        for (angle in fx.shadows) rotate(angle.toFloat(), middle) {
+            repeat(3) { i ->
+                val p = (phase + i / 3f) % 1f
+                val x = 28f + i * 22f
+                drawLine(rgb(0x9d73ea).copy(alpha = .8f * sin(p * PI.toFloat())),
+                    Offset(x, 1f), Offset(x, 4f + 13f * p), 3f, StrokeCap.Round)
+            }
+        }
+        if (fx.armed || fx.thaw) {
+            val color = if (fx.thaw) rgb(0xffb648) else rgb(0xbef6ff)
+            repeat(8) { i -> rotate(i * 45f, middle) {
+                val r = if (fx.thaw) 29f + 17f * phase else 46f - 15f * phase
+                drawLine(color.copy(alpha = fade), Offset(50f, 50f - r), Offset(50f, 56f - r), 3f, StrokeCap.Round)
+            } }
+        }
+        if (fx.smoke) repeat(5) { i ->
+            val p = (phase + i * .2f) % 1f
+            drawCircle(rgb(0xff792d).copy(alpha = sin(p * PI.toFloat())), 2f,
+                Offset(16f + i * 17f + 3f * wave(p, 1f), 3f + 22f * p))
+        }
+        if (tile.glowBonus > 0) {
+            drawCircle(rgb(0xffbe42).copy(alpha = fade), 5f + 9f * phase, Offset(12f, 50f), style = Stroke(1.8f))
         }
     }
 

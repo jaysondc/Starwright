@@ -10,7 +10,7 @@ import kotlin.random.Random
 class StarTilesTest {
 
     private val words = WordList.parse(sequenceOf("star:n", "stars:n", "tars"))
-    /** Strike, Hollow, Strike: a Moon tile visibly changes what it does next. */
+    /** Strike, Hollow, Strike: Comet cancels the strike. */
     private val moth = Campaign.battles.first { it.id == "murk_moth" }
 
     private fun boardOf(text: String): Board {
@@ -23,51 +23,37 @@ class StarTilesTest {
     private fun cast(state: BattleState) = BattleEngine.cast(spell(state), words, Random(1))
 
     @Test
-    fun moonWashesAwayTheUpcomingMove() {
-        val start = battle(boardOf("STAR").withStar(0, StarKind.MOON))
-        assertTrue(start.nextMove is EnemyMove.Strike)
-        // Spelling the word previews the wash: one move washed away, and what the enemy will show instead.
-        val preview = BattleEngine.preview(spell(start), words)
-        assertEquals(1, preview.moonSkips)
-        assertTrue(start.washedTo(preview.moonSkips) is EnemyMove.Hollow)
+    fun cometCancelsExactlyOneTurnIncludingWindUp() {
+        val start = battle(boardOf("STAR").withStar(0, StarKind.COMET)).copy(windUp = true)
+        assertTrue(BattleEngine.preview(spell(start), words).freezes)
         val after = cast(start)
-        assertEquals(listOf(start.nextMove), after.lastStrike!!.washed)
-        assertTrue(after.message.contains("the tide washes away Strike"))
-        // The strike it showed is gone: it uses the move after it instead (Hollow, which hollows tiles and hits for
-        // its own small damage). The rule never costs the enemy its turn.
-        assertTrue(after.nextMove is EnemyMove.Hollow)
-        val turn = BattleEngine.enemyTurn(after, Random(1))
-        val hollow = turn.lastEnemy!!.move as EnemyMove.Hollow
-        assertEquals(after.heroHp - hollow.damage, turn.heroHp)
-        // Without the tide it strikes.
-        val plain = cast(battle(boardOf("STAR")))
-        val hit = BattleEngine.enemyTurn(plain, Random(1))
-        assertTrue(hit.lastEnemy!!.move is EnemyMove.Strike)
-        assertTrue(hit.heroHp < plain.heroHp)
-    }
-
-    @Test
-    fun washingAChargedSwingWashesTheWindUpToo() {
-        // Wind Up, Strike 8–10, Brace 5, Strike 6–8: here it has wound up and shows its doubled strike.
-        val golem = Campaign.battles.first { it.name == "Grist Golem" }
-        val charged = battle(boardOf("STAR").withStar(0, StarKind.MOON), golem).copy(moveIndex = 1, windUp = true)
-        assertTrue(charged.nextMove is EnemyMove.Strike)
-        val after = cast(charged)
-        assertTrue(after.lastStrike!!.washedCharge)
+        assertTrue(after.frozen)
         assertFalse(after.windUp)
-        assertTrue(after.nextMove is EnemyMove.Brace)
-        // Without the tide the charge waits for its next hit.
-        assertTrue(cast(battle(boardOf("STAR"), golem).copy(moveIndex = 1, windUp = true)).windUp)
+        val turn = BattleEngine.enemyTurn(after, Random(1))
+        assertEquals(start.heroHp, turn.heroHp)
+        assertEquals(EnemyMove.Rest, turn.lastEnemy!!.move)
+        assertFalse(turn.frozen)
+        assertTrue(turn.nextMove is EnemyMove.Hollow)
     }
 
     @Test
-    fun aSteadfastEnemyIsOnlySlowedByTheTide() {
-        val hoarfang = Campaign.battles.first { it.traits.steadfast && !it.traits.moonProof }
-        val start = battle(boardOf("STAR").withStar(0, StarKind.MOON), hoarfang)
-        assertEquals(0, BattleEngine.preview(spell(start), words).moonSkips)
-        val after = cast(start)
-        assertTrue(after.weakened)
-        assertEquals(start.moveIndex, after.moveIndex)
+    fun frozenWaveCombinesBothEffectsWithoutStackingFreeze() {
+        val board = boardOf("STAR").withStar(0, StarKind.COMET).withStar(1, StarKind.MOON).withStar(2, StarKind.COMET)
+        val after = cast(battle(board).copy(enemyHp = 100))
+        assertTrue(after.frozen)
+        assertEquals(2, after.moonTurns)
+        val turn = BattleEngine.enemyTurn(after, Random(1))
+        assertFalse(turn.frozen)
+        assertEquals(1, turn.moonTurns)
+    }
+
+    @Test
+    fun forgeUpgradesAndOverkillFollowTheSameOrder() {
+        assertEquals(StarKind.MOON, Stars.nextTier(StarKind.NEBULA))
+        assertEquals(StarKind.COMET, Stars.nextTier(StarKind.MOON))
+        assertEquals(StarKind.FLARE, Stars.nextTier(StarKind.COMET))
+        assertEquals(StarKind.MOON, OverkillGrade.ECLIPSE.star)
+        assertEquals(StarKind.COMET, OverkillGrade.STARFALL.star)
     }
 
     @Test
@@ -111,15 +97,18 @@ class StarTilesTest {
     }
 
     @Test
-    fun cometHalvesDamageForTwoTurns() {
-        val after = cast(battle(boardOf("STAR").withStar(0, StarKind.COMET)))
-        assertEquals(2, after.cometTurns)
+    fun moonHalvesDamageForTwoTurns() {
+        val start = battle(boardOf("STAR")).copy(enemyHp = 100)
+        val after = cast(start.copy(board = start.board.withStar(0, StarKind.MOON)))
+        assertEquals(30, after.lastStrike!!.parts.boostPct)
+        assertEquals(7, start.enemyHp - after.enemyHp)
+        assertEquals(2, after.moonTurns)
         val turn = BattleEngine.enemyTurn(after.copy(forcedMove = EnemyMove.Strike(8, 8)), Random(1))
         assertEquals(after.heroHp - 4, turn.heroHp)
-        assertEquals(1, turn.cometTurns)
+        assertEquals(1, turn.moonTurns)
         val second = BattleEngine.enemyTurn(turn.copy(phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Strike(8, 8)), Random(1))
         assertEquals(turn.heroHp - 4, second.heroHp)
-        assertEquals(0, second.cometTurns)
+        assertEquals(0, second.moonTurns)
     }
 
     @Test

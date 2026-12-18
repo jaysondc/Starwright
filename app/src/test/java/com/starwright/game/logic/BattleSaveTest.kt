@@ -49,6 +49,23 @@ class BattleSaveTest {
     }
 
     @Test
+    fun frozenWaveResumesOnceAndOldProtectionStillCountsDown() {
+        val state = BattleEngine.start(enemies.first(), Random(1)).copy(
+            phase = Phase.ENEMY_TURN, frozen = true, moonTurns = 2)
+        val encoded = BattleSave.encode(state)
+        val loaded = requireNotNull(BattleSave.decode(encoded, ::lookup))
+        val after = BattleEngine.enemyTurn(loaded, Random(2))
+        assertEquals(EnemyMove.Rest, after.lastEnemy!!.move)
+        assertEquals(false, after.frozen)
+        assertEquals(1, after.moonTurns)
+
+        val legacy = encoded.replace("moonTurns=", "cometTurns=").replace("frozen=true", "")
+        val old = requireNotNull(BattleSave.decode(legacy, ::lookup))
+        assertEquals(false, old.frozen)
+        assertEquals(2, old.moonTurns)
+    }
+
+    @Test
     fun unreadableSavesAreIgnored() {
         assertNull(BattleSave.decode(null, ::lookup))
         assertNull(BattleSave.decode("enemy=nobody\nboard=xyz", ::lookup))

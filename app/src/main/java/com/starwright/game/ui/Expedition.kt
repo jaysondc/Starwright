@@ -16,8 +16,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import com.starwright.game.ui.art.Camp
-import com.starwright.game.ui.art.CampPose
 import com.starwright.game.ui.battle.drawItemIcon
 import com.starwright.game.ui.codex.drawMedallion
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,13 +71,18 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
             .map { it.intent().substringBefore(' ') }.distinct()
     }
     EquipmentDialog(chapter.title, { vm.tent.value = null }, vm::depart) {
-        Camp(CampPose.PACK, gear.companion, Modifier.fillMaxWidth())
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.widthIn(max = 370.dp)) {
+                com.starwright.game.ui.codex.Cord(gear.charms, capacity.charmSlots) { charm ->
+                    select(gear.copy(charms = gear.charms - charm))
+                }
+            }
+        }
         chapter.theme?.let { Text("Bonus words · ${it.label}", color = Palette.Mint) }
         if (threats.isNotEmpty()) Text("Watch for ${threats.joinToString(", ")}", color = Palette.Rose)
         Text("Gear locks at departure. Hold and slide to compare gear.", style = MaterialTheme.typography.bodySmall)
         Text("Supplies are always available in battle while in stock.", color = Palette.Gold)
-        Text("Charm cord   ${gear.charms.size}/${capacity.charmSlots}", color = Palette.Gold)
-        Slots(gear.charms.map(InfoText::charm), capacity.charmSlots, listOf(0, 0))
+        Text("Tap a pendant to remove it or choose a charm below.", color = Palette.Gold)
         Text("Companion  ·  ${gear.companion?.label ?: "Travel alone"}", color = Palette.Gold)
         if (capacity.companionSlots == 0) {
             Locked("Locked · Chapter 3", "Defeat the Chapter 3 guardian to recruit Tansy.")
@@ -211,29 +214,6 @@ private fun EquipmentDialog(title: String, close: () -> Unit, depart: () -> Unit
                     }
                 }
                 InfoOverlay()
-            }
-        }
-    }
-}
-
-@Composable
-private fun Slots(slots: List<InfoCard>, open: Int, milestones: List<Int>, enhanced: Int = 0) {
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        milestones.forEachIndexed { i, threshold ->
-            Box(Modifier.weight(1f)) {
-                if (i >= open) {
-                    val count = if (threshold == 1) "1 area" else "$threshold areas"
-                    Locked("Locked\n★ $threshold", "Relight $count to unlock slot ${i + 1}. Replaying an area doesn’t increase the count.")
-                } else {
-                    val bright = i < enhanced
-                    val ink = if (bright) Palette.Gold else Palette.Mist
-                    val card = slots.getOrNull(i) ?: InfoCard("Empty slot", listOf("Choose equipment from the chest."))
-                    Text((if (bright) "✦ " else "") + (slots.getOrNull(i)?.title ?: "Empty"),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                            .holdForInfo({ card })
-                            .border(if (bright) 2.dp else 1.dp, ink, RoundedCornerShape(9.dp)).padding(6.dp),
-                        color = ink, style = MaterialTheme.typography.labelMedium)
-                }
             }
         }
     }

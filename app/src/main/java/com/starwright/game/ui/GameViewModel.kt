@@ -268,7 +268,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val atFork = MutableStateFlow(false)
     val found = MutableStateFlow<Charm?>(null)
     val trailXp = MutableStateFlow(0)
-    val trailWords = MutableStateFlow<List<BestWord>>(emptyList())
     val trailLoot = MutableStateFlow<List<Item>>(emptyList())
 
     private fun publish(save: CampaignSave) {
@@ -355,9 +354,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val chapter = Campaign.chapterOf(enemy)
         _walkFrom.value = from?.takeIf { Campaign.chapterOf(it) == chapter }?.let { prev -> chapter?.battles?.indexOfFirst { it.id == prev.id } }
         trailXp.value = _stage.value.rewards.xp
-        trailWords.value = _battle.value?.takeIf { _walkFrom.value != null }?.let {
-            listOfNotNull(it.bestWord) + it.runnersUp
-        }.orEmpty()
         trailLoot.value = if (_walkFrom.value != null) _battle.value?.drops.orEmpty() else emptyList()
         job?.cancel()
         _leaveAsk.value = false
@@ -399,6 +395,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun leaveBattle() {
         if (!_fromDebug.value) {
             val save = checkpoint
+            if (save is CampaignSave.Active && save.run.cleared) showChapter(save.run.area + 1)
             when {
                 save is CampaignSave.Active && !save.run.cleared && save.run.stage != ExpeditionStage.DEFEAT -> {
                     pauseBattle()
@@ -1093,5 +1090,5 @@ fun fakeStrike(word: String, damage: Int, stars: List<StarKind>): StrikeEvent? {
     val echoes = List(letters.count { it.star == StarKind.METEOR }) { (damage + 1) / 2 }
     return StrikeEvent(-System.nanoTime(), word.uppercase(), letters, damage, echoes,
         com.starwright.game.logic.DamageParts(0, 100), com.starwright.game.logic.WordInfo(true),
-        0, 0, 0, 0, emptyList(), false, 0, tier = StrikeTiming.tier(damage))
+        0, 0, 0, emptyList(), false, 0, tier = StrikeTiming.tier(damage))
 }

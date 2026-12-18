@@ -85,7 +85,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         "It has written its way across half the sky.", "Encounter the Briar Duke for the first time.",
     ),
     COMPASS(
-        "Navigator's Compass", "Each Moon tile washes away ${Charms.COMPASS_SKIPS} of the enemy's moves, and the enemy's intent shows the move after next.",
+        "Navigator's Compass", "Moon protection lasts one extra turn. Enemy intent also shows the move after next.",
         "It always points where the night is going.", "Encounter the Moth Abbess for the first time.",
     ),
     PIP(
@@ -114,7 +114,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
         GLOVES, HOURGLASS, PEBBLE -> "Start with 3 ward."
         LAST_LIGHT -> "Survive with 5 HP."
         TINDER_BOX -> "Burn for 40%."
-        COMPASS -> "Wash away one more move."
+        COMPASS -> "Moon protection lasts a fourth turn."
         SKYCHART -> "+1 more damage when triggered."
         TELESCOPE -> "+1 damage on forging words."
         HEARTH_RING, FROST_PIN, DEW_LOCKET -> "An extra +2 damage when spending its shining element."
@@ -179,7 +179,6 @@ object Charms {
     const val PILGRIM_QUILL_PCT = 50
     const val LOUPE_FLAT = 6
     const val WEDDING_BELLS_PCT = 50
-    const val COMPASS_SKIPS = 2
 
     /** Upgrades replace their base charm in the same slot (base → upgrade). */
     val upgrades: Map<Charm, Charm> = mapOf(

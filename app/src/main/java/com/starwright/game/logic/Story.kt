@@ -274,7 +274,7 @@ object Story {
             flee = listOf(e("Leaving already? I was having fun!"), w("I'll be back to catch you.")),
         ),
         "night_owlet" to EnemyStory(
-            intro = listOf(n("Round eyes blink open on every branch at once."), e("Who? Who? Who goes there?"), w("Wren. A Moon won't wash away your tricks, will it?")),
+            intro = listOf(n("Round eyes blink open on every branch at once."), e("Who? Who? Who goes there?"), w("Wren. Let’s see how you like a little frost.")),
             victory = listOf(e("Who... was that..."), w("Still Wren.")),
             defeat = listOf(e("Whooo.")),
             flee = listOf(e("Who runs? Who runs?"), w("Me! I run!")),
