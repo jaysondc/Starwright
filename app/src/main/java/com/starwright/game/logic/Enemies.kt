@@ -73,7 +73,7 @@ fun EnemyMove.intent(): String = when (this) {
     is EnemyMove.Blight -> "Blight $tiles tiles" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Barbs -> "Barbs $amount" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Babble -> "Babble $tiles" + if (damage > 0) " · $damage" else ""
-    EnemyMove.Rest -> "Hushed"
+    EnemyMove.Rest -> "Rest"
 }
 
 /** A full sentence explaining the move, for the hold-for-info card. */
@@ -105,11 +105,12 @@ fun EnemyMove.explain(): String = when (this) {
     is EnemyMove.Daze -> "Hits Wren for $damage and dazes her: her next word deals ${Enemies.DAZE_PCT}% less."
     is EnemyMove.Mend -> "Heals itself $amount."
     is EnemyMove.Harden -> "Hardens for $turns of your turns: words under ${Enemies.HARDEN_HIDE} letters deal half."
-    is EnemyMove.Pilfer -> "Steals Wren's most plentiful item; she gets it back when the battle ends" +
+    is EnemyMove.Pilfer -> (if (stars > 0) "Takes up to $stars celestial tiles or, if none remain, a supply" else "Steals Wren’s most plentiful supply") +
+        ". Win to recover the theft" +
         if (damage > 0) ", and hits her for $damage." else "."
     is EnemyMove.Snuff -> "Puts out $stars celestial tile${if (stars == 1) "" else "s"}: they become plain letters" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Mute -> "Mutes Wren: she can't use items for $turns of her turns (Clarity Salt still works)" +
+    is EnemyMove.Mute -> "Mutes Wren: she can't use items for $turns of her turns (Lantern Oil still works)" +
         if (damage > 0) ", and hits her for $damage." else "."
     is EnemyMove.Blight -> "Blights $tiles tiles: each costs ${Board.THORN_PCT}% of Wren’s max HP to use and can infect one plain neighbor per turn" +
         if (damage > 0) ", and hits Wren for $damage." else "."
@@ -117,7 +118,7 @@ fun EnemyMove.explain(): String = when (this) {
         if (damage > 0) ", and hits her for $damage." else "."
     is EnemyMove.Babble -> "Babbles: $tiles plain tiles swap vowels for consonants (or the reverse when vowels are few)" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    EnemyMove.Rest -> "Hushed: it lets its move pass."
+    EnemyMove.Rest -> "No attack this turn."
 }
 
 /** The hits a move deals before they're shaped (wind-up, enrage and so on), for moves with a fixed hit. */
@@ -245,6 +246,15 @@ data class EnemyDef(
      */
     val phases: List<EnemyPhase> = emptyList(),
 ) {
+    fun supplyChance(expanded: Boolean, expedition: Boolean = true, rackTier: Int = 0): Int {
+        val base = when {
+            expedition && role == Role.ELITE -> 100
+            expanded && role == Role.REGULAR -> 30
+            else -> role.dropChance
+        }
+        return minOf(100, base + 25 * rackTier.coerceAtMost(2))
+    }
+
     val boss: Boolean get() = role == Role.BOSS || role == Role.FINALE
     val secondPhase: EnemyPhase? get() = phases.firstOrNull()
 
@@ -374,7 +384,7 @@ object Campaign {
 
     // Old checkpoints keep the exact route and role definitions they started with.
     val original by lazy { listOf(shore) + Chapters.actOne + ActTwo.chapters }
-    val chapters: List<Chapter> by lazy { original }
+    val chapters: List<Chapter> by lazy { original.map(DuskRoutes::expand) }
     val chapter1 get() = chapters.first()
     fun route(area: Int, originalRoute: Boolean) =
         (if (originalRoute) original else chapters).single { it.number == area }

@@ -39,7 +39,7 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         onDismissRequest = vm::pauseBattle,
         title = { Text("Choose your path") },
         text = {
-            Text("${status?.detour.orEmpty()}\n\nThe elite gives extra XP, a loot roll and a Halo if there’s room. Once chosen, it must be beaten before the guardian. " +
+            Text("${status?.detour.orEmpty()}\n\nThe elite gives extra XP, a guaranteed supply and a Halo if there’s room. Once chosen, it must be beaten before the guardian. " +
                 "You have ${status?.stars} revival stars left.\n\n" +
                 if (status?.eligible == true) "Going straight to the guardian gives up mastery this run."
                 else status?.mastery.orEmpty())
@@ -168,7 +168,7 @@ private fun Chest(visit: TentVisit, select: (ExpeditionSetup) -> Unit) {
                     val retired = Charms.upgrades[c] in options.charms
                     val owned = c in options.charms
                     val card = when {
-                        owned -> InfoCard(c.label, listOf(c.description, c.earnedBy), subject = com.starwright.game.ui.info.Keyword.CHARM)
+                        owned -> InfoCard(c.label, listOf(c.description, c.earnedBy, "◆ Upgraded positions unlock at 3 and 10 diamonds."), subject = com.starwright.game.ui.info.Keyword.CHARM)
                         retired -> InfoCard(c.label, listOf("Upgraded to ${Charms.upgrades[c]?.label}."))
                         else -> InfoCard("Unfound charm", listOf(c.effect, c.earnedBy))
                     }

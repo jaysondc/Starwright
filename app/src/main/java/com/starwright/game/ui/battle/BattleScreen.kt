@@ -383,7 +383,7 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
 @Composable
 internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
     if (!enemy) {
-        state.charms.filter { !it.familiar }.forEach { charm -> Chip((if (state.isEnhanced(charm)) "◆ " else "") + charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm)) }
+        state.charms.filter { !it.familiar }.forEach { charm -> Chip((if (state.isEnhanced(charm)) "◆ " else "") + charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm, state)) }
         state.familiar?.let {
             if (state.foxForm != null) Chip("Moss Fox · ${state.foxForm.name.lowercase()}", Palette.Mint, InfoText.charm(it))
             else FamiliarChip(it, state.familiarCharge)
@@ -408,7 +408,7 @@ internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
         if (state.frozen) Chip("Frozen", KeyColors.Comet, InfoCard("Frozen", listOf(StarKind.COMET.effect)))
         else if (state.hushed) Chip("◌ Hush 1t", KeyColors.Guard, InfoText.hushed(state.enemy.name))
         if (state.weakened) Chip("Next hit ½", KeyColors.Comet, InfoText.weakened(state.enemy.name))
-        if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state.enemy.name, state.echo))
+        if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state))
         if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
         if (state.stolenStars.isNotEmpty()) Chip("Stars taken ${state.stolenStars.size}", KeyColors.Hazard, InfoText.stolenStars(state.enemy.name, state.stolenStars))
         if (state.moonTurns > 0) Chip("Moon veil ${state.moonTurns}t", KeyColors.Moon, InfoCard("Moon veil", listOf("Enemy damage is halved.")))
@@ -543,7 +543,7 @@ private fun EndOverlay(state: BattleState, rewards: Rewards, status: ExpeditionS
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
     // Charms from first wins and from achievements, together.
-    val newCharms = (rewards.charms + rewards.achievements.mapNotNull { it.reward }).distinct()
+    val newCharms = if (state.guardianGear) rewards.charms.toList() else (rewards.charms + rewards.achievements.mapNotNull { it.reward }).distinct()
     Box(
         Modifier
             .fillMaxSize()
@@ -695,7 +695,7 @@ private fun EndRewards(newCharms: List<com.starwright.game.logic.Charm>, rewards
                 }
             }
         }
-        Text("Wear charms from the map.", color = Palette.Mist, fontSize = 12.sp)
+        Text("Choose charms in the tent before departure.", color = Palette.Mist, fontSize = 12.sp)
     }
     if (rewards.achievements.isNotEmpty()) {
         SectionLabel("Achievements")

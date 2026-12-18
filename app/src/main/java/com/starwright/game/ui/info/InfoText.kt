@@ -1,5 +1,9 @@
 package com.starwright.game.ui.info
 
+import com.starwright.game.logic.explain
+import com.starwright.game.logic.xp
+import com.starwright.game.logic.tier
+import com.starwright.game.logic.Role
 import com.starwright.game.logic.BattleEngine
 import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.Charm
@@ -122,6 +126,10 @@ object InfoText {
         title = "${item.label}  ×$count",
         lines = buildList {
             add(itemLine(item, state))
+            if (state != null) {
+                val temporary = state.available(item) - state.inventory[item]
+                if (temporary > 0) add("*$temporary* temporary. Used first and lost when this expedition ends.")
+            }
             if (state?.guardianGear != false && item in Items.potions) add("{Free}. You can use multiple potions in a turn.")
             else add("{Free}. This item has a per-turn limit.")
             if (state != null) BattleEngine.whyNot(state, item)?.let { add("{Can't use}: $it") }
@@ -182,9 +190,13 @@ object InfoText {
 
     fun backToBoard(): InfoCard = InfoCard("Back to board", listOf("Ends the {Shuffle} preview. Your word stays selected.", "The lit squares show where its tiles really are."))
 
-    fun newLetters(enemyName: String): InfoCard = InfoCard(
+    fun newLetters(enemyName: String, state: BattleState? = null): InfoCard = InfoCard(
         "New letters",
-        listOf("Clears all hazards, including roots. Keeps {Celestial tiles} and replaces all other letters.", "{Ends turn}: $enemyName acts next."),
+        listOf("Clears all hazards, including roots. Keeps {Celestial tiles} and replaces all other letters.", "{Ends turn}: $enemyName acts next.",
+            "Voluntary redraw forfeits mastery for the entire expedition. Shuffle and automatic correction are safe.") +
+            listOfNotNull(state?.charms?.firstOrNull { it == Charm.CLOUD_CAP || it == Charm.SKY_HELM }?.let {
+                if (state.isEnhanced(it)) it.upgradedEffect else it.effect
+            }),
         subject = Keyword.NEW_LETTERS,
     )
 
@@ -212,13 +224,13 @@ object InfoText {
             is EnemyMove.Daze -> "Deals *${move.damage}* and {Dazed|dazes} Wren: her next word *−${com.starwright.game.logic.Enemies.DAZE_PCT}%*."
             is EnemyMove.Mend -> "{Heal|Heals} itself *${move.amount}*."
             is EnemyMove.Harden -> "{Thick Hide|Hardens}: words under *${com.starwright.game.logic.Enemies.HARDEN_HIDE}* letters deal half for *${move.turns}* turns."
-            is EnemyMove.Pilfer -> "{Pilfer|Steals} Wren's most plentiful item.${hits(move.damage)}"
+            is EnemyMove.Pilfer -> move.explain()
             is EnemyMove.Snuff -> "{Snuff|Puts out} *${move.stars}* {celestial tiles}.${hits(move.damage)}"
-            is EnemyMove.Mute -> "{Muted|Mutes} Wren: no items for *${move.turns}* turns ({Clarity Salt} still works).${hits(move.damage)}"
+            is EnemyMove.Mute -> "{Muted|Mutes} Wren: no items for *${move.turns}* turns ({Lantern Oil} still works).${hits(move.damage)}"
             is EnemyMove.Blight -> "{Blighted|Blights} *${move.tiles}* tiles: costs max HP to use, and each source can spread.${hits(move.damage)}"
             is EnemyMove.Barbs -> "{Barbs}: for *${com.starwright.game.logic.Enemies.BARBS_TURNS}* turns, each word costs Wren *${move.amount}* HP.${hits(move.damage)}"
             is EnemyMove.Babble -> "{Babble|Babbles}: *${move.tiles}* plain tiles swap vowels and consonants.${hits(move.damage)}"
-            EnemyMove.Rest -> "{Hushed}: it lets its move pass."
+            EnemyMove.Rest -> "No attack this turn."
         }
     }
 
@@ -245,7 +257,7 @@ object InfoText {
             is EnemyMove.Blight -> Keyword.BLIGHTED
             is EnemyMove.Barbs -> Keyword.BARBS
             is EnemyMove.Babble -> Keyword.BABBLE
-            EnemyMove.Rest -> Keyword.HUSHED
+            EnemyMove.Rest -> null
             else -> null
         }
         return keyword?.let { "{${it.label}|${move.intent()}}" } ?: move.intent()
@@ -253,8 +265,11 @@ object InfoText {
 
     fun intent(state: BattleState): InfoCard = InfoCard(
         title = "Next: ${state.enemy.namedIntent(state.nextMove)}",
-        lines = listOf(
+        lines = listOfNotNull(
             move(state.nextMove),
+            if (state.enemy.role == Role.ELITE) state.enemy.blurb else null,
+            if (state.echo > 0) "+${state.echo} damage on the ${if (state.echoDelayed) "second" else "next"} attack." else null,
+            if (state.windUp) "Wind Up doubles the next attack." else null,
             "Then: " + state.upcomingMoves(4).drop(1).joinToString(" → ") { moveTag(it) },
         ),
     )
@@ -270,7 +285,7 @@ object InfoText {
     )
 
     fun muted(turns: Int): InfoCard =
-        InfoCard("Muted  $turns", listOf("Wren can't use items for *$turns* more turn${if (turns == 1) "" else "s"}.", "{Clarity Salt} still works, and cures it."), subject = Keyword.MUTED)
+        InfoCard("Muted  $turns", listOf("Wren can't use items for *$turns* more turn${if (turns == 1) "" else "s"}.", "{Lantern Oil} still works, and cures it."), subject = Keyword.MUTED)
 
     fun barbs(enemyName: String, amount: Int, turns: Int): InfoCard =
         InfoCard("Barbs  $amount", listOf("Each word you cast costs Wren *$amount* HP, for *$turns* more turn${if (turns == 1) "" else "s"}.", "{Ward} soaks it, and it can't knock her out.", "$enemyName grew them."), subject = Keyword.BARBS)
@@ -300,11 +315,34 @@ object InfoText {
         subject = Keyword.PILFER,
     )
 
-    fun enemy(enemy: EnemyDef, hp: Int? = null): InfoCard = InfoCard(
-        title = enemy.name + if (enemy.boss) " · Boss" else "",
+    fun spoils(enemy: EnemyDef, state: BattleState? = null): String {
+        val expanded = state?.expandedRoute ?: (Campaign.chapterOf(enemy)?.expanded == true)
+        val chance = enemy.supplyChance(expanded, state == null || state.expeditionStats != null,
+            state?.tier(Charm.BOTTLE_RACK) ?: 0)
+        val table = if (state?.guardianGear == false) enemy.drops else enemy.drops.guardianSupplies()
+        val extra = if (state?.tier(Charm.BOTTLE_RACK) == 3) " Extra supply chance 20%." else ""
+        return "Supply drop · $chance% · ${table.describe()}$extra"
+    }
+
+    fun payout(enemy: EnemyDef, state: BattleState? = null): String {
+        val chapter = Campaign.chapterOf(enemy) ?: return ""
+        fun amount(first: Boolean) = if (state != null && !state.expandedRoute && chapter.expanded)
+            Levels.xpForWin(chapter.number, enemy.role, first) else chapter.xp(enemy, first)
+        val reward = when (enemy.role) {
+            Role.ELITE -> "Optional. Earn a seal on first victory, a guaranteed supply and a Halo if space permits. Required for mastery."
+            Role.MID_BOSS, Role.VETERAN -> "Required fight. The expedition continues after victory."
+            Role.BOSS, Role.FINALE -> Charms.guardianReward[enemy.id]?.let { "First win grants ${it.label}." }.orEmpty()
+            else -> "Required fight."
+        }
+        return "$reward First win ${amount(true)} XP · replay ${amount(false)} XP."
+    }
+
+    fun enemy(enemy: EnemyDef, hp: Int? = null, state: BattleState? = null): InfoCard = InfoCard(
+        title = "${enemy.name} · ${enemy.role.label}",
         lines = buildList {
             add("*${hp?.let { "$it / " } ?: ""}${enemy.maxHp}* HP")
             add(enemy.blurb)
+            add(payout(enemy, state))
             enemy.pattern.forEach { action -> add("${action.sigil} ${moveTag(action)} · ${move(action)}") }
             addAll(enemy.traits.describe())
             enemy.phases.forEach { p ->
@@ -315,7 +353,7 @@ object InfoText {
             Campaign.chapterOf(enemy)?.theme?.takeIf { it != enemy.weakness }?.let {
                 add("{Bonus words}: ${themeTag(it)}, *+${Themes.REGION_PCT}%*.")
             }
-            add((if (enemy.role.dropChance >= 100) "Drops: " else "Drops on *${enemy.role.dropChance}%* of wins: ") + enemy.drops.guardianSupplies().describe())
+            add(spoils(enemy, state))
         },
     )
 
@@ -364,10 +402,10 @@ object InfoText {
     }
 
     fun scorched(amount: Int): InfoCard =
-        InfoCard("Scorched  $amount", listOf("Wren takes *$amount* at the start of her next turn, then it halves.", "{Clarity Salt} cures it."), subject = Keyword.SCORCHED)
+        InfoCard("Scorched  $amount", listOf("Wren takes *$amount* at the start of her next turn, then it halves.", "{Lantern Oil} cures it."), subject = Keyword.SCORCHED)
 
     fun dazed(): InfoCard =
-        InfoCard("Dazed", listOf("Wren's next word deals *−${com.starwright.game.logic.Enemies.DAZE_PCT}%*.", "{Clarity Salt} cures it."), subject = Keyword.DAZED)
+        InfoCard("Dazed", listOf("Wren's next word deals *−${com.starwright.game.logic.Enemies.DAZE_PCT}%*.", "{Lantern Oil} cures it."), subject = Keyword.DAZED)
 
     fun hide(state: BattleState): InfoCard = InfoCard(
         "Thick Hide  ${state.thickHide}",
@@ -393,12 +431,14 @@ object InfoText {
     fun burning(enemyName: String, amount: Int): InfoCard =
         InfoCard("Burning  $amount", listOf("$enemyName takes *$amount* before its next move, then the burn halves.", "Burning out wins the battle."), subject = Keyword.SCORCHED)
 
-    fun echo(enemyName: String, amount: Int): InfoCard =
-        InfoCard("Echo  +$amount", listOf("$enemyName's next attack adds *$amount* {damage}."), subject = Keyword.ECHO)
+    fun echo(state: BattleState): InfoCard = InfoCard(
+        "Echo +${state.echo}",
+        listOf("${state.enemy.name} adds *${state.echo}* damage to the ${if (state.echoDelayed) "second" else "next"} attack.",
+            state.enemy.blurb), subject = Keyword.ECHO)
 
     fun stolen(enemyName: String, items: List<Item>): InfoCard = InfoCard(
         "Stolen",
-        listOf("$enemyName has: " + items.joinToString(", ") { it.label } + ".", "You get them back when the battle ends."),
+        listOf("$enemyName has: " + items.joinToString(", ") { it.label } + ".", "Win to recover them."),
         subject = Keyword.PILFER,
     )
 
@@ -442,7 +482,18 @@ object InfoText {
         Charm.LAST_LIGHT -> "Once per battle, a hit that would knock Wren out leaves her at *1* HP."
     }
 
-    fun charm(charm: Charm): InfoCard = InfoCard(charm.label, listOf(charm.description), subject = Keyword.CHARM)
+    fun charm(charm: Charm, state: BattleState? = null): InfoCard {
+        if (state == null || charm.familiar || charm !in Charms.campaignGear)
+            return InfoCard(charm.label, listOf(charm.description), subject = Keyword.CHARM)
+        val up = state.isEnhanced(charm)
+        val level = charm.baseLevel + if (up) 1 else 0
+        return InfoCard("${charm.label} · Lv. $level", buildList {
+            add(if (up) charm.upgradedEffect else charm.effect)
+            if (up) add("◆ Upgraded slot · +1 level this expedition.")
+            if (charm == Charm.STEADY_BROOCH && up && state.broochUsed) add("First-hit protection spent.")
+            if (charm == Charm.ANCHOR_SCRIPT && up && state.anchorUsed) add("Freeze protection spent.")
+        }, subject = Keyword.CHARM)
+    }
 
     fun locked(): InfoCard = InfoCard("Unknown", listOf("Win the battle before this one to reveal it."))
 
@@ -455,7 +506,9 @@ object InfoText {
             "Each chapter's {bonus words} deal more. The map shows its theme.",
             "The enemy's next move shows above it. Moves repeat in order.",
             "{Shuffle} only previews a new order. It and items are {Free}. {New letters} {Ends turn|ends your turn}.",
-            "Wear {charms} from the Codex. Wren {heal|heals} fully after each win.",
+            "Pick two {charms} and an optional companion at the tent. Wren starts each fight at full HP.",
+            "Mid-bosses are required. Elites are optional. Two revival stars cover the whole expedition.",
+            "For mastery, defeat the elite when present and clear without retries or voluntary {New letters}. Three and ten diamonds upgrade the left and right slots.",
             "Tap a selected letter to return it and all later letters. Survivors fall after a cast.",
             "Tap an enemy health bar for its story and move list. Hold anything for details.",
         ),

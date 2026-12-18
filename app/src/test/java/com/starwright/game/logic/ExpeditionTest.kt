@@ -14,7 +14,7 @@ class ExpeditionTest {
     private fun clear(area: Int, takeElite: Boolean): Expedition {
         val chapter = Campaign.chapters.single { it.number == area }
         val expected = chapter.battles.filter { takeElite || it.role != Role.ELITE }
-        var run = begin(area)
+        var run = CampaignSave.MapState().withGuardianGear().prepare(area).depart(ExpeditionSetup(), Random(1))
         var forks = 0
         for ((i, enemy) in expected.withIndex()) {
             assertEquals(enemy.id, run.enemyId)

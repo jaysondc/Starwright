@@ -123,7 +123,7 @@ private fun TitleCard(title: String, enemy: EnemyDef) {
             modifier = Modifier.graphicsLayer { alpha = card.value; translationY = (1 - card.value) * 40.dp.toPx() },
         ) {
             if (enemy.role != com.starwright.game.logic.Role.REGULAR) {
-                Text(if (enemy.boss) "✦   GUARDIAN OF THE CHART   ✦" else "◆   ELITE ENCOUNTER   ◆",
+                Text(if (enemy.boss) "✦   GUARDIAN OF THE CHART   ✦" else if (enemy.role == com.starwright.game.logic.Role.ELITE) "◆   ELITE ENCOUNTER   ◆" else "✦   ${enemy.role.label.uppercase()} · REQUIRED   ✦",
                     color = if (enemy.boss) Palette.Gold else Palette.Rose, fontWeight = FontWeight.Black)
                 Spacer(Modifier.size(16.dp))
             }

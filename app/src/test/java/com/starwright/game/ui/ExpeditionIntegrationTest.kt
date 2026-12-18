@@ -150,13 +150,13 @@ class ExpeditionIntegrationTest {
 
     @Test fun allActOneStopsSurviveCheckpointsAndOpenMidnight() {
         for (shape in BoardShape.entries) {
-            var map = CampaignSave.MapState().begin(1, shape).victory().follow(false).giveUp()
+            var map = CampaignSave.MapState().withGuardianGear().begin(1, shape).victory().follow(false).giveUp()
             assertNull(map.visit(2))
             for (chapter in Campaign.chapters.take(10)) {
                 val tent = map.visit(chapter.number)!!
-                val gear = listOf(Charm.FEATHER, Charm.THIMBLE, Charm.MOON_SHELL)
+                val gear = listOf(Charm.BRASS_SPURS, Charm.PRISM_CHAIN)
                     .filter { it in tent.equipment.charms }.take(tent.capacity.charmSlots)
-                val setup = ExpeditionSetup(charms = gear, companion = Charm.WICK.takeIf { chapter.number > 7 })
+                val setup = tent.equipment.preselect(ExpeditionSetup(charms = gear, companion = Charm.MOTH_GUIDE.takeIf { chapter.number > 7 }))
                 var active = tent.select(setup).depart(random, shape, BattleEngine.ANY_BOARD)
                 var lit = 0
                 for (enemy in chapter.battles) {
@@ -167,7 +167,7 @@ class ExpeditionIntegrationTest {
                     val paid = active.victory()
                     if (enemy.role != Role.ELITE) lit++ else {
                         assertTrue(enemy.id in paid.run.history.chartMarks())
-                        Charms.eliteRewards[enemy.id]?.let { assertTrue(it in paid.run.history.owned) }
+                        assertTrue(paid.run.history.eliteClaims.isEmpty())
                     }
                     assertEquals(lit, com.starwright.game.ui.battle.routeLights(chapter, paid.battle!!, emptySet()))
                     if (paid.run.cleared) map = paid.giveUp() else active = paid.follow(true)
@@ -176,7 +176,7 @@ class ExpeditionIntegrationTest {
                 assertEquals(lit, com.starwright.game.ui.battle.routeLights(chapter, active.battle!!, map.history.chartMarks()))
             }
             val midnight = map.visit(11)!!
-            assertEquals(Charm.STARLING_WING, midnight.selection.charms.first())
+            assertEquals(Charm.BRASS_SPURS, midnight.selection.charms.first())
             assertEquals(11, midnight.depart(random, shape, BattleEngine.ANY_BOARD).run.area)
         }
     }

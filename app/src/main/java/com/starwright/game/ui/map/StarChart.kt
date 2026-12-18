@@ -309,10 +309,16 @@ private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: S
                 Text("Bonus words: ", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 Text(theme.label, color = Color(0xFFFF9AA5), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
             }
-        } ?: if (chapter.setPiece) Text("A trial of its own: one long fight with its own rules.", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold) else Unit
+        } ?: if (chapter.setPiece) Text("A special trial awaits.", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold) else Unit
         if (open) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                chapter.battles.forEachIndexed { i, e -> FightDot(i, e, beaten, paused, Modifier.weight(1f)) }
+            Text("${required.size} required" + (if (chapter.battles.any { it.role == Role.ELITE }) " · ◆ optional elite" else "") +
+                " · Hold a foe for details", color = Palette.Mist, fontSize = 12.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                chapter.battles.chunked(if (chapter.battles.size > 5) 4 else 5).forEach { group ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        group.forEach { e -> FightDot(chapter.battles.indexOf(e), e, beaten, paused, Modifier.weight(1f)) }
+                    }
+                }
             }
             if (pausedHere != null) {
                 Text("Restart area", color = Palette.Rose,
@@ -356,7 +362,7 @@ private fun FightDot(place: Int, e: EnemyDef, beaten: Set<String>, paused: Pause
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                when { done -> "✓"; e.boss -> "Boss"; elite -> "◆"; else -> (place + 1).toString() },
+                when { done -> "✓"; e.boss -> "Boss"; elite -> "◆"; e.role == Role.MID_BOSS -> "Mid"; else -> (place + 1).toString() },
                 color = if (mark == Mark.DONE || mark == Mark.NOW) Palette.Ink else Palette.Mist,
                 fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = if (e.boss && !done) 11.sp else 13.sp,
             )

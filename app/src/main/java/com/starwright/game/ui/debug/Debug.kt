@@ -203,7 +203,7 @@ internal fun EnemyPicker(selected: Int, onSelect: (Int) -> Unit) {
     ButtonFlow {
         chapter.battles.forEach { e ->
             val i = Campaign.indexOf(e)
-            val tag = when { e.boss -> " · boss"; e.role == com.starwright.game.logic.Role.ELITE -> " · elite"; else -> "" }
+            val tag = when { e.boss -> " · boss"; e.role != com.starwright.game.logic.Role.REGULAR -> " · ${e.role.label}"; else -> "" }
             DebugButton(e.name + tag, if (i == selected) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { onSelect(i) }
         }
     }

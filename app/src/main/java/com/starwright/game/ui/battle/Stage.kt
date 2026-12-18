@@ -359,7 +359,7 @@ internal fun BattleStage(
                 Modifier.fillMaxSize()
                     // Scorching darkens only the creature itself, so it is drawn on its own layer while it shows.
                     .graphicsLayer { clock.value; compositingStrategy = if (sfx.char > 0.005f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-                    .holdForInfo(card = { InfoText.enemy(state.enemy, state.enemyHp) }),
+                    .holdForInfo(card = { InfoText.enemy(state.enemy, state.enemyHp, state) }),
             ) {
                 fun body() {
                     drawCreature(creature, state.enemy, clock.value, idle, state.stage)
@@ -436,7 +436,8 @@ private fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, s
                 if (status == null) hero else hero.copy(lines = hero.lines + listOf(
                     "★ ${status.stars} revival stars left this expedition.",
                     status.mastery,
-                    "For mastery, defeat any optional elite and finish without a defeat or New letters.",
+                    "For mastery, defeat any optional elite and finish without a defeat or voluntary New letters.",
+                    "Master 3 areas for the left upgraded charm slot and 10 for both. Each adds one effective level.",
                 ))
             })
             Row(Modifier.padding(top = 5.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { StatusChips(state) }
@@ -445,7 +446,7 @@ private fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, s
             HealthBar(
                 state.enemy.name, state.enemyHp, state.enemy.maxHp, Palette.Rose,
                 marks = state.enemy.phases.map { it.atPct },
-                info = { InfoText.enemy(state.enemy, state.enemyHp) },
+                info = { InfoText.enemy(state.enemy, state.enemyHp, state) },
             )
             if (!hideIntent) {
                 IntentLine(state, aim)

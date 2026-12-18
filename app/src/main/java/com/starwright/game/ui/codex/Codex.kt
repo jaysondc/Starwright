@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 fun CodexScreen(vm: GameViewModel, tab: CodexTab) {
     val stats by vm.stats.collectAsStateWithLifecycle()
     val unlocked by vm.achievements.collectAsStateWithLifecycle()
+    val history by vm.history.collectAsStateWithLifecycle()
     val loadout by vm.loadout.collectAsStateWithLifecycle()
     val inventory by vm.inventory.collectAsStateWithLifecycle()
     val beaten by vm.beaten.collectAsStateWithLifecycle()
@@ -83,10 +84,10 @@ fun CodexScreen(vm: GameViewModel, tab: CodexTab) {
     Column(Modifier.fillMaxSize().background(Palette.Night)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
-                CodexTab.CHARMS -> CharmsPage(loadout, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) })
+                CodexTab.CHARMS -> CharmsPage(loadout, history.progress, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) })
                 CodexTab.BESTIARY -> BestiaryPage(stats, beaten, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) })
                 CodexTab.LOGBOOK -> LogbookPage(stats, unlocked, xp, inventory, beaten, onBack = vm::openMap, onHelp = { vm.openCodex(CodexTab.GUIDE) }, onReset = vm::resetProgress)
-                CodexTab.GUIDE -> GuidePage(inventory, onBack = { vm.openCodex(CodexTab.CHARMS) })
+                CodexTab.GUIDE -> GuidePage(inventory, history.progress, onBack = { vm.openCodex(CodexTab.CHARMS) })
             }
         }
         if (tab != CodexTab.GUIDE) CodexTabs(tab) { vm.openCodex(it) }
@@ -151,9 +152,9 @@ private fun CodexTabs(tab: CodexTab, onPick: (CodexTab) -> Unit) {
 
 /** Items, celestial tiles and hazards: the rules reference, behind the help button. */
 @Composable
-private fun GuidePage(inventory: com.starwright.game.logic.Inventory, onBack: () -> Unit) {
+private fun GuidePage(inventory: com.starwright.game.logic.Inventory, progress: com.starwright.game.logic.ExpeditionProgress, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        CodexHeader("Guide", "Items, celestial tiles and hazards", onBack, null, backLabel = "‹ Codex")
+        CodexHeader("Guide", "Expeditions, gear and board rules", onBack, null, backLabel = "‹ Codex")
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 300.dp),
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
@@ -161,11 +162,28 @@ private fun GuidePage(inventory: com.starwright.game.logic.Inventory, onBack: ()
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            header("ITEMS")
-            items(Item.entries) { i -> ItemCard(i, inventory[i]) }
+            header("EXPEDITIONS")
+            item { Card {
+                Title("Choose your path")
+                Body("Mid-bosses are required. At a fork, take the optional elite for a seal, extra XP, a guaranteed supply and a Halo if space permits. Beat the guardian for equipment. Repeat wins pay half XP, rounded up.")
+                Body("Start each battle at full health. Your board carries over without hazards. Two revival stars cover the whole expedition. A retry restores the opening but spent supplies stay spent.")
+            } }
+            item { Card {
+                Title("Mastery · ◆ ${progress.mastered.size} / 30")
+                Body("Clear in one expedition with the elite if present, no retries and no voluntary New letters. Items, Shuffle and automatic board correction are safe. Earn each diamond once, including on replays.")
+                Body("Choose two charms and an optional companion in the tent. Guardian upgrades replace earlier forms. Upgraded positions add one level while equipped. Swap positions before departure.")
+                com.starwright.game.logic.Mastery.milestones.forEach { (count, label) ->
+                    Body("${if (progress.mastered.size >= count) "◆" else "◇"} $count · $label")
+                }
+            } }
+            header("SUPPLIES")
+            item { Card {
+                Body("Stock travels automatically. Potions cost no turn. Ember Vials cannot stack. Temporary supplies are used first and expire at expedition end. Lantern Oil removes ailments and unsealed hazards even while muted.")
+            } }
+            items(com.starwright.game.logic.Items.campaignItems) { i -> ItemCard(i, inventory[i]) }
             header("CELESTIAL TILES")
             items(StarKind.entries) { k -> StarCard(k) }
-            header("HAZARDS · EACH FADES AFTER A FEW OF YOUR TURNS")
+            header("HAZARDS · CHECK EACH EFFECT AND HOW IT ENDS")
             items(Hazard.entries) { h -> HazardCard(h) }
         }
     }
@@ -318,7 +336,7 @@ private fun ItemCard(item: Item, count: Int) {
         }
         Body("Free to use: it doesn't end your turn.")
         val droppers = Campaign.battles.filter { e -> e.drops.guardianSupplies().weights.any { it.first == item } }.sortedByDescending { e -> e.drops.guardianSupplies().weights.first { it.first == item }.second }
-        Body("Dropped most by: " + droppers.take(3).joinToString(", ") { it.name })
+        if (droppers.isNotEmpty()) Body("Possible drops include " + droppers.take(3).joinToString(", ") { it.name } + ".")
         Text(item.flavor, color = Palette.Mist, fontStyle = FontStyle.Italic, fontSize = 13.sp)
     }
 }
@@ -383,7 +401,7 @@ private fun BestiaryCard(enemy: com.starwright.game.logic.EnemyDef, seen: Boolea
         if (seen) {
             Body("Health ${enemy.maxHp} · Defeated $defeated time${if (defeated == 1) "" else "s"}")
             Body("Moves: " + enemy.pattern.joinToString(" → ") { enemy.namedIntent(it) })
-            Body((if (enemy.role.dropChance >= 100) "Drops: " else "Drops on ${enemy.role.dropChance}% of wins: ") + enemy.drops.guardianSupplies().describe())
+            Body(com.starwright.game.ui.info.InfoText.spoils(enemy))
         }
     }
 }

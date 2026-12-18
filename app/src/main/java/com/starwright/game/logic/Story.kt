@@ -365,7 +365,34 @@ object Story {
         ),
     )
 
-    fun of(enemy: EnemyDef): EnemyStory = stories[enemy.id] ?: StoryActTwo.stories[enemy.id] ?: EnemyStory(
+    private val duskLines = mapOf(
+        "wickless_knight" to ("Even without a flame, I keep my post." to "A light through the visor. At last."),
+        "grandmother_mire" to ("Leave a little supper for the reeds." to "Not a crumb for the bog."),
+        "mask_collector" to ("One bottle buys a new face." to "Take them. I forget which face was mine."),
+        "iron_miller" to ("Hear the great wheel turn!" to "A twig between the teeth…"),
+        "ashen_stag" to ("The heath still burns in my crown." to "Rain. I remember rain."),
+        "bellkeeper" to ("One toll for the living. Two for the lost." to "Let the third be silence."),
+        "black_beacon" to ("Your little stars will feed my lamp." to "Guide them home for me."),
+        "hollow_antler" to ("My branches grow back harder." to "Spring has found the hollow."),
+        "last_whisper" to ("What you send into the gorge comes back." to "Back… back…"),
+        "exiled_warden" to ("I guarded this gate before the dusk." to "Beyond it waits the one who took my place."),
+        "marsh_skater" to ("Catch the ripples!" to "Still water wins."),
+        "ribbon_magpie" to ("A shiny thing for every bow!" to "Keep the ribbon."),
+        "straw_crow" to ("The mill wants grain!" to "Scattered to the wind…"),
+        "coal_salamander" to ("Warm your hands." to "Only ashes now."),
+        "bone_lantern" to ("Lend me a spark." to "A little light goes far."),
+        "salt_gull" to ("No landing here!" to "The gallery is yours."),
+        "lantern_crab" to ("Mind the pincers." to "Back to the rock pools."),
+        "acorn_sprite" to ("Duck!" to "Next year, an oak."),
+        "chime_bat" to ("Sing into the dark." to "A clear note at last."),
+        "bronze_raven" to ("Toll for the gate!" to "Paid in full."),
+        "dusk_hound" to ("Turn back, traveler." to "The path is open."),
+    )
+
+    fun of(enemy: EnemyDef): EnemyStory = stories[enemy.id] ?: StoryActTwo.stories[enemy.id] ?: duskLines[enemy.id]?.let { (hello, farewell) ->
+        EnemyStory(listOf(e(hello), n(enemy.blurb)), listOf(e(farewell)),
+            listOf(w("I’ll watch the pattern more closely.")), listOf(n("Wren steps back."), w("I’ll return.")))
+    } ?: EnemyStory(
         intro = listOf(n("${enemy.name} blocks the way."), w("Let's get this over with.")),
         victory = listOf(w("That's one more star.")),
         defeat = listOf(e("Not today, scribe.")),

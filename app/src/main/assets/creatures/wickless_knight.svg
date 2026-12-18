@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<ellipse cx="60" cy="111" rx="36" ry="5" fill="#0B1026" opacity=".5"/>
+<g style="animation: cr-float 3s ease-in-out infinite" stroke-linecap="round" stroke-linejoin="round">
+<path d="M38 49Q20 66 13 102L36 97 31 107 60 99 89 107 84 97 107 102Q100 66 82 49Z" fill="#8B3558" stroke="#171733" stroke-width="2.5"/>
+<path d="M57 25Q67 7 88 12L106 28 88 23 94 30 65 25Z" fill="#8B3558" stroke="#171733" stroke-width="2.5"/>
+<path d="M29 63Q13 64 11 81L31 84 41 69Z" fill="#A8C2DB" stroke="#171733" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M29 63Q13 64 11 81L31 84 41 69Z" fill="#A8C2DB" stroke="#171733" stroke-width="2.5"/></g>
+<path d="M28 55Q25 21 60 20Q95 21 92 55L83 75 60 87 37 75Z" fill="#576386" stroke="#171733" stroke-width="2.5"/><path d="M30 47L60 55 90 47 78 64 60 70 42 64Z" fill="#171733" stroke="#171733" stroke-width="2.5"/><path d="M36 52L54 57 48 60Z" fill="#FFCF72" stroke="none" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M36 52L54 57 48 60Z" fill="#FFCF72" stroke="none" stroke-width="2.5"/></g><path d="M60 23L66 51 60 80 54 51Z" fill="#A8C2DB" stroke="#171733" stroke-width="2.5"/>
+<path d="M50 23L50 13H70V23Z" fill="#FFCF72" stroke="#171733" stroke-width="2.5"/>
+<path d="M60 13L58 8" fill="none" stroke="#171733" stroke-width="4"/>
+<path d="M20 98Q40 54 59 79L60 91Q43 110 20 98Z" fill="#576386" stroke="#171733" stroke-width="2.5"/>
+<path d="M40 78l3.3 7.699999999999999 7.699999999999999 3.3 -7.699999999999999 3.3 -3.3 7.699999999999999 -3.3 -7.699999999999999 -7.699999999999999 -3.3 7.699999999999999 -3.3Z" fill="#FFCF72" stroke="none" stroke-width="2.5"/>
+<path d="M16 35l1.7999999999999998 4.199999999999999 4.199999999999999 1.7999999999999998 -4.199999999999999 1.7999999999999998 -1.7999999999999998 4.199999999999999 -1.7999999999999998 -4.199999999999999 -4.199999999999999 -1.7999999999999998 4.199999999999999 -1.7999999999999998Z" fill="#FFCF72" stroke="none" stroke-width="2.5"/>
+</g>
+</svg>

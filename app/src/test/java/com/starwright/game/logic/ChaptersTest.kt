@@ -30,9 +30,11 @@ class ChaptersTest {
     }
 
     @Test
-    fun everyLaterChapterIsThreeFightsAnEliteAndABoss() {
+    fun laterChaptersHaveOneOptionalEliteBeforeGuardian() {
         later.filter { !it.setPiece }.forEach { c ->
-            assertEquals(c.title, listOf(Role.REGULAR, Role.REGULAR, Role.REGULAR, Role.ELITE), c.battles.dropLast(1).map { it.role })
+            val approach = if (c.expanded) listOf(Role.MID_BOSS, Role.REGULAR) else emptyList()
+            val extra = if (c.number == 10) listOf(Role.REGULAR) else emptyList()
+            assertEquals(c.title, List(3) { Role.REGULAR } + approach + extra + Role.ELITE, c.battles.dropLast(1).map { it.role })
             assertTrue(c.title, c.battles.last().boss) // a boss, or the act's finale
             val boss = c.battles.last()
             assertNotNull("${boss.id} gives a charm", Charms.firstClearReward[boss.id])
@@ -62,7 +64,7 @@ class ChaptersTest {
                     Role.REGULAR -> 2.75 * 0.78 to 2.75 * 1.22
                     Role.MID_BOSS -> 3.5 to 4.6
                     Role.VETERAN -> 3.0 to 4.0
-                    Role.ELITE -> 4.5 * 0.95 to 4.5 * 1.05
+                    Role.ELITE -> if (c.expanded) 5.5 to 7.0 else 4.5 * 0.95 to 4.5 * 1.05
                     Role.BOSS -> 7 * 0.85 to 7 * 1.05
                     Role.FINALE -> 9 * 0.9 to 9 * 1.05
                 }

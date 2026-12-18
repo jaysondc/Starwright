@@ -122,7 +122,7 @@ class ExpeditionSaveTest {
     }
 
     @Test fun migrationDerivesCapacityWithoutFabricatingRecords() {
-        disk["beaten"] = Campaign.chapters.take(7).flatMap(Campaign::required).joinToString(",") { it.id }
+        disk["beaten"] = Campaign.original.take(7).flatMap(Campaign::required).joinToString(",") { it.id }
         disk["xp"] = 1111
         disk["inventory"] = Inventory().add(Item.DEWDROP, 4).encode()
         disk["stats"] = Stats(longestWords = listOf(WordRecord("STARS", 23))).encode()
