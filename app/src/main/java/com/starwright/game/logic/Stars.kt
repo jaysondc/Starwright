@@ -63,6 +63,13 @@ enum class StarKind(val label: String, val damagePct: Int, val effect: String, v
     ),
 }
 
+/** One calculation for previews, board rewards and workshop turns. */
+data class ForgePlan(val quarters: Int, val rewards: List<StarKind>) {
+    val length get() = Stars.roundLength(quarters)
+    val weightLabel get() = Stars.formatWeight(quarters)
+    val summary get() = "Forge $length · " + rewards.joinToString(" + ") { it.label }.ifEmpty { "none" }
+}
+
 object Stars {
     const val FLARE_PCT = 10
     const val FLARE_MIN = 4
@@ -82,10 +89,22 @@ object Stars {
 
     fun forgedBy(length: Int): List<StarKind> = listOfNotNull(tiers.getOrNull(length.coerceAtMost(12) - 6))
 
-    /** Quarter-letter units. Only the actual letters contribute to this value. */
+    fun plan(tiles: List<Tile>): ForgePlan {
+        val quarters = tiles.sumOf { it.forgingWeight }
+        val rewards = forgedBy(roundLength(quarters)) + listOfNotNull(StarKind.AURORA.takeIf { forgesAurora(tiles) })
+        return ForgePlan(quarters, rewards)
+    }
+
     fun forgesAurora(tiles: List<Tile>): Boolean =
         tiles.mapNotNull { it.shining }.filter { it != StarKind.AURORA }.distinct().size >= 3
 
-    fun effectiveLength(tiles: List<Tile>): Int =
-        (tiles.sumOf { it.forgingWeight } + 3) / 4
+    fun effectiveLength(tiles: List<Tile>): Int = roundLength(tiles.sumOf { it.forgingWeight })
+    fun formatWeight(quarters: Int) = "${quarters / 4}" + when (quarters % 4) {
+        1 -> "¼"
+        2 -> "½"
+        3 -> "¾"
+        else -> ""
+    }
+
+    internal fun roundLength(quarters: Int) = (quarters + 3) / 4
 }

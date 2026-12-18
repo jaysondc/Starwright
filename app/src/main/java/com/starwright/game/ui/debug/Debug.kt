@@ -223,7 +223,8 @@ fun DebugScreen(vm: GameViewModel) {
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var workshop by rememberSaveable { mutableStateOf(false) }
     if (workshop) {
-        TileWorkshop(shape, { workshop = false }) { board ->
+        val words by vm.words.collectAsStateWithLifecycle()
+        TileWorkshop(shape, words, { workshop = false }) { board ->
             vm.debugStartBattle(enemy, heroHp.toInt(), enemyPct.toInt(), "", board)
         }
         return

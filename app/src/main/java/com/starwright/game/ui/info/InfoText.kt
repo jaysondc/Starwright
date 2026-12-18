@@ -12,6 +12,7 @@ import com.starwright.game.logic.Item
 import com.starwright.game.logic.Items
 import com.starwright.game.logic.Letters
 import com.starwright.game.logic.Levels
+import com.starwright.game.logic.Stars
 import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.Themes
 import com.starwright.game.logic.Tile
@@ -61,7 +62,7 @@ object InfoText {
     /** [lurePrices] are what a luring tile costs this turn and then on each turn it has left. */
     fun tile(tile: Tile, freshlyLit: Boolean, lurePrices: List<Int> = emptyList()): InfoCard {
         val lines = buildList {
-            add("*${tile.power}*")
+            add("*${tile.power}* · *${Stars.formatWeight(tile.forgingWeight)}* forge length")
             if (tile.glow) add("Glow · adjacent tiles gain 1, once per tile.")
             if (tile.glowBonus > 0) add("Includes +1 from Glow.")
             if (tile.resistant) add("Sealed · Oil and Wick cannot cleanse this hazard.")
@@ -127,6 +128,13 @@ object InfoText {
         subject = itemKeyword(item),
     )
 
+    private fun forgeDetail(preview: WordPreview): String {
+        val plan = preview.forge
+        val rounded = if (plan.quarters % 4 == 0) "" else " → *${plan.length}*"
+        val reward = plan.rewards.joinToString(" + ") { key(starKeyword(it)) }.ifEmpty { "needs *6* for a tile" }
+        return "Forge length *${plan.weightLabel}*$rounded · $reward."
+    }
+
     fun damage(preview: WordPreview): InfoCard = InfoCard(
         title = "${preview.word}: ${preview.totalDamage} damage",
         lines = buildList {
@@ -142,7 +150,7 @@ object InfoText {
                 add(types.joinToString(" · ") { "{${it.replaceFirstChar(Char::uppercase)}}" })
             }
             if (preview.cost > 0) add("Costs Wren *${preview.cost}* HP. {Ward} soaks it, and it can't knock her out.")
-            if (preview.forges.isNotEmpty()) add("Forges " + preview.forges.joinToString(" + ") { key(starKeyword(it)) } + ".")
+            if (preview.valid) add(forgeDetail(preview))
         },
     )
 
@@ -155,6 +163,7 @@ object InfoText {
                 preview.word.length >= 3 -> add("${preview.word} isn't in the word list.")
                 else -> add("Spell a word of *3*+ letters. {Ends turn}.")
             }
+            if (preview.valid) add(forgeDetail(preview))
             if (preview.valid && preview.lethal) {
                 preview.grade?.let { g -> add("{${g.label}}: forges a {${g.star.label}} tile for the next battle.") }
                 val next = OverkillGrade.entries.firstOrNull { it.ordinal > (preview.grade?.ordinal ?: -1) }
@@ -405,7 +414,7 @@ object InfoText {
         Charm.DEWCUP -> "{Dewdrops} {heal} *${Charms.DEWCUP_BONUS}* more."
         Charm.THIMBLE -> "Enemy hits deal *1* less (never below *1*)."
         Charm.QUILL -> "{Verbs} deal *+${Charms.QUILL_PCT}%* {damage}."
-        Charm.SKYCHART -> "Words of *6*+ letters forge an extra {Star} tile."
+        Charm.SKYCHART -> "Spend two or more shining celestial tiles for *+2* damage."
         Charm.PRISM -> "{Adjectives} {heal} Wren *${Charms.PRISM_HEAL}* HP."
         Charm.BOOTS -> "Words of *7*+ letters deal *+${Charms.BOOTS_PCT}%* {damage}."
         Charm.LODESTONE -> "Words with a *4*- or *5*-{Power} letter deal *+${Charms.LODESTONE_FLAT}* {damage}."
@@ -419,10 +428,10 @@ object InfoText {
         Charm.GLASS_NEEDLE -> "Words of exactly *4* letters deal *+${Charms.GLASS_NEEDLE_FLAT}* {damage}."
         Charm.STARLING_WING -> "Your first word each battle *+${Charms.FEATHER_PCT}%*, your second *+${Charms.WING_SECOND_PCT}%* {damage}. Replaces the Starling Feather."
         Charm.WICK -> "{Familiar}: every *${Charms.FAMILIAR_TURNS}* of your turns, cleanses *${Charms.WICK_CLEANSE}* {hazard} tiles, {Rooted} first."
-        Charm.HEARTH_RING -> "{Verbs} of *6*+ letters forge a {Flare} tile instead of a {Star} one."
+        Charm.HEARTH_RING -> "Spend a shining {Flare} for *+2* damage once per word."
         Charm.SILVER_THIMBLE -> "Enemy hits deal *${Charms.SILVER_THIMBLE_GUARD}* less (never below *1*). Replaces the Iron Thimble."
         Charm.FROST_PIN -> "Spend a shining {Comet} for *+2* damage once per word."
-        Charm.DEW_LOCKET -> "{Adjectives} of *6*+ letters forge a {Nebula} tile instead of a {Star} one."
+        Charm.DEW_LOCKET -> "Spend a shining {Nebula} for *+2* damage once per word."
         Charm.PILGRIM_QUILL -> "{Verbs} deal *+${Charms.PILGRIM_QUILL_PCT}%* {damage}. Replaces the Wayfarer's Quill."
         Charm.COMPASS -> "Moon protection lasts one extra turn. The intent shows the move after next."
         Charm.PIP -> "{Familiar}: every *${Charms.FAMILIAR_TURNS}* of your turns, {Hushed|hushes} the enemy: it skips its next move."
@@ -440,7 +449,7 @@ object InfoText {
         listOf(
             "Spell a word of *3*+ letters from any tiles, then {Cast} it.",
             "Longer words and rarer letters deal more {damage}.",
-            "Words with an effective length of *6* or more forge a {celestial tile} on a random replacement letter. Valuable letters count for more.",
+            "Words with an effective length of *6* or more forge a {celestial tile} on a random replacement letter. Add letter bonuses before rounding up. Hold Cast to check the total.",
             "Each chapter's {bonus words} deal more. The map shows its theme.",
             "The enemy's next move shows above it. Moves repeat in order.",
             "{Shuffle} only previews a new order. It and items are {Free}. {New letters} {Ends turn|ends your turn}.",

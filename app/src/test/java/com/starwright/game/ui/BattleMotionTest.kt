@@ -9,6 +9,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BattleMotionTest {
+    @Test fun forgeOnlyDrawsTheBeamAfterTheSlugExitsTheBarrel() {
+        val shape = CastShape(3, "forge", castPhases(3, "forge"))
+        for (entry in listOf(100f, 160f, 240f)) {
+            val speed = (entry - 30f) / (shape.tI - shape.launch)
+            for (ms in 0..shape.launch.toInt()) assertNull(forgeHead(ms - shape.launch, speed))
+            assertNull(forgeHead(1f, speed))
+            assertEquals(entry, forgeHead(shape.tI - shape.launch, speed)!!, .001f)
+        }
+    }
+
     @Test fun onlyNewIdentitiesDropAndARecreatedGridStartsSettled() {
         for (shape in BoardShape.entries) {
             val rng = Random(45)

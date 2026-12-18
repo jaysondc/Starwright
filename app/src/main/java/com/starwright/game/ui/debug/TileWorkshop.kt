@@ -18,7 +18,7 @@ import com.starwright.game.ui.theme.Palette
 import kotlin.random.Random
 
 @Composable
-internal fun TileWorkshop(initial: BoardShape, back: () -> Unit, launch: (Board) -> Unit) {
+internal fun TileWorkshop(initial: BoardShape, words: WordList?, back: () -> Unit, launch: (Board) -> Unit) {
     BackHandler(onBack = back)
     var board by remember { mutableStateOf(tileShowcase(initial)) }
     var used by remember { mutableStateOf(emptyList<Int>()) }
@@ -28,6 +28,8 @@ internal fun TileWorkshop(initial: BoardShape, back: () -> Unit, launch: (Board)
     var settings by remember { mutableStateOf(false) }
     val current = LocalTileSettings.current
     var style by remember { mutableStateOf(current) }
+    // Workshop spells use the printed letter for a wildcard, with its normal zero power.
+    val forge = if (words?.contains(board.spell(used)) == true) Stars.plan(used.map { board[it] }) else null
     val reach = board.reach(used)
     val halo = used.any { board[it].shining == StarKind.HALO }
     val smoke = if (halo) emptySet() else board.smokeTargets(used + reach.shattering)
@@ -88,11 +90,12 @@ internal fun TileWorkshop(initial: BoardShape, back: () -> Unit, launch: (Board)
                 Text("$tool  ·  " + if (used.isEmpty()) listOfNotNull(Letters.face(tile.letter), tile.star?.label,
                     tile.hazard?.label, "${tile.power} power").joinToString(" · ")
                     else "${board.spell(used)}  ·  ${used.sumOf { board[it].power }} power", color = Palette.Mint)
+                if (used.isNotEmpty()) Text(forge?.summary ?: "Not a word · no forge", color = Palette.Gold)
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                     fun advance() {
                         val rng = Random.Default
                         val spent = used + reach.shattering
-                        val refilled = board.refill(used, rng, shatter = reach.shattering)
+                        val refilled = board.refill(used, rng, forge?.rewards.orEmpty(), randomForge = true, shatter = reach.shattering)
                         val next = if (halo) refilled.clearHazards() else
                             refilled.clearHazards(reach.thawing).spreadBlight(rng).tickHazards()
                         reset(next.settleColumns(spent).advanceCoals().first.drift(rng))

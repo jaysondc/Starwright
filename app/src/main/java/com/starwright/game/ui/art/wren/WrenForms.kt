@@ -256,6 +256,10 @@ internal fun Gfx.starwing(env: Env, c: CastShape, t: Float, layer: String, word:
     zapIfZ(env, word, d)
 }
 
+/** No visible streak inside the barrel, including the first frame of recoil. */
+internal fun forgeHead(elapsed: Float, speed: Float): Float? =
+    if (elapsed <= 0f) null else (30f + speed * elapsed).takeIf { it > 50f }
+
 /**
  * Star forge: one by one the letters slam into a glowing block, each showing on it as it lands. The block spins down
  * into a slug, drops into a barrel of light at Wren's side and is racked into place with a click. The barrel spools up
@@ -278,12 +282,15 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
     val qS = win(0.46f, 0.76f); val qD = win(0.76f, 0.83f); val qB = win(0.84f, 0.88f); val qF = win(0.88f, 0.91f); val qH = win(0.91f, 1f)
     val dI = t - tI
     val kick = if (t >= tF) -16 * exp(-(t - tF) / 160) else if (qF > 0) -6 * (1 - qF * qF * qF) else if (qB > 0) -6 * Ease.o(qB) else 0f
-    // The barrel of light.
+    // Separate collars keep the loading silhouette distinct from the fired beam.
     val bo = ramp(t, g0 + ct * 0.7f, g0 + ct * 0.76f) * (1 - ramp(t, tI + 100, tI + 400))
     if (bo > 0.01f) {
-        val a0 = along(kick); val a1 = along(52f + kick)
-        lineA(a0.x, a0.y, a1.x, a1.y, col, 0.35f * bo, 12f)
-        lineA(a0.x, a0.y, a1.x, a1.y, WC.goldPale, 0.8f * bo, 2.4f)
+        repeat(3) { i ->
+            val collar = along(7f + i * 19f + kick)
+            save(); translate(collar.x, collar.y); rotate(aim)
+            stroke(ellipse(0f, 0f, 2.5f, 7f), rgba(col, .65f * bo), 1.8f)
+            restore()
+        }
     }
     // The letters orbit the forge and slam into the block.
     fun orb(i: Int, tt: Float): V {
@@ -362,7 +369,7 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
     val d0 = t - tF
     val sIn = dl - 30; val sOut = dl + 34; val sFar = dl + 700
     val vS = (sIn - 30) / (tI - tF)
-    val sHead = if (d0 < 0) 30f else min(sFar, 30 + vS * d0)
+    val sHead = forgeHead(d0, vS)?.coerceAtMost(sFar)
     if (d0 >= 0) {
         // The muzzle blast: a white star, vents of fire to either side and a shock ring.
         if (d0 < 200) {
@@ -383,7 +390,7 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
         }
         // The beam it leaves: thick and white the instant it fires, thinning as it fades.
         val life = 1 - cl01(d0 / 700)
-        if (life > 0 && sHead > 50) {
+        if (life > 0 && sHead != null) {
             val a = along(50f); val b = along(sHead)
             val boom = 1 + 1.4f * (1 - cl01(d0 / 120)); val k = life * life
             lineA(a.x, a.y, b.x, b.y, col, 0.45f * life, (16 * k + 3) * boom)
@@ -415,7 +422,7 @@ internal fun Gfx.starForge(env: Env, c: CastShape, t: Float, layer: String, word
             }
         }
         // The slug itself, a white-hot streak.
-        if (sHead < sFar && d0 < 400) {
+        if (sHead != null && sHead < sFar && d0 < 400) {
             val h = along(sHead); val tl = along(max(50f, sHead - 60))
             lineA(tl.x, tl.y, h.x, h.y, col, 0.6f, 12f)
             lineA(tl.x, tl.y, h.x, h.y, WC.white, 1f, 5f)

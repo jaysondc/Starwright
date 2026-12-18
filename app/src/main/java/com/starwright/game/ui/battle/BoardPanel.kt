@@ -982,7 +982,13 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
                 onTap = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); actions.onCast() }, tapEnabled = enabled, tapLabel = label),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 19.sp * k, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
+        Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold,
+                fontSize = 19.sp * k, lineHeight = 21.sp * k, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (enabled && preview.forges.isNotEmpty()) Text(preview.forge.summary, color = Palette.Ink,
+                fontSize = 11.sp * k, lineHeight = 13.sp * k, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
