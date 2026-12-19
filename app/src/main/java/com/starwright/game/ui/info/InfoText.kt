@@ -432,11 +432,20 @@ object InfoText {
         subject = Keyword.THICK_HIDE,
     )
 
-    fun familiar(charm: Charm, charge: Int): InfoCard = InfoCard(
-        "${charm.label}  $charge/${Charms.FAMILIAR_TURNS}",
-        listOf(charmEffect(charm), if (charge >= Charms.FAMILIAR_TURNS) "Ready: acts at the start of your next turn it has work to do." else "Acts in *${Charms.FAMILIAR_TURNS - charge}* more turn${if (Charms.FAMILIAR_TURNS - charge == 1) "" else "s"}."),
-        subject = Keyword.FAMILIAR,
-    )
+    fun familiar(charm: Charm, state: BattleState): InfoCard {
+        val charge = state.familiarCharge
+        val remaining = Charms.FAMILIAR_TURNS - charge
+        val effect = if (charm == Charm.TANSY) {
+            "This act, Tansy grants *${Charms.tansyWard(state.enemy)}* {Ward} every four turns after the enemy acts. " +
+                "She also brings a {Dewdrop} if there’s room. Full bottles never block the Ward."
+        } else charmEffect(charm)
+        val timing = when {
+            remaining > 0 -> "Acts in *$remaining* more turn${if (remaining == 1) "" else "s"}."
+            charm == Charm.TANSY -> "Ready for the start of your next turn."
+            else -> "Ready. Acts at the start of your next turn when needed."
+        }
+        return InfoCard("${charm.label}  $charge/${Charms.FAMILIAR_TURNS}", listOf(effect, timing), subject = Keyword.FAMILIAR)
+    }
 
     fun escape(enemyName: String, turnsLeft: Int): InfoCard = InfoCard(
         "Escapes in $turnsLeft",
