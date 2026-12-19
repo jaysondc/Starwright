@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<ellipse cx="60" cy="111" rx="36" ry="5" fill="#0B1026" opacity=".5"/>
+<g style="animation: cr-float 3s ease-in-out infinite" stroke-linecap="round" stroke-linejoin="round">
+<path d="M60 5Q56 26 40 41L29 18Q30 51 6 43Q9 94 46 102L60 96Z" fill="#F8763D" stroke="#171733" stroke-width="2.5"/><path d="M28 51Q32 75 60 81V101Q13 77 28 51Z" fill="#FFDA70" stroke="none" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M60 5Q56 26 40 41L29 18Q30 51 6 43Q9 94 46 102L60 96Z" fill="#F8763D" stroke="#171733" stroke-width="2.5"/><path d="M28 51Q32 75 60 81V101Q13 77 28 51Z" fill="#FFDA70" stroke="none" stroke-width="2.5"/></g>
+<path d="M25 89C2 90 2 56 22 52C9 31 32 17 41 20C51 0 83 9 85 29C111 28 117 53 102 61C121 91 79 98 60 87Z" fill="#BD4347" stroke="#171733" stroke-width="2.5"/><path d="M19 58L49 62L68 42L100 55L68 72L58 68L44 79Z" fill="#F8763D" stroke="#171733" stroke-width="2.5"/><circle cx="47" cy="57" r="7" fill="#171733"/><circle cx="47" cy="57" r="4" fill="#FFCF72"/><circle cx="46" cy="55" r="1.6" fill="white"/>
+<g transform="translate(120 0) scale(-1 1)"><circle cx="47" cy="57" r="7" fill="#171733"/><circle cx="47" cy="57" r="4" fill="#FFCF72"/><circle cx="46" cy="55" r="1.6" fill="white"/></g>
+<path d="M59 54L33 40L45 69L59 75Z" fill="#F8763D" stroke="#171733" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M59 54L33 40L45 69L59 75Z" fill="#F8763D" stroke="#171733" stroke-width="2.5"/></g><circle cx="47" cy="56" r="7" fill="#171733"/><circle cx="47" cy="56" r="4" fill="#FFCF72"/><circle cx="46" cy="54" r="1.6" fill="white"/>
+<g transform="translate(120 0) scale(-1 1)"><circle cx="47" cy="56" r="7" fill="#171733"/><circle cx="47" cy="56" r="4" fill="#FFCF72"/><circle cx="46" cy="54" r="1.6" fill="white"/></g>
+<path d="M60 12l4.2 9.799999999999999 9.799999999999999 4.2 -9.799999999999999 4.2 -4.2 9.799999999999999 -4.2 -9.799999999999999 -9.799999999999999 -4.2 9.799999999999999 -4.2Z" fill="#FFCF72" stroke="none" stroke-width="2.5"/>
+<path d="M64 68L42 92H56L48 116L82 82H66L77 67Z" fill="#FFCF72" stroke="#171733" stroke-width="2.5"/>
+</g>
+</svg>

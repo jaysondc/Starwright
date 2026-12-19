@@ -81,6 +81,10 @@ object Damage {
     ): DamageParts {
         val spelled = tiles.joinToString("") { Letters.spelling(it.letter) }
         val boosts = buildList {
+            if (context?.enemy?.id == "unwritten") {
+                val repeats = context.archive.count { it == spelled }.coerceAtMost(3)
+                if (repeats > 0) add("Repeated word" to -25 * repeats)
+            }
             addAll(celestialBoosts(tiles, 10 * charms.tier(Charm.PRISM_CHAIN, context?.enhancedCharmSlots ?: 0)))
             if (context?.ledgerReady == true) add((if (Charm.WAYFARER_LEDGER in charms) Charm.WAYFARER_LEDGER else Charm.PAINTER_LEDGER).label to if (context.tier(Charm.PAINTER_LEDGER) == 3) 30 else 25)
             if (context?.mentorReady == true) add(Charm.LARK_MENTOR.label to 25)
@@ -106,6 +110,8 @@ object Damage {
             if (Charm.WEDDING_BELLS in charms && Charms.hasDoubleLetter(spelled)) add(Charm.WEDDING_BELLS.label to Charms.WEDDING_BELLS_PCT)
         }
         val flats = buildList<Pair<String, Int>> {
+            if (context?.enemy?.id == "astronomer_engine" && context.namedLetter in spelled) add("Named letter" to 10)
+            if (context?.enemy?.id == "falling_star" && context.wordsCast >= 3) add("Exposed core" to 10)
             if (context?.enemy?.id == "bellkeeper" && context.pattern[context.moveIndex % context.pattern.size] == EnemyMove.Rest)
                 add("Bell recovery" to 8)
             if (Charm.BRASS_SPURS in charms) add(Charm.BRASS_SPURS.label to if (context?.isEnhanced(Charm.BRASS_SPURS) == true) 3 else 1)

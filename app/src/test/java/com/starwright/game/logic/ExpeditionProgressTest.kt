@@ -64,7 +64,7 @@ class ExpeditionProgressTest {
     @Test fun capacitiesAtEveryBoundary() {
         var clean = empty
         var assisted = empty
-        for (n in 0..20) {
+        for (n in 0..30) {
             if (n > 0) {
                 clean = clean.record(clear(n))
                 assisted = assisted.record(clear(n, redraw = true))
@@ -78,7 +78,7 @@ class ExpeditionProgressTest {
             assertEquals("area $n", expected, clean.capacity)
             assertEquals(expected.copy(enhancedSlots = 0), assisted.capacity)
         }
-        assertFalse(clean.isOpen(21))
+        assertFalse(clean.isOpen(31))
     }
 
     @Test fun enhancementFollowsPositionAndLocksOnDeparture() {

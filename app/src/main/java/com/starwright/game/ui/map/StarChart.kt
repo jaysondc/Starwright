@@ -314,7 +314,7 @@ private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: S
             Text("${required.size} required" + (if (chapter.battles.any { it.role == Role.ELITE }) " · ◆ optional elite" else "") +
                 " · Hold a foe for details", color = Palette.Mist, fontSize = 12.sp)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                chapter.battles.chunked(if (chapter.battles.size > 5) 4 else 5).forEach { group ->
+                chapter.battles.chunked(if (chapter.battles.size in 6..8) 4 else 5).forEach { group ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         group.forEach { e -> FightDot(chapter.battles.indexOf(e), e, beaten, paused, Modifier.weight(1f)) }
                     }

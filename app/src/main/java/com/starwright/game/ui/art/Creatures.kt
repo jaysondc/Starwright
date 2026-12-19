@@ -24,7 +24,7 @@ import com.starwright.game.ui.theme.Palette
  */
 object Creatures {
     fun asset(look: EnemyLook, id: String? = null): String? =
-        if (id in com.starwright.game.logic.DuskRoutes.portraits) id else when (look) {
+        if (id in com.starwright.game.logic.DuskRoutes.portraits || id in com.starwright.game.logic.LateRoutes.portraits) id else when (look) {
         EnemyLook.WISP -> "gloomwisp"
         EnemyLook.MOTH -> "murkmoth"
         EnemyLook.LURKER -> "brinelurker"

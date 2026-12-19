@@ -1,5 +1,6 @@
 package com.starwright.game.ui.info
 
+import com.starwright.game.logic.signature
 import com.starwright.game.logic.explain
 import com.starwright.game.logic.xp
 import com.starwright.game.logic.tier
@@ -150,7 +151,7 @@ object InfoText {
         lines = buildList {
             val p = preview.parts
             add("*${p.power}* {Power} × *${String.format(java.util.Locale.US, "%.2f", p.lengthPct / 100.0).trimEnd('0').trimEnd('.')}* for *${preview.scoringLength}* damage-counting letters.")
-            p.boosts.forEach { (label, pct) -> add("$label *+$pct%*.") }
+            p.boosts.forEach { (label, pct) -> add("$label *${if (pct > 0) "+" else ""}$pct%*.") }
             p.flats.forEach { (label, n) -> add("$label *+$n*.") }
             if (p.brace > 0) add("{Brace} *−${p.brace}*.")
             if (p.halved) add("{Thick Hide}: halved.")
@@ -211,9 +212,9 @@ object InfoText {
             is EnemyMove.Hollow -> "{Hollowed|Hollows} *${move.tiles}* tiles.${hits(move.damage)}"
             is EnemyMove.Root -> "{Rooted|Roots} *${move.tiles}* tiles for *${move.turns}* turns.${hits(move.damage)}"
             is EnemyMove.Drift -> "Sets *${move.tiles}* tiles {Drifting}.${hits(move.damage)}"
-            is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: Nearby tiles give no power, attack length or forge length.${hits(move.damage)}"
+            is EnemyMove.Shadow -> "{Shadowed|Shadows} *${move.tiles}* tiles: These letters and their neighbors lose power, length and celestial effects.${hits(move.damage)}"
             is EnemyMove.Lure -> "Makes *1* tile {Luring}: it costs more HP each turn, then bursts.${hits(move.damage)}"
-            is EnemyMove.Rime -> "{Rimed|Rimes} *${move.tiles}* tiles: using one replaces the tiles around it.${hits(move.damage)}"
+            is EnemyMove.Rime -> "{Rimed|Rimes} *${move.tiles}* tiles: using one replaces its unused neighbors.${hits(move.damage)}"
             is EnemyMove.Smoulder -> "Plants *${move.tiles}* {Smouldering} coals. Spend them before they hit bottom.${hits(move.damage)}"
             is EnemyMove.Freeze -> "{Frozen|Freezes} *${move.tiles}* tiles. Use a neighboring tile to thaw one.${hits(move.damage)}"
             is EnemyMove.Thorn -> "{Thorned|Thorns} *${move.tiles}* tiles.${hits(move.damage)}"
@@ -227,7 +228,7 @@ object InfoText {
             is EnemyMove.Pilfer -> move.explain()
             is EnemyMove.Snuff -> "{Snuff|Puts out} *${move.stars}* {celestial tiles}.${hits(move.damage)}"
             is EnemyMove.Mute -> "{Muted|Mutes} Wren: no items for *${move.turns}* turns ({Lantern Oil} still works).${hits(move.damage)}"
-            is EnemyMove.Blight -> "{Blighted|Blights} *${move.tiles}* tiles: costs max HP to use, and each source can spread.${hits(move.damage)}"
+            is EnemyMove.Blight -> "{Blighted|Blights} *${move.tiles}* tiles: using one costs ${com.starwright.game.logic.Board.THORN_PCT}% of max HP. Each can infect one neighbor per turn.${hits(move.damage)}"
             is EnemyMove.Barbs -> "{Barbs}: for *${com.starwright.game.logic.Enemies.BARBS_TURNS}* turns, each word costs Wren *${move.amount}* HP.${hits(move.damage)}"
             is EnemyMove.Babble -> "{Babble|Babbles}: *${move.tiles}* plain tiles swap vowels and consonants.${hits(move.damage)}"
             EnemyMove.Rest -> "No attack this turn."
@@ -263,14 +264,26 @@ object InfoText {
         return keyword?.let { "{${it.label}|${move.intent()}}" } ?: move.intent()
     }
 
+    fun moveDetails(enemy: EnemyDef, action: EnemyMove): String = when {
+        action is EnemyMove.Brace && enemy.id in setOf("spore_queen", "gilded_burrower", "debt_collector") ->
+            "Base guard ${action.amount}. ${enemy.blurb}"
+        else -> move(action)
+    }
+
     fun intent(state: BattleState): InfoCard = InfoCard(
-        title = "Next: ${state.enemy.namedIntent(state.nextMove)}",
+        title = "Next: " + if (state.nextMove is EnemyMove.Brace && state.signature != null)
+            state.enemy.attackName(state.nextMove) else state.enemy.namedIntent(state.nextMove),
         lines = listOfNotNull(
-            move(state.nextMove),
-            if (state.enemy.role == Role.ELITE) state.enemy.blurb else null,
+            if (state.nextMove is EnemyMove.Brace && state.signature != null)
+                "This guard depends on what remains after your turn. It reduces damage from your next word."
+            else move(state.nextMove),
+            if (state.enemy.role == Role.ELITE || state.enemy.boss) state.enemy.blurb else null,
+            state.signature,
+            state.traits.deafTo?.let { "Words tagged only as ${it.plural} deal half this turn." },
             if (state.echo > 0) "+${state.echo} damage on the ${if (state.echoDelayed) "second" else "next"} attack." else null,
             if (state.windUp) "Wind Up doubles the next attack." else null,
-            "Then: " + state.upcomingMoves(4).drop(1).joinToString(" → ") { moveTag(it) },
+            if (state.enemy.id == "hollow_wren") "Your next cast sets the following response."
+            else "Then: " + state.upcomingMoves(4).drop(1).joinToString(" → ") { moveTag(it) },
         ),
     )
 
@@ -278,6 +291,8 @@ object InfoText {
     fun stage(state: BattleState): InfoCard = InfoCard(
         "Stage ${state.stage + 1} of ${state.enemy.phases.size + 1}",
         buildList {
+            add(state.enemy.blurb)
+            state.signature?.let { add(it) }
             add("Moves: " + state.pattern.joinToString(" → ") { moveTag(it) })
             addAll(state.traits.describe())
             state.enemy.phases.getOrNull(state.stage)?.let { add("At *${it.atPct}%* health it changes again.") }
@@ -342,9 +357,10 @@ object InfoText {
         lines = buildList {
             add("*${hp?.let { "$it / " } ?: ""}${enemy.maxHp}* HP")
             add(enemy.blurb)
+            state?.signature?.let { add(it) }
             add(payout(enemy, state))
-            enemy.pattern.forEach { action -> add("${action.sigil} ${moveTag(action)} · ${move(action)}") }
-            addAll(enemy.traits.describe())
+            enemy.pattern.forEach { action -> add("${action.sigil} ${moveTag(action)} · ${moveDetails(enemy, action)}") }
+            addAll((state?.traits ?: enemy.traits).describe())
             enemy.phases.forEach { p ->
                 add("At *${p.atPct}%* health: " + p.pattern.joinToString(" → ") { moveTag(it) } + ".")
                 addAll(p.traits.describe())
@@ -508,7 +524,7 @@ object InfoText {
             "{Shuffle} only previews a new order. It and items are {Free}. {New letters} {Ends turn|ends your turn}.",
             "Pick two {charms} and an optional companion at the tent. Wren starts each fight at full HP.",
             "Mid-bosses are required. Elites are optional. Two revival stars cover the whole expedition.",
-            "For mastery, defeat the elite when present and clear without retries or voluntary {New letters}. Three and ten diamonds upgrade the left and right slots.",
+            "For mastery, defeat the optional elite and clear without retries or voluntary {New letters}. Three and ten diamonds upgrade the left and right slots.",
             "Tap a selected letter to return it and all later letters. Survivors fall after a cast.",
             "Tap an enemy health bar for its story and move list. Hold anything for details.",
         ),

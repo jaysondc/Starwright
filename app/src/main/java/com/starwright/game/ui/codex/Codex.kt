@@ -165,12 +165,18 @@ private fun GuidePage(inventory: com.starwright.game.logic.Inventory, progress: 
             header("EXPEDITIONS")
             item { Card {
                 Title("Choose your path")
-                Body("Mid-bosses are required. At a fork, take the optional elite for a seal, extra XP, a guaranteed supply and a Halo if space permits. Beat the guardian for equipment. Repeat wins pay half XP, rounded up.")
+                Body("Each of the 30 expeditions has one optional elite. Most full paths have seven fights at Dusk, eight at Midnight and nine Before Dawn.")
+                Body("Mid-bosses and veterans are required. At a fork, take the optional elite for a seal, extra XP, a guaranteed supply and a Halo if space permits. Beat the guardian for equipment. Repeat wins pay half XP, rounded up.")
                 Body("Start each battle at full health. Your board carries over without hazards. Two revival stars cover the whole expedition. A retry restores the opening but spent supplies stay spent.")
             } }
             item { Card {
+                Title("Reading the late fights")
+                Body("Hold an enemy or its next move for its rules. At Midnight, watch for changes in resistance and for guards that grow with Blight or stolen goods.")
+                Body("Before Dawn, check the intent for the named letter, armor or storm charge. The mirror answers your previous cast. The archive weakens repeated words. The last guardian changes moves twice in one fight.")
+            } }
+            item { Card {
                 Title("Mastery · ◆ ${progress.mastered.size} / 30")
-                Body("Clear in one expedition with the elite if present, no retries and no voluntary New letters. Items, Shuffle and automatic board correction are safe. Earn each diamond once, including on replays.")
+                Body("Clear in one expedition with the elite, no retries and no voluntary New letters. Items, Shuffle and automatic board correction are safe. Earn each diamond once, including on replays.")
                 Body("Choose two charms and an optional companion in the tent. Guardian upgrades replace earlier forms. Upgraded positions add one level while equipped. Swap positions before departure.")
                 com.starwright.game.logic.Mastery.milestones.forEach { (count, label) ->
                     Body("${if (progress.mastered.size >= count) "◆" else "◇"} $count · $label")

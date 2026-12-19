@@ -49,6 +49,7 @@ object ExpeditionSave {
                 }
                 put("live", save.battle?.let(BattleSave::encode))
                 put("area", run.area)
+                put("routeVersion", 3)
                 put("originalRoute", run.originalRoute)
                 put("enemy", run.enemyId)
                 put("stage", run.stage)
@@ -107,7 +108,8 @@ object ExpeditionSave {
             get("$key.companion")?.let(Charm::valueOf), required("$key.enhanced").toInt(),
         )
         fun word(key: String) = get(key)?.let { WordRecord(it.substringBefore(':'), it.substringAfter(':').toInt()) }
-        val originalRoute = get("originalRoute")?.toBooleanStrict() ?: true
+        val originalRoute = (get("originalRoute")?.toBooleanStrict() ?: true) ||
+            (get("routeVersion") == null && (get("area")?.toIntOrNull() ?: 0) in 11..20)
         fun battle(key: String) = get(key)?.let { text ->
             requireNotNull(BattleSave.decode(text) { id ->
                 if (originalRoute) Campaign.originalEnemy(id) else Campaign.byId(id)

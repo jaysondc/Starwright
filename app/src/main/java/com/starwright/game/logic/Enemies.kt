@@ -92,7 +92,8 @@ fun EnemyMove.explain(): String = when (this) {
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Rime -> "Rimes $tiles tiles: using one shatters all adjacent tiles outside the word" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Smoulder -> "Plants $tiles burning coals. Spend them before they reach the bottom."
+    is EnemyMove.Smoulder -> "Plants $tiles burning coals. Spend them before they reach the bottom." +
+        if (damage > 0) " Hits Wren for $damage." else ""
     is EnemyMove.Freeze -> "Freezes $tiles tiles: locked until they thaw or you use a tile touching them" +
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Thorn -> "Grows thorns on $tiles tiles: using one costs Wren ${Board.THORN_PCT}% of her max HP" +
@@ -106,8 +107,7 @@ fun EnemyMove.explain(): String = when (this) {
     is EnemyMove.Mend -> "Heals itself $amount."
     is EnemyMove.Harden -> "Hardens for $turns of your turns: words under ${Enemies.HARDEN_HIDE} letters deal half."
     is EnemyMove.Pilfer -> (if (stars > 0) "Takes up to $stars celestial tiles or, if none remain, a supply" else "Steals Wren’s most plentiful supply") +
-        ". Win to recover the theft" +
-        if (damage > 0) ", and hits her for $damage." else "."
+        (if (damage > 0) " and hits Wren for $damage." else ".") + " Win to recover the theft."
     is EnemyMove.Snuff -> "Puts out $stars celestial tile${if (stars == 1) "" else "s"}: they become plain letters" +
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Mute -> "Mutes Wren: she can't use items for $turns of her turns (Lantern Oil still works)" +
@@ -322,7 +322,7 @@ data class Chapter(
     val battles: List<EnemyDef>,
     val act: Act = Act.DUSK,
     val theme: WordTheme? = null,
-    /** A single special battle with its own format (chapter 7 of each act). */
+    /** A shorter route with a special guardian (chapter 7 of each act). */
     val setPiece: Boolean = false,
     val expanded: Boolean = false,
 )
@@ -383,8 +383,14 @@ object Campaign {
     )
 
     // Old checkpoints keep the exact route and role definitions they started with.
-    val original by lazy { listOf(shore) + Chapters.actOne + ActTwo.chapters }
-    val chapters: List<Chapter> by lazy { original.map(DuskRoutes::expand) }
+    val original by lazy { listOf(shore) + Chapters.actOne + ActTwo.chapters + LateRoutes.dawn }
+    val chapters: List<Chapter> by lazy { original.map {
+        when (it.act) {
+            Act.DUSK -> DuskRoutes.expand(it)
+            Act.MIDNIGHT -> LateRoutes.expand(it)
+            Act.BEFORE_DAWN -> it
+        }
+    } }
     val chapter1 get() = chapters.first()
     fun route(area: Int, originalRoute: Boolean) =
         (if (originalRoute) original else chapters).single { it.number == area }

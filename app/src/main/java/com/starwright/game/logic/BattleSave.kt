@@ -86,6 +86,9 @@ object BattleSave {
         add("auroraLetters=${state.auroraLetters.entries.joinToString(",") { "${it.key}:${it.value}" }}")
         add("selection=${state.selection.joinToString(",")}")
         add("moveIndex=${state.moveIndex}")
+        add("archive=${state.archive.joinToString(",")}")
+        add("stormCharge=${state.stormCharge}")
+        add("mirrorVolley=${state.mirrorVolley}")
         add("brace=${state.brace}")
         add("ember=${state.emberReady}")
         add("ward=${state.ward}")
@@ -190,6 +193,9 @@ object BattleSave {
                 if (position in selection && letter in 'A'..'Z') position to letter else null
             }.toMap(),
             moveIndex = int("moveIndex") ?: 0,
+            archive = m["archive"].orEmpty().split(',').filter { it.isNotEmpty() },
+            stormCharge = int("stormCharge") ?: 0,
+            mirrorVolley = m["mirrorVolley"] == "true",
             brace = int("brace") ?: 0,
             emberReady = m["ember"] == "true",
             ward = int("ward") ?: 0,

@@ -1,8 +1,8 @@
 # Expedition playtest · phases 2–4
 
-This branch implements the [mastery and expedition plan](EXPEDITION_REWORK.md) through
+This report covers the [mastery and expedition plan](EXPEDITION_REWORK.md) through
 Act I. The [pre-change campaign](EXPEDITION_BASELINE.md) is the comparison point.
-The current build has 68 encounters in Dusk and 46 in Midnight. Act III remains planned.
+That build had 68 encounters in Dusk and 46 in Midnight. See the [three-act report](MIDNIGHT_DAWN.md) for phases 5–7 and the debug saves.
 
 ## What to try on a phone
 
@@ -64,7 +64,7 @@ Turns include retries and redraws. No elapsed time or human win rate was measure
 ## Reproduce
 
 [Slot comparison](balance/slots/) uses commit `8bc1f1d`.
-[Expanded routes](balance/dusk/) use this branch. Each file starts with 0 for control
+[Expanded routes](balance/dusk/) use the phase 4 build. Each file starts with 0 for control
 or 1 for all prior diamonds. The battles files cover first attempts on full routes without
 items. Each report overwrites the matching output in app/build. From the repository root
 with JDK 21 and the Android SDK configured, run

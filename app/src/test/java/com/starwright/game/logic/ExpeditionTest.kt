@@ -24,7 +24,7 @@ class ExpeditionTest {
             run = result.leaveResult()
             if (run.stage == ExpeditionStage.FORK) {
                 forks++
-                assertEquals(Role.REGULAR, enemy.role)
+                assertTrue(enemy.role in listOf(Role.REGULAR, Role.VETERAN))
                 assertTrue(expected[i + 1].role != Role.REGULAR)
                 run = run.chooseRoute(takeElite)
             }
