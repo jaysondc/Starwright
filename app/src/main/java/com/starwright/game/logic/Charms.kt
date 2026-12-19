@@ -6,7 +6,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     TRAIL_RATION("Trail Ration", "Start each expedition with one temporary Dewdrop.", "", "Available from the start."),
     BRASS_SPURS("Brass Spurs", "Every word attack gains 1 damage.", "", "Defeat the Chapter 1 guardian."),
     PAINTER_LEDGER("Painter’s Ledger", "An adjective powers up the next word by 25%.", "", "Defeat the Chapter 2 guardian."),
-    TANSY("Tansy", "Every four turns, gives Wren a Dewdrop if she has room.", "", "Defeat the Chapter 3 guardian.", familiar = true),
+    TANSY("Tansy", "Every four turns, gain 4 Ward in Act I, 8 in Act II or 12 in Act III, plus a Dewdrop if there’s room.", "", "Defeat the Chapter 3 guardian.", familiar = true),
     VESPER_CHIME("Vesper Chime", "Timed hero ailments last one fewer turn.", "", "Defeat the Chapter 4 guardian."),
     STEADY_BROOCH("Steady Brooch", "Wren always resists Daze.", "", "Defeat the Chapter 5 guardian."),
     PRISM_CHAIN("Prism Chain", "Celestial tiles add 10 more percentage points of damage and prolong poison and burn.", "", "Defeat the Chapter 6 guardian."),
@@ -144,6 +144,8 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
 enum class FoxForm { EMBER, BLOOM, MIST, SPARK, STONE }
 
 object Charms {
+    fun tansyWard(enemy: EnemyDef): Int = 4 * (Campaign.chapterOf(enemy)?.act?.number ?: 1)
+
     val languageWords = setOf(
         "accent", "adjective", "adverb", "alphabet", "article", "clause", "comma", "consonant", "dialect",
         "dictionary", "grammar", "idiom", "letter", "lexicon", "noun", "phrase", "plural", "prefix",
@@ -177,6 +179,7 @@ object Charms {
     const val TINDER_CHANCE = 4 // one in N
     /** A familiar acts once every this many of Wren's turns. */
     const val FAMILIAR_TURNS = 4
+
     const val WICK_CLEANSE = 2
     const val ECHO_SHELL_PCT = 30
     const val GLASS_NEEDLE_FLAT = 5

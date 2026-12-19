@@ -1,5 +1,6 @@
 package com.starwright.game.logic
 
+import com.starwright.game.ui.info.InfoText
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.random.Random
@@ -41,6 +42,41 @@ class GuardianGearTest {
         assertTrue(ember.emberReady)
     }
 
+    @Test fun tansyScalesWithTheCurrentFightEvenAtTheDewdropCap() {
+        for ((area, shield) in listOf(4 to 4, 10 to 4, 11 to 8, 20 to 8, 21 to 12, 30 to 12)) {
+            val enemy = Campaign.chapter(area)!!.battles.first()
+            val full = Inventory(mapOf(Item.DEWDROP to Item.DEWDROP.cap))
+            val ready = BattleEngine.start(enemy, Random(3), full).copy(
+                phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Strike(2, 2), ward = 5,
+                companion = Charm.TANSY, familiarCharge = Charms.FAMILIAR_TURNS, guardianGear = true,
+            )
+            val turn = BattleEngine.enemyTurn(ready, Random(4))
+            assertEquals(3 + shield, turn.ward)
+            assertEquals(full, turn.inventory)
+            assertEquals(0, turn.familiarCharge)
+            assertTrue(turn.message.contains("$shield Ward"))
+            assertTrue(InfoText.familiar(Charm.TANSY, turn).lines.first().contains("*$shield* {Ward}"))
+            val resumed = BattleSave.decode(BattleSave.encode(turn), Campaign::byId)!!
+            assertEquals(turn.ward, resumed.ward)
+            assertEquals(0, resumed.familiarCharge)
+        }
+    }
+
+    @Test fun tansyDoesNotShieldEarlyOrRescueALethalHit() {
+        val enemy = Campaign.chapter(21)!!.battles.first()
+        val opening = BattleEngine.start(enemy, Random(1)).copy(
+            phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Strike(5, 5), ward = 0,
+            companion = Charm.TANSY, familiarCharge = Charms.FAMILIAR_TURNS - 1,
+        )
+        val early = BattleEngine.enemyTurn(opening, Random(2))
+        assertEquals(0, early.ward)
+        assertEquals(opening.inventory, early.inventory)
+        val lethal = BattleEngine.enemyTurn(opening.copy(heroHp = 1, familiarCharge = Charms.FAMILIAR_TURNS), Random(2))
+        assertEquals(Phase.DEFEAT, lethal.phase)
+        assertEquals(0, lethal.ward)
+        assertEquals(opening.inventory, lethal.inventory)
+    }
+
     @Test fun hollowResistancePreservesDirectDamageAndCompanionStateSaves() {
         val enemy = Campaign.chapter1.battles.first()
         val start = BattleEngine.start(enemy, Random(3), charms = listOf(Charm.STONE_SCRIPT))
@@ -49,6 +85,7 @@ class GuardianGearTest {
         val turn = BattleEngine.enemyTurn(start, Random(4))
         assertTrue(turn.board.hazardPositions.isEmpty())
         assertEquals(start.heroHp - 4, turn.heroHp)
+        assertEquals(4, turn.ward)
         assertEquals(start.inventory[Item.DEWDROP] + 1, turn.inventory[Item.DEWDROP])
         val restored = BattleSave.decode(BattleSave.encode(turn)) { enemy }!!
         assertTrue(restored.guardianGear)

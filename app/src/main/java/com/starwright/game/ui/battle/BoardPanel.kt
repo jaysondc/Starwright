@@ -837,7 +837,7 @@ private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Uni
             horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
         ) {
             shown.forEach { item -> ItemChip(item, state, canAct, onItem, picking, pickedItem, Modifier.weight(1f), k, level) }
-            state.familiar?.let { f -> FamiliarPill(f, state.familiarCharge, Modifier.weight(1f), k) }
+            state.familiar?.let { f -> FamiliarPill(f, state, Modifier.weight(1f), k) }
         }
     }
 }
@@ -904,13 +904,14 @@ private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (I
 
 /** "Wick · 1 of 4": a ring fills each turn, and the familiar acts when it's full. */
 @Composable
-private fun FamiliarPill(charm: com.starwright.game.logic.Charm, charge: Int, modifier: Modifier, k: Float) {
+private fun FamiliarPill(charm: com.starwright.game.logic.Charm, state: BattleState, modifier: Modifier, k: Float) {
+    val charge = state.familiarCharge
     val turns = com.starwright.game.logic.Charms.FAMILIAR_TURNS
     BoxWithConstraints(
         modifier.height(42.dp * k)
             .background(Palette.NightHigh, RoundedCornerShape(50))
             .border(1.dp, Palette.Teal.copy(alpha = 0.7f), RoundedCornerShape(50))
-            .holdForInfo(card = { InfoText.familiar(charm, charge) })
+            .holdForInfo(card = { InfoText.familiar(charm, state) })
             .padding(horizontal = 8.dp * k),
         contentAlignment = Alignment.Center,
     ) {

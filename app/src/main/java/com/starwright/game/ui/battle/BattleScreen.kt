@@ -386,7 +386,7 @@ internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
         state.charms.filter { !it.familiar }.forEach { charm -> Chip((if (state.isEnhanced(charm)) "◆ " else "") + charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm, state)) }
         state.familiar?.let {
             if (state.foxForm != null) Chip("Moss Fox · ${state.foxForm.name.lowercase()}", Palette.Mint, InfoText.charm(it))
-            else FamiliarChip(it, state.familiarCharge)
+            else FamiliarChip(it, state)
         }
         state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> Chip("Escapes in $left", KeyColors.Hazard, InfoText.escape(state.enemy.name, left)) }
         if (state.haloProtection) Chip("Halo protection", KeyColors.Halo, InfoCard("Halo", listOf("Damage is blocked through this enemy turn.")))
@@ -443,7 +443,8 @@ private fun Chip(text: String, color: Color, card: InfoCard) {
 
 /** A familiar in the top bar: a ring fills one quarter per turn, and it acts when the ring is full. */
 @Composable
-private fun FamiliarChip(charm: com.starwright.game.logic.Charm, charge: Int) {
+private fun FamiliarChip(charm: com.starwright.game.logic.Charm, state: BattleState) {
+    val charge = state.familiarCharge
     val full = charge >= com.starwright.game.logic.Charms.FAMILIAR_TURNS
     val pulse = if (full) {
         val p by rememberInfiniteTransition(label = "fam").animateFloat(0.6f, 1f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "fp")
@@ -453,7 +454,7 @@ private fun FamiliarChip(charm: com.starwright.game.logic.Charm, charge: Int) {
         Modifier
             .padding(start = 5.dp)
             .background(Palette.Teal.copy(alpha = 0.25f + 0.25f * (if (full) pulse else 0f)), RoundedCornerShape(50))
-            .holdForInfo(card = { InfoText.familiar(charm, charge) })
+            .holdForInfo(card = { InfoText.familiar(charm, state) })
             .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

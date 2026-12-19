@@ -16,6 +16,12 @@ In a debug build, open **Title → Debug**. Pick **Act II ready** for chapter 11
 4. Check chapter 30 through both phase changes. Hold the enemy, intent and damage preview. Verify the final guardian reward, the ending on the title screen and a replay with Trail Trophy.
 5. Time an ordinary expedition on each board. Watch for crowded hints and map labels, especially on nine-fight paths. Several regulars reuse existing creature drawings. Each new elite and Act III guardian has its own portrait.
 
+## Tansy follow-up
+
+Every four turns after the enemy acts, Tansy grants 4 Ward in Dusk, 8 in Midnight and 12 Before Dawn. She adds a Dewdrop when there is space. Full inventory still grants Ward and resets her charge.
+
+In 320 supplied full-route 4×4 attempts per act with base slots and one of each potion, Bottle Rack, Clear Mirror and Tansy cleared 296 Midnight routes (92.5%) and 230 Before Dawn routes (71.9%). The chapter 30 build uses Supply Case. Before Tansy gained Ward, the same build cleared 254 and 136 respectively. The earlier reports below predate this change.
+
 ## Balance
 
 Each row pools 320 supplied attempts per route. Turns count successful full runs in ordinary chapters, excluding 1, 7, 10, 17, 20, 27 and 30. Mastery counts all full starts. The control earns no earlier diamonds. The upgraded build earns every earlier diamond and unlocks the two positions at three and ten. Gear follows the available damage upgrades, including Clock Engine after chapter 21. The full route assumes earlier elite XP, so it can outperform the direct route.

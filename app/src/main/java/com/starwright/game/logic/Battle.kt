@@ -1120,10 +1120,13 @@ object BattleEngine {
         var protection = false
         if (hpAfterMove > 0 && !defeated && !escaping && familiarCharge >= Charms.FAMILIAR_TURNS) {
             when (state.familiar) {
-                Charm.TANSY -> if (inventory[Item.DEWDROP] < Item.DEWDROP.cap) {
-                    inventory = inventory.add(Item.DEWDROP)
+                Charm.TANSY -> {
+                    val shield = Charms.tansyWard(state.enemy)
+                    val room = inventory[Item.DEWDROP] < Item.DEWDROP.cap
+                    if (room) inventory = inventory.add(Item.DEWDROP)
+                    ward += shield
                     familiarCharge = 0
-                    familiarNote = " Tansy brings a Dewdrop."
+                    familiarNote = " Tansy grants $shield Ward" + if (room) " and a Dewdrop." else ". Dewdrops full."
                 }
                 Charm.MOTH_GUIDE -> if (scorch > 0 || dazed || muted > 0 || barbTurns > 0 || finalBoard.cleanable.isNotEmpty()) {
                     finalBoard = finalBoard.clearHazards(finalBoard.cleanable)
