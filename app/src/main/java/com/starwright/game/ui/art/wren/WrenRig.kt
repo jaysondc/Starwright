@@ -1,5 +1,7 @@
 package com.starwright.game.ui.art.wren
 
+import com.starwright.game.logic.StaffSkin
+
 import android.graphics.Path
 import android.graphics.Typeface
 import kotlin.math.abs
@@ -513,6 +515,9 @@ private fun Gfx.drawHead(sk: Sk) {
     restore()
 }
 
+/** The skin being drawn right now: drawing happens on one thread, a frame at a time. */
+private var drawingSkin = StaffSkin.WILLOW
+
 private fun Gfx.arm(S: V, E: V, H: V) {
     val p = begin(); p.moveTo(S.x, S.y); p.lineTo(E.x, E.y); p.lineTo(H.x, H.y); stroke(p, WC.robe, 8f)
     fill(circle(H.x, H.y, 5f), WC.skin)
@@ -520,9 +525,11 @@ private fun Gfx.arm(S: V, E: V, H: V) {
 
 private fun Gfx.drawStaffGroup(sk: Sk) {
     val p = sk.p; val tc = TIERS[p["tier"].toInt().coerceIn(0, 5)].color; val ch = p["charge"]
-    line(sk.SB.x, sk.SB.y, sk.ST.x, sk.ST.y, WC.wood, 3.5f)
+    val look = StaffLook.of(drawingSkin)
+    line(sk.SB.x, sk.SB.y, sk.ST.x, sk.ST.y, look.wood, 3.5f)
     arm(sk.Sf, sk.Ef, sk.Hf)
     val S = sk.SC
+    drawStaffFlourish(drawingSkin, S, sk.tA, p["still"] > 0.5f)
     val tw = if (p["still"] > 0.5f) 0.8f else 0.78f + 0.22f * sin(TAU * sk.tA / 2400)
     val gr = 17 * (1 + 0.9f * ch)
     fill(circle(S.x, S.y, gr), radial(S.x, S.y, gr, 0f to rgba(mixHex(WC.goldPale, tc, p["tint"] * 0.5f), 0.95f * p["glow"] * tw), 1f to rgba(mixHex(WC.gold, tc, p["tint"]), 0f)))
@@ -530,7 +537,7 @@ private fun Gfx.drawStaffGroup(sk: Sk) {
     val k = 1 + 0.45f * ch + 0.04f * ch * sin(sk.tA * 0.02f)
     save(); translate(S.x, S.y); rotate(p["sa"]); scale(k, k)
     val star = SvgPaths.of(STAR)
-    fill(star, mixHex(mixHex(mixHex(WC.gold, tc, p["tint"] * 0.6f), WC.frost, p["still"] * 0.5f), 0xFF6B6A86.toInt(), dead))
+    fill(star, mixHex(mixHex(mixHex(look.star, tc, p["tint"] * 0.6f), WC.frost, p["still"] * 0.5f), 0xFF6B6A86.toInt(), dead))
     stroke(star, mixHex(WC.goldPale, 0xFF8D8CA6.toInt(), dead), 1 / k)
     restore()
     // Four motes orbit the star; stronger words add a faster outer ring.
@@ -1291,7 +1298,10 @@ object WrenRig {
      * Draws Wren with her feet at ([ox], [oy]) at [scale] pixels a unit, the foe's near edge [edgeX] units to her right.
      * Shake, screen flash and call-outs are returned for the caller to apply to the whole scene.
      */
-    fun draw(g: Gfx, ox: Float, oy: Float, scale: Float, src: Source, tA: Float, edgeX: Float, headOnly: Boolean = false, shadow: Boolean = true): SceneFx {
+    /** The staff skin Wren carries everywhere; set from the save. */
+    var skin: StaffSkin = StaffSkin.WILLOW
+
+    fun draw(g: Gfx, ox: Float, oy: Float, scale: Float, src: Source, tA: Float, edgeX: Float, headOnly: Boolean = false, shadow: Boolean = true, skin: StaffSkin? = null): SceneFx {
         lastEdgeX = edgeX; stageHead = oy / scale
         val fr = src.frame(tA)
         val hist = ArrayList<Sk>(HN + 1)
@@ -1308,6 +1318,7 @@ object WrenRig {
             c.screen?.let { screen = max(screen, it(l.t)) }
             c.callout?.invoke(l.t)?.let { callouts += it }
         }
+        drawingSkin = skin ?: this.skin
         g.save(); g.translate(ox, oy); g.scale(scale, scale)
         val env = Env(hist, sk, tA, scale, src, edgeX, StageFx())
         if (!headOnly) {

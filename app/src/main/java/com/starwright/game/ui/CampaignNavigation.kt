@@ -64,4 +64,10 @@ internal val chestRows = listOf(
     listOf(Charm.WAGER),
 )
 
-internal val guardianChestRows = Charms.campaignGear.filterNot { it.familiar }.chunked(6)
+/**
+ * The tent's satchel: one cell per charm family, holding the best version found. An upgrade takes its base's cell
+ * (and, when the base was worn, its slot), so a base never shows beside its own upgrade. Unfound upgrades stay hidden.
+ */
+internal fun tentCharms(owned: Set<Charm>): List<Charm> = Charms.campaignGear
+    .filter { !it.familiar && it !in Charms.upgrades.values }
+    .map { base -> Charms.upgrades[base]?.takeIf { it in owned } ?: base }

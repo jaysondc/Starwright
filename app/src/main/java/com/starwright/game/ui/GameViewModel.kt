@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.starwright.game.logic.*
+import com.starwright.game.ui.art.wren.WrenRig
 import kotlinx.coroutines.channels.Channel
 import com.starwright.game.ui.battle.fx.EnemyTiming
 import com.starwright.game.ui.battle.fx.StrikeTiming
@@ -277,6 +278,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val home: Screen get() = if (_fromDebug.value) Screen.Debug else Screen.Map
 
     internal val tent = MutableStateFlow<TentVisit?>(null)
+
+    /** Wren's staff skin: a look only, kept with the other display settings. */
+    private val _staff = MutableStateFlow(StaffSkin.WILLOW)
+    val staff: StateFlow<StaffSkin> = _staff
+
+    fun chooseStaff(skin: StaffSkin) {
+        if (!skin.unlocked(checkpoint.profile.history)) return
+        prefs.edit { putString(KEY_STAFF, skin.name) }
+        _staff.value = skin
+        WrenRig.skin = skin
+    }
     val confirmArea = MutableStateFlow<Int?>(null)
     val atFork = MutableStateFlow(false)
     val found = MutableStateFlow<Charm?>(null)
@@ -300,6 +312,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _loadout.value = Loadout(h.owned, profile.preselect().charms)
         _beaten.value = h.chartMarks()
         luck = profile.luck
+        _staff.value = StaffSkin.resolve(prefs.getString(KEY_STAFF, null), h)
+        WrenRig.skin = _staff.value
     }
 
     fun prepareArea(area: Int) {
@@ -1087,6 +1101,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val FLEE_RUN_MS = 1300L
         const val FLEE_FADE_MS = 650L
         const val KEY_SHUFFLE_TIP = "shuffle_tip"
+        const val KEY_STAFF = "staffSkin"
         const val KEY_BOARD_SHAPE = "board_shape"
         const val INTRO_TITLE_MS = 2200L
         const val WALK_MS = 3400L

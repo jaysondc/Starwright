@@ -1,5 +1,12 @@
 package com.starwright.game.ui.map
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -110,17 +117,25 @@ fun StarChart(
     val clock by tw.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "clock")
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Night)) {
-        val sheetH = 268.dp
-        val chartH = maxHeight - sheetH + 24.dp
-        val sx = with(density) { maxWidth.toPx() } / 390f
-        val sy = with(density) { chartH.toPx() } / 600f
-        fun at(i: Int) = NODES[i].let { (x, y) -> Offset(x * sx, y * sy) }
+        // The sheet takes the height its chapter needs (up to most of the screen) and the chart fills the rest.
+        // Side by side when the screen is wider than tall.
+        val wide = maxWidth > maxHeight
+        var sheetPx by remember { mutableIntStateOf(0) }
+        val sheetH = with(density) { sheetPx.toDp() }.coerceAtLeast(160.dp)
+        val chartW = if (wide) maxWidth - SIDE_SHEET else maxWidth
+        val chartH = if (wide) maxHeight else maxHeight - sheetH + 24.dp
+        val sx = with(density) { chartW.toPx() } / 390f
+        // On a short, wide screen the header needs its own band, or it covers the last chapters.
+        val top = if (wide) 64.dp else 0.dp
+        val topPx = with(density) { top.toPx() }
+        val sy = with(density) { (chartH - top).toPx() } / 600f
+        fun at(i: Int) = NODES[i].let { (x, y) -> Offset(x * sx, y * sy + topPx) }
 
-        Canvas(Modifier.fillMaxWidth().height(chartH)) { drawChart(sx, sy, clock * 60_000f, act, chapters.size) }
+        Canvas(Modifier.offset(y = top).width(chartW).height(chartH - top)) { drawChart(sx, sy, clock * 60_000f, act, chapters.size) }
 
         // Header.
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.width(chartW).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Top,
         ) {
             // Back to the title screen: a big round button, easy to hit.
@@ -202,10 +217,14 @@ fun StarChart(
 
         ChapterSheet(
             chapter = selected, history = history, beaten = beaten, paused = paused, onArea = onArea, onResume = onResume,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetH + 24.dp),
+            wide = wide,
+            modifier = if (wide) Modifier.align(Alignment.TopEnd).width(SIDE_SHEET).fillMaxHeight()
+                else Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = maxHeight * 0.62f).onSizeChanged { sheetPx = it.height },
         )
     }
 }
+
+private val SIDE_SHEET = 380.dp
 
 private fun roman(n: Int) = listOf("", "I", "II", "III", "IV")[n.coerceIn(0, 4)]
 
@@ -274,18 +293,19 @@ private fun DrawScope.drawChart(sx: Float, sy: Float, t: Float, act: Act, count:
 
 /** The chapter picked on the chart: its fights in order, its bonus words, and the way on. */
 @Composable
-private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: Set<String>, paused: PausedBattle?, onArea: (Int) -> Unit, onResume: () -> Unit, modifier: Modifier) {
+private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: Set<String>, paused: PausedBattle?, onArea: (Int) -> Unit, onResume: () -> Unit, wide: Boolean, modifier: Modifier) {
     val open = Campaign.isChapterOpen(chapter, beaten)
     val required = Campaign.required(chapter)
     val cleared = required.count { it.id in beaten }
     var recordsOpen by remember(chapter.number) { mutableStateOf(false) }
     if (recordsOpen) AreaDetails(chapter, history) { recordsOpen = false }
     val pausedHere = paused?.takeIf { p -> chapter.battles.any { it.id == p.state.enemy.id } }
+    val sheetShape = if (wide) RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     Column(
         modifier
-            .background(Palette.NightHigh, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .border(1.5.dp, Palette.Gold.copy(alpha = 0.45f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+            .background(Palette.NightHigh, sheetShape)
+            .border(1.5.dp, Palette.Gold.copy(alpha = 0.45f), sheetShape)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(if (wide) WindowInsetsSides.Vertical + WindowInsetsSides.End else WindowInsetsSides.Bottom))
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -304,26 +324,31 @@ private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: S
                 Text("Records ›", color = Palette.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
-        chapter.theme?.let { theme ->
-            Row(Modifier.holdForInfo(card = { InfoText.theme(theme) })) {
-                Text("Bonus words: ", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                Text(theme.label, color = Color(0xFFFF9AA5), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-            }
-        } ?: if (chapter.setPiece) Text("A special trial awaits.", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold) else Unit
-        if (open) {
-            Text("${required.size} required" + (if (chapter.battles.any { it.role == Role.ELITE }) " · ◆ optional elite" else "") +
-                " · Hold a foe for details", color = Palette.Mist, fontSize = 12.sp)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                chapter.battles.chunked(if (chapter.battles.size in 6..8) 4 else 5).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        group.forEach { e -> FightDot(chapter.battles.indexOf(e), e, beaten, paused, Modifier.weight(1f)) }
+        // The middle scrolls; the way on stays at the bottom, always in reach.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            chapter.theme?.let { theme ->
+                Row(Modifier.holdForInfo(card = { InfoText.theme(theme) })) {
+                    Text("Bonus words: ", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text(theme.label, color = Color(0xFFFF9AA5), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                }
+            } ?: if (chapter.setPiece) Text("A special trial awaits.", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold) else Unit
+            if (open) {
+                Text("${required.size} required" + (if (chapter.battles.any { it.role == Role.ELITE }) " · ◆ optional elite" else "") +
+                    " · Hold a foe for details", color = Palette.Mist, fontSize = 12.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    chapter.battles.chunked(if (chapter.battles.size in 6..8) 4 else 5).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            group.forEach { e -> FightDot(chapter.battles.indexOf(e), e, beaten, paused, Modifier.weight(1f)) }
+                        }
                     }
                 }
+                if (pausedHere != null) {
+                    Text("Restart area", color = Palette.Rose,
+                        modifier = Modifier.clickable { onArea(chapter.number) }.padding(6.dp))
+                }
             }
-            if (pausedHere != null) {
-                Text("Restart area", color = Palette.Rose,
-                    modifier = Modifier.clickable { onArea(chapter.number) }.padding(6.dp))
-            }
+        }
+        if (open) {
             val label = when {
                 pausedHere != null -> "Resume · ${pausedHere.state.enemy.name} · turn ${pausedHere.state.turn}"
                 cleared == required.size -> "Replay area"
