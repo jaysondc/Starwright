@@ -1,0 +1,130 @@
+package com.starwright.game.ui.battle
+
+import androidx.compose.ui.graphics.Color
+import com.starwright.game.logic.EnemyEvent
+import com.starwright.game.logic.EnemyMove
+import com.starwright.game.logic.StrikeEvent
+import com.starwright.game.ui.theme.Palette
+
+/** How fast a battle reads. Every hold and gap in [Pacing] is multiplied by [factor]; animations keep their speed. */
+enum class BattleSpeed(val label: String, val factor: Float) {
+    RELAXED("Relaxed", 1.4f),
+    STANDARD("Standard", 1f),
+    BRISK("Brisk", 0.6f),
+}
+
+/** Which side of the stage a number or word shows on. */
+enum class Lane { HERO, ENEMY }
+
+/**
+ * One thing to read during a turn: a number or a status word. It shows [startMs] after the move lands and holds for
+ * [holdMs], long enough to read.
+ */
+data class Beat(
+    val text: String,
+    val color: Color,
+    val lane: Lane,
+    val startMs: Int,
+    val holdMs: Int,
+    val badge: Pair<Glyph, StatusFamily>? = null,
+)
+
+/**
+ * A turn's events as a queue, so they're read one at a time instead of landing together:
+ * 1. Announce: the enemy's move banner (icon and name) shows before anything lands.
+ * 2. Hit: one number per hit, then the total.
+ * 3. Afflict: each status word in turn.
+ * 4. Settle: the next intent fades in only once the queue is empty.
+ * Inside a lane each beat starts [STAGGER_MS] after the one before, and holds for its read time.
+ */
+object Pacing {
+    const val ANNOUNCE_MS = 1200
+    const val HIT_GAP_MS = 380
+    const val STAGGER_MS = 600
+    const val FADE_MS = 150
+
+    /** How long a piece of text stays up: long enough to read, never shorter than 0.9 s. */
+    fun readMs(text: String) = maxOf(900, 350 + 45 * text.length)
+
+    fun announceMs(speed: BattleSpeed) = (ANNOUNCE_MS * speed.factor).toInt()
+
+    /** The beats of an enemy move, timed from the moment it lands. */
+    fun enemy(event: EnemyEvent, speed: BattleSpeed): List<Beat> {
+        val move = event.move
+        val f = speed.factor
+        val hero = mutableListOf<Beat>()
+        val foe = mutableListOf<Beat>()
+        fun add(list: MutableList<Beat>, text: String, color: Color, badge: Pair<Glyph, StatusFamily>? = null, gap: Int = STAGGER_MS) {
+            val start = list.lastOrNull()?.let { it.startMs + (gap * f).toInt() } ?: 0
+            list += Beat(text, color, if (list === hero) Lane.HERO else Lane.ENEMY, start, (readMs(text) * f).toInt(), badge)
+        }
+        // Each hit gets its own number, then the total after the ward.
+        val multi = event.hits.size > 1 && event.hits.any { it > 0 }
+        if (multi) event.hits.forEach { add(hero, "−$it", Palette.Rose, gap = HIT_GAP_MS) }
+        val hurt = event.damage + event.scorchTaken
+        if (hurt > 0) add(hero, "♥ −$hurt" + if (multi) " total" else "", Palette.Rose)
+        if (event.absorbed > 0) add(hero, "${event.absorbed} blocked", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
+        status(event)?.let { (word, badge) ->
+            if (self(move)) add(foe, word, badge.second.color, badge) else add(hero, word, badge.second.color, badge)
+        }
+        if (event.burned > 0) add(foe, "−${event.burned}", Palette.Rose, Glyph.SCORCHED to StatusFamily.HURT)
+        if (event.healed > 0) add(foe, "♥ +${event.healed}", Palette.Mint)
+        return hero + foe
+    }
+
+    /** What Wren's own cast does to her (thorns, healing, ward), timed from its impact. */
+    fun strike(event: StrikeEvent, speed: BattleSpeed): List<Beat> {
+        val f = speed.factor
+        val out = mutableListOf<Beat>()
+        fun add(text: String, color: Color, badge: Pair<Glyph, StatusFamily>? = null) {
+            val start = out.lastOrNull()?.let { it.startMs + (STAGGER_MS * f).toInt() } ?: 0
+            out += Beat(text, color, Lane.HERO, start, (readMs(text) * f).toInt(), badge)
+        }
+        if (event.thornDamage > 0) add("♥ −${event.thornDamage}", Palette.Rose)
+        if (event.healed > 0) add("♥ +${event.healed}", Palette.Mint)
+        if (event.wardGained > 0) add("+${event.wardGained} ward", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
+        return out
+    }
+
+    /** When the last beat has faded. */
+    fun endMs(beats: List<Beat>) = beats.maxOfOrNull { it.startMs + it.holdMs + FADE_MS } ?: 0
+
+    /** Moves that change the enemy itself, so their word shows on its side. */
+    fun self(move: EnemyMove) = move is EnemyMove.Brace || move is EnemyMove.Harden || move is EnemyMove.WindUp || move is EnemyMove.Rest
+
+    /** The status a move leaves, as a word with its badge, or null for a plain hit. */
+    fun status(event: EnemyEvent): Pair<String, Pair<Glyph, StatusFamily>>? {
+        if (event.resisted) return "Resisted" to (Glyph.WARD to StatusFamily.MEND)
+        val move = event.move
+        return when (move) {
+            is EnemyMove.Daze -> "Dazed" to (Glyph.DAZED to StatusFamily.HOLD)
+            is EnemyMove.Scorch -> "Scorched" to (Glyph.SCORCHED to StatusFamily.HURT)
+            is EnemyMove.Mute -> "Muted" to (Glyph.MUTED to StatusFamily.HOLD)
+            is EnemyMove.Barbs -> "Barbs" to (Glyph.BARBS to StatusFamily.HURT)
+            is EnemyMove.Brace -> "Braced" to (Glyph.BRACE to StatusFamily.GUARD)
+            is EnemyMove.Harden -> "Thick Hide" to (Glyph.THICK_HIDE to StatusFamily.GUARD)
+            EnemyMove.WindUp -> "Wind Up ×2" to (Glyph.WIND_UP to StatusFamily.POWER)
+            EnemyMove.Rest -> if (event.frozen) "Frozen" to (Glyph.FROZEN to StatusFamily.COLD) else "Hushed" to (Glyph.HUSHED to StatusFamily.HOLD)
+            is EnemyMove.Pilfer -> "Pilfered" to (Glyph.PILFER to StatusFamily.HOLD)
+            else -> if (event.targets.isEmpty()) null else {
+                val (glyph, family) = move.glyph()
+                val kind = when (move) {
+                    is EnemyMove.Hollow -> "Hollowed"
+                    is EnemyMove.Root -> "Rooted"
+                    is EnemyMove.Drift -> "Drifting"
+                    is EnemyMove.Shadow -> "Shadowed"
+                    is EnemyMove.Lure -> "Luring"
+                    is EnemyMove.Rime -> "Rimed"
+                    is EnemyMove.Smoulder -> "Smouldering"
+                    is EnemyMove.Freeze -> "Frozen"
+                    is EnemyMove.Thorn -> "Thorned"
+                    is EnemyMove.Blight -> "Blighted"
+                    is EnemyMove.Babble -> "Babble"
+                    is EnemyMove.Snuff -> "Snuffed"
+                    else -> "Spoiled"
+                }
+                "$kind ×${event.targets.size}" to (glyph to family)
+            }
+        }
+    }
+}

@@ -60,18 +60,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.starwright.game.ui.theme.Palette
+import com.starwright.game.ui.theme.Fonts
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 
 /**
- * What a hold (or hover) explains: a title and a few short lines in hint [Markup].
- * Keywords the lines mention get a glossary box under the card, except the card's own [subject].
+ * What a hold (or hover) explains, in the one shape every hint shares:
+ * 1. a header: an icon badge ([badge], or the [subject]'s), the name, and at most one [tag] ("Elite", "3 turns");
+ * 2. the rule: [lines] in hint [Markup], one idea each;
+ * 3. [then]: what happens next, in mist (optional);
+ * 4. linked terms: the keywords the card mentions, each with its one-line definition. On a pinned card, tapping one
+ *    swaps the card in place, so cards never stack.
+ * Never restate the type, numbers already on screen, or the name.
  */
-data class InfoCard(val title: String, val lines: List<String>, val subject: Keyword? = null) {
+data class InfoCard(
+    val title: String,
+    val lines: List<String>,
+    val subject: Keyword? = null,
+    val tag: String? = null,
+    val then: String? = null,
+    val badge: Pair<com.starwright.game.ui.battle.Glyph, com.starwright.game.ui.battle.StatusFamily>? = null,
+) {
     val glossary: List<Keyword>
-        get() = lines.flatMap { Markup.keywords(it) }.distinct().filter { it != subject && it.definition != null }
+        get() = (lines + listOfNotNull(then)).flatMap { Markup.keywords(it) }.distinct().filter { it != subject && it.definition != null }
             // The most specific terms first; Power, the most basic, last.
             .sortedBy { it == Keyword.POWER }.take(MAX_GLOSSARY)
 
-    private companion object { const val MAX_GLOSSARY = 3 }
+    val icon get() = badge ?: subject?.glyph
+
+    companion object {
+        private const val MAX_GLOSSARY = 2
+
+        /** A keyword's own card, for swapping in from a linked term. */
+        fun of(keyword: Keyword) = InfoCard(keyword.label, listOf(keyword.definition.orEmpty()), subject = keyword)
+    }
 }
 
 /** How long a press must last to count as a hold. Shorter than the system long-press so hints feel immediate. */
@@ -131,6 +157,12 @@ class InfoController {
 
     fun hide() {
         if (!sticky) card = null
+    }
+
+    /** Replaces a pinned card with another in place (a linked term). */
+    fun swap(next: InfoCard) {
+        card = next
+        sticky = true
     }
 
     fun dismiss() {
@@ -277,50 +309,75 @@ fun InfoOverlay(modifier: Modifier = Modifier) {
     }
 }
 
-/** A card with its glossary: beside it on wide screens, stacked underneath on phones. */
+/** The card: one block whatever the screen width, so a hint never covers more than it has to. */
 @Composable
-private fun CardBlock(shown: InfoCard, sticky: Boolean, wide: Boolean) {
-    val glossary = shown.glossary
-    if (wide) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            MainCard(shown, sticky, Modifier.widthIn(max = 420.dp))
-            if (glossary.isNotEmpty()) Column(Modifier.width(260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                glossary.forEach { GlossaryBox(it, Modifier.fillMaxWidth()) }
-            }
-        }
-    } else {
-        Column(Modifier.widthIn(max = 420.dp).width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            MainCard(shown, sticky, Modifier.fillMaxWidth())
-            glossary.forEach { GlossaryBox(it, Modifier.fillMaxWidth()) }
-        }
-    }
+private fun CardBlock(shown: InfoCard, sticky: Boolean, @Suppress("UNUSED_PARAMETER") wide: Boolean) {
+    MainCard(shown, sticky, Modifier.widthIn(max = 380.dp).width(IntrinsicSize.Max))
 }
 
 @Composable
 private fun MainCard(card: InfoCard, sticky: Boolean, modifier: Modifier) {
+    val info = LocalInfo.current
+    val inline = remember { Markup.inlineContent() }
     Column(
         modifier
-            .background(Palette.NightHigh.copy(alpha = 0.97f), RoundedCornerShape(16.dp))
-            .border(1.5.dp, Palette.Gold.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .background(Palette.NightHigh.copy(alpha = 0.97f), RoundedCornerShape(18.dp))
+            .border(1.5.dp, Palette.Gold.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Text(card.title, style = MaterialTheme.typography.titleMedium, color = card.subject?.color ?: Palette.Gold)
-        card.lines.forEach { line -> Text(Markup.render(line), fontSize = 15.sp, lineHeight = 20.sp) }
-        if (sticky) Text("Tap anywhere to close", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+        // 1. Header.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            card.icon?.let { (glyph, family) -> com.starwright.game.ui.battle.StatusBadge(glyph, family, null, 28.dp) }
+            Text(card.title, fontFamily = Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 22.sp,
+                color = Palette.GoldPale, modifier = Modifier.weight(1f, fill = false))
+            card.tag?.let {
+                Spacer(Modifier.weight(0.001f))
+                Text(it, color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                    modifier = Modifier.background(Palette.Dusk, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 4.dp))
+            }
+        }
+        // 2. The rule.
+        card.lines.filter { it.isNotBlank() }.forEach { line ->
+            Text(Markup.render(line, base = Palette.GoldPale, icons = true), inlineContent = inline, fontSize = 14.5.sp, lineHeight = 20.sp)
+        }
+        // 3. Then.
+        card.then?.let { then ->
+            Column(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Mist.copy(alpha = 0.14f)))
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = Color(0xFF8C92BC), fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, letterSpacing = 1.2.sp)) { append("THEN  ") }
+                        append(Markup.render(then, base = Palette.Mist, icons = true))
+                    },
+                    inlineContent = inline, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+        // 4. Linked terms.
+        card.glossary.forEach { keyword ->
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TermChip(keyword, if (sticky) ({ info.swap(InfoCard.of(keyword)) }) else null)
+                Text(Markup.render(keyword.definition.orEmpty(), base = Palette.Mist), fontSize = 12.5.sp, lineHeight = 17.sp,
+                    modifier = Modifier.padding(top = 4.dp).weight(1f))
+            }
+        }
+        if (sticky) Text("Tap to close", color = Palette.Mist.copy(alpha = 0.7f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
-/** One keyword's definition, in the keyword's color: the small box under (or beside) a card. */
+/** A keyword as a chip: its badge (or a dot in its colour) and its name. Tapping swaps the pinned card to it. */
 @Composable
-private fun GlossaryBox(keyword: Keyword, modifier: Modifier) {
-    Column(
-        modifier
-            .background(Palette.Night.copy(alpha = 0.96f), RoundedCornerShape(12.dp))
-            .border(1.dp, keyword.color.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+private fun TermChip(keyword: Keyword, onClick: (() -> Unit)?) {
+    Row(
+        Modifier.background(Palette.Dusk, RoundedCornerShape(50))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text(keyword.label, color = keyword.color, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text(Markup.render(keyword.definition.orEmpty()), fontSize = 13.sp, lineHeight = 17.sp)
+        val icon = keyword.glyph
+        if (icon != null) com.starwright.game.ui.battle.StatusBadge(icon.first, icon.second, null, 18.dp)
+        else Box(Modifier.padding(start = 4.dp).size(8.dp).background(keyword.color, RoundedCornerShape(50)))
+        Text(keyword.label.replaceFirstChar { it.uppercase() }, color = Palette.GoldPale, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }
 }
