@@ -407,7 +407,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             if (walking) beat(WALK_MS)
             if (!walking || enemy.role != Role.REGULAR) {
                 if (walking) _stage.update { it.copy(scene = it.scene?.copy(walk = false)) }
-                beat(INTRO_TITLE_MS)
+                beat(titleMs(enemy))
             }
             if (lines.isEmpty()) _stage.update { it.copy(busy = false, scene = null) }
             else _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
@@ -551,6 +551,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             next.done && scene.kind == SceneKind.FLEE -> { job?.cancel(); job = viewModelScope.launch { finishFlee() } }
             else -> _stage.value = _stage.value.copy(scene = next)
         }
+        saveBattle()
+    }
+
+    /** Tapping a title card moves on to the foe's first line, or into the fight when it has none. */
+    fun skipTitle() {
+        val scene = _stage.value.scene ?: return
+        if (scene.kind != SceneKind.INTRO || scene.index >= 0 || scene.walk) return
+        job?.cancel()
+        _stage.value = if (scene.lines.isEmpty()) _stage.value.copy(busy = false, scene = null) else _stage.value.copy(scene = scene.copy(index = 0))
         saveBattle()
     }
 
@@ -880,6 +889,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         map.copy(history = map.history.copy(progress = progress))
     }
 
+    /** Every chapter relit and mastered: both cord slots upgraded and every mastery reward. */
+    fun debugMasterAll() = debugProfile { map ->
+        val all = Campaign.chapters.map { it.number }.toSet()
+        map.copy(history = map.history.copy(progress = map.history.progress.copy(relit = all, mastered = all)))
+    }
+
     fun debugFillItems() {
         val inv = Item.entries.fold(_inventory.value) { i, item -> i.add(item, Items.CAP) }
         val battle = _battle.value
@@ -999,7 +1014,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, Story.of(s.enemy).intro, -1, introTitle(index)))
         job?.cancel()
         job = viewModelScope.launch {
-            beat(INTRO_TITLE_MS)
+            beat(titleMs(s.enemy))
             _stage.update { st -> st.scene?.let { st.copy(scene = it.copy(index = 0)) } ?: st }
         }
     }
@@ -1141,6 +1156,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_STAFF = "staffSkin"
         const val KEY_BOARD_SHAPE = "board_shape"
         const val INTRO_TITLE_MS = 2200L
+        /** Elites, required fights and guardians get time to read their card: tap to move on sooner. */
+        const val MAJOR_TITLE_MS = 700 + com.starwright.game.ui.battle.MAJOR_TITLE_HOLD_MS + 700
+        fun titleMs(enemy: EnemyDef) = if (enemy.role == Role.REGULAR) INTRO_TITLE_MS else MAJOR_TITLE_MS
         const val WALK_MS = 3400L
         const val OUTRO_DISSOLVE_MS = 1700L
         const val OUTRO_COLLAPSE_MS = 1400L

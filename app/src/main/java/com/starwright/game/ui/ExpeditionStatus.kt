@@ -30,7 +30,7 @@ internal fun CampaignSave.Active.status(): ExpeditionStatus {
     val onward = if (run.stage == ExpeditionStage.RESULT && !run.cleared) {
         val next = run.leaveResult()
         if (next.stage == ExpeditionStage.FORK) "Choose your path"
-        else "Walk on · " + Campaign.battles.first { it.id == next.enemyId }.name
+        else Campaign.battles.first { it.id == next.enemyId }.let { foe -> if (foe.id in run.history.stats.seen) "Walk on · ${foe.name}" else "Walk on" }
     } else null
     val defeat = when (run.stage) {
         ExpeditionStage.RETRY -> "Revival star spent · $stars left. Retry this fight at full health with the original board. Used items stay spent."
@@ -41,8 +41,10 @@ internal fun CampaignSave.Active.status(): ExpeditionStatus {
         ?.singleOrNull { it.role == Role.ELITE }?.let { elite ->
             val first = (run.history.stats.defeated[elite.id] ?: 0) == 0
             val prize = Charms.eliteRewards[elite.id]?.takeUnless { run.history.progress.guardianGear }?.let { " and ${it.label}" }.orEmpty()
-            val preview = elite.namedIntent(elite.pattern.first())
-            "${elite.name} opens with $preview. ${elite.blurb}" + if (first) " First win earns the seal$prize." else " Seal collected."
+            // A foe Wren hasn't met keeps its name and moves to itself.
+            val met = elite.id in run.history.stats.seen
+            (if (met) "${elite.name} opens with ${elite.namedIntent(elite.pattern.first())}. ${elite.blurb}" else "Something strong waits off the path.") +
+                if (first) " First win earns the seal$prize." else " Seal collected."
         } else null
     return ExpeditionStatus(stars, eligible, mastery, onward, defeat, run.stage == ExpeditionStage.DEFEAT, detour, run.history.progress.mastered.size)
 }
