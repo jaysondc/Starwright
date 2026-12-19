@@ -14,7 +14,13 @@ import kotlin.math.roundToInt
 
 enum class TileMotion(val label: String) { FULL("Full"), CALM("Calm"), STILL("Still") }
 
-data class TileSettings(val opacity: Int = 84, val diameter: Int = 58, val motion: TileMotion = TileMotion.FULL)
+data class TileSettings(
+    val opacity: Int = 84,
+    val diameter: Int = 58,
+    val motion: TileMotion = TileMotion.FULL,
+    /** How long battle numbers and status words stay up (see [Pacing]). */
+    val speed: BattleSpeed = BattleSpeed.STANDARD,
+)
 
 internal val LocalTileSettings = compositionLocalOf { TileSettings() }
 
@@ -24,7 +30,7 @@ internal fun TileSettingsDialog(save: (TileSettings) -> Unit, dismiss: () -> Uni
     var draft by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Tile accessibility") },
+        title = { Text("Settings") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 CompositionLocalProvider(LocalTileSettings provides draft) {
@@ -50,6 +56,14 @@ internal fun TileSettingsDialog(save: (TileSettings) -> Unit, dismiss: () -> Uni
                     }
                 }
                 Text("Calm keeps hazard warnings. Still pauses tile effects.")
+                Spacer(Modifier.height(16.dp))
+                Text("Battle pace")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BattleSpeed.entries.forEach { pace ->
+                        FilterChip(draft.speed == pace, { draft = draft.copy(speed = pace) }, { Text(pace.label) })
+                    }
+                }
+                Text("How long numbers and status words stay up. Tap the battle to skip ahead.")
                 TextButton(onClick = { draft = TileSettings() }) { Text("Restore defaults") }
             }
         },

@@ -238,6 +238,7 @@ internal fun BattleStage(
     walkFrom: Int?,
     status: com.starwright.game.ui.ExpeditionStatus? = null,
     trailLoot: List<com.starwright.game.logic.Item> = emptyList(),
+    onSkip: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val ctx = LocalContext.current
@@ -422,7 +423,7 @@ internal fun BattleStage(
         }
 
         // Health across the top; the enemy's next move under its bar.
-        BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground)
+        BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground, onSkip)
         HealthOverlay(state, stage, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
@@ -430,32 +431,50 @@ internal fun BattleStage(
 @Composable
 private fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, status: com.starwright.game.ui.ExpeditionStatus?, modifier: Modifier) {
     val hideIntent = state.isOver || stage.scene?.kind == SceneKind.INTRO || stage.scene?.kind == SceneKind.FLEE
-    Row(modifier, horizontalArrangement = Arrangement.SpaceBetween) {
-        Column(Modifier.width(150.dp)) {
-            HealthBar(status?.let { "Wren ${it.marks}" } ?: "Wren", state.heroHp, state.heroMaxHp, Palette.Mint, info = {
-                val hero = InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct)
-                if (status == null) hero else hero.copy(lines = hero.lines + listOf(
-                    "★ ${status.stars} revival stars left this expedition.",
-                    status.mastery,
-                    "For mastery, defeat any optional elite and finish without a defeat or voluntary New letters.",
-                    "Master 3 areas for the left upgraded charm slot and 10 for both. Each adds one effective level.",
-                ))
-            })
-            Row(Modifier.padding(top = 5.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { StatusChips(state) }
-        }
-        Column(Modifier.width(158.dp), horizontalAlignment = Alignment.End) {
-            HealthBar(
-                state.enemy.name, state.enemyHp, state.enemy.maxHp, Palette.Rose,
-                marks = state.enemy.phases.map { it.atPct },
-                info = { InfoText.enemy(state.enemy, state.enemyHp, state) },
-            )
-            if (!hideIntent) {
-                IntentLine(state, aim)
-                Row(Modifier.horizontalScroll(rememberScrollState())) { StatusChips(state, enemy = true) }
+    // Bars on top; under them Wren's marks on the left and the enemy's intent on the right. The intent takes the
+    // width its name needs (up to 70%) and Wren's marks fit what's left; the enemy's marks sit under its intent.
+    BoxWithConstraints(modifier) {
+        val intentMax = maxWidth * 0.7f
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                HealthBarBox(Modifier.weight(1f).widthIn(max = 200.dp)) {
+                    HealthBar(status?.let { "Wren ${it.marks}" } ?: "Wren", state.heroHp, state.heroMaxHp, Palette.Mint, info = {
+                        val hero = InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct)
+                        if (status == null) hero else hero.copy(lines = hero.lines + listOf(
+                            "★ ${status.stars} revival stars left this expedition.",
+                            status.mastery,
+                            "For mastery, defeat any optional elite and finish without a defeat or voluntary New letters.",
+                            "Master 3 areas for the left upgraded charm slot and 10 for both. Each adds one effective level.",
+                        ))
+                    })
+                }
+                Spacer(Modifier.weight(0.01f))
+                HealthBarBox(Modifier.weight(1.1f).widthIn(max = 230.dp)) {
+                    HealthBar(
+                        state.enemy.name, state.enemyHp, state.enemy.maxHp, Palette.Rose,
+                        marks = state.enemy.phases.map { it.atPct },
+                        info = { InfoText.enemy(state.enemy, state.enemyHp, state) },
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Box(Modifier.weight(1f).padding(top = 6.dp, end = 10.dp)) { MarkRow(marks(state), Modifier.fillMaxWidth()) }
+                if (!hideIntent) Box(Modifier.widthIn(max = intentMax)) {
+                    IntentLine(state, aim, settled = stage.enemyAct == null && stage.announce == null)
+                }
+            }
+            if (!hideIntent) Row(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.weight(1.1f).widthIn(max = 230.dp).padding(top = 6.dp)) {
+                    MarkRow(marks(state, enemy = true), Modifier.fillMaxWidth(), alignEnd = true)
+                }
             }
         }
     }
 }
+
+@Composable
+private fun HealthBarBox(modifier: Modifier, content: @Composable () -> Unit) = Box(modifier) { content() }
 
 /** A name, "hp / max" and a slim bar; only resolved hits change it. */
 @Composable
@@ -485,36 +504,55 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
     }
 }
 
+/**
+ * The enemy's next move on one line: its badge (a unique icon in the move's family colour), its name, and a chip with
+ * its numbers (rose when it hits Wren). Freezing it, the Moon's half and the Compass's look-ahead show on the same line.
+ * It fades in only once the enemy's turn has settled.
+ */
 @Composable
-private fun IntentLine(state: BattleState, aim: WordPreview?) {
+private fun IntentLine(state: BattleState, aim: WordPreview?, settled: Boolean) {
     val move = state.nextMove
-    val text = (state.signature?.let { if (move is EnemyMove.Brace) it else "$it · ${move.intent()}" }
-        ?: state.enemy.namedIntent(move)) + (if (state.windUp) " ×2" else "")
-    val compass = com.starwright.game.logic.Charm.COMPASS in state.charms
-    val hazard = BattleEngine.hazardTiles(move) > 0 || move is EnemyMove.Scorch || move is EnemyMove.Daze || move is EnemyMove.Mute || move is EnemyMove.Barbs
-    val color = if (hazard) Color(0xFFFF9AA5) else Palette.GoldPale
+    val (glyph, family) = move.glyph()
     val freeze = state.frozen || aim?.freezes == true
     val half = state.moonTurns > 0 || (aim?.valid == true && state.selectedTiles.any { it.shining == StarKind.MOON })
-    val line = buildAnnotatedString {
-        if (freeze && !state.frozen) {
-            withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = color.copy(alpha = .55f))) { append(text) }
-            append(" → ")
-        }
-        if (freeze) withStyle(SpanStyle(color = com.starwright.game.ui.info.KeyColors.Comet)) { append("Frozen") }
-        else {
-            append(text)
-            if (half) append(" · half")
-        }
-        if (compass && state.enemy.id != "hollow_wren") append("  ›  " + state.upcomingMoves(2).last().intent())
-    }
+    val compass = com.starwright.game.logic.Charm.COMPASS in state.charms && state.enemy.id != "hollow_wren"
+    val name = state.enemy.attackName(move).removePrefix("The ")
+    val numbers = if (state.signature != null && move is EnemyMove.Brace) "" else move.numbers()
+    val fade = remember { Animatable(if (settled) 1f else 0f) }
+    LaunchedEffect(settled, move, state.turn) { if (settled) fade.animateTo(1f, tween(320)) else fade.snapTo(0f) }
     Row(
-        Modifier.padding(top = 5.dp).holdForInfo(card = { InfoText.intent(state) }),
+        Modifier.padding(top = 6.dp).graphicsLayer { alpha = fade.value }
+            .background(Palette.Night.copy(alpha = 0.72f), RoundedCornerShape(50))
+            .holdForInfo(card = { InfoText.intent(state) })
+            .padding(start = 3.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Canvas(Modifier.size(14.dp)) { drawIntentIcon(move, color) }
-        Spacer(Modifier.width(5.dp))
-        Text(line, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
-            maxLines = if (compass || freeze) 4 else 3, textAlign = TextAlign.End, overflow = TextOverflow.Ellipsis)
+        if (freeze) StatusBadge(Glyph.FROZEN, StatusFamily.COLD, null, 26.dp) else StatusBadge(glyph, family, null, 26.dp)
+        androidx.compose.foundation.text.BasicText(
+            buildAnnotatedString {
+                if (freeze && !state.frozen) withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = Palette.GoldPale.copy(alpha = .5f))) { append(name) }
+                else if (freeze) withStyle(SpanStyle(color = com.starwright.game.ui.info.KeyColors.Cold)) { append("Frozen") }
+                else append(name)
+            },
+            style = androidx.compose.ui.text.TextStyle(color = Palette.GoldPale, fontFamily = com.starwright.game.ui.theme.Fonts.heading,
+                fontWeight = FontWeight.SemiBold),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(10.sp, 14.sp, 0.5.sp),
+        )
+        if (!freeze || !state.frozen) {
+            val chip = numbers + (if (state.windUp) " ×2" else "") + (if (half) " · ½" else "")
+            if (chip.isNotBlank()) Text(
+                chip.trim(), color = if (move.hurts() || state.windUp) Palette.Rose else family.color, fontSize = 12.sp,
+                fontWeight = FontWeight.Black, maxLines = 1,
+                modifier = Modifier.background(Palette.NightHigh, RoundedCornerShape(50)).padding(horizontal = 7.dp, vertical = 2.dp),
+            )
+        }
+        if (compass) {
+            val after = state.upcomingMoves(2).last().glyph()
+            Text("›", color = Palette.Mist, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            StatusBadge(after.first, after.second, null, 18.dp, Modifier.graphicsLayer { alpha = 0.8f })
+        }
     }
 }
 

@@ -11,6 +11,15 @@ import com.starwright.game.logic.Levels
 import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.Themes
 import com.starwright.game.ui.theme.Palette
+import com.starwright.game.ui.battle.Glyph
+import com.starwright.game.ui.battle.StatusFamily
+import com.starwright.game.ui.battle.StatusBadge
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.unit.em
 
 /** Colors that say what kind of thing a highlighted term is, so a card can be read at a glance. */
 object KeyColors {
@@ -24,10 +33,20 @@ object KeyColors {
     val Comet = Color(0xFFBDF4FF)
     val Aurora = Color(0xFFEDACFF)
     val Nebula = Color(0xFF9CF0C8)
-    /** Anything bad an enemy does to the board. */
+    /** Status families (see [com.starwright.game.ui.battle.StatusFamily]): hurts over time. */
     val Hazard = Palette.Rose
-    /** Ward and brace: damage held back. */
-    val Guard = Color(0xFFB8C8FF)
+    /** Holds back: takes something away (supplies, letters, a move, word power). */
+    val Hold = Palette.Lilac
+    /** Cold: slows or stops. */
+    val Cold = Color(0xFFBDF4FF)
+    /** Guard: blocks or shrinks damage. */
+    val Guard = Color(0xFF7FB6FF)
+    /** Power up: hits get bigger soon. */
+    val Power = Palette.Ember
+    /** A number you gain or deal. */
+    val Gain = Palette.Gold
+    /** A number you take. */
+    val Take = Palette.Rose
     val Heal = Palette.Mint
     /** Free actions. */
     val Free = Palette.Teal
@@ -64,16 +83,16 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
         listOf("Outshine", "Eclipse", "Starfall", "Solar Flare", "Corona", "Supernova"),
     ),
     HAZARD("Hazard", KeyColors.Hazard, "A tile spoiled by an enemy. Fades when the number on it runs out (it counts your turns), or with {Lantern Oil}.", listOf("hazards", "hazard")),
-    HOLLOWED("Hollowed", KeyColors.Hazard, Hazard.HOLLOWED.effect, listOf("Hollow")),
-    ROOTED("Rooted", KeyColors.Hazard, Hazard.ROOTED.effect, listOf("Root")),
-    DRIFTING("Drifting", KeyColors.Hazard, Hazard.DRIFTING.effect, listOf("Drift")),
+    HOLLOWED("Hollowed", KeyColors.Hold, Hazard.HOLLOWED.effect, listOf("Hollow")),
+    ROOTED("Rooted", KeyColors.Hold, Hazard.ROOTED.effect, listOf("Root")),
+    DRIFTING("Drifting", KeyColors.Hold, Hazard.DRIFTING.effect, listOf("Drift")),
     THORNED("Thorned", KeyColors.Hazard, Hazard.THORNED.effect, listOf("Thorn")),
     BLIGHTED("Blighted", KeyColors.Hazard, Hazard.BLIGHTED.effect, listOf("Blight")),
-    SHADOWED("Shadowed", KeyColors.Hazard, Hazard.SHADOWED.effect, listOf("Shadow")),
+    SHADOWED("Shadowed", KeyColors.Hold, Hazard.SHADOWED.effect, listOf("Shadow")),
     LURING("Luring", KeyColors.Hazard, Hazard.LURING.effect, listOf("Lure")),
-    RIMED("Rimed", KeyColors.Hazard, Hazard.RIMED.effect, listOf("Rime")),
+    RIMED("Rimed", KeyColors.Cold, Hazard.RIMED.effect, listOf("Rime")),
     SMOULDERING("Smouldering", KeyColors.Hazard, Hazard.SMOULDERING.effect, listOf("Smoulder")),
-    FROZEN("Frozen", KeyColors.Hazard, Hazard.FROZEN.effect, listOf("Freeze")),
+    FROZEN("Frozen", KeyColors.Cold, Hazard.FROZEN.effect, listOf("Freeze")),
     WARD("Ward", KeyColors.Guard, "Blocks damage Wren would take, then fades."),
     BRACE("Brace", KeyColors.Guard, "Your next word deals less {damage}.", listOf("Braced")),
     HEAL("Heal", KeyColors.Heal, aliases = listOf("heal", "heals", "HP")),
@@ -93,23 +112,23 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     CLARITY_SALT("Clarity Salt", KeyColors.Heal),
     QUIET_BELL("Quiet Bell", KeyColors.Guard),
     SCORCHED("Scorched", KeyColors.Hazard, "Wren takes this much at the start of her turn, then it halves. It can't knock her out.", listOf("Scorch")),
-    DAZED("Dazed", KeyColors.Hazard, "Wren's next word deals *40%* less.", listOf("Daze")),
-    MUTED("Muted", KeyColors.Hazard, "Wren can't use items for a few turns. {Lantern Oil} still works.", listOf("Mute")),
+    DAZED("Dazed", KeyColors.Hold, "Wren's next word deals *40%* less.", listOf("Daze")),
+    MUTED("Muted", KeyColors.Hold, "Wren can't use items for a few turns. {Lantern Oil} still works.", listOf("Mute")),
     BARBS("Barbs", KeyColors.Hazard, "Each word Wren casts costs her some HP for a couple of turns. It can't knock her out."),
-    BABBLE("Babble", KeyColors.Hazard, "Plain tiles swap vowels for consonants, or the reverse when vowels are few."),
-    HUSHED("Hushed", KeyColors.Guard, "The enemy skips its next move.", listOf("Hush")),
-    CHILLED("Chilled", KeyColors.Comet, "The enemy's next hit deals half.", listOf("Chill")),
+    BABBLE("Babble", KeyColors.Hold, "Plain tiles swap vowels for consonants, or the reverse when vowels are few."),
+    HUSHED("Hushed", KeyColors.Hold, "The enemy skips its next move.", listOf("Hush")),
+    CHILLED("Chilled", KeyColors.Cold, "The enemy's next hit deals half.", listOf("Chill")),
     DEAF("Deaf", KeyColors.Guard, "Words that are only that type (noun, verb or adjective) deal half."),
     TIDE_RHYTHM("Tide rhythm", KeyColors.Moon, "High tide: words under *6* letters deal half. Low tide: words *+25%*. It turns every turn; a {Moon} tile pulls it out."),
-    WIND_UP("Wind Up", KeyColors.Cost, "The enemy's next attack deals double."),
+    WIND_UP("Wind Up", KeyColors.Power, "The enemy's next attack deals double."),
     THICK_HIDE("Thick Hide", KeyColors.Guard, "Words shorter than its number deal half.", listOf("Harden", "Hardened")),
     REGROWTH("Regrowth", KeyColors.Heal, "The enemy heals this much after each of its turns."),
     STEADFAST("Steadfast", KeyColors.Guard, "Hush halves its next hit. A Comet still freezes it."),
-    ENRAGE("Enrage", KeyColors.Cost, "From that turn on, its hits deal *+50%*."),
-    ECHO("Echo", KeyColors.Hazard, "Stored damage strengthens a coming hit. Check the enemy’s intent."),
-    PILFER("Pilfer", KeyColors.Hazard, "Steals a supply or celestial tiles. Win to recover them."),
-    SNUFF("Snuff", KeyColors.Hazard, "Puts out celestial tiles: they become plain letters."),
-    ESCAPE("Escape", KeyColors.Hazard, "The enemy flies off after a set number of turns, and the battle is lost."),
+    ENRAGE("Enrage", KeyColors.Power, "From that turn on, its hits deal *+50%*."),
+    ECHO("Echo", KeyColors.Power, "Stored damage strengthens a coming hit. Check the enemy’s intent."),
+    PILFER("Pilfer", KeyColors.Hold, "Steals a supply or celestial tiles. Win to recover them."),
+    SNUFF("Snuff", KeyColors.Hold, "Puts out celestial tiles: they become plain letters."),
+    ESCAPE("Escape", KeyColors.Power, "The enemy flies off after a set number of turns, and the battle is lost."),
     FAMILIAR("Familiar", KeyColors.Charm, "A companion has a separate slot. Most act every four turns. Moss Fox chooses a form each battle.", listOf("familiars")),
     CHARM("Charm", KeyColors.Charm, "Choose up to *2* in the tent. At *3* and *10* mastery diamonds, the left and right slots grant one extra level.", listOf("charms", "charm")),
     QU("Qu", KeyColors.Stat, "One tile that spells QU. Counts as *2* letters."),
@@ -136,9 +155,47 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     }
 }
 
+/** The badge a keyword wears in hints: the same icon and family colour as on the battle HUD. */
+val Keyword.glyph: Pair<Glyph, StatusFamily>?
+    get() = when (this) {
+        Keyword.HOLLOWED -> Glyph.HOLLOW to StatusFamily.HOLD
+        Keyword.ROOTED -> Glyph.ROOT to StatusFamily.HOLD
+        Keyword.DRIFTING -> Glyph.DRIFT to StatusFamily.HOLD
+        Keyword.SHADOWED -> Glyph.SHADOW to StatusFamily.HOLD
+        Keyword.LURING -> Glyph.LURE to StatusFamily.HURT
+        Keyword.RIMED -> Glyph.RIMED to StatusFamily.COLD
+        Keyword.SMOULDERING -> Glyph.SMOULDER to StatusFamily.HURT
+        Keyword.FROZEN -> Glyph.FROZEN to StatusFamily.COLD
+        Keyword.THORNED -> Glyph.THORN to StatusFamily.HURT
+        Keyword.BLIGHTED -> Glyph.BLIGHTED to StatusFamily.HURT
+        Keyword.WARD -> Glyph.WARD to StatusFamily.GUARD
+        Keyword.BRACE -> Glyph.BRACE to StatusFamily.GUARD
+        Keyword.SCORCHED -> Glyph.SCORCHED to StatusFamily.HURT
+        Keyword.DAZED -> Glyph.DAZED to StatusFamily.HOLD
+        Keyword.MUTED -> Glyph.MUTED to StatusFamily.HOLD
+        Keyword.BARBS -> Glyph.BARBS to StatusFamily.HURT
+        Keyword.BABBLE -> Glyph.BABBLE to StatusFamily.HOLD
+        Keyword.HUSHED -> Glyph.HUSHED to StatusFamily.HOLD
+        Keyword.CHILLED -> Glyph.CHILLED to StatusFamily.COLD
+        Keyword.DEAF -> Glyph.DEAF to StatusFamily.GUARD
+        Keyword.WIND_UP -> Glyph.WIND_UP to StatusFamily.POWER
+        Keyword.THICK_HIDE -> Glyph.THICK_HIDE to StatusFamily.GUARD
+        Keyword.REGROWTH -> Glyph.REGROWTH to StatusFamily.MEND
+        Keyword.STEADFAST -> Glyph.STEADFAST to StatusFamily.GUARD
+        Keyword.ENRAGE -> Glyph.ENRAGE to StatusFamily.POWER
+        Keyword.ECHO -> Glyph.ECHO to StatusFamily.POWER
+        Keyword.PILFER -> Glyph.PILFER to StatusFamily.HOLD
+        Keyword.SNUFF -> Glyph.SNUFF to StatusFamily.HOLD
+        Keyword.ESCAPE -> Glyph.ESCAPE to StatusFamily.POWER
+        Keyword.TIDE_RHYTHM -> Glyph.TIDE to StatusFamily.GUARD
+        else -> null
+    }
+
 /**
  * Hint markup: `{Term}` is a [Keyword] (colored, and listed in the glossary under the card);
- * `{Term|Shown text}` shows other text in the term's color; `*text*` is an emphasized number or phrase.
+ * `{Term|Shown text}` shows other text in the term's color; `*text*` is an emphasized number or phrase;
+ * `^text^` is a number you gain or deal (gold) and `~text~` one you take (rose). Bold is only for keywords and numbers.
+ * With `icons`, a keyword with a badge shows it before its name (pass [inlineContent] to the Text).
  */
 object Markup {
 
@@ -147,31 +204,43 @@ object Markup {
 
     fun plain(line: String): String = render(line).text
 
-    fun render(line: String, base: Color = KeyColors.Body): AnnotatedString = buildAnnotatedString {
+    fun render(line: String, base: Color = KeyColors.Body, icons: Boolean = false): AnnotatedString = buildAnnotatedString {
         var i = 0
+        val marks = "{*^~"
         while (i < line.length) {
             val c = line[i]
+            val close = when (c) { '{' -> line.indexOf('}', i); '*', '^', '~' -> line.indexOf(c, i + 1); else -> -1 }
             when {
-                c == '{' && line.indexOf('}', i) > i -> {
-                    val end = line.indexOf('}', i)
-                    val body = line.substring(i + 1, end)
+                c == '{' && close > i -> {
+                    val body = line.substring(i + 1, close)
                     val term = body.substringBefore('|')
                     val shown = if ('|' in body) body.substringAfter('|') else term
-                    val color = Keyword.find(term)?.color ?: KeyColors.Emphasis
+                    val keyword = Keyword.find(term)
+                    val color = keyword?.color ?: KeyColors.Emphasis
+                    keyword?.glyph?.takeIf { icons }?.let { (g, f) -> appendInlineContent("g:${g.name}:${f.name}", "•"); append("\u2009") }
                     withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold)) { append(shown) }
-                    i = end + 1
+                    i = close + 1
                 }
-                c == '*' && line.indexOf('*', i + 1) > i -> {
-                    val end = line.indexOf('*', i + 1)
-                    withStyle(SpanStyle(color = KeyColors.Emphasis, fontWeight = FontWeight.Bold)) { append(line.substring(i + 1, end)) }
-                    i = end + 1
+                c in "*^~" && close > i -> {
+                    val color = when (c) { '^' -> KeyColors.Gain; '~' -> KeyColors.Take; else -> KeyColors.Emphasis }
+                    withStyle(SpanStyle(color = color, fontWeight = FontWeight.Black)) { append(line.substring(i + 1, close)) }
+                    i = close + 1
                 }
                 else -> {
-                    val next = listOf(line.indexOf('{', i), line.indexOf('*', i)).filter { it > i }.minOrNull() ?: line.length
+                    val next = marks.map { line.indexOf(it, i + 1) }.filter { it > i }.minOrNull() ?: line.length
                     withStyle(SpanStyle(color = base)) { append(line.substring(i, next)) }
                     i = next
                 }
             }
+        }
+    }
+
+    /** The badges [render] can place inline, sized to the text. */
+    fun inlineContent(): Map<String, InlineTextContent> = buildMap {
+        Keyword.entries.mapNotNull { it.glyph }.distinct().forEach { (g, f) ->
+            put("g:${g.name}:${f.name}", InlineTextContent(Placeholder(1.15.em, 1.15.em, PlaceholderVerticalAlign.TextCenter)) {
+                BoxWithConstraints { StatusBadge(g, f, null, maxWidth) }
+            })
         }
     }
 }

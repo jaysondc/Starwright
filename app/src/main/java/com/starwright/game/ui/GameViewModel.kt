@@ -75,6 +75,11 @@ data class Stage(
     /** Tiles currently flying at the enemy; hidden on the board. */
     val launched: Set<Long> = emptySet(),
     val enemyAct: EnemyEvent? = null,
+    /** The enemy's move, named before it lands (see [com.starwright.game.ui.battle.Pacing]). */
+    val announce: EnemyEvent? = null,
+    /** What the move just did, read one beat at a time; [beatsId] restarts them. */
+    val beats: List<com.starwright.game.ui.battle.Beat> = emptyList(),
+    val beatsId: Long = 0,
     val scene: Scene? = null,
     val rewards: Rewards = Rewards(),
     /** An item waiting for the player to pick its tiles (Lantern Oil, Starseed); null when not picking. */
@@ -187,13 +192,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         prefs.getInt("tileOpacity", 84).coerceIn(50, 100),
         prefs.getInt("tileDiameter", 58).coerceIn(50, 72),
         TileMotion.entries.find { it.name == prefs.getString("tileMotion", null) } ?: TileMotion.FULL,
+        com.starwright.game.ui.battle.BattleSpeed.entries.find { it.name == prefs.getString("battleSpeed", null) }
+            ?: com.starwright.game.ui.battle.BattleSpeed.STANDARD,
     ))
     val tileSettings = _tileSettings.asStateFlow()
 
     fun setTileSettings(value: TileSettings) {
         _tileSettings.value = value
         prefs.edit().putInt("tileOpacity", value.opacity).putInt("tileDiameter", value.diameter)
-            .putString("tileMotion", value.motion.name).apply()
+            .putString("tileMotion", value.motion.name).putString("battleSpeed", value.speed.name).apply()
     }
 
     private val _boardShape = MutableStateFlow(BoardShape.entries.firstOrNull { it.name == prefs.getString(KEY_BOARD_SHAPE, null) } ?: BoardShape.DEFAULT)
@@ -738,14 +745,44 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (after.phase == Phase.DEFEAT) runEnding() else _stage.update { it.copy(busy = false) }
     }
 
+    /**
+     * The enemy's move as a queue: announce its name, play it, then let what it did be read one beat at a time. Only
+     * once the queue is empty does the next intent show. A tap ([skipAhead]) jumps to the end.
+     */
     private suspend fun playEnemy(event: EnemyEvent, atImpact: () -> Unit) {
+        val speed = _tileSettings.value.speed
         val timing = EnemyTiming.of(event.move)
+        skipping = false
         beat(250)
-        _stage.update { it.copy(busy = true, enemyAct = event) }
-        beat(timing.windupMs.toLong())
+        _stage.update { it.copy(busy = true, announce = event) }
+        pace(com.starwright.game.ui.battle.Pacing.announceMs(speed).toLong())
+        _stage.update { it.copy(announce = null, enemyAct = event) }
+        pace(timing.windupMs.toLong())
         atImpact()
-        beat((timing.durationMs - timing.windupMs).toLong())
-        _stage.update { it.copy(enemyAct = null) }
+        val beats = com.starwright.game.ui.battle.Pacing.enemy(event, speed)
+        _stage.update { it.copy(beats = beats, beatsId = event.id) }
+        pace(maxOf(timing.durationMs - timing.windupMs, com.starwright.game.ui.battle.Pacing.endMs(beats)).toLong())
+        _stage.update { it.copy(enemyAct = null, announce = null, beats = emptyList()) }
+        skipping = false
+    }
+
+    @Volatile private var skipping = false
+
+    /** A tap during the enemy's turn: skip to the settled board. */
+    fun skipAhead() {
+        val s = _stage.value
+        if (s.announce != null || s.enemyAct != null) skipping = true
+    }
+
+    /** Like [beat], but a skip ends it at once. */
+    private suspend fun pace(ms: Long) {
+        var left = ms
+        while (left > 0 && !skipping) {
+            if (!visible.value) visible.first { it }
+            val step = minOf(left, 40L)
+            delay(step)
+            left -= step
+        }
     }
 
     /** Victory or defeat: record it, play the opening beat, then the dialogue, then the result card. */

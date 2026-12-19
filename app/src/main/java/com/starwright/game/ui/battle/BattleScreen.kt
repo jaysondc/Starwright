@@ -199,7 +199,7 @@ fun BattleScreen(vm: GameViewModel) {
                         BattleStage(
                             status = status,
                             state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value, enemyMs = enemyClock.value,
-                            aim = aim, live = live, cleared = cleared, eliteLit = eliteLit, walkFrom = walkFrom, trailLoot = trailLoot,
+                            aim = aim, live = live, cleared = cleared, eliteLit = eliteLit, walkFrom = walkFrom, trailLoot = trailLoot, onSkip = vm::skipAhead,
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         )
                     }
@@ -379,42 +379,46 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
     }
 }
 
-/** Charms, the familiar, and everything that's in effect right now, on either side. */
-@Composable
-internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
+/**
+ * Charms, the familiar, and everything that's in effect right now, on either side, as badge marks: each status gets
+ * its family's colour and its own icon, with turns or stacks in a bubble; charms are medallions.
+ */
+internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = buildList {
+    fun status(key: String, name: String, glyph: Glyph, family: StatusFamily, count: Any?, card: InfoCard) =
+        add(Mark.Status(key, name, glyph, family, count?.toString(), card))
     if (!enemy) {
-        state.charms.filter { !it.familiar }.forEach { charm -> Chip((if (state.isEnhanced(charm)) "◆ " else "") + charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm, state)) }
+        state.charms.filter { !it.familiar }.forEach { charm -> add(Mark.Charm(charm, state.isEnhanced(charm), InfoText.charm(charm, state))) }
         state.familiar?.let {
-            if (state.foxForm != null) Chip("Moss Fox · ${state.foxForm.name.lowercase()}", Palette.Mint, InfoText.charm(it))
-            else FamiliarChip(it, state)
+            val charge = if (state.foxForm != null) null else state.familiarCharge / com.starwright.game.logic.Charms.FAMILIAR_TURNS.toFloat()
+            add(Mark.Charm(it, false, if (state.foxForm != null) InfoText.charm(it) else InfoText.familiar(it, state), charge?.coerceIn(0f, 1f)))
         }
-        state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> Chip("Escapes in $left", KeyColors.Hazard, InfoText.escape(state.enemy.name, left)) }
-        if (state.haloProtection) Chip("Halo protection", KeyColors.Halo, InfoCard("Halo", listOf("Damage is blocked through this enemy turn.")))
-        if (state.ward > 0) Chip("Ward ${state.ward}", KeyColors.Guard, InfoText.ward(state.ward))
-        if (state.emberReady) Chip("Ember +${if (state.guardianGear) Items.EMBER_BOOST_PCT else Items.LEGACY_EMBER_PCT}%", Palette.Gold, InfoText.ember())
-
-        if (state.scorch > 0) Chip("♨ ${state.scorch} · ${state.scorch.burnTurns()}t", KeyColors.Hazard, InfoText.scorched(state.scorch))
-        if (state.dazed) Chip("✧ Dazed 1t", KeyColors.Hazard, InfoText.dazed())
-        if (state.muted > 0) Chip("× Mute ${state.muted}t", KeyColors.Hazard, InfoText.muted(state.muted))
-        if (state.barbTurns > 0) Chip("♯ Barbs ${state.barbTurns}t", KeyColors.Hazard, InfoText.barbs(state.enemy.name, state.barbs, state.barbTurns))
-        return
+        state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> status("escape", "Escape", Glyph.ESCAPE, StatusFamily.POWER, left, InfoText.escape(state.enemy.name, left)) }
+        if (state.haloProtection) status("halo", "Halo", Glyph.HALO, StatusFamily.GUARD, null, InfoCard("Halo", listOf("Blocks all damage through this enemy turn."), tag = "This turn"))
+        if (state.ward > 0) status("ward", "Ward", Glyph.WARD, StatusFamily.GUARD, state.ward, InfoText.ward(state.ward))
+        if (state.emberReady) status("ember", "Ember Vial", Glyph.CHARGED, StatusFamily.POWER, null, InfoText.ember())
+        if (state.scorch > 0) status("scorched", "Scorched", Glyph.SCORCHED, StatusFamily.HURT, state.scorch, InfoText.scorched(state.scorch))
+        if (state.dazed) status("dazed", "Dazed", Glyph.DAZED, StatusFamily.HOLD, null, InfoText.dazed())
+        if (state.muted > 0) status("muted", "Muted", Glyph.MUTED, StatusFamily.HOLD, state.muted, InfoText.muted(state.muted))
+        if (state.barbTurns > 0) status("barbs", "Barbs", Glyph.BARBS, StatusFamily.HURT, state.barbTurns, InfoText.barbs(state.enemy.name, state.barbs, state.barbTurns))
+        return@buildList
     }
-        if (state.brace > 0) Chip("◆ −${state.brace} · 1t", Palette.Rose, InfoText.braced(state.enemy.name, state.brace))
-        if (state.windUp) Chip("↑ ×2 · 1 hit", Palette.Rose, InfoText.intent(state))
-        if (state.enemy.phases.isNotEmpty() && !state.isOver) Chip("Stage ${state.stage + 1}/${state.enemy.phases.size + 1}", Palette.Gold, InfoText.stage(state))
-        if (state.traits.tideRhythm) Chip(if (state.highTide) "High tide" else "Low tide +${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%", KeyColors.Moon, InfoText.tide(state))
-        state.traits.deafTo?.let { Chip("Deaf: ${it.plural}", KeyColors.Guard, InfoText.deaf(state.enemy.name, it)) }
-        if (state.baseHide > 0) Chip("◆ Hide ${state.baseHide}" + if (state.hardened > 0) " · ${state.hardened}t" else "", KeyColors.Guard, InfoText.hide(state))
-        if (state.frozen) Chip("Frozen", KeyColors.Comet, InfoCard("Frozen", listOf(StarKind.COMET.effect)))
-        else if (state.hushed) Chip("◌ Hush 1t", KeyColors.Guard, InfoText.hushed(state.enemy.name))
-        if (state.weakened) Chip("Next hit ½", KeyColors.Comet, InfoText.weakened(state.enemy.name))
-        if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state))
-        if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
-        if (state.stolenStars.isNotEmpty()) Chip("Stars taken ${state.stolenStars.size}", KeyColors.Hazard, InfoText.stolenStars(state.enemy.name, state.stolenStars))
-        if (state.moonTurns > 0) Chip("Moon veil ${state.moonTurns}t", KeyColors.Moon, InfoCard("Moon veil", listOf("Enemy damage is halved.")))
-        if (state.starPoisonTurns > 0) Chip("Poison ${state.starPoisonTurns}t", KeyColors.Star, InfoCard("Poison", listOf("Deals 1 damage before each enemy move.")))
-        if (state.celestialBurn > 0) Chip("Flare ${state.celestialBurn} · ${state.celestialBurn.burnTurns()}t", KeyColors.Flare, InfoText.burning(state.enemy.name, state.celestialBurn))
-        if (state.enemyScorch > 0) Chip("♨ ${state.enemyScorch} · ${state.enemyScorch.burnTurns()}t", KeyColors.Meteor, InfoText.burning(state.enemy.name, state.enemyScorch))
+    if (state.enemy.phases.isNotEmpty() && !state.isOver) status("stage", "Stage", Glyph.STAGE, StatusFamily.POWER, "${state.stage + 1}/${state.enemy.phases.size + 1}", InfoText.stage(state))
+    if (state.windUp) status("windup", "Wind Up", Glyph.WIND_UP, StatusFamily.POWER, "×2", InfoText.intent(state))
+    if (state.echo > 0) status("echo", "Echo", Glyph.ECHO, StatusFamily.POWER, state.echo, InfoText.echo(state))
+    if (state.brace > 0) status("brace", "Brace", Glyph.BRACE, StatusFamily.GUARD, state.brace, InfoText.braced(state.enemy.name, state.brace))
+    if (state.baseHide > 0) status("hide", "Thick Hide", Glyph.THICK_HIDE, StatusFamily.GUARD, state.baseHide, InfoText.hide(state))
+    state.traits.deafTo?.let { status("deaf", "Deaf", Glyph.DEAF, StatusFamily.GUARD, null, InfoText.deaf(state.enemy.name, it)) }
+    if (state.traits.tideRhythm) status("tide", if (state.highTide) "High tide" else "Low tide", Glyph.TIDE,
+        if (state.highTide) StatusFamily.GUARD else StatusFamily.MEND, if (state.highTide) "½" else "+", InfoText.tide(state))
+    if (state.frozen) status("frozen", "Frozen", Glyph.FROZEN, StatusFamily.COLD, null, InfoCard("Frozen", listOf(StarKind.COMET.effect), tag = "Skips a move"))
+    else if (state.hushed) status("hushed", "Hushed", Glyph.HUSHED, StatusFamily.HOLD, 1, InfoText.hushed(state.enemy.name))
+    if (state.weakened) status("chilled", "Chilled", Glyph.CHILLED, StatusFamily.COLD, null, InfoText.weakened(state.enemy.name))
+    if (state.moonTurns > 0) status("veil", "Moon veil", Glyph.VEIL, StatusFamily.COLD, state.moonTurns, InfoCard("Moon veil", listOf("Its hits deal ~half~."), tag = "${state.moonTurns} turns"))
+    if (state.stolen.isNotEmpty()) status("stolen", "Pilfered", Glyph.PILFER, StatusFamily.HOLD, state.stolen.size, InfoText.stolen(state.enemy.name, state.stolen))
+    if (state.stolenStars.isNotEmpty()) status("stars", "Stars taken", Glyph.SNUFF, StatusFamily.HOLD, state.stolenStars.size, InfoText.stolenStars(state.enemy.name, state.stolenStars))
+    if (state.starPoisonTurns > 0) status("poison", "Poison", Glyph.POISON, StatusFamily.HURT, state.starPoisonTurns, InfoCard("Poison", listOf("Deals ^1^ damage before each of its moves."), tag = "${state.starPoisonTurns} turns"))
+    if (state.celestialBurn > 0) status("flare", "Flare", Glyph.FLARE, StatusFamily.HURT, state.celestialBurn, InfoText.burning(state.enemy.name, state.celestialBurn))
+    if (state.enemyScorch > 0) status("burn", "Scorched", Glyph.SCORCHED, StatusFamily.HURT, state.enemyScorch, InfoText.burning(state.enemy.name, state.enemyScorch))
 }
 
 @Composable
@@ -423,50 +427,6 @@ private fun RoundButton(text: String, color: Color, onClick: () -> Unit) {
         Modifier.padding(start = 8.dp).size(30.dp).background(color, RoundedCornerShape(50)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = Palette.Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
-}
-
-@Composable
-private fun Chip(text: String, color: Color, card: InfoCard) {
-    Text(
-        text,
-        color = Palette.Ink,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        modifier = Modifier
-            .padding(start = 5.dp)
-            .background(color, RoundedCornerShape(50))
-            .holdForInfo(card = { card })
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-    )
-}
-
-/** A familiar in the top bar: a ring fills one quarter per turn, and it acts when the ring is full. */
-@Composable
-private fun FamiliarChip(charm: com.starwright.game.logic.Charm, state: BattleState) {
-    val charge = state.familiarCharge
-    val full = charge >= com.starwright.game.logic.Charms.FAMILIAR_TURNS
-    val pulse = if (full) {
-        val p by rememberInfiniteTransition(label = "fam").animateFloat(0.6f, 1f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "fp")
-        p
-    } else 1f
-    Row(
-        Modifier
-            .padding(start = 5.dp)
-            .background(Palette.Teal.copy(alpha = 0.25f + 0.25f * (if (full) pulse else 0f)), RoundedCornerShape(50))
-            .holdForInfo(card = { InfoText.familiar(charm, state) })
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Canvas(Modifier.size(12.dp)) {
-            drawCircle(Palette.Dusk, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
-            drawArc(
-                Palette.Teal, startAngle = -90f, sweepAngle = 360f * charge / com.starwright.game.logic.Charms.FAMILIAR_TURNS, useCenter = false,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
-            )
-        }
-        Text(" ${charm.label}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
 }
 
 /** "Finish", or the overkill grade and the star it would forge, pulsing under an enemy about to fall. */

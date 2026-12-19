@@ -1,5 +1,12 @@
 package com.starwright.game.ui.battle
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.animation.core.FastOutSlowInEasing
+import com.starwright.game.logic.EnemyEvent
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.animation.core.Animatable
@@ -61,7 +68,7 @@ private fun reply(enemy: EnemyDef, move: EnemyMove) = when (move) {
 @Composable
 internal fun BoxScope.BattleFeedback(
     state: BattleState, stage: Stage, aim: WordPreview?, enemyMs: Float, walk: Float,
-    loot: List<Item>, heroX: Float, enemyX: Float, ground: Float,
+    loot: List<Item>, heroX: Float, enemyX: Float, ground: Float, onSkip: () -> Unit = {},
 ) {
     val victory = stage.scene?.kind == SceneKind.VICTORY
     val drop = remember(state.enemy.id) { Animatable(0f) }
@@ -99,63 +106,74 @@ internal fun BoxScope.BattleFeedback(
                 translationX = (heroX - size.width / 2).coerceAtLeast(0f)
             }.background(Palette.GoldPale, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
     }
+    val speed = LocalTileSettings.current.speed
     stage.strike?.takeIf { it.id == state.lastStrike?.id }?.let { cast ->
-        Column(Modifier.align(Alignment.CenterStart)) {
-            if (cast.thornDamage > 0) Burst("♥ −${cast.thornDamage}", Palette.Rose, Alignment.CenterStart, cast.id)
-            if (cast.healed > 0) Burst("♥ +${cast.healed}", Palette.Mint, Alignment.CenterStart, cast.id, 80)
-            if (cast.wardGained > 0) Burst("◇ +${cast.wardGained} ward", Palette.Lilac, Alignment.CenterStart, cast.id, 160)
-        }
+        Beats(remember(cast.id, speed) { Pacing.strike(cast, speed) }, cast.id)
     }
-    if (act == null) return
-    val move = act.move
-    if (!landed) {
-        Box(Modifier.align(Alignment.CenterEnd)) {
-            Burst(if (act.frozen) "❄ Frozen" else move.sigil + "  " + state.enemy.attackName(move), Palette.GoldPale, Alignment.CenterEnd, act.id)
-        }
+    // A tap on the stage during the enemy's turn skips ahead to the settled board.
+    if (stage.announce != null || stage.enemyAct != null) {
+        Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onSkip))
+    }
+    // 1. Announce: the move's badge and name, held before it lands.
+    val named = stage.announce ?: act?.takeIf { !landed }
+    if (named != null) {
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) { Banner(state, named) }
         return
     }
-    val status = if (act.resisted) "RESISTED" else when (move) {
-        is EnemyMove.Daze -> "DAZED"
-        is EnemyMove.Scorch -> "SCORCHED"
-        is EnemyMove.Mute -> "MUTED"
-        is EnemyMove.Barbs -> "BARBED"
-        is EnemyMove.Brace -> "BRACED"
-        is EnemyMove.Harden -> "HARDENED"
-        is EnemyMove.WindUp -> "CHARGED ×2"
-        is EnemyMove.Rest -> if (act.frozen) "FROZEN" else "HUSHED"
-        is EnemyMove.Pilfer -> "PILFER"
-        else -> if (act.targets.isEmpty()) null else move.intent().substringBefore(' ').uppercase() + " ×${act.targets.size}"
+    // 2–3. What it did, one beat at a time.
+    if (stage.beats.isNotEmpty()) Beats(stage.beats, stage.beatsId)
+}
+
+/** The enemy's move about to land: its badge and name, popped in. */
+@Composable
+private fun Banner(state: BattleState, event: EnemyEvent) {
+    val pop = remember(event.id) { Animatable(0f) }
+    LaunchedEffect(event.id) { pop.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
+    val (glyph, family) = if (event.frozen) Glyph.FROZEN to StatusFamily.COLD else event.move.glyph()
+    Row(
+        Modifier.graphicsLayer { alpha = pop.value; val k = 0.85f + 0.15f * pop.value; scaleX = k; scaleY = k }
+            .background(Palette.Night.copy(alpha = .94f), RoundedCornerShape(50))
+            .border(1.5.dp, family.color.copy(alpha = .7f), RoundedCornerShape(50))
+            .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        StatusBadge(glyph, family, null, 30.dp)
+        Text(if (event.frozen) "Frozen" else state.enemy.attackName(event.move).removePrefix("The "), color = Palette.GoldPale,
+            fontFamily = com.starwright.game.ui.theme.Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
     }
-    // Give each side a separate lane and stagger simultaneous effects inside it.
-    val self = move is EnemyMove.Brace || move is EnemyMove.Harden || move is EnemyMove.WindUp || move is EnemyMove.Rest
-    Column(Modifier.align(Alignment.CenterStart)) {
-        val hurt = act.damage + act.scorchTaken
-        if (hurt > 0) Burst("♥ −$hurt", Palette.Rose, Alignment.CenterStart, act.id)
-        if (act.absorbed > 0) Burst("◇ ${act.absorbed} ward", Palette.Mint, Alignment.CenterStart, act.id, 85)
-        if (!self && status != null) Burst("✧ $status", if (status == "RESISTED") Palette.Mint else Palette.Lilac,
-            Alignment.CenterStart, act.id, 160)
+}
+
+/** Beats in their lanes: Wren's on the left, the enemy's on the right, each shown at its time for its read time. */
+@Composable
+private fun BoxScope.Beats(beats: List<Beat>, id: Long) {
+    Column(Modifier.align(Alignment.CenterStart).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        beats.filter { it.lane == Lane.HERO }.forEachIndexed { i, b -> BeatChip(b, id, i) }
     }
-    Column(Modifier.align(Alignment.CenterEnd), horizontalAlignment = Alignment.End) {
-        if (act.burned > 0) Burst("✹ −${act.burned}", Palette.Rose, Alignment.CenterEnd, act.id)
-        if (act.healed > 0) Burst("♥ +${act.healed}", Palette.Mint, Alignment.CenterEnd, act.id, 80)
-        if (self) Burst("◆ $status", Palette.Gold, Alignment.CenterEnd, act.id, 160)
+    Column(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        beats.filter { it.lane == Lane.ENEMY }.forEachIndexed { i, b -> BeatChip(b, id, i) }
     }
 }
 
 @Composable
-private fun Burst(text: String, tint: androidx.compose.ui.graphics.Color, side: Alignment, id: Long, lag: Int = 0) {
-    val opacity = remember(id, text) { Animatable(0f) }
-    LaunchedEffect(id, text) {
-        delay(lag.toLong())
+private fun BeatChip(beat: Beat, id: Long, index: Int) {
+    val opacity = remember(id, index) { Animatable(0f) }
+    LaunchedEffect(id, index) {
+        delay(beat.startMs.toLong())
         opacity.animateTo(1f, tween(120))
-        delay(780)
-        opacity.animateTo(0f, tween(150))
+        delay((beat.holdMs - 120).coerceAtLeast(0).toLong())
+        opacity.animateTo(0f, tween(Pacing.FADE_MS))
     }
-    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp), contentAlignment = side) {
-        Text(text, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Black,
-            modifier = Modifier.graphicsLayer {
-                alpha = opacity.value
-                translationY = (1 - opacity.value) * size.height * .4f
-            }.background(Palette.Night.copy(alpha = .92f), RoundedCornerShape(9.dp)).padding(horizontal = 7.dp, vertical = 3.dp))
+    Row(
+        Modifier.graphicsLayer {
+            alpha = opacity.value
+            translationY = (1 - opacity.value) * size.height * .4f
+        }.background(Palette.Night.copy(alpha = .92f), RoundedCornerShape(50))
+            .padding(start = if (beat.badge != null) 3.dp else 9.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        beat.badge?.let { (g, f) -> StatusBadge(g, f, null, 20.dp) }
+        Text(beat.text, color = beat.color, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
     }
 }

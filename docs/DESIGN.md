@@ -27,15 +27,26 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 - **Words:** 3+ letters from the ENABLE list (public domain). Word types (noun, verb, adjective) come from WordNet 3.1.
 - **Turn:** Cast → the word's letters lift off the board and become Wren's attack → contact effects resolve, survivors fall in column order, and new tiles fill from above → the enemy takes
   its move.
-- **Enemy intent:** the next move is shown under the enemy's health bar; enemies repeat their moves in order. A hazard
-  move names how many tiles it will hit, not which ones (see Hazards).
+- **Enemy intent:** a one-line pill under the enemy's health bar: a 26 dp move badge (a unique icon per move kind,
+  filled in its family colour), the attack name, and a number chip (rose when it hits Wren; "×2" after a Wind Up, "½"
+  under a Moon; Frozen replaces the move). The Compass adds a small badge for the move after next. Enemies repeat
+  their moves in order. A hazard move names how many tiles it will hit, not which ones (see Hazards).
+- **Statuses** are round badges in six families, one hue each: hurts over time (rose: Scorched, Barbs, Blighted,
+  burning), holds back (lilac: Muted, Dazed, Hushed, Pilfered, Babble), cold (ice: Chilled, Frozen, Rimed), guard
+  (sky: Ward, Brace, Thick Hide, Deaf, the tide), power up (ember: Wind Up, Echo, Ember Vial, escape) and mends
+  (mint). A count sits in a bubble at the bottom right. Charms are brass medallions (teal rim when upgraded; a familiar
+  shows its charge as a teal arc), set apart from statuses by a divider. Wren's row sits under her bar and the
+  enemy's under its intent; each fits what it can and folds the rest into "+N". New badges pop in. Hold or tap a
+  badge for its card.
 - **Spelling:** tap tiles, or drag across them (back over the last one takes it off). A dotted gold line follows the
   word. Tap a selected tile or word letter to return it and everything after it.
-- **Hold for info:** hold (¼ second) or hover over any tile, item, button, enemy or health bar. Hints are
-  short, one idea per line, with key terms color-coded by kind (celestial tiles in their tile colors, hazards in rose, ward and
-  brace in pale blue, healing in mint, free actions in teal, turn-ending actions in coral) and numbers in bold. Terms
-  that need explaining get a one-line glossary box under the card (beside it on wide screens). Obvious controls aren't
-  explained. **?** shows how to play.
+- **Hold for info:** hold (¼ second) or hover over any tile, item, button, badge, enemy or health bar. Every hint has
+  the same four parts: a header (the badge, the name in Fredoka, at most one tag such as "Elite", "3 turns" or
+  "Lv 2"); the rule, one idea per line; an optional THEN line in mist for what happens next; and up to two linked
+  terms, each a chip with its one-line definition. On a pinned card, tapping a chip swaps the card in place, so cards
+  never stack. Numbers you gain or deal are gold, numbers you take are rose, and keywords carry their family colour
+  and badge. Bold is only for keywords and numbers. Hints never restate the type, HP already on screen, or the name.
+  **?** shows how to play.
 - Board controls, preparation slots and choices, victory words and item or charm rewards share the same
   inspection card. Hold for 250 ms. The card stays at least 48 dp above or below the pointer and inside
   safe edges. If the full text needs more room, lift to keep the card open, scroll and tap to close.
@@ -593,6 +604,12 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   dashed tiles on a darker sheet, a little smaller, labelled "Preview"); only new tile identities drop in when refilled.
   Reopening a settled grid places each tile at its saved position, including selected letters.
 - A valid word triggers a chime, a check mark and a line from Wren. HP changes only on impact.
+- **Battle pacing** (`ui/battle/Pacing.kt`): the enemy's turn is a queue. Announce (its badge and attack name, held
+  1.2 s) → the move plays → hits (one number per hit, 380 ms apart, then the total) → statuses (one word and badge at a
+  time, 600 ms apart) → settle (the next intent fades in only once the queue is empty). Each line holds for
+  max(0.9 s, 350 ms + 45 ms per character). Wren's numbers read on the left, the enemy's on the right. Settings →
+  Battle pace scales every hold: Relaxed ×1.4, Standard, Brisk ×0.6. A tap on the stage during the enemy's turn skips
+  to the settled board.
   Graded finishes slow the impact and display VANQUISHED or DECIMATED.
 - **Wren** is drawn by a rig (`ui/art/wren/`, ported from the Wren animation sheet): composed at rest (open, bright
   eyes and a level mouth; the real smile is saved for victory), she dances when she casts strong words. Her idle
