@@ -73,7 +73,7 @@ import com.starwright.game.ui.theme.Palette
 import kotlin.math.sin
 
 /** Charms Wren can wear, in the order the page lists them: an upgraded charm shows as its upgrade only. */
-private fun shownCharms(loadout: Loadout) = Charms.campaignGear.filter { c -> Charms.upgrades[c]?.let { it !in loadout.owned } ?: true }
+internal fun shownCharms(loadout: Loadout) = Charms.campaignGear.filter { c -> Charms.upgrades[c]?.let { it !in loadout.owned } ?: true }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -116,7 +116,7 @@ internal fun CharmsPage(loadout: Loadout, progress: com.starwright.game.logic.Ex
                     }
                 }
                 full { Row { Label("IN YOUR SATCHEL", Modifier.weight(1f)); Label("${owned.size} of ${all.count { it in loadout.owned }}") } }
-                items(owned) { c -> MedallionCell(c, true, c in loadout.equipped, grows = Charms.upgrades[c]?.let { it !in loadout.owned } ?: false) { sel = c } }
+                items(owned) { c -> MedallionCell(c, true, c in loadout.equipped, grows = Charms.upgrades[c]?.let { it !in loadout.owned } ?: false, upgraded = c.baseLevel > 1) { sel = c } }
                 if (out.isNotEmpty()) {
                     full { Row { Label("STILL OUT THERE", Modifier.weight(1f)); Label(out.size.toString()) } }
                     items(out) { c -> MedallionCell(c, false, worn = false, grows = false) { sel = c } }
@@ -132,7 +132,7 @@ internal fun CharmsPage(loadout: Loadout, progress: com.starwright.game.logic.Ex
 private fun LazyGridScope.full(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
-private fun Label(text: String, modifier: Modifier = Modifier) =
+internal fun Label(text: String, modifier: Modifier = Modifier) =
     Text(text, color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = modifier)
 
 /** Wren's cord: her figure on the left and open slots hanging from a sagging cord. */
@@ -207,7 +207,7 @@ internal fun Cord(worn: List<Charm>, slots: Int = Loadout.SLOTS, diamonds: Int =
 }
 
 @Composable
-private fun WearChip(icon: String, text: String, iconColor: Color, ink: Color, dashed: Boolean) {
+internal fun WearChip(icon: String, text: String, iconColor: Color, ink: Color, dashed: Boolean) {
     Row(
         Modifier.height(30.dp)
             .background(Palette.NightHigh, RoundedCornerShape(15.dp))
@@ -239,7 +239,7 @@ internal fun Icon24(d: String, color: Color, size: Dp, stroke: Float = 1.8f, mod
 }
 
 @Composable
-private fun FilterChip(label: String, dot: Color, on: Boolean, onClick: () -> Unit) {
+internal fun FilterChip(label: String, dot: Color, on: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.height(36.dp)
             .background(if (on) Palette.Gold else Palette.NightHigh, RoundedCornerShape(18.dp))
@@ -255,10 +255,13 @@ private fun FilterChip(label: String, dot: Color, on: Boolean, onClick: () -> Un
 
 /** One medallion with its name; worn ones carry a check, ones that grow into an upgrade an arrow. */
 @Composable
-private fun MedallionCell(charm: Charm, owned: Boolean, worn: Boolean, grows: Boolean, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+internal fun MedallionCell(charm: Charm, owned: Boolean, worn: Boolean, grows: Boolean, upgraded: Boolean = false, interaction: Modifier? = null, onClick: () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().then(interaction ?: Modifier.clickable(onClick = onClick)), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(66.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(60.dp)) { drawMedallion(charm, owned) }
+            // An upgrade sits in its base's cell: the tag says it grew, so the base never takes a second cell.
+            if (upgraded) Text("↑ Lv ${charm.baseLevel}", color = Palette.Ink, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.align(Alignment.TopCenter).offset(y = (-4).dp).background(Palette.Mint, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp))
             if (worn) Badge(Palette.Mint, Modifier.align(Alignment.TopEnd)) { drawPath(Path().apply { moveTo(2.5f, 6.2f); lineTo(5f, 8.6f); lineTo(9.5f, 3.6f) }, Palette.Ink, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
             if (grows) Badge(Palette.Gold, Modifier.align(Alignment.BottomStart)) { drawPath(Path().apply { moveTo(6f, 10f); lineTo(6f, 2.5f); moveTo(2.8f, 5.6f); lineTo(6f, 2.4f); lineTo(9.2f, 5.6f) }, Palette.Ink, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
         }

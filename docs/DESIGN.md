@@ -335,8 +335,24 @@ second phase once: its moves change to a new pattern (Daze · Flurry · Harden �
 the first), it gains Thick Hide 4, its drawing turns from sunset to night (dark cloak, moon shield, cracked armor
 glowing blue), and it says a line before its next move. The hint lists both phases. Saves keep the phase.
 
-**Upgrades.** An upgrade charm replaces its base in the same slot, keeping it worn; the Codex lists only the upgrade.
+**Upgrades.** An upgrade charm replaces its base in the same slot, keeping it worn. The Codex and the tent's satchel
+show one cell per charm family, holding the best version found, tagged "↑ Lv 2" once upgraded. Mastery positions add a
+level, never a slot.
 **Starling Wing** upgrades the Starling Feather: first word +100%, second +50%.
+
+### Staff skins
+
+Wren's staff is a look only: a skin never changes a number. It is chosen from the tent's Staff tile and shows
+everywhere Wren is drawn. Rarity is read three ways: the frame colour, a row of 1–4 gems, and how much the staff moves.
+
+| Rarity | Frame | Motion | Skins (how they're earned) |
+|---|---|---|---|
+| Common | mist | still | Willow (start), Driftwood (relight the Dimming Shore), Lantern (relight 10 chapters) |
+| Rare | sky | soft glow | Halo (◆5), Tidebell (relight 20 chapters) |
+| Epic | lilac | orbiting motes | Crescent (◆15), Comet (beat 10 elites) |
+| Legendary | gold | turning rays | Dawn (◆30), Starwright's Staff (relight all 30) |
+
+A saved skin that is no longer owned falls back to the Willow Staff.
 
 ### Familiars
 

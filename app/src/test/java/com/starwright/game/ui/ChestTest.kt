@@ -7,12 +7,23 @@ import org.junit.Test
 
 class ChestTest {
     @Test fun oneHomeForEachPiece() {
-        val charms = guardianChestRows.flatten()
+        val charms = tentCharms(emptySet())
         assertEquals(Items.potions.toSet() + Item.BLANK_PAGE, Items.campaignItems.toSet())
         assertEquals(4, Items.campaignItems.size)
-        assertEquals(Charms.campaignGear.filterNot { it.familiar }.toSet(), charms.toSet())
+        assertEquals(Charms.campaignGear.filterNot { it.familiar || it in Charms.upgrades.values }.toSet(), charms.toSet())
         assertEquals(charms.size, charms.distinct().size)
-        assertTrue(guardianChestRows.all { it.size in 1..6 })
+    }
+
+    @Test fun anUpgradeTakesItsBasesCellAndSlot() {
+        val (base, upgrade) = Charms.upgrades.entries.first { it.key in Charms.campaignGear }.toPair()
+        val shown = tentCharms(setOf(base, upgrade))
+        assertTrue(upgrade in shown)
+        assertFalse(base in shown)
+        assertEquals(tentCharms(setOf(base)).indexOf(base), shown.indexOf(upgrade))
+        assertEquals(tentCharms(emptySet()).size, shown.size)
+        val history = ExpeditionHistory(progress = ExpeditionProgress((1..10).toSet(), setOf(1)), owned = setOf(base, upgrade))
+        val visit = TentVisit(1, CampaignSave.MapState(history, lastSetup = ExpeditionSetup(listOf(base))))
+        assertEquals(listOf(upgrade), visit.selection.charms)
     }
 
     @Test fun aSpentLastDoseStaysDiscovered() {

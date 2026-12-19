@@ -13,7 +13,7 @@ import com.starwright.game.ui.art.rememberFrameClock
  * head and scarf for portraits (dialogue, the logbook). [clip] is any of the rig's clips, looped.
  */
 @Composable
-fun WrenFigure(modifier: Modifier = Modifier, clip: String = "composed", headOnly: Boolean = false, live: WrenLive? = null) {
+fun WrenFigure(modifier: Modifier = Modifier, clip: String = "composed", headOnly: Boolean = false, live: WrenLive? = null, skin: com.starwright.game.logic.StaffSkin? = null) {
     val clock = rememberFrameClock()
     val gfx = remember { Gfx() }
     WrenRig.ensure()
@@ -27,7 +27,7 @@ fun WrenFigure(modifier: Modifier = Modifier, clip: String = "composed", headOnl
                 WrenRig.draw(g, w / 2, h / 2 + 76f * s, s, src, clock.value, 200f, headOnly = true)
             } else {
                 val s = minOf(h / 132f, w / 96f)
-                WrenRig.draw(g, w / 2 - 4f * s, h - 8f * s, s, src, clock.value, 200f)
+                WrenRig.draw(g, w / 2 - 4f * s, h - 8f * s, s, src, clock.value, 200f, skin = skin)
             }
         }
     }
