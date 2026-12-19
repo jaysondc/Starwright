@@ -7,6 +7,29 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.starwright.game.logic.EnemyDef
+import com.starwright.game.ui.art.CreaturePortrait
+import com.starwright.game.ui.battle.svgPath
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -98,10 +121,12 @@ internal data class TitleProgress(
 }
 
 /**
- * The title screen, which changes with the campaign: the sky runs from sunset (Act I) through midnight (Act II) toward
- * dawn as chapters are relit, each relit chapter's constellation shines in it (the rest wait as faint points), the
- * Hollow's dark at the edges recedes, and a lantern lights on the shore for every relit chapter. The words and buttons
- * follow too: Begin, Continue to the Star Chart, or Resume a paused fight.
+ * Home: the camp under a sky that follows the campaign (sunset through Act I, midnight through Act II, then toward
+ * dawn, with the Hollow's dark at the edges receding and a lantern on the shore for each relit chapter). Over it, an
+ * arc of every chapter (gold once relit, the current one ringed in teal), the name and where the story stands, then
+ * one gold card for the next thing to do (Begin, Continue with the next foe's portrait, or Resume) and three round
+ * buttons: Chart, Codex, Settings. In debug builds a long press on the name opens the Debug screen. Wide screens put
+ * the scene on the left and everything else on the right.
  */
 @Composable
 fun TitleScreen(vm: GameViewModel) {
@@ -116,127 +141,250 @@ fun TitleScreen(vm: GameViewModel) {
     val tw = rememberInfiniteTransition(label = "title")
     val clock by tw.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "clock")
     val pulse by tw.animateFloat(0f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "pulse")
+    // Where the camp's ground sits on screen, so the sky's shore lines up with it.
+    var horizon by remember { mutableFloatStateOf(-1f) }
+    var settings by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(Palette.Night)) {
-        Canvas(Modifier.fillMaxSize()) { drawTitleSky(progress, clock * 60_000f) }
+        Canvas(Modifier.fillMaxSize()) { drawTitleSky(progress, clock * 60_000f, horizon.takeIf { it > 0f } ?: (size.height * 0.8f)) }
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide = maxWidth > maxHeight * 1.05f
             val screenH = maxHeight
             val camp: @Composable (Modifier) -> Unit = { m ->
-                Camp(pose, friend, m.widthIn(max = minOf(screenH * (if (wide) 1.25f else .52f), 600.dp)).fillMaxWidth())
+                Camp(pose, friend, m.onGloballyPositioned { c ->
+                    // The camp's ground line is about two thirds of the way down its stage.
+                    horizon = c.positionInRoot().y + c.size.height * 0.66f
+                })
             }
-            val text: @Composable (Modifier) -> Unit = { m ->
-                Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TitleWords(progress, xp)
-                    Spacer(Modifier.height(4.dp))
-                    Buttons(vm, progress, paused, ready, pulse)
+            val words: @Composable () -> Unit = { TitleWords(vm, progress, xp) }
+            val actions: @Composable () -> Unit = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    NextCard(vm, progress, paused, ready, pulse)
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (wide) 22.dp else 28.dp)) {
+                        RoundButton("Chart", P_CHART, enabled = ready, onClick = vm::openMap)
+                        RoundButton("Codex", P_CODEX, enabled = ready) { vm.openCodex() }
+                        RoundButton("Settings", P_GEAR) { settings = true }
+                    }
                 }
             }
             if (wide) {
-                Row(Modifier.fillMaxSize().padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) { camp(Modifier.padding(bottom = screenH * 0.06f)) }
-                    text(Modifier.weight(1f).widthIn(max = 460.dp).verticalScroll(rememberScrollState()))
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1.1f).fillMaxHeight().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        ChapterArc(progress, Modifier.padding(top = 10.dp).widthIn(max = 460.dp).fillMaxWidth().height(minOf(100.dp, screenH * 0.26f)))
+                        Spacer(Modifier.weight(1f))
+                        camp(Modifier.widthIn(max = minOf(screenH * 1.1f, 520.dp)).fillMaxWidth())
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    ) {
+                        words()
+                        actions()
+                        Credits()
+                    }
                 }
             } else {
-                Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    // The title sits under the arc of constellations.
-                    Spacer(Modifier.weight(1.3f))
-                    text(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = screenH * .65f).verticalScroll(rememberScrollState()))
-                    Spacer(Modifier.weight(1f))
-                    // Leave the arc of lanterns visible behind camp.
-                    camp(Modifier.padding(bottom = screenH * 0.075f))
+                Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    ChapterArc(progress, Modifier.padding(top = 18.dp).widthIn(max = 420.dp).fillMaxWidth().height(minOf(120.dp, screenH * 0.14f)))
+                    Column(
+                        Modifier.weight(1f).widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) { words() }
+                    camp(Modifier.widthIn(max = minOf(screenH * 0.46f, 520.dp)).fillMaxWidth())
+                    Box(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)) { actions() }
+                    Credits()
                 }
             }
-            Text(
-                "Word list: ENABLE (public domain) · word types: WordNet 3.1",
-                color = Palette.Mist.copy(alpha = 0.55f), fontSize = 11.sp,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
+        }
+    }
+    if (settings) com.starwright.game.ui.battle.TileSettingsDialog(vm::setTileSettings) { settings = false }
+}
+
+/** The attribution the word list's licence asks for. */
+@Composable
+private fun Credits() = Text(
+    "Word list: ENABLE (public domain) · word types: WordNet 3.1",
+    color = Palette.Mist.copy(alpha = 0.55f), fontSize = 11.sp, textAlign = TextAlign.Center,
+    modifier = Modifier.padding(bottom = 6.dp),
+)
+
+/**
+ * Every chapter as a point on one arc: gold and joined once relit, the current chapter ringed in teal, the rest faint.
+ */
+@Composable
+private fun ChapterArc(p: TitleProgress, modifier: Modifier) {
+    val relit = remember(p.relit) { p.relit.map { it.number }.toSet() }
+    val current = if (p.finished) -1 else p.current.number
+    val n = p.chapters
+    Canvas(modifier.semantics { contentDescription = "${p.relit.size} of $n chapters relit" }) {
+        val u = density
+        val pad = 12 * u
+        val pts = List(n) { i ->
+            val t = if (n < 2) 0.5f else i / (n - 1f)
+            val x = pad + t * (size.width - 2 * pad)
+            val y = size.height - pad - (size.height - 2.4f * pad) * (1 - (2 * t - 1) * (2 * t - 1))
+            Offset(x, y)
+        }
+        val dim = Palette.Mist.copy(alpha = 0.25f)
+        for (i in 0 until n - 1) {
+            val lit = (i + 1) in relit && (i + 2) in relit
+            drawLine(
+                if (lit) Palette.Gold else dim, pts[i], pts[i + 1], strokeWidth = (if (lit) 1.6f else 1f) * u,
+                pathEffect = if (lit) null else PathEffect.dashPathEffect(floatArrayOf(3 * u, 4 * u)),
             )
+        }
+        pts.forEachIndexed { i, pt ->
+            val number = i + 1
+            when {
+                number in relit -> {
+                    drawCircle(Palette.Gold.copy(alpha = 0.2f), 8 * u, pt)
+                    drawCircle(Color(0xFFFFE08A), 4 * u, pt)
+                }
+                number == current -> {
+                    drawCircle(Palette.Teal, 7 * u, pt, style = Stroke(2 * u))
+                    drawCircle(Palette.Teal, 3 * u, pt)
+                }
+                else -> drawCircle(Color(0xFF565C90), 2.6f * u, pt)
+            }
         }
     }
 }
 
-/** The name, and a line that says where the story stands. */
+/** The name (a long press opens Debug in debug builds), where the story stands, and three chips. */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun TitleWords(p: TitleProgress, xp: Int) {
+private fun TitleWords(vm: GameViewModel, p: TitleProgress, xp: Int) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text("STARWRIGHT", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold,
-            fontSize = minOf(44f, maxWidth.value / 7.4f).sp, letterSpacing = 2.sp, color = Palette.Gold)
+        val size = minOf(50f, maxWidth.value / 6.4f).sp
+        val name = Modifier.then(
+            if (BuildConfig.DEBUG) Modifier.combinedClickable(onClickLabel = null, onLongClickLabel = "Open Debug", onLongClick = vm::openDebug, onClick = {})
+            else Modifier,
+        )
+        Box(name) {
+            Text("Starwright", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = size, color = BrassShadow,
+                modifier = Modifier.offset(y = 3.dp))
+            Text("Starwright", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = size, color = Palette.Gold)
+        }
     }
     val line = when {
         !p.started -> "The Hollow is eating the names of the stars.\nSpell them back into the sky."
         p.finished -> "Every star has its name back.\nMorning has come at last."
-        else -> "${p.current.title}\n${p.current.subtitle}"
+        else -> "${p.current.title} · ${p.current.subtitle.replaceFirstChar { it.lowercase() }}"
     }
-    Text(line, color = Palette.GoldPale, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+    Text(line, color = Palette.GoldPale, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.ExtraBold)
     if (p.started) {
-        val level = Levels.levelFor(xp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Act ${roman(p.act.number)} · ${p.act.title}", Palette.Lilac)
-            Pill("${p.relit.size} of ${p.chapters} relit", Palette.Gold)
-            Pill("Level $level", Palette.Teal)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip("Act ${roman(p.act.number)} · ${p.act.title}", Palette.Ink, fill = Palette.Teal)
+            Chip("✦ ${p.relit.size} of ${p.chapters} relit", Color(0xFFFFE08A), border = Palette.Gold.copy(alpha = 0.45f))
+            Chip("Lv ${Levels.levelFor(xp)}", Palette.GoldPale, border = Palette.Mist.copy(alpha = 0.3f))
         }
-        Text("${p.named} of ${p.total} stars named · ${Levels.rank(level)}", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+    }
+    if (BuildConfig.DEBUG) {
+        val testAct by vm.testAct.collectAsStateWithLifecycle()
+        if (testAct != 0) Chip("Test save · Act $testAct", Palette.Mist, border = Palette.Mist.copy(alpha = 0.4f), onClick = vm::openDebug)
     }
 }
 
 @Composable
-private fun Pill(text: String, color: Color) {
+private fun Chip(text: String, color: Color, fill: Color = Palette.Night.copy(alpha = 0.55f), border: Color? = null, onClick: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(50)
     Text(
         text, color = color, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
-        modifier = Modifier.background(Palette.Night.copy(alpha = 0.55f), RoundedCornerShape(50)).border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = Modifier.background(fill, shape)
+            .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)
+            .then(if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 11.dp, vertical = 5.dp),
     )
 }
 
-/** Begin / Continue / Resume, then the chart, the codex and (in debug builds) the debug screen. */
+/** One gold card for the next thing to do: Begin, Continue (with the next foe), Resume a paused fight, or the chart. */
 @Composable
-private fun Buttons(vm: GameViewModel, p: TitleProgress, paused: com.starwright.game.ui.PausedBattle?, ready: Boolean, pulse: Float) {
-    val (title, sub, action) = when {
-        !ready -> Triple("Gathering words…", null, {})
-        paused != null -> Triple("Resume", "${paused.state.enemy.name} · turn ${paused.state.turn}", vm::resumeBattle)
-        !p.started -> Triple("Begin", "Chapter 1 · ${Campaign.chapters.first().title}", { vm.prepareArea(1) })
-        p.finished -> Triple("Open the Star Chart", "Replay an area", vm::openMap)
-        else -> Triple("Continue", "Star Chart · ${p.current.title}", {
-            vm.showChapter(p.current.number)
-            vm.openMap()
-        })
-    }
-    Column(
-        Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 64.dp)
-            .background(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.25f + 0.2f * pulse), Color.Transparent)), RoundedCornerShape(32.dp))
-            .padding(3.dp)
-            .background(if (ready) Palette.Gold else Palette.Dusk, RoundedCornerShape(30.dp))
-            .clickable(enabled = ready, onClick = action)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(title, color = if (ready) Palette.Ink else Palette.Mist, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-        sub?.let { Text(it, color = Palette.Ink.copy(alpha = 0.75f), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (ready && (!p.finished || paused != null)) SecondaryButton("Star Chart", vm::openMap)
-        SecondaryButton("Codex", { vm.openCodex() }, enabled = ready)
-        if (BuildConfig.DEBUG) {
-            val testAct by vm.testAct.collectAsStateWithLifecycle()
-            SecondaryButton(if (testAct == 0) "Debug" else "Debug · Test save · Act $testAct", vm::openDebug, enabled = ready, color = Palette.Mist)
+private fun NextCard(vm: GameViewModel, p: TitleProgress, paused: com.starwright.game.ui.PausedBattle?, ready: Boolean, pulse: Float) {
+    val first = Campaign.chapters.first()
+    data class Next(val title: String, val sub: String?, val foe: EnemyDef?, val action: () -> Unit)
+    val next = when {
+        !ready -> Next("Gathering words…", null, null) {}
+        paused != null -> Next("Resume", "${paused.state.enemy.name} · turn ${paused.state.turn}", paused.state.enemy, vm::resumeBattle)
+        !p.started -> Next("Begin", "Chapter 1 · ${first.title}", first.battles.first()) { vm.prepareArea(1) }
+        p.finished -> Next("Open the Star Chart", "Replay any chapter", null, vm::openMap)
+        else -> {
+            val required = Campaign.required(p.current)
+            val at = p.next?.let { required.indexOf(it) } ?: -1
+            val sub = if (p.next != null && at >= 0) "${p.next.name} · Ch ${p.current.number} · fight ${at + 1} of ${required.size}"
+                else "Star Chart · ${p.current.title}"
+            Next("Continue", sub, p.next) {
+                vm.showChapter(p.current.number)
+                vm.openMap()
+            }
         }
     }
-    val settings = remember { androidx.compose.runtime.mutableStateOf(false) }
-    SecondaryButton("Accessibility", { settings.value = true }, color = Palette.Mist)
-    if (settings.value) com.starwright.game.ui.battle.TileSettingsDialog(vm::setTileSettings) { settings.value = false }
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        Modifier.fillMaxWidth()
+            .background(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.18f + 0.18f * pulse), Color.Transparent)), RoundedCornerShape(30.dp))
+            .padding(4.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .background(if (ready) BrassShadow else Palette.NightHigh, shape)
+                .padding(bottom = 4.dp)
+                .clip(shape)
+                .background(if (ready) Palette.Gold else Palette.Dusk)
+                .clickable(enabled = ready, onClick = next.action)
+                .heightIn(min = 72.dp)
+                .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier.size(52.dp).clip(CircleShape).background(Palette.Ink).border(3.dp, BrassShadow, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (next.foe != null) CreaturePortrait(next.foe, Modifier.size(44.dp))
+                else Canvas(Modifier.size(24.dp)) { drawPath(starPath(size.width / 2, size.height / 2, size.width / 2, size.width / 4.5f), Palette.Gold) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(next.title, color = if (ready) Palette.Ink else Palette.Mist, fontFamily = Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 24.sp)
+                next.sub?.let { Text(it, color = Palette.Ink.copy(alpha = 0.8f), fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2) }
+            }
+            if (ready) Canvas(Modifier.size(22.dp)) {
+                scale(size.width / 24f, pivot = Offset.Zero) {
+                    drawPath(svgPath("M9 5l7 7-7 7"), Palette.Ink, style = Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            }
+        }
+    }
 }
 
+/** A round icon button with its label underneath. */
 @Composable
-private fun SecondaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, color: Color = Palette.Teal) {
-    Text(
-        text, color = if (enabled) color else color.copy(alpha = 0.4f), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp,
-        modifier = Modifier.heightIn(min = 48.dp).background(Palette.Night.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
-            .border(1.dp, color.copy(alpha = if (enabled) 0.5f else 0.2f), RoundedCornerShape(24.dp))
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 13.dp),
-    )
+private fun RoundButton(label: String, icon: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, onClick = onClick).padding(4.dp)
+            .alpha(if (enabled) 1f else 0.4f),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(56.dp)) {
+            Box(Modifier.matchParentSize().offset(y = 3.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape))
+            Box(
+                Modifier.matchParentSize().background(Palette.NightHigh, CircleShape).border(1.5.dp, Palette.Mist.copy(alpha = 0.3f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.size(24.dp)) {
+                    scale(size.width / 24f, pivot = Offset.Zero) {
+                        drawPath(svgPath(icon), Palette.GoldPale, style = Stroke(1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    }
+                }
+            }
+        }
+        Text(label, color = Palette.GoldPale, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
+    }
 }
+
+private val BrassShadow = Color(0xFFB0831F)
+private const val P_CHART = "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z M9 3v15 M15 6v15"
+private const val P_CODEX = "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z M4 19V5 M9 8h6"
+private const val P_GEAR = "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
 
 private fun roman(n: Int) = listOf("", "I", "II", "III", "IV")[n.coerceIn(0, 4)]
 
@@ -258,10 +406,9 @@ private fun skyFor(p: TitleProgress): List<Color> {
 
 private fun hash(i: Int, s: Int): Float { val x = sin(i * 127.1 + s * 311.7) * 43758.5453; return (x - kotlin.math.floor(x)).toFloat() }
 
-private fun DrawScope.drawTitleSky(p: TitleProgress, t: Float) {
+private fun DrawScope.drawTitleSky(p: TitleProgress, t: Float, horizon: Float) {
     val w = size.width; val h = size.height
     val sky = skyFor(p)
-    val horizon = h * 0.8f
     drawRect(Brush.verticalGradient(0f to sky[0], 0.45f to sky[1], 0.75f to sky[2], 1f to sky[3], startY = 0f, endY = horizon))
     // A glow low on the horizon where the light is coming back.
     drawOval(sky[3].copy(alpha = 0.22f + 0.2f * p.fraction), topLeft = Offset(w * 0.1f, horizon - h * 0.06f), size = androidx.compose.ui.geometry.Size(w * 0.8f, h * 0.12f))
@@ -273,10 +420,6 @@ private fun DrawScope.drawTitleSky(p: TitleProgress, t: Float) {
         val a = 0.15f + 0.6f * (0.5f + 0.5f * sin(t / (2200f + hash(i, 7) * 2400f) * 6.283f + i))
         drawCircle(Palette.GoldPale.copy(alpha = a * (0.5f + 0.5f * hash(i, 9))), radius = (0.6f + hash(i, 11) * 1.1f) * u, center = Offset(x, y))
     }
-
-    // One constellation per chapter: lit and joined once relit, faint points until then.
-    val relit = p.relit.map { it.number }.toSet()
-    Campaign.chapters.forEach { c -> drawConstellation(c.number, c.number in relit, w, horizon, u, t) }
 
     // The shore: two hills, with a lantern for each relit chapter.
     val back = Path().apply {
@@ -310,33 +453,5 @@ private fun DrawScope.drawTitleSky(p: TitleProgress, t: Float) {
             1f to Color(0xFF05030C).copy(alpha = 0.85f * hollow),
             center = Offset(w / 2, h * 0.45f), radius = maxOf(w, h) * 0.8f,
         ))
-    }
-}
-
-/**
- * Chapter [n]'s constellation: a few stars in its own patch of sky, joined in gold once the chapter is relit. They sit
- * on an arc over the title, Act I's rising on the left and the later acts' over the top and down the right, so the
- * words stay clear.
- */
-private fun DrawScope.drawConstellation(n: Int, lit: Boolean, w: Float, horizon: Float, u: Float, t: Float) {
-    val total = Campaign.chapters.size.coerceAtLeast(2)
-    val ang = Math.toRadians(178.0 + (n - 1) * 184.0 / (total - 1)).toFloat()
-    val cx = w * 0.5f + w * 0.42f * kotlin.math.cos(ang) + (hash(n, 19) - 0.5f) * 14 * u
-    val cy = horizon * 0.38f + horizon * 0.33f * sin(ang) + (hash(n, 23) - 0.5f) * 14 * u
-    val count = 4 + n % 3
-    val r = 20f * u
-    val pts = List(count) { k ->
-        val a = k * 6.283f / count + hash(n, k + 17) * 1.2f
-        Offset(cx + kotlin.math.cos(a) * r * (0.5f + hash(n * 7, k) * 0.7f), cy + sin(a) * r * 0.7f * (0.5f + hash(n * 3, k) * 0.7f))
-    }
-    if (lit) {
-        for (k in 0 until count - 1) drawLine(Palette.Gold.copy(alpha = 0.55f), pts[k], pts[k + 1], strokeWidth = 1.2f * u)
-        pts.forEachIndexed { k, pt ->
-            val tw = 0.7f + 0.3f * sin(t / 900f + k + n)
-            drawCircle(Brush.radialGradient(listOf(Palette.GoldPale.copy(alpha = 0.6f * tw), Color.Transparent), center = pt, radius = 7 * u), radius = 7 * u, center = pt)
-            drawPath(starPath(pt.x, pt.y, 3.2f * u * tw, 1.2f * u), Palette.GoldPale)
-        }
-    } else {
-        pts.forEach { pt -> drawCircle(Palette.Mist.copy(alpha = 0.22f), radius = 1.3f * u, center = pt) }
     }
 }

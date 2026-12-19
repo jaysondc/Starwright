@@ -157,7 +157,7 @@ continuous tremor. Lure’s flame grows in equal steps behind the letter as its 
 Corner pips show usable power. Place them opposite the flame on Luring.
 Hide them on locked or drained letters and zero-power Aurora. Keep damage percentages in inspection only.
 
-Open **Accessibility** on the title screen to adjust opacity (50–100%), diameter (50–72%) and motion.
+Open **Settings** on the title screen to adjust opacity (50–100%), diameter (50–72%) and motion.
 Full animates the whole plate. Calm keeps hazard warnings. Still pauses ambient tile motion.
 Selection, casts and refills remain visible in every mode.
 
@@ -566,11 +566,14 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
 - **Achievements:** 20, some rewarding charms. They're announced with a banner and listed in the Codex with progress bars.
 - **Title screen.** Wren rests with a mug, toasts supper or polishes her staff by the campfire.
   Returning to the title cycles through the poses. The last locked companion joins her if selected. The sky behind it runs from sunset (Act I) through midnight (Act II)
-  toward dawn as chapters are relit; every relit chapter's constellation shines in an arc over the title (the rest wait
-  as faint points); the Hollow's dark at the screen's edges recedes as stars are named; and a lantern lights on the
-  shore under Wren for each relit chapter. The line under the name gives the current chapter and its subtitle (or the
-  premise before the first win, or the end of the night once everything is relit), with pills for the act, chapters
-  relit and level. The main button is **Begin**, **Continue** (open the Star Chart at the current chapter) or **Resume** (the paused fight).
+  toward dawn as chapters are relit; the Hollow's dark at the screen's edges recedes as stars are named; and a lantern
+  lights on the shore under Wren for each relit chapter. Over the title, an arc holds every chapter as a point: gold and
+  joined once relit, the current one ringed in teal. The line under the name gives the current chapter and its subtitle
+  (or the premise before the first win, or the end of the night once everything is relit), with chips for the act,
+  chapters relit and level. One gold card does the next thing: **Begin**, **Continue** (the next foe's portrait, "fight
+  N of M"; opens the Star Chart at the current chapter) or **Resume** (the paused fight). Below it, three round buttons:
+  **Chart**, **Codex** and **Settings** (tile accessibility). In debug builds a long press on the name opens Debug.
+  Wide screens put the scene on the left and the rest on the right.
 - **Star Chart (the map):** the act's chapters as stars on a path climbing from the shore, landmarks along it, Wren's
   pin on the chapter she's in. A round home button goes back to the title. Picking a chapter opens a sheet with its fights (hold to inspect),
   its bonus words and preparation or resume controls.
