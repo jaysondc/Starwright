@@ -294,6 +294,9 @@ fun InfoOverlay(modifier: Modifier = Modifier) {
         }
         return
     }
+    // A pinned card is a pop-up: back closes it, never the screen behind. Composed only while shown, so it is the
+    // newest back callback and wins over the screen's own.
+    if (info.sticky && card != null) androidx.activity.compose.BackHandler { info.dismiss() }
     // Put dismissal on the parent so a tap inside a scrollable card closes it too.
     val scrim = if (info.sticky && card != null) Modifier
         .background(Color.Black.copy(alpha = 0.35f))

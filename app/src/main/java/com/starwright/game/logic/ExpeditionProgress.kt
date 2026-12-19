@@ -27,7 +27,7 @@ data class ExpeditionProgress(
 
     val wickUnlocked: Boolean get() = (if (guardianGear) 3 else LIGHTHOUSE) in relit
 
-    val capacity: EquipmentCapacity get() = if (guardianGear) EquipmentCapacity(2, Items.campaignItems.size, if (wickUnlocked) 1 else 0, masterySlots.count { mastered.size >= it }) else EquipmentCapacity(
+    val capacity: EquipmentCapacity get() = if (guardianGear) EquipmentCapacity(2, CAMPAIGN_BELT, if (wickUnlocked) 1 else 0, masterySlots.count { mastered.size >= it }) else EquipmentCapacity(
         charmSlots = 1 + charmThresholds.count { relit.size >= it },
         itemSlots = 1 + itemThresholds.count { relit.size >= it },
         companionSlots = if (wickUnlocked) 1 else 0,
@@ -44,6 +44,8 @@ data class ExpeditionProgress(
         val itemThresholds = listOf(3, 10)
         val enhancementThresholds = listOf(1, 8, 20)
         const val LIGHTHOUSE = 7
+        /** The campaign has four supplies and Wren packs three of them. */
+        const val CAMPAIGN_BELT = 3
     }
 }
 

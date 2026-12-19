@@ -308,7 +308,7 @@ fun DebugScreen(vm: GameViewModel) {
             }
             Collapsible("Progress", section("progress"), { vm.debugToggleSection("progress") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Unlock battles, XP, items, charms, achievements") {
                 Caption("Campaign")
-                ButtonFlow { DebugButton("Unlock all battles") { vm.debugUnlockAllBattles() } }
+                ButtonFlow { DebugButton("Unlock all battles") { vm.debugUnlockAllBattles() }; DebugButton("Master all") { vm.debugMasterAll() } }
                 Caption("Experience")
                 ButtonFlow {
                     DebugButton("XP +100") { vm.debugAddXp(100) }

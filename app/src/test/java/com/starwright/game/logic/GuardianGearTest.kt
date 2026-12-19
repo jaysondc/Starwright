@@ -28,7 +28,8 @@ class GuardianGearTest {
         val profile = CampaignSave.MapState(inventory = Inventory.STARTING.add(Item.DEWDROP)).withGuardianGear()
         val opening = profile.prepare(1).depart(profile.preselect(), Random(2)).start!!
         assertTrue(opening.guardianGear)
-        assertEquals(Items.campaignItems, opening.belt)
+        // Three of the four supplies are packed; the first visit packs the potions.
+        assertEquals(Items.campaignItems.take(3), opening.belt)
         val board = opening.board.withHazard(listOf(0, 1, 2, 3), Hazard.ROOTED)
             .withHazard(listOf(4), Hazard.HOLLOWED, resistant = true)
         val hurt = opening.copy(heroHp = 10, board = board, muted = 2, scorch = 3)
@@ -40,6 +41,16 @@ class GuardianGearTest {
         assertEquals(18, healed.heroHp)
         val ember = BattleEngine.useItem(healed, Item.EMBER_VIAL)
         assertTrue(ember.emberReady)
+    }
+
+    @Test fun theBeltHoldsThreeChosenSupplies() {
+        val profile = CampaignSave.MapState().withGuardianGear()
+        val visit = com.starwright.game.ui.TentVisit(1, profile)
+        assertEquals(3, visit.capacity.itemSlots)
+        val swapped = visit.select(visit.selection.copy(belt = listOf(Item.BLANK_PAGE, Item.DEWDROP)))
+        assertEquals(listOf(Item.BLANK_PAGE, Item.DEWDROP), swapped.selection.belt)
+        assertEquals(emptyList<Item>(), visit.select(visit.selection.copy(belt = emptyList())).selection.belt)
+        assertThrows(IllegalArgumentException::class.java) { visit.select(visit.selection.copy(belt = Items.campaignItems)) }
     }
 
     @Test fun tansyScalesWithTheCurrentFightEvenAtTheDewdropCap() {

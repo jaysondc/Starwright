@@ -281,7 +281,10 @@ before levels are given XP for the wins they already have.
 ### Between battles
 
 Wren starts each battle at full health. The board carries over with hazards cleared. Victory shows the top
-three distinct words as played tiles with final totals (hold for modifiers), counts up XP, and pauses for stat gains on a level-up. Walk on
+three distinct words as played tiles with final totals (hold for modifiers), counts up XP, and shows stat gains on the level chip (hold it for the level's rewards). A quiet win walks on by
+itself after 2.4 seconds, the Walk on button filling as it counts; tapping the recap stays. Anything worth reading
+(a level-up, a new charm, an achievement, a relit chapter, a stolen item back, a first elite seal) waits for a tap
+instead. No dialog sits between ordinary fights: the only one is the guardian fork. Walk on
 pans along the chapter strip for 3.1 seconds with the recap still visible. Bosses and elites have a special entrance and dialogue screen. A boss treasure
 is awarded after locking the battle loadout, so it becomes usable at the next preparation screen.
 Winning a chapter's last fight relights the region on the stage and names its constellation; the final recap returns
@@ -347,7 +350,7 @@ the first), it gains Thick Hide 4, its drawing turns from sunset to night (dark 
 glowing blue), and it says a line before its next move. The hint lists both phases. Saves keep the phase.
 
 **Upgrades.** An upgrade charm replaces its base in the same slot, keeping it worn. The Codex and the tent's satchel
-show one cell per charm family, holding the best version found, tagged "↑ Lv 2" once upgraded. Mastery positions add a
+show one cell per charm family, holding the best version found, tagged with a level badge once upgraded. Mastery positions add a
 level, never a slot.
 **Starling Wing** upgrades the Starling Feather: first word +100%, second +50%.
 
@@ -462,7 +465,7 @@ the remaining count and the reason a diamond went hollow. While the diamond is f
 asks for confirmation. Cancel keeps the selection, board and turn. Shuffle and automatic correction
 never trigger the warning.
 
-Ordinary recaps offer Walk on or a return to the chart that pauses the run. Before a guardian with
+Ordinary recaps offer Walk on (named only for a foe Wren has met) or a return to the chart that pauses the run. Before a guardian with
 an optional elite, Choose your path explains the rewards and remaining stars. Committing to the elite
 locks that route through retries. Dismissing the choice pauses at the fork. Tapping during a walk
 ends the pan at the chosen encounter. Results, including XP and drops, settle before the walk.
@@ -475,11 +478,20 @@ charm positions. Item positions open at 3 and 10. Clearing the Lighthouse unlock
 companion position. Mastering 1, 8 and 20 areas enhances the first, second and third charm positions.
 The tent and Codex list each enhancement. See the [full table](PHASE_2.md#charm-awards-and-enhancements).
 
-Wren opens her chest under the chapter heading. All seven consumables and thirty-one charms have fixed
-locations. The chest dims undiscovered pieces with a question mark, shows depleted supplies with ×0,
-and marks packed pieces with a check. An arrow means a charm has been upgraded. Hold for details.
-Tap an available piece to equip it, tap a packed piece to remove it, or choose which position to replace
-when the row is full. The cord marks enhanced positions in gold. Companion selection stays separate.
+The tent is a compact Codex: Wren's cord, then PACKED (a belt of three pouches), the Staff tile, and the satchel
+(charms found, STILL OUT THERE, SUPPLIES, COMPANIONS). Equipping is tap, then tap: tap a charm or supply to hold it
+(gold ring), then tap a cord slot or pouch to put it there. Placing swaps with whatever sat there; tapping the slot it
+came from takes it off; Cancel or Back drops it. In portrait a bar at the foot repeats the slots while something is
+held. Hold anything, worn or not, to read it. A guardian expedition packs at most three supply types.
+
+Level badges read by shape and colour: level 1 a mist disc, level 2 a mint diamond, level 3 a larger gold star.
+An enhanced cord slot has a mint hook tagged "+1"; empty, it shows a dashed mint ring with "+1"; filled, the charm's
+badge shows its level including the bonus. Companions are chosen in the satchel (one travels with Wren, or Alone)
+and read like charms.
+
+Nothing unmet is named. Unfound charms show only an outline and where to find them; unfound supplies read "Unknown
+supply"; a foe Wren hasn't faced is "Unknown foe" (or guardian) on the chart, in the tent's departure line and at the
+fork; locked chapters read "Uncharted" on the chart and in the Bestiary.
 The inventory remembers discoveries after the last dose is spent. Earlier checkpoints can identify
 the three starting items and current stock. An exhausted nonstarter from an older save becomes known
 again on the next pickup.
@@ -560,7 +572,7 @@ enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble 
 ailments (Scorch, Daze, Mute), Barbs, the enemy's stage, tide, deafness, Thick Hide, Echo, a hush or chill on its
 next move, and anything it has stolen show as chips in the top bar, which scrolls sideways when they don't all fit.
 
-Each battle opens with a title card (or, walking on along the same strip, the walk) and a short dialogue scene, and
+Each battle opens with a title card (a guardian's or elite's holds 3.2 seconds and can be tapped through; or, walking on along the same strip, the walk) and a short dialogue scene, and
 closes with a victory or defeat scene. The dialogue box is always the same size (room for four lines) and in the same
 place, hung from the foot of the stage and pointing at whoever is speaking. The top bar stays live under it, so Map,
 debug and help work mid-scene.
@@ -586,8 +598,10 @@ the design canvas (`design/environments/android.py`, `design/creatures/export.py
   **Chart**, **Codex** and **Settings** (tile accessibility). In debug builds a long press on the name opens Debug.
   Wide screens put the scene on the left and the rest on the right.
 - **Star Chart (the map):** the act's chapters as stars on a path climbing from the shore, landmarks along it, Wren's
-  pin on the chapter she's in. A round home button goes back to the title. Picking a chapter opens a sheet with its fights (hold to inspect),
-  its bonus words and preparation or resume controls.
+  pin on the chapter she's in. A round home button goes back to the title. Locked chapters show "?" and no name. Picking a chapter
+  opens a sheet (at most half the screen): number, relit/mastered marks, title, "x of y" with Records, the bonus words,
+  then a progress strip of its fights (done stops checked and joined by a mint line, the current one ringed gold, the
+  elite a lilac diamond, the guardian a larger crowned stop; hold any stop to inspect), and the action button.
 - **Codex:** three pages on a tab bar. **Charms**: Wren's cord with three slots, what she's wearing, filters (Words,
   Guard, Stars, Helpers), every charm as a medallion whose rim says where it came from, a page for each (what it does,
   where it's found, what it grows into), and a reminder to change gear in the tent. **Bestiary**: an act at a time, each
