@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<ellipse cx="60" cy="111" rx="36" ry="5" fill="#0B1026" opacity=".5"/>
+<g style="animation: cr-float 3s ease-in-out infinite" stroke-linecap="round" stroke-linejoin="round">
+<path d="M44 65L7 24L10 56L21 61L11 63L27 80L19 81L47 94Z" fill="#7496B7" stroke="#171733" stroke-width="2.5"/><path d="M14 44L37 69L23 62Z" fill="#CCE2EA" stroke="none" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M44 65L7 24L10 56L21 61L11 63L27 80L19 81L47 94Z" fill="#7496B7" stroke="#171733" stroke-width="2.5"/><path d="M14 44L37 69L23 62Z" fill="#CCE2EA" stroke="none" stroke-width="2.5"/></g>
+<path d="M22 104Q35 80 31 59Q25 27 60 20Q95 27 89 59Q85 85 104 104L75 100L60 114L44 101Z" fill="#384675" stroke="#171733" stroke-width="2.5"/><path d="M35 55Q60 23 85 55Q83 77 60 80Q37 77 35 55Z" fill="#171733" stroke="#171733" stroke-width="2.5"/><path d="M38 71L56 83L39 97L44 84Z" fill="#CCE2EA" stroke="#171733" stroke-width="2.5"/>
+<g transform="translate(120 0) scale(-1 1)"><path d="M38 71L56 83L39 97L44 84Z" fill="#CCE2EA" stroke="#171733" stroke-width="2.5"/></g><path d="M60 80l3.0 7.0 7.0 3.0 -7.0 3.0 -3.0 7.0 -3.0 -7.0 -7.0 -3.0 7.0 -3.0Z" fill="#FFCF72" stroke="none" stroke-width="2.5"/>
+<path d="M30 45L60 26L90 45L82 72L60 91L38 72Z" fill="#7496B7" stroke="#171733" stroke-width="2.5"/><path d="M36 49L60 56L84 49L79 60L64 64L60 78L56 64L41 60Z" fill="#171733" stroke="#171733" stroke-width="2.5"/><circle cx="47" cy="57" r="7" fill="#171733"/><circle cx="47" cy="57" r="4" fill="#FFCF72"/><circle cx="46" cy="55" r="1.6" fill="white"/>
+<g transform="translate(120 0) scale(-1 1)"><circle cx="47" cy="57" r="7" fill="#171733"/><circle cx="47" cy="57" r="4" fill="#FFCF72"/><circle cx="46" cy="55" r="1.6" fill="white"/></g>
+<path d="M33 34L21 8L49 23L60 3L71 23L99 8L87 34L60 28Z" fill="#FFCF72" stroke="#171733" stroke-width="2.5"/><path d="M60 13l2.1 4.8999999999999995 4.8999999999999995 2.1 -4.8999999999999995 2.1 -2.1 4.8999999999999995 -2.1 -4.8999999999999995 -4.8999999999999995 -2.1 4.8999999999999995 -2.1Z" fill="#171733" stroke="none" stroke-width="2.5"/>
+</g>
+</svg>

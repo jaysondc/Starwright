@@ -1,7 +1,7 @@
 # Expedition and mastery rework
 
 Approved direction, December 18, 2026. The [Phase 1 measurements](EXPEDITION_BASELINE.md)
-describe the playable campaign. See the [playtest report](BALANCE_PLAYTEST.md) for implemented changes and remaining targets. Keep [current rules](DESIGN.md)
+describe the playable campaign. See the [early playtest](BALANCE_PLAYTEST.md) and [three-act results](MIDNIGHT_DAWN.md) for implemented changes and remaining targets. Keep [current rules](DESIGN.md)
 and [guardian rewards](GEAR_REWORK.md) as the reference until each phase ships.
 
 ## Campaign rhythm

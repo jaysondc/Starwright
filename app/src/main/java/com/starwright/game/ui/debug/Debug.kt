@@ -221,6 +221,15 @@ fun DebugScreen(vm: GameViewModel) {
     var enemyPct by rememberSaveable { mutableFloatStateOf(100f) }
     var letters by rememberSaveable { mutableStateOf("") }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    val testAct by vm.testAct.collectAsStateWithLifecycle()
+    var replaceTest by remember { mutableIntStateOf(0) }
+    if (replaceTest != 0) AlertDialog(
+        onDismissRequest = { replaceTest = 0 },
+        title = { Text("Replace the playtest campaign?") },
+        text = { Text("The current test run will be discarded. Your personal campaign stays in its own file.") },
+        confirmButton = { TextButton({ vm.switchPlaytest(replaceTest); replaceTest = 0 }) { Text("Start fresh") } },
+        dismissButton = { TextButton({ replaceTest = 0 }) { Text("Cancel") } },
+    )
     var workshop by rememberSaveable { mutableStateOf(false) }
     if (workshop) {
         val words by vm.words.collectAsStateWithLifecycle()
@@ -243,6 +252,15 @@ fun DebugScreen(vm: GameViewModel) {
                 BackPill("Title") { vm.openTitle() }
                 Spacer(Modifier.weight(1f))
                 Text("Debug", color = Palette.Gold, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            }
+            Caption(if (testAct == 0) "Personal save active" else "Act $testAct playtest active")
+            Text("Separate test save · 5 diamonds per completed act. Restore returns to your original campaign, including a paused run. Settings are shared.",
+                color = Palette.Mist, fontSize = 13.sp)
+            ButtonFlow {
+                for (act in 2..3) DebugButton(if (act == 2) "Act II ready" else "Act III ready") {
+                    if (testAct == 0) vm.switchPlaytest(act) else replaceTest = act
+                }
+                if (testAct != 0) DebugButton("Restore my save", Palette.Vine) { vm.switchPlaytest(0) }
             }
             DebugButton("Tile showcase · ${shape.label}", Palette.Vine, Modifier.fillMaxWidth()) {
                 workshop = true

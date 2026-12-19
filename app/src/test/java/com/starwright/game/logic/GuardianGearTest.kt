@@ -20,7 +20,7 @@ class GuardianGearTest {
         assertTrue(Charm.TANSY in restored.history.owned)
         assertTrue(Charm.WAYFARER_LEDGER in restored.history.owned)
         assertFalse(Charm.PAINTER_LEDGER in restored.history.owned)
-        assertEquals(20, Charms.guardianReward.size)
+        assertEquals(30, Charms.guardianReward.size)
     }
 
     @Test fun suppliesTravelAutomaticallyAndPurifyPreservesSeals() {

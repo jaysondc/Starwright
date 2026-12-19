@@ -45,7 +45,7 @@ class ActTwoTest {
     @Test
     fun actTwoIsTenChaptersOfMidnight() {
         assertEquals((11..20).toList(), ActTwo.chapters.map { it.number })
-        assertEquals(ActTwo.chapters, Campaign.chapters.drop(10))
+        assertEquals(ActTwo.chapters, Campaign.original.drop(10).take(10))
         assertTrue(ActTwo.chapters.all { it.act == Act.MIDNIGHT && it.theme != null })
         assertEquals(46, ActTwo.chapters.sumOf { it.battles.size })
         assertTrue(ActTwo.rookery.setPiece)

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,6 +99,14 @@ private val NOTES = mapOf(
 
 /** A note for a creature without one of its own, from the trick it fights with. */
 private fun noteFor(e: EnemyDef): String = NOTES[e.id] ?: when {
+    e.id == "glass_mammoth" -> "If I save the ice for a big word, I can crack the armor and take its neighbors with me."
+    e.id == "spore_queen" -> "Oil clears the rot before she counts it."
+    e.id == "astronomer_engine" -> "Check the letter above the engine before building a word."
+    e.id == "falling_star" -> "Save my Ember Vial for the fourth word."
+    e.id == "unwritten" -> "An anagram is a fresh word here."
+    e.id == "hollow_wren" -> "A short word now makes the next response simpler."
+    e.id == "hollow" -> "Bring Oil for the middle of the fight. Save a Comet for the end."
+    e.pattern.any { it is EnemyMove.Smoulder } -> "Spend the lowest coals first. They scorch me when they hit bottom."
     e.traits.thickHide > 0 -> "Short words bounce off. Go long."
     e.traits.regrowth > 0 -> "It heals after every turn. Keep the pressure on."
     e.traits.escapeTurn > 0 -> "It runs if I'm slow. Spell big, and early."
@@ -106,7 +115,7 @@ private fun noteFor(e: EnemyDef): String = NOTES[e.id] ?: when {
     e.pattern.any { it is EnemyMove.Freeze } -> "Ice locks a letter. Spell with the tile beside it, then use the star next time."
     e.pattern.any { it is EnemyMove.Rime } -> "Rime shatters when I use it. Spell its neighbors into the same word, or wait it out."
     e.pattern.any { it is EnemyMove.Lure } -> "A lure costs a little now, or a lot later. Spend that tile early."
-    e.pattern.any { it is EnemyMove.Shadow } -> "Shadows put out the stars beside them. Spend the star, or spend the shadow."
+    e.pattern.any { it is EnemyMove.Shadow } -> "Shadows drain their own tile and its neighbors. Clear the source before using a nearby star."
     e.pattern.any { it is EnemyMove.Root } -> "Rooted tiles won't budge for a few turns. Lantern Oil pulls them up."
     e.pattern.any { it is EnemyMove.Hollow } -> "Hollowed tiles are worth nothing. Tuck them into a short word."
     e.pattern.any { it is EnemyMove.Brace } -> "When it braces, a small word. Save the long one for after."
@@ -142,7 +151,7 @@ internal fun BestiaryPage(stats: Stats, beaten: Set<String>, onBack: () -> Unit,
     }
     Column(Modifier.fillMaxSize()) {
         CodexHeader("Bestiary", "${met.size} of ${Campaign.battles.size} creatures noted", onBack, onHelp)
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Act.entries.filter { a -> Campaign.chapters.any { it.act == a } }.forEach { a ->
                 val reachable = Campaign.chapters.any { it.act == a && Campaign.isChapterOpen(it, beaten) }
                 val on = a == act
@@ -283,7 +292,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
                 StatTile("★", Palette.Gold, wins.toString(), "Defeated", Modifier.weight(1f))
                 StatTile("✦", Palette.Mint, chapter?.xp(e, true).toString(), "First XP", Modifier.weight(1f))
             }
-            Text("ITS MOVES · IN THIS ORDER, THEN AGAIN", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+            Text(if (e.id == "hollow_wren") "ITS OPENING MOVE · THEN IT COPIES YOU" else "ITS MOVES · IN THIS ORDER, THEN AGAIN", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 e.pattern.forEachIndexed { i, m ->
                     val on = i == move
@@ -298,12 +307,13 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             e.pattern.getOrNull(move)?.let { m ->
                 Column(Modifier.fillMaxWidth().background(Palette.NightHigh, RoundedCornerShape(14.dp)).border(1.dp, Palette.Mist.copy(alpha = 0.2f), RoundedCornerShape(14.dp)).padding(12.dp)) {
                     Text("${move + 1} · ${e.namedIntent(m)}", color = Palette.Lilac, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(m.explain(), color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
+                    Text(com.starwright.game.ui.info.Markup.render(InfoText.moveDetails(e, m)), color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
                 }
             }
             e.phases.forEach { phase ->
                 Text("At ${phase.atPct}% HP", color = Palette.Mist)
-                phase.pattern.forEach { Text(e.namedIntent(it), color = Palette.GoldPale) }
+                phase.pattern.forEach { Text("${e.namedIntent(it)} · ${it.explain()}", color = Palette.GoldPale) }
+                phase.traits.describe().forEach { Text(com.starwright.game.ui.info.Markup.render(it), color = Palette.Mist) }
             }
             e.traits.describe().forEach { line ->
                 Text(com.starwright.game.ui.info.Markup.render(line), fontSize = 13.sp, lineHeight = 18.sp, color = Palette.Mist)

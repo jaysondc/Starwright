@@ -365,7 +365,37 @@ object Story {
         ),
     )
 
-    private val duskLines = mapOf(
+    private val shortLines = mapOf(
+        "voiceless_hart" to ("One more sound and the forest wakes." to "The trees are listening."),
+        "spore_queen" to ("A single spore can inherit a kingdom." to "Save a patch of earth for me."),
+        "glass_mammoth" to ("The fen has slept beneath this ice for a century." to "I can feel the water moving."),
+        "ninth_bell" to ("Count with me until the sea comes in." to "The tenth note is yours."),
+        "rose_knight" to ("Take a rose, if you dare." to "Mind the stem."),
+        "pale_cantor" to ("Sing the names. Now sing the deeds." to "And in between, a breath."),
+        "black_magistrate" to ("All rise. Three charges stand against the scribe." to "The court dismisses itself."),
+        "gilded_burrower" to ("Every spark buys another coat of gold." to "Heavy stuff, gold."),
+        "reflection_below" to ("What you throw into the lake comes back." to "A ripple reaches the shore."),
+        "fallen_astrologer" to ("I charted the place where morning fell." to "Look up. The stair is still there."),
+        "storm_shepherd" to ("I keep the thunder in a little flock." to "Off they go, over the hill."),
+        "thunderhead" to ("Who climbs my stair in a storm?" to "A clear patch. Just big enough for a scribe."),
+        "thirteenth_hour" to ("One hour left. One hour left." to "At last, a new minute."),
+        "astronomer_engine" to ("Name the tooth that turns the heavens." to "The great wheel turns east."),
+        "orchard_pyre" to ("Two rows for the fire, two rows for the smoke." to "Rain on the roots."),
+        "ash_orchardist" to ("I planted this orchard with the seeds of a sun." to "Take the last apple for the road."),
+        "white_pursuer" to ("Run. I like a head start." to "So that’s where the tail ends."),
+        "comet_hound_alpha" to ("Every comet leaves a trail. So do you." to "Go on. I’ll call the pack home."),
+        "fractured_saint" to ("Nothing hurts behind this glass." to "The air is cold on my face."),
+        "falling_star" to ("Three shells to keep a wish safe." to "My wish was to come home."),
+        "debt_collector" to ("I keep the accounts of the sky." to "Your balance is clear."),
+        "road_warden" to ("You may keep one thing. Choose." to "A word. Of course."),
+        "silver_double" to ("A fine pair of charms. May I try them?" to "They fit you better."),
+        "hollow_wren" to ("I remember every word you almost said." to "Go on. Say the rest for both of us."),
+        "redactor" to ("Whatever you leave in the margin is mine." to "A clean page."),
+        "unwritten" to ("I have read the last line of every book but yours." to "There is room for one more chapter."),
+        "broken_zodiac" to ("Four signs still answer when I call." to "Join the dots yourself."),
+        "star-eater" to ("I have swallowed a thousand little suns." to "They were seeds all along."),
+        "first_shadow" to ("I was here when the very first lamp went out." to "I remember the hand that lit it."),
+        "hollow" to ("Leave the last page empty, Wren." to "What will you write?"),
         "wickless_knight" to ("Even without a flame, I keep my post." to "A light through the visor. At last."),
         "grandmother_mire" to ("Leave a little supper for the reeds." to "Not a crumb for the bog."),
         "mask_collector" to ("One bottle buys a new face." to "Take them. I forget which face was mine."),
@@ -389,11 +419,14 @@ object Story {
         "dusk_hound" to ("Turn back, traveler." to "The path is open."),
     )
 
-    fun of(enemy: EnemyDef): EnemyStory = stories[enemy.id] ?: StoryActTwo.stories[enemy.id] ?: duskLines[enemy.id]?.let { (hello, farewell) ->
-        EnemyStory(listOf(e(hello), n(enemy.blurb)), listOf(e(farewell)),
+    fun of(enemy: EnemyDef): EnemyStory = stories[enemy.id] ?: StoryActTwo.stories[enemy.id] ?: shortLines[enemy.id]?.let { (hello, farewell) ->
+        EnemyStory(listOf(e(hello), n(enemy.blurb)),
+            if (enemy.id == "hollow") listOf(e(farewell), w("Morning."),
+                n("One word in gold. Below the last star, the first windows catch the sun. Wren closes her book."))
+            else listOf(e(farewell)),
             listOf(w("I’ll watch the pattern more closely.")), listOf(n("Wren steps back."), w("I’ll return.")))
     } ?: EnemyStory(
-        intro = listOf(n("${enemy.name} blocks the way."), w("Let's get this over with.")),
+        intro = listOf(n("${enemy.name} blocks the way."), n(enemy.blurb)),
         victory = listOf(w("That's one more star.")),
         defeat = listOf(e("Not today, scribe.")),
         flee = listOf(e("Run, scribe."), w("I'll be back!")),

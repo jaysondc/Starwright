@@ -42,7 +42,7 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
             Text("${status?.detour.orEmpty()}\n\nThe elite gives extra XP, a guaranteed supply and a Halo if there’s room. Once chosen, it must be beaten before the guardian. " +
                 "You have ${status?.stars} revival stars left.\n\n" +
                 if (status?.eligible == true) "Going straight to the guardian gives up mastery this run."
-                else status?.mastery.orEmpty())
+                else status?.mastery.orEmpty(), modifier = Modifier.verticalScroll(rememberScrollState()))
         },
         confirmButton = { TextButton({ vm.choosePath(true) }) { Text("Face elite") } },
         dismissButton = { TextButton({ vm.choosePath(false) }) { Text("Go to guardian") } },

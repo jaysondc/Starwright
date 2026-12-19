@@ -112,7 +112,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
     private val store = ExpeditionStore(prefs)
-    private val writes = Channel<CampaignSave>(Channel.UNLIMITED)
+    private val writes = Channel<() -> Unit>(Channel.UNLIMITED)
+    private val testFile = app.getSharedPreferences("starwright_playtest", Context.MODE_PRIVATE)
+    private val playtest = Playtest({ testFile.getString("campaign", null) }) { value ->
+        check(testFile.edit().putString("campaign", value).commit())
+    }
+    private val _testAct = MutableStateFlow(0)
+    val testAct = _testAct.asStateFlow()
+    private var personal: CampaignSave? = null
     private val _expeditionStatus = MutableStateFlow<ExpeditionStatus?>(null)
     internal val expeditionStatus = _expeditionStatus.asStateFlow()
     private var checkpoint: CampaignSave = CampaignSave.MapState()
@@ -234,10 +241,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            for (save in writes) store.save(save)
+            for (write in writes) write()
         }
         viewModelScope.launch {
             checkpoint = withContext(Dispatchers.IO) { store.load() }
+            if (com.starwright.game.BuildConfig.DEBUG) {
+                withContext(Dispatchers.IO) { playtest.load() }?.let { (act, campaign) ->
+                    personal = checkpoint
+                    _testAct.value = act
+                    checkpoint = campaign
+                }
+            }
             _words.value = withContext(Dispatchers.IO) {
                 app.assets.open("themes.txt").bufferedReader().useLines { themes ->
                     app.assets.open("words.txt").bufferedReader().useLines { WordList.parse(it, themes) }
@@ -271,7 +285,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun publish(save: CampaignSave) {
         checkpoint = save
-        check(writes.trySend(save).isSuccess)
+        check(writes.trySend(playtest.pendingWrite(_testAct.value, save, store)).isSuccess)
     }
 
     private fun reflect() {
@@ -789,6 +803,25 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val map = checkpoint as? CampaignSave.MapState ?: return
         publish(change(map))
         reflect()
+    }
+
+    fun switchPlaytest(act: Int) {
+        if (!com.starwright.game.BuildConfig.DEBUG || _screen.value != Screen.Debug || _words.value == null) return
+        val next = if (act == 0) personal ?: return else Playtest.ready(act)
+        if (_testAct.value == 0) personal = checkpoint
+        closeBattle()
+        _paused.value = null
+        _banners.value = emptyList()
+        tent.value = null
+        confirmArea.value = null
+        _testAct.value = act
+        if (act == 0) {
+            checkpoint = next
+            personal = null
+            check(writes.trySend { playtest.restore() }.isSuccess)
+        } else publish(next)
+        openMap()
+        restoreCampaign()
     }
 
     fun debugUnlockAllBattles() = debugProfile { map ->

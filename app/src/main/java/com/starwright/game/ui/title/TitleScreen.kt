@@ -165,7 +165,7 @@ private fun TitleWords(p: TitleProgress, xp: Int) {
     }
     val line = when {
         !p.started -> "The Hollow is eating the names of the stars.\nSpell them back into the sky."
-        p.finished -> "Every star in reach has its name back.\nThe Hollow waits beyond the last gate."
+        p.finished -> "Every star has its name back.\nMorning has come at last."
         else -> "${p.current.title}\n${p.current.subtitle}"
     }
     Text(line, color = Palette.GoldPale, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
@@ -218,7 +218,10 @@ private fun Buttons(vm: GameViewModel, p: TitleProgress, paused: com.starwright.
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (ready && (!p.finished || paused != null)) SecondaryButton("Star Chart", vm::openMap)
         SecondaryButton("Codex", { vm.openCodex() }, enabled = ready)
-        if (BuildConfig.DEBUG) SecondaryButton("Debug", vm::openDebug, enabled = ready, color = Palette.Mist)
+        if (BuildConfig.DEBUG) {
+            val testAct by vm.testAct.collectAsStateWithLifecycle()
+            SecondaryButton(if (testAct == 0) "Debug" else "Debug · Test save · Act $testAct", vm::openDebug, enabled = ready, color = Palette.Mist)
+        }
     }
     val settings = remember { androidx.compose.runtime.mutableStateOf(false) }
     SecondaryButton("Accessibility", { settings.value = true }, color = Palette.Mist)

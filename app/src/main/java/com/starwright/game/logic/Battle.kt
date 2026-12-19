@@ -174,6 +174,9 @@ data class BattleState(
     val stage: Int = 0,
     /** The last word Wren cast (for the Echo Shell). */
     val lastWord: String = "",
+    val archive: List<String> = emptyList(),
+    val stormCharge: Int = 0,
+    val mirrorVolley: Boolean = false,
     /** Wren can't use items (except Clarity Salt) for this many more of her turns. */
     val muted: Int = 0,
     /** For [barbTurns] more of Wren's turns, every word she casts costs her this much. */
@@ -215,8 +218,16 @@ data class BattleState(
     val stage2: Boolean get() = stage > 0
 
     /** The enemy's rules and moves right now: its current stage's. */
-    val traits: Traits get() = currentPhase?.traits ?: enemy.traits
-    val pattern: List<EnemyMove> get() = currentPhase?.pattern ?: enemy.pattern
+    val traits: Traits get() = when {
+        enemy.id == "pale_cantor" -> enemy.traits.copy(deafTo = when (moveIndex % 4) {
+            0 -> WordType.NOUN
+            2 -> WordType.VERB
+            else -> null
+        })
+        else -> currentPhase?.traits ?: enemy.traits
+    }
+    val pattern: List<EnemyMove> get() = if (enemy.id == "hollow_wren" && mirrorVolley) listOf(EnemyMove.Flurry(3, 10, 13))
+        else currentPhase?.pattern ?: enemy.pattern
 
     /** Legacy battles still store a familiar in the charm list. */
     val familiar: Charm? get() = companion ?: charms.firstOrNull { it.familiar }
@@ -409,7 +420,7 @@ object BattleEngine {
         val scoringLength = tiles.filterNot { it.shadowed }.sumOf { Letters.spelling(it.letter).length }
         val forge = if (info.valid) Stars.plan(tiles) else ForgePlan(0, emptyList())
         val parts = Damage.parts(
-            tiles, scoringLength, info, state.charms, state.emberReady, state.wordsCast == 0, state.brace, state.focusPct, themed,
+            tiles, scoringLength, info, state.charms, state.emberReady, state.wordsCast == 0, state.wordArmor, state.focusPct, themed,
             dazed = state.dazed, halved = word.isNotEmpty() && scoringLength < hide,
             secondWord = state.wordsCast == 1, previousWord = state.lastWord,
             muffled = traits.deafTo?.let { info.valid && info.onlyType(it) } == true,
@@ -512,7 +523,7 @@ object BattleEngine {
                 addAll(preview.parts.flats.map { "${it.first} +${it.second}" })
                 if (preview.parts.halved) add("Thick hide")
                 if (preview.parts.muffled) add("Muffled")
-                if (state.brace > 0) add("Brace −${state.brace}")
+                if (state.wordArmor > 0) add("Brace −${state.wordArmor}")
             }.joinToString("  /  "), tiles
         )
         val best = (listOfNotNull(state.bestWord) + state.runnersUp + castWord)
@@ -525,7 +536,7 @@ object BattleEngine {
             if (preview.parts.halved) add("thick hide halves it")
             if (preview.parts.muffled) add("it's deaf to ${traits.deafTo?.plural} and hears half")
             preview.parts.flats.forEach { (label, n) -> add("$label +$n") }
-            if (state.brace > 0) add("${state.brace} braced")
+            if (state.wordArmor > 0) add("${state.wordArmor} braced")
             if (preview.echoes.isNotEmpty()) add("meteor ×${preview.echoes.size + 1}")
             if (wardGained > 0) add("ward +$wardGained")
             if (preview.freezes) add("freezes it for one turn")
@@ -595,6 +606,9 @@ object BattleEngine {
             antlerInterrupted = state.enemy.id == "hollow_antler" && tiles.any { it.shining != null },
             stage = newStage,
             lastWord = preview.word,
+            archive = if (state.enemy.id == "unwritten") state.archive + preview.word else state.archive,
+            stormCharge = if (state.enemy.id == "storm_shepherd")
+                (state.stormCharge + 3 - 6 * tiles.count { it.shining != null }).coerceIn(0, 15) else 0,
             plainStreak = if (tiles.any { it.lit }) 0 else minOf(2, state.plainStreak + 1),
             highTide = state.highTide && !preview.ebb,
             muted = if (halo) 0 else (state.muted - 1).coerceAtLeast(0),
@@ -625,6 +639,7 @@ object BattleEngine {
             dazed = false,
             hardened = (state.hardened - 1).coerceAtLeast(0),
             echo = when {
+                state.enemy.id == "reflection_below" -> 4 * tiles.count { it.shining != null }
                 state.enemy.id == "last_whisper" && state.echo == 0 -> total * 40 / 100
                 !won && traits.echoPct > 0 -> total * traits.echoPct / 100
                 else -> state.echo
@@ -935,7 +950,13 @@ object BattleEngine {
         fun place(tiles: Int, hazard: Hazard, turns: Int = Board.HAZARD_TURNS) {
             val duration = hazardTurns(state, hazard, turns)
             if (resistsHazard(state, hazard) || duration == 0) return
-            targets = pickTargets(board, tiles, random, hazard)
+            targets = when (state.enemy.id) {
+                "orchard_pyre" -> pickTargets(board, board.size, random, hazard)
+                    .filter { it % board.columns % 2 == state.moveIndex % 2 }.take(tiles)
+                "redactor" -> pickTargets(board, board.size, random, hazard)
+                    .sortedByDescending { board[it].power }.take(tiles)
+                else -> pickTargets(board, tiles, random, hazard)
+            }
             board = board.withHazard(targets, hazard, duration)
         }
 
@@ -964,7 +985,7 @@ object BattleEngine {
                 brace = when {
                     state.antlerInterrupted -> 0
                     state.enemy.id == "mask_collector" -> move.amount + 3 * state.stolen.size
-                    else -> move.amount
+                    else -> state.guardAmount(move.amount)
                 }
                 action = if (brace == 0) "loses its guard" else "braces for $brace"
             }
@@ -1040,7 +1061,8 @@ object BattleEngine {
         var echo = if (state.enemy.id == "black_beacon" && move is EnemyMove.Snuff)
             6 * targets.size else state.echo
         var weakened = state.weakened
-        var shaped = rawHits
+        val extra = state.lateHitBonus
+        var shaped = if (rawHits.isEmpty() || extra == 0) rawHits else listOf(rawHits.first() + extra) + rawHits.drop(1)
         if (shaped.isNotEmpty()) {
             if (windUp && move != EnemyMove.WindUp) { shaped = shaped.map { it * 2 }; windUp = false }
             if (state.enraged) shaped = shaped.map { (it * (100 + Enemies.ENRAGE_PCT) + 99) / 100 }
@@ -1199,6 +1221,7 @@ object BattleEngine {
             board = finalBoard,
             brace = brace,
             ward = ward,
+            mirrorVolley = state.enemy.id == "hollow_wren" && state.lastWord.length >= 6,
             moveIndex = if (state.forcedMove != null) state.moveIndex else state.moveIndex + 1,
             forcedMove = null,
             phase = if (defeated || escaping) Phase.DEFEAT else Phase.PLAYER_TURN,

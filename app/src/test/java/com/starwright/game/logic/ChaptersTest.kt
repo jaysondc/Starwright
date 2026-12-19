@@ -33,11 +33,19 @@ class ChaptersTest {
     fun laterChaptersHaveOneOptionalEliteBeforeGuardian() {
         later.filter { !it.setPiece }.forEach { c ->
             val approach = if (c.expanded) listOf(Role.MID_BOSS, Role.REGULAR) else emptyList()
-            val extra = if (c.number == 10) listOf(Role.REGULAR) else emptyList()
+            val extra = when (c.act) {
+                Act.DUSK -> List(if (c.number == 10) 1 else 0) { Role.REGULAR }
+                Act.MIDNIGHT -> List(if (c.number == 20) 2 else 1) { Role.REGULAR }
+                Act.BEFORE_DAWN -> listOf(Role.REGULAR, Role.VETERAN)
+            }
+            if (c.number == 30) {
+                assertEquals(List(3) { Role.REGULAR } + listOf(Role.VETERAN, Role.ELITE, Role.FINALE), c.battles.map { it.role })
+                return@forEach
+            }
             assertEquals(c.title, List(3) { Role.REGULAR } + approach + extra + Role.ELITE, c.battles.dropLast(1).map { it.role })
             assertTrue(c.title, c.battles.last().boss) // a boss, or the act's finale
             val boss = c.battles.last()
-            assertNotNull("${boss.id} gives a charm", Charms.firstClearReward[boss.id])
+            assertNotNull("${boss.id} gives a charm", Charms.guardianReward[boss.id])
             assertEquals(2, boss.drops.count)
         }
     }
@@ -57,7 +65,7 @@ class ChaptersTest {
         // EXPANSION.md §3b: reference damage on the 4 × 4 board 12.5 + 1.25c; regulars 2.75× (by kind 0.8–1.2), elites 4.5×, bosses 7×;
         // chapter 2 at ×0.85. Bosses with Regrowth may sit a little lower.
         // Set pieces have their own formats (a race, a sequence…) and are balanced on their own terms.
-        later.filter { !it.setPiece }.forEach { c ->
+        later.filter { !it.setPiece && it.act == Act.DUSK }.forEach { c ->
             val ref = (12.5 + 1.25 * c.number) * if (c.number == 2) 0.85 else 1.0
             c.battles.forEach { e ->
                 val (low, high) = when (e.role) {

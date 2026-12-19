@@ -191,7 +191,7 @@ class BalanceReport {
         val fights = File("build/balance${if (shape == BoardShape.WIDE) "-5x4" else ""}.txt")
         rows.printWriter().use { out ->
             fights.printWriter().use { details ->
-                out.println("area route supplies trials clears mastered retries turnsOnClears itemsUsed gear")
+                out.println("area route supplies trials clears mastered retries turnsOnClears itemsUsed gear endingPotions cappedStacks")
                 details.println("area role reached wins meanTurns meanHpLostPct damagePerTurn enemy")
                 val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
                 try {
@@ -214,7 +214,8 @@ class BalanceReport {
         val rows = StringBuilder()
         val fights = StringBuilder()
         val area = chapter.number
-        for (elite in listOf(false, true)) for (supplies in listOf(false, true)) {
+        val supplyModes = if (System.getenv("STARWRIGHT_SUPPLIED_ONLY") == "1") listOf(true) else listOf(false, true)
+        for (elite in listOf(false, true)) for (supplies in supplyModes) {
             val prior = Campaign.chapters.filter { it.number < area }
             val xp = prior.sumOf { ch ->
                 (if (elite) ch.battles else Campaign.required(ch)).sumOf { ch.xp(it, true) }
@@ -223,9 +224,11 @@ class BalanceReport {
             val marks = if (System.getenv("STARWRIGHT_MASTERY") == "1") cleared else emptySet()
             val progress = ExpeditionProgress(cleared, marks, guardianGear = true)
             val history = ExpeditionHistory(xp = xp, progress = progress).backfillCampaignGear()
-            val gear = listOf(Charm.BRASS_SPURS, Charm.PRISM_STAFF, Charm.PRISM_CHAIN,
-                Charm.PAINTER_LEDGER, Charm.TRAIL_RATION).filter { it in history.owned }.take(2)
-            val companion = listOf(Charm.LARK_MENTOR, Charm.MOTH_GUIDE, Charm.TANSY).firstOrNull { it in history.owned }
+            val stock = System.getenv("STARWRIGHT_BUILD") == "stock"
+            val preferred = if (stock) listOf(Charm.SUPPLY_CASE, Charm.BOTTLE_RACK, Charm.CLEAR_MIRROR) else emptyList()
+            val gear = (preferred + listOf(Charm.CLOCK_ENGINE, Charm.BRASS_SPURS, Charm.PRISM_STAFF, Charm.PRISM_CHAIN,
+                Charm.PAINTER_LEDGER, Charm.TRAIL_RATION)).filter { it in history.owned }.take(2)
+            val companion = if (stock && Charm.TANSY in history.owned) Charm.TANSY else listOf(Charm.LARK_MENTOR, Charm.MOTH_GUIDE, Charm.TANSY).firstOrNull { it in history.owned }
             val setup = ExpeditionSetup(gear, companion = companion)
             val results = mutableMapOf<EnemyDef, MutableList<Run>>()
             var clears = 0
@@ -233,6 +236,8 @@ class BalanceReport {
             var retries = 0
             var turnsOnClears = 0
             var items = 0
+            var ending = 0
+            var capped = 0
             repeat(trials) { i ->
                 val random = Random((i + 1) * 7919 + area)
                 var run = Expedition.prepare(area, history = history).depart(setup, random, shape = shape, playable = words::isPlayable)
@@ -262,9 +267,11 @@ class BalanceReport {
                     turnsOnClears += turns
                 }
                 if (run.earnedMastery) mastered++
+                ending += Items.potions.sumOf { run.inventory[it] }
+                capped += Items.potions.count { run.inventory[it] == it.cap }
             }
             val route = if (elite) "full" else "direct"
-            rows.appendLine("$area $route $supplies $trials $clears $mastered $retries $turnsOnClears $items ${(gear + listOfNotNull(companion)).joinToString(",")}")
+            rows.appendLine("$area $route $supplies $trials $clears $mastered $retries $turnsOnClears $items ${(gear + listOfNotNull(companion)).joinToString(",")} $ending $capped")
             if (elite && !supplies) for ((enemy, runs) in results) {
                 fights.appendLine(String.format(java.util.Locale.ROOT, "%d %s %d %d %.2f %.2f %.2f %s",
                     area, enemy.role, runs.size, runs.count { it.won }, runs.map { it.turns }.average(),

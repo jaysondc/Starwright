@@ -1,5 +1,6 @@
 package com.starwright.game.ui.battle
 
+import com.starwright.game.logic.signature
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -487,7 +488,8 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
 @Composable
 private fun IntentLine(state: BattleState, aim: WordPreview?) {
     val move = state.nextMove
-    val text = state.enemy.namedIntent(move) + (if (state.windUp) " ×2" else "")
+    val text = (state.signature?.let { if (move is EnemyMove.Brace) it else "$it · ${move.intent()}" }
+        ?: state.enemy.namedIntent(move)) + (if (state.windUp) " ×2" else "")
     val compass = com.starwright.game.logic.Charm.COMPASS in state.charms
     val hazard = BattleEngine.hazardTiles(move) > 0 || move is EnemyMove.Scorch || move is EnemyMove.Daze || move is EnemyMove.Mute || move is EnemyMove.Barbs
     val color = if (hazard) Color(0xFFFF9AA5) else Palette.GoldPale
@@ -503,7 +505,7 @@ private fun IntentLine(state: BattleState, aim: WordPreview?) {
             append(text)
             if (half) append(" · half")
         }
-        if (compass) append("  ›  " + state.upcomingMoves(2).last().intent())
+        if (compass && state.enemy.id != "hollow_wren") append("  ›  " + state.upcomingMoves(2).last().intent())
     }
     Row(
         Modifier.padding(top = 5.dp).holdForInfo(card = { InfoText.intent(state) }),
