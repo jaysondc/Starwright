@@ -1,5 +1,7 @@
 package com.starwright.game.ui.battle
 
+import com.starwright.game.ui.theme.CellLabel
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -15,7 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,7 +29,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -35,9 +36,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.window.Dialog
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -71,8 +74,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -83,7 +84,6 @@ import com.starwright.game.logic.Board
 import com.starwright.game.logic.Hazard
 import com.starwright.game.logic.Item
 import com.starwright.game.logic.Themes
-import com.starwright.game.logic.WordTheme
 import com.starwright.game.logic.Items
 import com.starwright.game.logic.Letters
 import com.starwright.game.logic.Phase
@@ -101,7 +101,6 @@ import com.starwright.game.ui.info.KeyColors
 import com.starwright.game.ui.info.holdForInfo
 import com.starwright.game.ui.theme.Palette
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.height
@@ -140,6 +139,7 @@ fun BoardPanel(
     modifier: Modifier = Modifier,
     /** Kept for the first battle's hints; the empty bar always says how to spell now. */
     @Suppress("UNUSED_PARAMETER") showPrompt: Boolean = false,
+    controlsInScene: Boolean = false,
 ) {
     val canAct = state.phase == Phase.PLAYER_TURN && !stage.busy
     // While Lantern Oil waits for its tiles, only the pick, its own button and cancel respond.
@@ -148,47 +148,39 @@ fun BoardPanel(
     BoxWithConstraints(
         modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = if (controlsInScene) 0.dp else 2.dp),
     ) {
-        val wide = maxWidth > maxHeight * 1.3f
-        val panelWidth = maxWidth
-        val panelHeight = maxHeight
-        // Big screens (tablets, an unfolded foldable) scale the bar, items and buttons up to use the room.
-        val k = controlScale(maxWidth, maxHeight, wide)
-        val gap = 8.dp * k
+        val wide = !controlsInScene && maxWidth >= 466.dp && maxHeight < 390.dp
+        val k = if (wide) 1f else controlScale(maxWidth, maxHeight, false)
+        val gap = when {
+            maxHeight < 360.dp -> 1.dp
+            maxHeight < 420.dp -> 3.dp
+            else -> 8.dp * k
+        }
         if (wide) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                WordBar(state, preview, free, anchors, actions, stage.pick, k)
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp * k)) {
-                    TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight())
-                    // The grid is square and limited by height, so the controls take whatever width it leaves.
-                    val rows = state.board.rows; val cols = state.board.columns
-                    val gridH = panelHeight - 58.dp * k - 11.dp - gap
-                    val tileGap = if (minOf(panelWidth, gridH) > 520.dp) 14.dp else if (cols >= 5) 8.dp else 10.dp
-                    val tile = minOf((gridH - tileGap * (rows - 1)) / rows, 150.dp)
-                    val gridW = tile * cols + tileGap * (cols - 1)
-                    Column(
-                        Modifier.width((panelWidth - gridW - 12.dp * k).coerceIn(240.dp, 520.dp)).fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(gap * 1.25f, Alignment.CenterVertically),
-                    ) {
-                        ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
-                        CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.fillMaxWidth(), picking, k)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.weight(1f), k)
-                            SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.weight(1f), k)
-                        }
+            val rail = (maxWidth - 260.dp).coerceIn(206.dp, 340.dp)
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.width(rail).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)) {
+                    WordBar(state, preview, free, anchors, actions, stage.pick, k)
+                    ItemChips(state, canAct, actions.onItem, picking, stage.pick?.item, k)
+                    CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.fillMaxWidth(), picking, k)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.weight(1f), k)
+                        SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.weight(1f), k)
                     }
                 }
             }
         } else {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                WordBar(state, preview, free, anchors, actions, stage.pick, k)
+                if (!controlsInScene) WordBar(state, preview, free, anchors, actions, stage.pick, k)
                 TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f))
-                ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
+                if (!controlsInScene) ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp * k), verticalAlignment = Alignment.CenterVertically) {
-                    SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.width(92.dp * k), k)
+                    SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.weight(.95f), k)
                     CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.weight(1f), picking, k)
-                    SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.width(92.dp * k), k)
+                    SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.weight(.95f), k)
                 }
             }
         }
@@ -269,13 +261,20 @@ internal class TileArrivals {
 @Composable
 fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, actions: BoardActions, modifier: Modifier = Modifier, forging: Map<Int, StarKind> = emptyMap()) {
     val density = LocalDensity.current
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    // Refill tiles originate above the grid. Keep them out of the readouts and word editor.
+    BoxWithConstraints(modifier.drawWithContent {
+        clipRect(-6.dp.toPx(), -2.dp.toPx(), size.width + 6.dp.toPx(), size.height + 6.dp.toPx()) {
+            this@drawWithContent.drawContent()
+        }
+    }, contentAlignment = Alignment.Center) {
         val columns = state.board.columns
         val rows = state.board.rows
         // Commit inside the same subcomposition as the keyed tiles, after their initial offsets.
         val arrivals = remember { TileArrivals() }
         SideEffect { arrivals.commit(state.board) }
-        val gap = if (minOf(maxWidth, maxHeight) > 520.dp) 14.dp else if (columns >= 5) 8.dp else 10.dp
+        val preferredGap = if (minOf(maxWidth, maxHeight) > 520.dp) 14.dp else if (columns >= 5) 8.dp else 10.dp
+        val gap = minOf(preferredGap, (maxHeight - 48.dp * rows) / (rows - 1),
+            (maxWidth - 48.dp * columns) / (columns - 1)).coerceAtLeast(0.dp)
         val byWidth = (maxWidth - gap * (columns - 1)) / columns
         val byHeight = (maxHeight - gap * (rows - 1)) / rows
         // Plates are always square, whatever the screen or the board's size.
@@ -687,8 +686,8 @@ internal fun TierIcon(tier: Int, color: Color, size: Dp, modifier: Modifier = Mo
 }
 
 @Composable
-private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, anchors: FxAnchors, actions: BoardActions, pick: ItemPick? = null, k: Float = 1f) {
-    if (pick != null) { Box(Modifier.padding(top = 10.dp)) { PickBar(pick, actions, k) }; return }
+internal fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, anchors: FxAnchors, actions: BoardActions, pick: ItemPick? = null, k: Float = 1f) {
+    if (pick != null) { PickBar(pick, actions, k); return }
     val tier = if (preview.valid) preview.tier else -1
     val haptics = LocalHapticFeedback.current
     var lastTier by remember { mutableIntStateOf(-1) }
@@ -698,100 +697,83 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
     }
     val edge = if (preview.valid) tierColor(tier) else Palette.Mist.copy(alpha = 0.25f)
     val chapterTheme = com.starwright.game.logic.Campaign.chapterOf(state.enemy)?.theme
-    Box(Modifier.fillMaxWidth().padding(top = if (chapterTheme != null) 11.dp else 0.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(58.dp * k)
-                .background(Palette.NightHigh, RoundedCornerShape(14.dp))
-                .border(1.5.dp, edge, RoundedCornerShape(14.dp))
-                .padding(start = 12.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                val count = state.selection.size
-                val gap = if (count > 9) 2.dp else 4.dp
-                val letterW = if (count == 0) 28.dp * k else ((maxWidth - gap * (count - 1)) / count).coerceIn(17.dp, 28.dp * k)
-                val scroll = rememberScrollState()
-                LaunchedEffect(count, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
-                Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-                    if (count == 0) Text(
-                        if (canAct) "Tap or drag across letters to spell." else if (state.phase == Phase.ENEMY_TURN) "${state.enemy.name} is moving…" else "",
-                        color = Palette.Mist, fontSize = 12.5.sp * k, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
-                    state.selection.forEachIndexed { i, position ->
-                        val tile = state.displayTile(position)
-                        key(tile.id) {
-                            val pop = remember { Animatable(0.2f) }
-                            LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium)) }
-                            Box(
-                                Modifier
-                                    .size(letterW, 40.dp * k)
-                                    .graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = (1f - pop.value) * 25f }
-                                    .drawBehind { drawRoundRect(Palette.BrassDark, topLeft = Offset(0f, 2.dp.toPx()), size = size, cornerRadius = CornerRadius(7.dp.toPx())) }
-                                    .background(tile.star?.let { Brush.verticalGradient(listOf(Palette.Ivory, starTint(it).copy(alpha = 0.55f))) } ?: Brush.verticalGradient(listOf(Palette.Ivory, Palette.Ivory)), RoundedCornerShape(7.dp))
-                                    .onGloballyPositioned { anchors.wordLetters[i] = it.boundsInRoot().center }
-                                    .holdForInfo(card = { InfoText.tile(tile, false, wildcard = tile.letter == '?') }, onTap = { actions.onWordLetter(i) }, tapLabel = "Remove"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(Letters.face(tile.letter), color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = (if (tile.letter == Letters.QU) 13.sp else 18.sp) * k)
+    val count = state.selection.size
+    val edit = remember(count, canAct) { mutableStateOf(false) }
+    val pct = preview.parts.boosts.firstOrNull { it.first == chapterTheme?.label }?.second ?: Themes.REGION_PCT
+    val themeLabel = chapterTheme?.let { "${it.label} +$pct%" }.orEmpty()
+    Row(Modifier.fillMaxWidth().height(48.dp * k)
+        .background(Palette.NightHigh, RoundedCornerShape(14.dp))
+        .border(1.5.dp, edge, RoundedCornerShape(14.dp)), verticalAlignment = Alignment.CenterVertically) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()
+            .holdForInfo(card = {
+                chapterTheme?.let { InfoText.theme(it, pct) } ?: InfoText.help()
+            }, onTap = { edit.value = true }, tapEnabled = canAct && count > 0, tapLabel = "Edit word")
+            .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            if (count == 0) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CellLabel(if (canAct) "Tap or drag to spell · Hold for hints" else "Resolving turn…", Palette.GoldPale)
+                    if (themeLabel.isNotEmpty()) CellLabel(themeLabel, KeyColors.Theme, size = 12)
+                }
+            } else {
+                val columns = (maxWidth / 20.dp).toInt().coerceAtLeast(1)
+                val rows = (count + columns - 1) / columns
+                val rowHeight = (maxHeight - 2.dp) / rows
+                val width = minOf(30.dp * k, (maxWidth - 2.dp) / minOf(columns, count) - 2.dp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    state.selection.withIndex().toList().chunked(columns).forEach { line ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            line.forEach { (i, position) ->
+                                val tile = state.displayTile(position)
+                                key(tile.id) {
+                                    Box(Modifier.size(width, rowHeight).padding(vertical = 1.dp)
+                                        .onGloballyPositioned { anchors.wordLetters[i] = it.boundsInRoot().center }
+                                        .background(tile.star?.let(::starTint) ?: Palette.Ivory, RoundedCornerShape(5.dp)),
+                                        contentAlignment = Alignment.Center) {
+                                        CellLabel(Letters.face(tile.letter), Palette.Ink, Modifier.padding(horizontal = 2.dp), size = 18)
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-            when {
-                preview.word.length < 3 -> Unit
-                preview.valid -> Unit
-                else -> Text("not a word", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-            if (state.selection.isNotEmpty()) ClearButton(canAct, actions.onClear, k)
-            if (preview.valid) Text("✓", color = Palette.Mint, fontSize = 22.sp)
         }
-        chapterTheme?.let { theme ->
-            val hit = preview.valid && preview.theme != null
-            val pct = preview.parts.boosts.firstOrNull { it.first == theme.label }?.second ?: Themes.REGION_PCT
-            ThemeTab(theme, pct, hit, Modifier.align(Alignment.TopStart).offset(x = 14.dp, y = (-11).dp))
-        }
-        if (preview.valid && preview.parts.muffled) {
-            state.traits.deafTo?.let { type ->
-                Text(
-                    "Deaf to ${type.plural}: ½",
-                    color = Palette.Ink, fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black, maxLines = 1,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = (-9).dp)
-                        .background(KeyColors.Guard, RoundedCornerShape(50))
-                        .holdForInfo(card = { InfoText.deaf(state.enemy.name, type) })
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                )
+        if (count > 0) {
+            val note = when {
+                preview.parts.muffled -> "Deaf · ½"
+                preview.theme != null -> "+$pct%"
+                preview.valid -> "✓"
+                preview.word.length >= 3 -> "Invalid"
+                else -> ""
             }
+            if (note.isNotEmpty()) CellLabel(note, if (preview.valid) Palette.Mint else Palette.Rose,
+                Modifier.width(44.dp), size = 12)
+            ClearButton(canAct, actions.onClear, k)
+        }
+    }
+    if (edit.value && canAct) Dialog(onDismissRequest = { edit.value = false }) {
+        Column(Modifier.background(Palette.NightHigh, RoundedCornerShape(16.dp)).padding(12.dp)) {
+            Text("Remove this letter and the rest", color = Palette.GoldPale)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                state.selection.forEachIndexed { i, position ->
+                    val tile = state.displayTile(position)
+                    Box(Modifier.size(48.dp).background(Palette.Ivory, RoundedCornerShape(8.dp))
+                        .clickable { edit.value = false; actions.onWordLetter(i) }, contentAlignment = Alignment.Center) {
+                        CellLabel(Letters.face(tile.letter), Palette.Ink, size = 20)
+                    }
+                }
+            }
+            androidx.compose.material3.TextButton(onClick = { edit.value = false }) { Text("Cancel") }
         }
     }
 }
 
-/** "Sky and shore +50%", on the bar's top edge; it lights up when the word is one of the chapter's bonus words. */
-@Composable
-private fun ThemeTab(theme: WordTheme, pct: Int, hit: Boolean, modifier: Modifier) {
-    val pop = remember(hit) { Animatable(if (hit) 0.6f else 1f) }
-    LaunchedEffect(hit) { pop.animateTo(1f, spring(dampingRatio = 0.45f)) }
-    Text(
-        "${theme.label} +$pct%",
-        color = if (hit) Palette.Ink else Palette.Mist,
-        fontSize = 10.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
-        modifier = modifier
-            .graphicsLayer { scaleX = pop.value; scaleY = pop.value }
-            .background(if (hit) Palette.Rose else Palette.Dusk, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-            .holdForInfo(card = { InfoText.theme(theme, pct) })
-            .padding(horizontal = 9.dp, vertical = 1.dp),
-    )
-}
-
-/** The damage box at the bar's end: the tier's icon and number, and its name underneath. */
 @Composable
 private fun ClearButton(enabled: Boolean, onClick: () -> Unit, k: Float = 1f) {
     val haptics = LocalHapticFeedback.current
     Box(
         Modifier
-            .size(40.dp * k, 48.dp * k)
+            .size(48.dp * k)
             .alpha(if (enabled) 1f else 0.4f)
             .holdForInfo(card = InfoText::clear, onTap = {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -815,13 +797,13 @@ private fun ClearButton(enabled: Boolean, onClick: () -> Unit, k: Float = 1f) {
  * Held, each explains itself.
  */
 @Composable
-private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null, k: Float = 1f) {
+internal fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null, k: Float = 1f) {
     val shown = state.belt.take(3)
     if (shown.isEmpty() && state.familiar == null) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Every chip says the same amount: full names if they all fit, else first words, else just the counts.
         val cells = shown.size + (if (state.familiar != null) 1 else 0)
-        val gap = 6.dp * k
+        val gap = 4.dp * k
         val room = (maxWidth - gap * (cells - 1)) / cells - 16.dp * k - 18.dp * k - 5.dp
         val style = androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp * minOf(k, 1.12f), fontWeight = FontWeight.ExtraBold)
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -872,18 +854,17 @@ private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (I
     }
     val pulse = if (hint) rememberInfiniteTransition(label = "item").animateFloat(.35f, 1f,
         infiniteRepeatable(tween(650), RepeatMode.Reverse), label = "halo").value else 0f
-    val edge = when { hint -> Palette.Gold.copy(alpha = pulse); active -> Palette.Gold; usable -> Palette.Rose.copy(alpha = 0.85f); else -> Palette.Dusk }
+    val edge = when { hint -> Palette.Gold.copy(alpha = pulse); active -> Palette.Gold; usable -> KeyColors.Free.copy(alpha = 0.85f); else -> Palette.Dusk }
     BoxWithConstraints(
         modifier
-            .height(42.dp * k)
-            .graphicsLayer { scaleX = bump.value; scaleY = bump.value }
+            .height(48.dp * k)
             .background(if (active) Palette.Gold.copy(alpha = 0.16f) else Palette.NightHigh, RoundedCornerShape(50))
             .border(if (hint) 3.dp else 1.dp, edge, RoundedCornerShape(50))
             .holdForInfo(card = { InfoText.item(item, count, state) }, onTap = {
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 onItem(item)
             }, tapEnabled = usable, tapLabel = "Use ${item.label}")
-            .padding(horizontal = 8.dp * k),
+            .padding(horizontal = 2.dp * k),
         contentAlignment = Alignment.Center,
     ) {
         val icon = 18.dp * k
@@ -895,9 +876,9 @@ private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (I
             else -> "×$count"
         }.let { fitText(listOf(it, "×$count"), maxWidth - icon - 5.dp, style) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(icon).alpha(if (count > 0) 1f else 0.35f)) { drawItemIcon(item) }
+            Canvas(Modifier.size(icon).graphicsLayer { scaleX = bump.value; scaleY = bump.value }.alpha(if (count > 0) 1f else 0.35f)) { drawItemIcon(item) }
             Spacer(Modifier.width(5.dp))
-            Text(label, style = style, color = if (usable || active) Palette.GoldPale else Palette.Mist.copy(alpha = 0.55f), maxLines = 1, softWrap = false)
+            CellLabel(label, if (usable || active) Palette.GoldPale else Palette.Mist, size = 13)
         }
     }
 }
@@ -908,11 +889,11 @@ private fun FamiliarPill(charm: com.starwright.game.logic.Charm, state: BattleSt
     val charge = state.familiarCharge
     val turns = com.starwright.game.logic.Charms.FAMILIAR_TURNS
     BoxWithConstraints(
-        modifier.height(42.dp * k)
+        modifier.height(48.dp * k)
             .background(Palette.NightHigh, RoundedCornerShape(50))
             .border(1.dp, Palette.Teal.copy(alpha = 0.7f), RoundedCornerShape(50))
             .holdForInfo(card = { InfoText.familiar(charm, state) })
-            .padding(horizontal = 8.dp * k),
+            .padding(horizontal = 2.dp * k),
         contentAlignment = Alignment.Center,
     ) {
         val ring = 16.dp * k
@@ -925,7 +906,7 @@ private fun FamiliarPill(charm: com.starwright.game.logic.Charm, state: BattleSt
                 drawArc(Palette.Teal, -90f, 360f * charge / turns, false, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
             }
             Spacer(Modifier.width(6.dp))
-            Text(label, style = style, color = Palette.GoldPale, maxLines = 1, softWrap = false)
+            CellLabel(label, Palette.GoldPale, size = 13)
         }
     }
 }
@@ -940,7 +921,7 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
         val shape = RoundedCornerShape(27.dp * k)
         Row(
             modifier
-                .height(54.dp * k)
+                .height(48.dp * k)
                 .background(Palette.NightHigh, shape)
                 .border(2.dp, Palette.Teal, shape)
                 .holdForInfo(card = InfoText::backToBoard, onTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); actions.onCast() }, tapEnabled = canAct, tapLabel = "Back to board"),
@@ -948,15 +929,15 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
         ) {
             BoardMap(state, 40.dp * k)
             Spacer(Modifier.width(10.dp * k))
-            Text("Back to board", color = Palette.Teal, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 17.sp * k, maxLines = 1)
+            CellLabel("Preview · Back", Palette.Teal, lines = 2)
         }
         return
     }
     val enabled = canAct && preview.valid
     val label = when {
-        state.phase == Phase.ENEMY_TURN -> "${state.enemy.name}…"
+        state.phase == Phase.ENEMY_TURN -> "Enemy turn"
         picking -> "Picking tiles…"
-        preview.valid -> "Cast ${preview.word}"
+        preview.valid -> "Cast · ${preview.totalDamage}"
         else -> "Cast"
     }
     val pulse = if (enabled) {
@@ -969,7 +950,7 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
     }
     Box(
         modifier
-            .height(54.dp * k)
+            .height(48.dp * k)
             .drawBehind {
                 if (pulse > 0f) {
                     val spread = 5.dp.toPx() + 6.dp.toPx() * pulse
@@ -983,11 +964,8 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold,
-                fontSize = 19.sp * k, lineHeight = 21.sp * k, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (enabled && preview.forges.isNotEmpty()) Text(preview.forge.summary, color = Palette.Ink,
-                fontSize = 11.sp * k, lineHeight = 13.sp * k, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            CellLabel(label, if (enabled) Palette.Ink else Palette.GoldPale, Modifier.height(24.dp * k), size = 19)
+            if (enabled && preview.forges.isNotEmpty()) CellLabel(preview.forge.summary, Palette.Ink, Modifier.height(16.dp * k), size = 12)
         }
     }
 }
@@ -999,13 +977,18 @@ private fun SideButton(text: String, enabled: Boolean, info: () -> InfoCard, onC
     val shape = RoundedCornerShape(14.dp * k)
     Box(
         modifier
-            .height(50.dp * k)
+            .height(48.dp * k)
             .background(Palette.NightHigh, shape)
             .border(1.dp, Palette.Mist.copy(alpha = if (enabled) 0.35f else 0.15f), shape)
             .holdForInfo(card = info, onTap = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); onClick() }, tapEnabled = enabled, tapLabel = text),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (enabled) Palette.GoldPale else Palette.Mist.copy(alpha = 0.45f), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp * k, lineHeight = 14.sp * k, textAlign = TextAlign.Center, maxLines = 2)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CellLabel(text, if (enabled) Palette.GoldPale else Palette.Mist, Modifier.height(21.dp * k), size = 14)
+            val free = text.startsWith("Shuffle")
+            CellLabel(if (free) "Free" else "Ends turn", if (free) KeyColors.Free else KeyColors.Cost,
+                Modifier.height(16.dp * k), size = 12)
+        }
     }
 }
 
@@ -1066,33 +1049,23 @@ private fun PickBar(pick: ItemPick, actions: BoardActions, k: Float = 1f) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp * k)
+            .height(48.dp * k)
             .background(Palette.Dusk.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
             .border(1.5.dp, KeyColors.Star.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
-            .padding(start = 12.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
+            .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Canvas(Modifier.size(22.dp)) { drawItemIcon(pick.item) }
         Spacer(Modifier.width(8.dp))
-        Text(
-            when (pick.item) {
-                Item.BLANK_PAGE -> "Pick a plain tile for Aurora"
-                Item.STARSEED -> "Pick a tile to light"
-                else -> "Pick up to ${Items.LANTERN_TILES} hazards to cleanse"
-            },
-            color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2, modifier = Modifier.weight(1f),
-        )
-        if (!single) Text(
-            if (picked > 0) "Cleanse $picked" else "Cleanse",
-            color = if (picked > 0) Palette.Ink else Palette.Mist.copy(alpha = 0.6f),
-            fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
-            modifier = Modifier
-                .padding(start = 6.dp)
-                .background(if (picked > 0) KeyColors.Star else Palette.Dusk, RoundedCornerShape(50))
-                .clickable(enabled = picked > 0, onClick = actions.onConfirmPick)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        )
+        CellLabel(when (pick.item) {
+            Item.BLANK_PAGE -> "Pick a plain tile for Aurora"
+            Item.STARSEED -> "Pick a tile to light"
+            else -> "Pick up to ${Items.LANTERN_TILES} hazards"
+        }, Palette.GoldPale, Modifier.weight(1f), lines = 2)
+        if (!single) Box(Modifier.size(64.dp, 48.dp).clickable(enabled = picked > 0, onClick = actions.onConfirmPick),
+            contentAlignment = Alignment.Center) {
+            CellLabel("Cleanse $picked", KeyColors.Star, lines = 2)
+        }
         ClearButton(true, actions.onCancelPick)
     }
 }

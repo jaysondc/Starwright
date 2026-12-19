@@ -1,5 +1,7 @@
 package com.starwright.game.ui.battle
 
+import com.starwright.game.ui.theme.CellLabel
+
 import androidx.compose.ui.graphics.drawscope.inset
 import com.starwright.game.ui.art.drawCreature
 
@@ -120,14 +122,16 @@ private fun TitleCard(title: String, enemy: EnemyDef) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = curtain.value)), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.graphicsLayer { alpha = card.value; translationY = (1 - card.value) * 40.dp.toPx() },
+            modifier = Modifier.safeDrawingPadding().padding(12.dp)
+                .graphicsLayer { alpha = card.value; translationY = (1 - card.value) * 24.dp.toPx() }
+                .background(Palette.NightHigh, RoundedCornerShape(20.dp)).padding(16.dp),
         ) {
             if (enemy.role != com.starwright.game.logic.Role.REGULAR) {
                 Text(if (enemy.boss) "✦   GUARDIAN OF THE CHART   ✦" else if (enemy.role == com.starwright.game.logic.Role.ELITE) "◆   ELITE ENCOUNTER   ◆" else "✦   ${enemy.role.label.uppercase()} · REQUIRED   ✦",
                     color = if (enemy.boss) Palette.Gold else Palette.Rose, fontWeight = FontWeight.Black)
                 Spacer(Modifier.size(16.dp))
             }
-            Text(title.uppercase(), color = Palette.Teal, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+            CellLabel(title, Palette.Teal, Modifier.height(22.dp), size = 14)
             Spacer(Modifier.size(8.dp))
             Text(
                 enemy.name,
@@ -260,16 +264,9 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
                     when (line.speaker) { Speaker.WREN -> "Wren"; Speaker.ENEMY -> enemy.name; Speaker.NARRATOR -> "" },
                     color = nameColor, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f),
                 )
-                Text(
-                    "Skip ▸▸",
-                    color = Palette.Mist,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .background(Palette.Dusk, RoundedCornerShape(50))
-                        .clickable(onClick = onSkip)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
+                Box(Modifier.size(64.dp, 48.dp).clickable(onClick = onSkip), contentAlignment = Alignment.Center) {
+                    CellLabel("Skip ▸▸", Palette.Mist, size = 13)
+                }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // The whole line is laid out (invisibly) so the typed part wraps where the finished line will.
@@ -295,7 +292,7 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
 private val HEADER_H = 60.dp
 
 /** Every dialogue box's height: a name row and four lines of text. */
-private val DIALOGUE_H = 140.dp
+private val DIALOGUE_H = 164.dp
 
 /** A pulsing red edge when Wren is close to falling. */
 @Composable

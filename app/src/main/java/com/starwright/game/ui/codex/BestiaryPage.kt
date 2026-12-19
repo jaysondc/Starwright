@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +27,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
+import com.starwright.game.ui.battle.effectColor
+import com.starwright.game.ui.theme.CellLabel
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,7 +62,6 @@ import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.Chapter
 import com.starwright.game.logic.EnemyDef
 import com.starwright.game.logic.EnemyMove
-import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Role
 import com.starwright.game.logic.Stats
 import com.starwright.game.logic.explain
@@ -151,7 +151,7 @@ internal fun BestiaryPage(stats: Stats, beaten: Set<String>, onBack: () -> Unit,
     }
     Column(Modifier.fillMaxSize()) {
         CodexHeader("Bestiary", "${met.size} of ${Campaign.battles.size} creatures noted", onBack, onHelp)
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Act.entries.filter { a -> Campaign.chapters.any { it.act == a } }.forEach { a ->
                 val reachable = Campaign.chapters.any { it.act == a && Campaign.isChapterOpen(it, beaten) }
                 val on = a == act
@@ -159,7 +159,7 @@ internal fun BestiaryPage(stats: Stats, beaten: Set<String>, onBack: () -> Unit,
                     (if (reachable) "" else "🔒 ") + "Act ${"I".repeat(a.number)} · ${a.title}",
                     color = if (on) Palette.Ink else if (reachable) Palette.GoldPale else Palette.Mist,
                     fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.height(34.dp).background(if (on) Palette.Teal else Palette.NightHigh, RoundedCornerShape(17.dp))
+                    modifier = Modifier.heightIn(min = 48.dp).background(if (on) Palette.Teal else Palette.NightHigh, RoundedCornerShape(17.dp))
                         .border(1.dp, if (on) Palette.Teal else Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(17.dp))
                         .clickable(enabled = reachable) { act = a }.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
@@ -297,8 +297,8 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
                 e.pattern.forEachIndexed { i, m ->
                     val on = i == move
                     Text(
-                        e.attackName(m), color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.height(36.dp).background(Palette.NightHigh, RoundedCornerShape(18.dp))
+                        "${i + 1} · ${e.attackName(m)}", color = if (on) Palette.Gold else Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.heightIn(min = 48.dp).background(Palette.NightHigh, RoundedCornerShape(18.dp))
                             .border(if (on) 1.5.dp else 1.dp, if (on) Palette.Gold else Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
                             .clickable { move = i }.padding(horizontal = 14.dp, vertical = 9.dp),
                     )
@@ -306,7 +306,8 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             }
             e.pattern.getOrNull(move)?.let { m ->
                 Column(Modifier.fillMaxWidth().background(Palette.NightHigh, RoundedCornerShape(14.dp)).border(1.dp, Palette.Mist.copy(alpha = 0.2f), RoundedCornerShape(14.dp)).padding(12.dp)) {
-                    Text("${move + 1} · ${e.namedIntent(m)}", color = Palette.Lilac, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("${move + 1} · ${e.attackName(m)}", color = Palette.GoldPale, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                    Text(m.intent(), color = m.effectColor(), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                     Text(com.starwright.game.ui.info.Markup.render(InfoText.moveDetails(e, m)), color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
                 }
             }
@@ -339,7 +340,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
 @Composable
 private fun RoundNav(text: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).alpha(if (enabled) 1f else 0.35f).background(Palette.NightHigh, CircleShape).border(1.dp, Palette.Mist.copy(alpha = 0.4f), CircleShape).clickable(enabled = enabled, onClick = onClick),
+        Modifier.size(48.dp).alpha(if (enabled) 1f else 0.35f).background(Palette.NightHigh, CircleShape).border(1.dp, Palette.Mist.copy(alpha = 0.4f), CircleShape).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = Palette.GoldPale, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
 }
@@ -353,9 +354,9 @@ internal fun StatTile(icon: String, iconColor: Color, value: String, label: Stri
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(icon, color = iconColor, fontSize = 14.sp)
             Spacer(Modifier.width(4.dp))
-            Text(value, color = Palette.GoldPale, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 20.sp, maxLines = 1)
+            CellLabel(value, Palette.GoldPale, Modifier.height(26.dp), size = 20)
         }
-        Text(label, color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        CellLabel(label, Palette.Mist, Modifier.height(22.dp), size = 12)
     }
 }
 

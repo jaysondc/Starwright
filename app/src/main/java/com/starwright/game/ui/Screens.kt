@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.Animatable
@@ -53,7 +50,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -65,10 +61,6 @@ import com.starwright.game.logic.EnemyDef
 import com.starwright.game.logic.Role
 import com.starwright.game.logic.Inventory
 import com.starwright.game.logic.Item
-import com.starwright.game.logic.Levels
-import com.starwright.game.ui.art.Starfield
-import com.starwright.game.ui.art.drawEnemy
-import com.starwright.game.ui.art.drawHero
 import com.starwright.game.ui.art.rememberIdlePhase
 import com.starwright.game.BuildConfig
 import com.starwright.game.logic.Loadout
@@ -146,6 +138,16 @@ private fun MapScreen(vm: GameViewModel) {
 private fun AchievementBanner(vm: GameViewModel) {
     val banners by vm.banners.collectAsStateWithLifecycle()
     val current = banners.firstOrNull() ?: return
+    val stage by vm.stage.collectAsStateWithLifecycle()
+    val leaving by vm.leaveAsk.collectAsStateWithLifecycle()
+    val screen by vm.screen.collectAsStateWithLifecycle()
+    val info = LocalInfo.current
+    val tent by vm.tent.collectAsStateWithLifecycle()
+    val area by vm.confirmArea.collectAsStateWithLifecycle()
+    val found by vm.found.collectAsStateWithLifecycle()
+    if (info.card != null || info.inspecting || leaving || stage.scene != null ||
+        tent != null || area != null || found != null ||
+        screen is Screen.Battle && stage.busy) return
     val slide = remember(current) { Animatable(0f) }
     LaunchedEffect(current) {
         slide.animateTo(1f, spring(dampingRatio = 0.6f))

@@ -74,7 +74,7 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         val diamonds = visit.profile.history.progress.mastered.size
         Text("${Mastery.title(diamonds)} · ◆ $diamonds / 30", color = Palette.Gold)
         Mastery.milestones.entries.firstOrNull { it.key > diamonds }?.let {
-            Text("Next · ${it.value} at ${it.key} diamonds", style = MaterialTheme.typography.bodySmall)
+            Text("Next · ${it.value} at ${it.key} ${if (it.key == 1) "diamond" else "diamonds"}", style = MaterialTheme.typography.bodySmall)
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(Modifier.widthIn(max = 370.dp)) {
@@ -101,7 +101,7 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         if (capacity.companionSlots == 0) {
             Locked("Locked · Chapter 3", "Defeat the Chapter 3 guardian to recruit Tansy.")
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Charms.campaignGear.filter { it.familiar && it in options.companions }.forEach { c ->
                     val known = c in options.companions
                     Socket(c.label, known, known, gear.companion == c, if (known) InfoText.charm(c) else InfoCard("Companion", listOf(c.effect, c.earnedBy)),
@@ -146,38 +146,33 @@ private fun Chest(visit: TentVisit, select: (ExpeditionSetup) -> Unit) {
             } } }, confirmButton = { TextButton({ swap = null }) { Text("Cancel") } })
     }
     val wood = RoundedCornerShape(15.dp)
-    Column(Modifier.fillMaxWidth().background(Color(0xFF492832), wood).border(2.dp, Palette.Brass, wood).padding(7.dp),
+    Column(Modifier.fillMaxWidth().background(Palette.NightHigh, wood).border(2.dp, Palette.Brass, wood).padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Items.campaignItems.forEach { item ->
                 val available = stock[item] > 0
                 val known = available || item in visit.profile.history.discovered
                 val count = if (item == Item.DEWDROP && options.offersTemporaryDewdrop) "1★" else "×${stock[item]}"
                 val card = InfoCard(if (known) item.label else "Unfound item",
                     if (known) listOf(item.effect, if (available) count else "Out of stock") else listOf(item.effect, "Find this in battle."))
-                Socket(item.label, known, available, item in gear.belt, card, Modifier.weight(1f).aspectRatio(.84f),
-                    count, { drawItemIcon(item) }) {
-                    // Supplies travel with Wren automatically.
-                }
+                Socket(item.label, known, available, item in gear.belt, card, Modifier.size(52.dp, 60.dp),
+                    count, { drawItemIcon(item) }, choose = null)
             }
         }
         HorizontalDivider(color = Palette.Brass)
-        guardianChestRows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                row.forEach { c ->
-                    val retired = Charms.upgrades[c] in options.charms
-                    val owned = c in options.charms
-                    val card = when {
-                        owned -> InfoCard(c.label, listOf(c.description, c.earnedBy, "◆ Upgraded positions unlock at 3 and 10 diamonds."), subject = com.starwright.game.ui.info.Keyword.CHARM)
-                        retired -> InfoCard(c.label, listOf("Upgraded to ${Charms.upgrades[c]?.label}."))
-                        else -> InfoCard("Unfound charm", listOf(c.effect, c.earnedBy))
-                    }
-                    Socket(c.label, owned || retired, owned, c in gear.charms, card, Modifier.weight(1f).aspectRatio(1f),
-                        if (retired) "↑" else "", { drawMedallion(c, owned || retired) }) {
-                        toggle(c, c.label, gear.charms, visit.capacity.charmSlots, Charm::label) { select(gear.copy(charms = it)) }
-                    }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            guardianChestRows.flatten().forEach { c ->
+                val retired = Charms.upgrades[c] in options.charms
+                val owned = c in options.charms
+                val card = when {
+                    owned -> InfoCard(c.label, listOf(c.description, c.earnedBy, "◆ Upgraded positions unlock at 3 and 10 diamonds."), subject = com.starwright.game.ui.info.Keyword.CHARM)
+                    retired -> InfoCard(c.label, listOf("Upgraded to ${Charms.upgrades[c]?.label}."))
+                    else -> InfoCard("Unfound charm", listOf(c.effect, c.earnedBy))
                 }
-                repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
+                Socket(c.label, owned || retired, owned, c in gear.charms, card, Modifier.size(52.dp),
+                    if (retired) "↑" else "", { drawMedallion(c, owned || retired) }) {
+                    toggle(c, c.label, gear.charms, visit.capacity.charmSlots, Charm::label) { select(gear.copy(charms = it)) }
+                }
             }
         }
     }
@@ -185,12 +180,12 @@ private fun Chest(visit: TentVisit, select: (ExpeditionSetup) -> Unit) {
 
 @Composable
 private fun Socket(label: String, known: Boolean, available: Boolean, equipped: Boolean, card: InfoCard,
-    modifier: Modifier, count: String = "", icon: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit, choose: () -> Unit) {
+    modifier: Modifier, count: String = "", icon: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit, choose: (() -> Unit)?) {
     val info = LocalInfo.current
     val shape = RoundedCornerShape(9.dp)
-    Box(modifier.background(if (equipped) Color(0xFF195252) else Color(0xFF261926), shape)
-        .border(if (equipped) 2.dp else 1.dp, if (equipped) Palette.Mint else Color(0xFF845045), shape)
-        .holdForInfo({ card }, { if (available) choose() else info.show(card, 0f, sticky = true) },
+    Box(modifier.background(if (equipped) Palette.Dusk else Palette.Night, shape)
+        .border(if (equipped) 2.dp else 1.dp, if (equipped) Palette.Teal else Palette.BrassDark, shape)
+        .holdForInfo({ card }, { if (available && choose != null) choose() else info.show(card, 0f, sticky = true) },
             tapLabel = if (known) label else card.title), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxWidth(.74f).aspectRatio(1f).graphicsLayer {
             alpha = when {

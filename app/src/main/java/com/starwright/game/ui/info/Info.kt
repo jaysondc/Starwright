@@ -1,5 +1,11 @@
 package com.starwright.game.ui.info
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,6 +56,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import com.starwright.game.ui.adaptive.LocalPosture
+import com.starwright.game.ui.adaptive.Posture
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -80,6 +89,8 @@ private const val HOLD_MS = 250L
 /** Shows one info card at a time. Hold-cards hide on release; sticky cards stay until tapped away. */
 @Stable
 class InfoController {
+    var inspecting by mutableStateOf(false)
+    internal var highlighted by mutableStateOf<HintTarget?>(null)
     var card by mutableStateOf<InfoCard?>(null)
         private set
     var showAtBottom by mutableStateOf(false)
@@ -130,10 +141,12 @@ class InfoController {
     }
 
     fun hide() {
+        highlighted = null
         if (!sticky) card = null
     }
 
     fun dismiss() {
+        highlighted = null
         card = null
         sticky = false
     }
@@ -172,15 +185,32 @@ fun Modifier.holdForInfo(
         onDispose { info.targets.remove(target) }
     }
 
+    var pressed by remember { mutableStateOf(false) }
+    val tint = animateFloatAsState(if (pressed) .14f else 0f, tween(if (pressed) 80 else 120), label = "press")
     this
-        .onGloballyPositioned { val b = it.boundsInWindow(); anchorY = b.center.y; coordinates = it }
+        .drawWithContent {
+            drawContent()
+            if (tint.value > 0f) drawRoundRect(Color.White.copy(alpha = tint.value), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
+            if (info.highlighted === target) drawRoundRect(Palette.Gold, style = Stroke(3.dp.toPx()),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
+        }
+        .onGloballyPositioned {
+            val b = it.boundsInWindow()
+            anchorY = b.center.y
+            coordinates = it
+        }
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 var released = false
-                val beforeTimeout = withTimeoutOrNull(minOf(HOLD_MS, viewConfiguration.longPressTimeoutMillis)) {
-                    released = waitForUpOrCancellation() != null
-                    true
+                pressed = true
+                val beforeTimeout = try {
+                    withTimeoutOrNull(minOf(HOLD_MS, viewConfiguration.longPressTimeoutMillis)) {
+                        released = waitForUpOrCancellation() != null
+                        true
+                    }
+                } finally {
+                    pressed = false
                 }
                 if (beforeTimeout == null) {
                     // Held: explain until the finger lifts.
@@ -195,6 +225,7 @@ fun Modifier.holdForInfo(
                             selected = next
                             shown = next.card()
                         }
+                        info.highlighted = selected
                         info.show(shown, point.y, anchor = point)
                     }
                     showAt(currentEvent.changes.firstOrNull { it.id == down.id }?.position ?: down.position)
@@ -236,17 +267,58 @@ fun Modifier.holdForInfo(
         }
 }
 
+/** Put a held card in the opposite pane. Keep the dismiss scrim across the whole window. */
+private fun Modifier.hintPane(anchor: Offset?) = composed {
+    val posture = LocalPosture.current
+    if (posture == Posture.Flat) return@composed this
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    onGloballyPositioned { origin = it.positionInWindow() }.layout { child, bounds ->
+        val width = bounds.maxWidth
+        val height = bounds.maxHeight
+        val horizontal = posture is Posture.Tabletop
+        val range = when (posture) {
+            is Posture.Book -> hintRange(width, posture.hinge.left - origin.x, posture.hinge.right - origin.x,
+                anchor?.x?.minus(origin.x))
+            is Posture.Tabletop -> hintRange(height, posture.hinge.top - origin.y, posture.hinge.bottom - origin.y,
+                anchor?.y?.minus(origin.y))
+            Posture.Flat -> 0 to width
+        }
+        val span = range.second - range.first
+        val pane = child.measure(if (horizontal) bounds.copy(minHeight = span, maxHeight = span)
+            else bounds.copy(minWidth = span, maxWidth = span))
+        layout(width, height) { pane.place(if (horizontal) 0 else range.first, if (horizontal) range.first else 0) }
+    }
+}
+
 /** Draws the current card. Place it last in a full-screen Box so it floats above everything. */
 @Composable
 fun InfoOverlay(modifier: Modifier = Modifier) {
     val info = LocalInfo.current
+    if (info.sticky || info.inspecting) BackHandler {
+        info.inspecting = false
+        info.dismiss()
+    }
+    if (info.inspecting) {
+        // A separate input surface prevents an inspection tap or drag from changing the board.
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        Box(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }
+            .border(3.dp, Palette.Gold)
+            .pointerInput(info) {
+                detectTapGestures { local ->
+                    val point = origin + local
+                    info.inspecting = false
+                    info.targetAt(point)?.let { info.show(it.card(), point.y, sticky = true) }
+                }
+            })
+        return
+    }
     val card = info.card
     val anchor = info.anchor
     if (anchor != null && !info.sticky && card != null) {
         var origin by remember { mutableStateOf<Offset?>(null) }
         val scroll = rememberScrollState()
         androidx.compose.runtime.SideEffect { info.heldScroll = scroll }
-        BoxWithConstraints(modifier.fillMaxSize().safeDrawingPadding().padding(12.dp).onGloballyPositioned { origin = it.positionInWindow() }) {
+        BoxWithConstraints(modifier.fillMaxSize().hintPane(anchor).safeDrawingPadding().padding(12.dp).onGloballyPositioned { origin = it.positionInWindow() }) {
             val wide = maxWidth >= 720.dp
             Layout(
                 content = { Box(Modifier.verticalScroll(scroll)) { CardBlock(card, sticky = false, wide = wide) } },
@@ -267,10 +339,10 @@ fun InfoOverlay(modifier: Modifier = Modifier) {
         .background(Color.Black.copy(alpha = 0.35f))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { info.dismiss() }
     else Modifier
-    BoxWithConstraints(modifier.fillMaxSize().then(scrim).safeDrawingPadding().padding(12.dp), contentAlignment = if (info.showAtBottom) Alignment.BottomCenter else Alignment.TopCenter) {
+    BoxWithConstraints(modifier.fillMaxSize().then(scrim).hintPane(anchor).safeDrawingPadding().padding(12.dp), contentAlignment = if (info.showAtBottom) Alignment.BottomCenter else Alignment.TopCenter) {
         // Wide screens put the glossary beside the card; phones stack it underneath.
         val wide = maxWidth >= 720.dp
-        AnimatedVisibility(visible = card != null, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(visible = card != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
             val shown = card ?: return@AnimatedVisibility
             Box(Modifier.verticalScroll(rememberScrollState())) { CardBlock(shown, info.sticky, wide) }
         }
@@ -306,6 +378,13 @@ private fun MainCard(card: InfoCard, sticky: Boolean, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(card.title, style = MaterialTheme.typography.titleMedium, color = card.subject?.color ?: Palette.Gold)
+        if (sticky && card.title == "How to play") {
+            val controller = LocalInfo.current
+            androidx.compose.material3.TextButton(onClick = {
+                controller.dismiss()
+                controller.inspecting = true
+            }) { Text("Inspect · Tap a target or Back to cancel") }
+        }
         card.lines.forEach { line -> Text(Markup.render(line), fontSize = 15.sp, lineHeight = 20.sp) }
         if (sticky) Text("Tap anywhere to close", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
     }

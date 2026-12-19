@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -99,13 +100,18 @@ fun AdaptiveSplit(
 
                 boxWidth > boxHeight * 1.1f && (boxWidth >= 600.dp || boxHeight < 480.dp) -> Row(Modifier.fillMaxSize()) {
                     // Short landscape phones give the board more room; big screens split closer to even.
-                    val sceneShare = if (boxHeight < 480.dp) 0.36f else 0.45f
-                    first(Modifier.fillMaxHeight().weight(sceneShare), SplitMode.SIDE_BY_SIDE)
-                    second(Modifier.fillMaxHeight().weight(1f - sceneShare), SplitMode.SIDE_BY_SIDE)
+                    val sceneShare = when {
+                        boxHeight < 290.dp -> .515f
+                        boxHeight < 365.dp -> .49f
+                        else -> .45f
+                    }
+                    val topGap = if (boxHeight < 260.dp) 4.dp else 8.dp
+                    first(Modifier.fillMaxHeight().weight(sceneShare).padding(top = topGap), SplitMode.SIDE_BY_SIDE)
+                    second(Modifier.fillMaxHeight().weight(1f - sceneShare).padding(top = topGap), SplitMode.SIDE_BY_SIDE)
                 }
 
                 else -> Column(Modifier.fillMaxSize()) {
-                    val sceneShare = if (boxHeight < 640.dp) 0.32f else 0.38f
+                    val sceneShare = minOf(.40f, maxOf(144.dp, boxHeight - 361.dp) / boxHeight)
                     first(Modifier.fillMaxWidth().weight(sceneShare), SplitMode.STACKED)
                     second(Modifier.fillMaxWidth().weight(1f - sceneShare), SplitMode.STACKED)
                 }

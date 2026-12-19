@@ -10,15 +10,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.starwright.game.ui.theme.CellLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -77,7 +80,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Where each of an act's ten chapters sits on the chart (390 × 600 design units), from the shore up to the gate. */
-private val NODES = listOf(80f to 520f, 200f to 490f, 310f to 450f, 230f to 400f, 110f to 370f, 80f to 300f, 190f to 262f, 310f to 226f, 244f to 166f, 130f to 118f)
+// Two inward-facing labels per bend leave a clear lane even on a 320dp cover display.
+private val NODES = listOf(
+    52f to 530f, 332f to 500f, 326f to 424f, 64f to 396f,
+    58f to 322f, 336f to 296f, 330f to 220f, 62f to 194f,
+    54f to 120f, 332f to 106f,
+)
 
 private enum class Mark { DONE, NOW, AHEAD, LOCKED }
 
@@ -109,101 +117,104 @@ fun StarChart(
     val hop by tw.animateFloat(0f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "hop")
     val clock by tw.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "clock")
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Night)) {
-        val sheetH = 268.dp
-        val chartH = maxHeight - sheetH + 24.dp
-        val sx = with(density) { maxWidth.toPx() } / 390f
-        val sy = with(density) { chartH.toPx() } / 600f
-        fun at(i: Int) = NODES[i].let { (x, y) -> Offset(x * sx, y * sy) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Night).safeDrawingPadding()) {
+        // The chart and chapter details share a page. A long path must not consume the action.
+        val chartH = maxOf(510.dp, maxHeight - 340.dp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().height(chartH + 54.dp)) {
+                val chartWidth = this@BoxWithConstraints.maxWidth
+                val sx = with(density) { chartWidth.toPx() } / 390f
+                val sy = with(density) { chartH.toPx() } / 600f
+                fun at(i: Int) = NODES[i].let { (x, y) -> Offset(x * sx, y * sy + with(density) { 54.dp.toPx() }) }
 
-        Canvas(Modifier.fillMaxWidth().height(chartH)) { drawChart(sx, sy, clock * 60_000f, act, chapters.size) }
+                Canvas(Modifier.fillMaxWidth().offset(y = 54.dp).height(chartH)) { drawChart(sx, sy, clock * 60_000f, act, chapters.size) }
 
-        // Header.
-        Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            // Back to the title screen: a big round button, easy to hit.
-            Box(
-                Modifier.padding(end = 12.dp).size(48.dp).background(Palette.NightHigh, CircleShape).border(1.5.dp, Palette.Gold.copy(alpha = 0.5f), CircleShape)
-                    .clickable(onClickLabel = "Main menu", onClick = onTitle)
-                    .semantics { contentDescription = "Main menu" },
-                contentAlignment = Alignment.Center,
-            ) { Canvas(Modifier.size(22.dp)) { drawHomeIcon(Palette.Gold) } }
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (acts.size > 1) Text("‹ ", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.clickable {
-                        val prev = acts.getOrNull(acts.indexOf(act) - 1)
-                        prev?.let { a -> Campaign.chapters.lastOrNull { it.act == a && Campaign.isChapterOpen(it, beaten) }?.let { onPickChapter(it.number) } }
-                    })
-                    Text("ACT ${roman(act.number)} · ${act.title.uppercase()}", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    if (acts.size > 1) {
-                        val next = acts.getOrNull(acts.indexOf(act) + 1)
-                        val nextOpen = next?.let { a -> Campaign.chapters.lastOrNull { it.act == a && Campaign.isChapterOpen(it, beaten) } }
-                        Text(" ›", color = if (nextOpen != null) Palette.Gold else Palette.Dusk, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
-                            modifier = Modifier.clickable(enabled = nextOpen != null) { nextOpen?.let { onPickChapter(it.number) } })
+                // Header.
+                Row(
+                    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    // Back to the title screen: a big round button, easy to hit.
+                    Box(
+                        Modifier.padding(end = 12.dp).size(48.dp).background(Palette.NightHigh, CircleShape).border(1.5.dp, Palette.Gold.copy(alpha = 0.5f), CircleShape)
+                            .clickable(onClickLabel = "Main menu", onClick = onTitle)
+                            .semantics { contentDescription = "Main menu" },
+                        contentAlignment = Alignment.Center,
+                    ) { Canvas(Modifier.size(22.dp)) { drawHomeIcon(Palette.Gold) } }
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            fun chapterAt(delta: Int) = acts.getOrNull(acts.indexOf(act) + delta)?.let { a ->
+                                Campaign.chapters.lastOrNull { it.act == a && Campaign.isChapterOpen(it, beaten) }
+                            }
+                            val prev = chapterAt(-1)
+                            val next = chapterAt(1)
+                            Box(Modifier.size(48.dp).clickable(enabled = prev != null, onClickLabel = "Previous act") {
+                                prev?.let { onPickChapter(it.number) }
+                            }, contentAlignment = Alignment.Center) { CellLabel("‹", if (prev != null) Palette.Gold else Palette.Mist, size = 24) }
+                            CellLabel("Act ${roman(act.number)} · ${act.title}", Palette.GoldPale, Modifier.weight(1f).height(48.dp), lines = 2)
+                            Box(Modifier.size(48.dp).clickable(enabled = next != null, onClickLabel = "Next act") {
+                                next?.let { onPickChapter(it.number) }
+                            }, contentAlignment = Alignment.Center) { CellLabel("›", if (next != null) Palette.Gold else Palette.Mist, size = 24) }
+                        }
+                        CellLabel("Wren's Star Chart", Palette.GoldPale, Modifier.fillMaxWidth().height(30.dp), size = 23)
+                        CellLabel("✦ ${progress.relit.size} relit  ◆ ${progress.mastered.size} mastered  ·  Lv ${Levels.levelFor(history.xp)}",
+                            Palette.Mist, Modifier.fillMaxWidth().height(20.dp), size = 12)
+                    }
+                    Box(Modifier.size(65.dp, 48.dp).background(Palette.NightHigh, RoundedCornerShape(22.dp))
+                        .clickable(onClick = onCodex), contentAlignment = Alignment.Center) { CellLabel("Codex", Palette.Gold) }
+                }
+
+                // The chapters.
+                chapters.forEachIndexed { i, c ->
+                    val p = at(i.coerceAtMost(NODES.lastIndex))
+                    val open = Campaign.isChapterOpen(c, beaten)
+                    val relit = Campaign.isRelit(c, beaten)
+                    val isCurrent = c == current
+                    val isPicked = c == selected
+                    val right = NODES[i.coerceAtMost(NODES.lastIndex)].first < 200f
+                    val nodeX = with(density) { (p.x).toDp() }
+                    val nodeY = with(density) { (p.y).toDp() }
+                    Box(Modifier.offset(x = nodeX - 24.dp, y = nodeY - 24.dp).size(48.dp).alpha(if (open) 1f else 0.5f)) {
+                        if (isCurrent) Box(Modifier.offset((-6).dp, (-6).dp).size(56.dp).graphicsLayer { val s = 1f + 0.12f * halo; scaleX = s; scaleY = s; alpha = 0.9f - 0.6f * halo }.border(2.dp, Palette.Gold, CircleShape))
+                        Box(
+                            Modifier.fillMaxSize()
+                                .then(if (isPicked) Modifier.border(3.dp, Palette.GoldPale, CircleShape) else if (!isCurrent) Modifier.border(1.5.dp, Palette.Mist.copy(alpha = 0.45f), CircleShape) else Modifier)
+                                .clickable { onPickChapter(c.number) }
+                                .padding(if (isPicked) 3.dp else 0.dp)
+                                .background(when { isCurrent -> Palette.Gold; relit -> Palette.Mint; isPicked -> Palette.Dusk; else -> Palette.NightHigh }, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(c.number.toString(), color = if (isCurrent || relit) Palette.Ink else Palette.Mist, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        }
+                    }
+                    if (c.number in progress.mastered) Text(
+                        "◆", color = Palette.Gold, fontSize = 14.sp,
+                        modifier = Modifier.offset(nodeX + 9.dp, nodeY + 6.dp).background(Palette.Night, CircleShape).padding(horizontal = 3.dp),
+                    )
+                    val labelWidth = minOf(124.dp, chartWidth / 3 - 28.dp)
+                    CellLabel(c.title, if (isCurrent || isPicked) Palette.GoldPale else Palette.Mist,
+                        Modifier.offset(x = if (right) nodeX + 28.dp else nodeX - 28.dp - labelWidth, y = nodeY - 16.dp)
+                            .size(labelWidth, 32.dp).background(Palette.Night.copy(alpha = .87f), RoundedCornerShape(10.dp)).alpha(if (open) 1f else 0.85f), lines = 2, size = 12)
+                }
+                // Wren's pin on the chapter she's in.
+                val ci = chapters.indexOf(current)
+                if (ci >= 0) {
+                    val p = at(ci.coerceAtMost(NODES.lastIndex))
+                    Canvas(Modifier.offset { IntOffset((p.x - 13.dp.toPx()).roundToInt(), (p.y - 60.dp.toPx() - hop * 5.dp.toPx()).roundToInt()) }.size(26.dp, 32.dp)) {
+                        val u = size.width / 26f
+                        val pin = Path().apply { moveTo(13 * u, 31 * u); lineTo(3 * u, 14 * u); arcTo(androidx.compose.ui.geometry.Rect(3 * u, 1 * u, 23 * u, 21 * u), 154f, 232f, false); close() }
+                        drawPath(pin, Color(0xFF2E3F8F)); drawPath(pin, Palette.Gold, style = Stroke(1.5f * u))
+                        drawCircle(Color(0xFFF4D3B8), radius = 5.5f * u, center = Offset(13 * u, 11 * u))
+                        drawPath(Path().apply { moveTo(7 * u, 11 * u); quadraticTo(8 * u, 4 * u, 13 * u, 4 * u); quadraticTo(18 * u, 4 * u, 19 * u, 11 * u); quadraticTo(16 * u, 7 * u, 13 * u, 7 * u); quadraticTo(10 * u, 7 * u, 7 * u, 11 * u); close() }, Color(0xFF24337A))
                     }
                 }
-                Text("Wren's Star Chart", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Palette.GoldPale)
-                Text("✦ ${progress.relit.size} relit  ◆ ${progress.mastered.size} mastered  ·  Lv ${Levels.levelFor(history.xp)}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-            Text(
-                "Codex", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp,
-                modifier = Modifier.height(44.dp).background(Palette.NightHigh, RoundedCornerShape(22.dp)).border(1.dp, Palette.Gold.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
-                    .clickable(onClick = onCodex).padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-        }
 
-        // The chapters.
-        chapters.forEachIndexed { i, c ->
-            val p = at(i.coerceAtMost(NODES.lastIndex))
-            val open = Campaign.isChapterOpen(c, beaten)
-            val relit = Campaign.isRelit(c, beaten)
-            val isCurrent = c == current
-            val isPicked = c == selected
-            val right = NODES[i.coerceAtMost(NODES.lastIndex)].first < 200f
-            val nodeX = with(density) { (p.x).toDp() }
-            val nodeY = with(density) { (p.y).toDp() }
-            Box(Modifier.offset(x = nodeX - 22.dp, y = nodeY - 22.dp).size(44.dp).alpha(if (open) 1f else 0.5f)) {
-                if (isCurrent) Box(Modifier.offset((-6).dp, (-6).dp).size(56.dp).graphicsLayer { val s = 1f + 0.12f * halo; scaleX = s; scaleY = s; alpha = 0.9f - 0.6f * halo }.border(2.dp, Palette.Gold, CircleShape))
-                Box(
-                    Modifier.fillMaxSize()
-                        .then(if (isPicked) Modifier.border(3.dp, Palette.GoldPale, CircleShape) else if (!isCurrent) Modifier.border(1.5.dp, Palette.Mist.copy(alpha = 0.45f), CircleShape) else Modifier)
-                        .padding(if (isPicked) 3.dp else 0.dp)
-                        .background(when { isCurrent -> Palette.Gold; relit -> Palette.Mint; isPicked -> Palette.Dusk; else -> Palette.NightHigh }, CircleShape)
-                        .clickable { onPickChapter(c.number) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(c.number.toString(), color = if (isCurrent || relit) Palette.Ink else Palette.Mist, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
             }
-            if (c.number in progress.mastered) Text(
-                "◆", color = Palette.Gold, fontSize = 14.sp,
-                modifier = Modifier.offset(nodeX + 9.dp, nodeY + 6.dp).background(Palette.Night, CircleShape).padding(horizontal = 3.dp),
-            )
-            Text(
-                c.title, color = if (isCurrent || isPicked) Palette.GoldPale else Palette.Mist, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 13.sp,
-                textAlign = if (right) TextAlign.Start else TextAlign.End, maxLines = 2,
-                modifier = Modifier.width(78.dp).offset(x = if (right) nodeX + 28.dp else nodeX - 106.dp, y = nodeY - 14.dp).alpha(if (open) 1f else 0.5f),
+            ChapterSheet(
+                chapter = selected, history = history, beaten = beaten, paused = paused, onArea = onArea, onResume = onResume,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
-        // Wren's pin on the chapter she's in.
-        val ci = chapters.indexOf(current)
-        if (ci >= 0) {
-            val p = at(ci.coerceAtMost(NODES.lastIndex))
-            Canvas(Modifier.offset { IntOffset((p.x - 13.dp.toPx()).roundToInt(), (p.y - 60.dp.toPx() - hop * 5.dp.toPx()).roundToInt()) }.size(26.dp, 32.dp)) {
-                val u = size.width / 26f
-                val pin = Path().apply { moveTo(13 * u, 31 * u); lineTo(3 * u, 14 * u); arcTo(androidx.compose.ui.geometry.Rect(3 * u, 1 * u, 23 * u, 21 * u), 154f, 232f, false); close() }
-                drawPath(pin, Color(0xFF2E3F8F)); drawPath(pin, Palette.Gold, style = Stroke(1.5f * u))
-                drawCircle(Color(0xFFF4D3B8), radius = 5.5f * u, center = Offset(13 * u, 11 * u))
-                drawPath(Path().apply { moveTo(7 * u, 11 * u); quadraticTo(8 * u, 4 * u, 13 * u, 4 * u); quadraticTo(18 * u, 4 * u, 19 * u, 11 * u); quadraticTo(16 * u, 7 * u, 13 * u, 7 * u); quadraticTo(10 * u, 7 * u, 7 * u, 11 * u); close() }, Color(0xFF24337A))
-            }
-        }
-
-        ChapterSheet(
-            chapter = selected, history = history, beaten = beaten, paused = paused, onArea = onArea, onResume = onResume,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetH + 24.dp),
-        )
     }
 }
 
@@ -223,10 +234,10 @@ private fun DrawScope.drawChart(sx: Float, sy: Float, t: Float, act: Act, count:
     drawRect(Brush.radialGradient(listOf(Palette.Dusk, Palette.Night), center = Offset(size.width * 0.5f, size.height * 0.9f), radius = size.maxDimension * 0.9f))
     val c = Offset(195 * sx, 640 * sy)
     listOf(180f, 300f, 420f, 540f).forEach { r -> drawCircle(Palette.Gold.copy(alpha = 0.09f), radius = r * sx, center = c, style = Stroke(1.dp.toPx())) }
-    listOf(-60f to 40f, 80f to 0f, 195f to 0f, 310f to 0f, 450f to 40f).forEach { (x, y) -> drawLine(Palette.Gold.copy(alpha = 0.09f), c, Offset(x * sx, y * sy), 1.dp.toPx()) }
+    listOf(-60f to 40f, 80f to 0f, 195f to 0f, 310f to 0f, 450f to 40f).forEach { (x, y) -> drawLine(Palette.Gold.copy(alpha = 0.09f), c, Offset(x * sx, y * sy + with(density) { 54.dp.toPx() }), 1.dp.toPx()) }
     listOf(Triple(30f, 110f, 3000f), Triple(356f, 90f, 2400f), Triple(270f, 130f, 3600f), Triple(60f, 230f, 2800f), Triple(352f, 300f, 3300f), Triple(160f, 200f, 2200f), Triple(30f, 420f, 3900f), Triple(365f, 470f, 2600f)).forEachIndexed { i, (x, y, d) ->
         val a = 0.2f + 0.8f * (0.5f + 0.5f * sin((t / d + i * 0.37f) * 6.283f))
-        drawCircle(Palette.GoldPale.copy(alpha = a), radius = 1.3f * sx, center = Offset(x * sx, y * sy))
+        drawCircle(Palette.GoldPale.copy(alpha = a), radius = 1.3f * sx, center = Offset(x * sx, y * sy + with(density) { 54.dp.toPx() }))
     }
     listOf(Triple(180f, 46f, 38_000f), Triple(330f, 60f, 52_000f)).forEach { (y, rx, d) ->
         val x = -40f + ((t % d) / d) * 460f
@@ -294,7 +305,7 @@ private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: S
                 Text("CHAPTER ${chapter.number}", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp)
                 Text(chapter.title, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Palette.GoldPale, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.clickable { recordsOpen = true }.padding(4.dp)) {
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.clickable { recordsOpen = true }.heightIn(min = 48.dp).padding(4.dp)) {
                 Text(when {
                     chapter.number in history.progress.mastered -> "✦ Relit  ◆ Mastered"
                     chapter.number in history.progress.relit -> "✦ Relit  ◇"
@@ -305,7 +316,7 @@ private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: S
             }
         }
         chapter.theme?.let { theme ->
-            Row(Modifier.holdForInfo(card = { InfoText.theme(theme) })) {
+            Row(Modifier.holdForInfo(card = { InfoText.theme(theme) }).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Bonus words: ", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 Text(theme.label, color = Color(0xFFFF9AA5), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
             }
@@ -322,7 +333,7 @@ private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: S
             }
             if (pausedHere != null) {
                 Text("Restart area", color = Palette.Rose,
-                    modifier = Modifier.clickable { onArea(chapter.number) }.padding(6.dp))
+                    modifier = Modifier.clickable { onArea(chapter.number) }.heightIn(min = 48.dp).padding(6.dp))
             }
             val label = when {
                 pausedHere != null -> "Resume · ${pausedHere.state.enemy.name} · turn ${pausedHere.state.turn}"
@@ -352,13 +363,12 @@ private fun FightDot(place: Int, e: EnemyDef, beaten: Set<String>, paused: Pause
     val now = if (paused != null) paused.index == index else !done && place == 0
     val mark = when { now -> Mark.NOW; done -> Mark.DONE; else -> Mark.AHEAD }
     val elite = e.role == Role.ELITE
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.holdForInfo(card = { InfoText.enemy(e) }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(
-            Modifier.size(40.dp)
+            Modifier.size(48.dp)
                 .then(when { now -> Modifier.border(3.dp, Palette.GoldPale, CircleShape); e.boss -> Modifier.border(2.dp, Palette.Rose, CircleShape); elite -> Modifier.border(2.dp, Color(0xFFFF9AA5), CircleShape); else -> Modifier })
                 .padding(if (now) 3.dp else 0.dp)
-                .background(when (mark) { Mark.DONE -> Palette.Mint; Mark.NOW -> Palette.Gold; else -> Palette.Dusk }, CircleShape)
-                .holdForInfo(card = { InfoText.enemy(e) }),
+                .background(when (mark) { Mark.DONE -> Palette.Mint; Mark.NOW -> Palette.Gold; else -> Palette.Dusk }, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(

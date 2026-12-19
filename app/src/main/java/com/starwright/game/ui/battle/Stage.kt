@@ -1,6 +1,11 @@
 package com.starwright.game.ui.battle
 
-import com.starwright.game.logic.signature
+import com.starwright.game.ui.theme.CellLabel
+
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -13,7 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import com.starwright.game.ui.info.KeyColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,7 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -63,17 +68,10 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.starwright.game.BuildConfig
-import com.starwright.game.logic.BattleEngine
 import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.EnemyMove
@@ -101,7 +99,6 @@ import com.starwright.game.ui.battle.fx.drawStarBeats
 import com.starwright.game.ui.info.InfoText
 import com.starwright.game.ui.info.LocalInfo
 import com.starwright.game.ui.info.holdForInfo
-import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -121,8 +118,24 @@ internal fun placeLine(state: BattleState): String {
 
 /** The battle's top bar: back to the chart (or the debug screen a test battle came from), where you are, and help. */
 @Composable
-internal fun BattleHeader(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit, backLabel: String = "Map") {
+internal fun BattleHeader(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit, backLabel: String = "Map",
+    compact: Boolean = false, stage: Stage = Stage(), aim: WordPreview? = null,
+) {
     val info = LocalInfo.current
+    if (compact) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                CellLabel("‹ $backLabel", Palette.Gold)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (state.isOver || stage.scene != null) CellLabel(state.enemy.name, Palette.GoldPale, lines = 2)
+                else IntentLine(state, aim, stage)
+            }
+            Box(Modifier.size(48.dp).clickable { info.show(InfoText.help(), 0f, sticky = true) },
+                contentAlignment = Alignment.Center) { CellLabel("?", Palette.GoldPale, size = 18) }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         // A big pill, easy to hit: the whole 48dp-tall shape is the button.
         Row(
@@ -143,12 +156,12 @@ internal fun BattleHeader(state: BattleState, onBack: () -> Unit, onDebug: () ->
             Text(backLabel, color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
         }
         Column(Modifier.weight(1f).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(Campaign.chapterOf(state.enemy)?.title ?: state.enemy.name, fontFamily = Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Palette.GoldPale, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(placeLine(state) + " · turn ${state.turn}", fontSize = 11.sp, color = Palette.Mist, fontWeight = FontWeight.Bold, maxLines = 1)
+            CellLabel(Campaign.chapterOf(state.enemy)?.title ?: state.enemy.name, Palette.GoldPale, Modifier.height(24.dp), size = 16)
+            CellLabel(placeLine(state) + " · turn ${state.turn}", Palette.Mist, Modifier.height(20.dp), size = 12)
         }
         Row(Modifier.widthIn(min = 96.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (BuildConfig.DEBUG) Box(
-                Modifier.padding(end = 6.dp).size(44.dp).background(Palette.Dusk, CircleShape).clickable(onClick = onDebug),
+                Modifier.padding(end = 6.dp).size(48.dp).background(Palette.Dusk, CircleShape).clickable(onClick = onDebug),
                 contentAlignment = Alignment.Center,
             ) { Text("🐞", fontSize = 17.sp) }
             Box(
@@ -236,7 +249,6 @@ internal fun BattleStage(
     cleared: Int,
     eliteLit: Boolean = false,
     walkFrom: Int?,
-    status: com.starwright.game.ui.ExpeditionStatus? = null,
     trailLoot: List<com.starwright.game.logic.Item> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
@@ -359,8 +371,7 @@ internal fun BattleStage(
             Canvas(
                 Modifier.fillMaxSize()
                     // Scorching darkens only the creature itself, so it is drawn on its own layer while it shows.
-                    .graphicsLayer { clock.value; compositingStrategy = if (sfx.char > 0.005f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-                    .holdForInfo(card = { InfoText.enemy(state.enemy, state.enemyHp, state) }),
+                    .graphicsLayer { clock.value; compositingStrategy = if (sfx.char > 0.005f) CompositingStrategy.Offscreen else CompositingStrategy.Auto },
             ) {
                 fun body() {
                     drawCreature(creature, state.enemy, clock.value, idle, state.stage)
@@ -392,7 +403,6 @@ internal fun BattleStage(
                 val fl = maxOf(base.enemyFlash, sfx.foeFlash)
                 if (fl > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.6f * fl), Color.Transparent), center = center, radius = size.minDimension / 2))
             }
-            HitPopup(state.enemyHit, skipId = if (stage.enemyAct != null) state.enemyHit?.id else remember(state.enemy.id) { state.enemyHit?.id }, modifier = Modifier.align(Alignment.Center))
 
         }
 
@@ -415,45 +425,88 @@ internal fun BattleStage(
             Modifier
                 .offset { IntOffset((heroX - 40 * rigScale).roundToInt(), (ground - 112 * rigScale).roundToInt()) }
                 .size(heroW, heroH)
-                .onGloballyPositioned { val b = it.boundsInRoot(); anchors.hero = b.center; anchors.heroSize = b.height }
-                .holdForInfo(card = { InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct) }),
-        ) {
-            HitPopup(state.heroHit, skipId = if (stage.enemyAct != null || stage.strike != null) state.heroHit?.id else remember(state.enemy.id) { state.heroHit?.id }, modifier = Modifier.align(Alignment.Center))
+                .onGloballyPositioned { val b = it.boundsInRoot(); anchors.hero = b.center; anchors.heroSize = b.height },
+        )
+        val initialEnemyHit = remember(state.enemy.id) { state.enemyHit?.id }
+        val initialHeroHit = remember(state.enemy.id) { state.heroHit?.id }
+        HitPopup(state.enemyHit, if (stage.enemyAct != null) state.enemyHit?.id else initialEnemyHit,
+            Modifier.align(Alignment.TopEnd).fillMaxWidth(.48f))
+        HitPopup(state.heroHit, if (stage.enemyAct != null || stage.strike != null) state.heroHit?.id else initialHeroHit,
+            Modifier.align(Alignment.TopStart).fillMaxWidth(.48f))
+
+        // Hit regions do not follow the artwork while it moves. The HP cells remain available
+        // even when the compact scene cannot accommodate two separate targets.
+        if (maxWidth >= 96.dp && maxHeight >= 48.dp) {
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight().holdForInfo(card = {
+                    InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct)
+                }))
+                Box(Modifier.weight(1f).fillMaxHeight().holdForInfo(card = {
+                    InfoText.enemy(state.enemy, state.enemyHp, state)
+                }))
+            }
         }
 
-        // Health across the top; the enemy's next move under its bar.
         BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground)
-        HealthOverlay(state, stage, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 
 @Composable
-private fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, status: com.starwright.game.ui.ExpeditionStatus?, modifier: Modifier) {
+internal fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, status: com.starwright.game.ui.ExpeditionStatus?, compact: Boolean, modifier: Modifier) {
     val hideIntent = state.isOver || stage.scene?.kind == SceneKind.INTRO || stage.scene?.kind == SceneKind.FLEE
-    Row(modifier, horizontalArrangement = Arrangement.SpaceBetween) {
-        Column(Modifier.width(150.dp)) {
-            HealthBar(status?.let { "Wren ${it.marks}" } ?: "Wren", state.heroHp, state.heroMaxHp, Palette.Mint, info = {
-                val hero = InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct)
-                if (status == null) hero else hero.copy(lines = hero.lines + listOf(
-                    "★ ${status.stars} revival stars left this expedition.",
-                    status.mastery,
-                    "For mastery, defeat any optional elite and finish without a defeat or voluntary New letters.",
-                    "Master 3 areas for the left upgraded charm slot and 10 for both. Each adds one effective level.",
-                ))
-            })
-            Row(Modifier.padding(top = 5.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { StatusChips(state) }
+    val heroEffects = remember(state) { statusReadouts(state, false) }
+    val enemyEffects = remember(state) { statusReadouts(state, true) }
+    Column(modifier.semantics {
+        liveRegion = LiveRegionMode.Polite
+        if (!stage.busy) stateDescription = buildString {
+            append("Wren ${state.heroHp} HP. ${state.enemy.name} ${state.enemyHp} HP.")
+            if (!hideIntent) append(" Next: ${state.enemy.namedIntent(state.nextMove)}.")
         }
-        Column(Modifier.width(158.dp), horizontalAlignment = Alignment.End) {
-            HealthBar(
-                state.enemy.name, state.enemyHp, state.enemy.maxHp, Palette.Rose,
-                marks = state.enemy.phases.map { it.atPct },
-                info = { InfoText.enemy(state.enemy, state.enemyHp, state) },
-            )
-            if (!hideIntent) {
-                IntentLine(state, aim)
-                Row(Modifier.horizontalScroll(rememberScrollState())) { StatusChips(state, enemy = true) }
+    }.background(Palette.Night.copy(alpha = .90f), RoundedCornerShape(12.dp))) {
+        @Composable
+        fun owner(enemy: Boolean, entries: List<Readout>, bounds: Modifier) {
+            Row(bounds.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(if (entries.isEmpty()) Modifier.weight(1f) else Modifier.width(76.dp)) {
+                    if (!enemy) {
+                        HealthBar(status?.let { "Wren ${it.marks}" } ?: "Wren", state.heroHp, state.heroMaxHp, Palette.Mint, info = {
+                            val hero = InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct)
+                            val last = state.lastEnemy?.let { listOf(it.summary()) }.orEmpty()
+                            if (status == null) hero.copy(lines = last + hero.lines) else hero.copy(lines = last + hero.lines + listOf(
+                                "★ ${status.stars} revival stars left this expedition.",
+                                status.mastery,
+                                "For mastery, defeat any optional elite and finish without a defeat or voluntary New letters.",
+                                "Master 3 areas for the left upgraded charm slot and 10 for both. Each adds one effective level.",
+                            ))
+                        })
+                    } else {
+                        HealthBar(
+                            state.enemy.name, state.enemyHp, state.enemy.maxHp, Palette.Rose,
+                            marks = state.enemy.phases.map { it.atPct },
+                            info = {
+                                val card = InfoText.enemy(state.enemy, state.enemyHp, state)
+                                val last = state.lastStrike ?: return@HealthBar card
+                                card.copy(lines = listOf("Last cast · ${last.word} · ${last.totalDamage} damage") + card.lines)
+                            },
+                        )
+                    }
+                }
+                if (entries.isNotEmpty()) StatusStrip(entries, Modifier.weight(1f))
             }
         }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth / 2 >= 76.dp + 48.dp * maxOf(heroEffects.size, enemyEffects.size)) {
+                Row {
+                    owner(false, heroEffects, Modifier.weight(1f))
+                    owner(true, enemyEffects, Modifier.weight(1f))
+                }
+            } else {
+                Column {
+                    owner(false, heroEffects, Modifier.fillMaxWidth())
+                    owner(true, enemyEffects, Modifier.fillMaxWidth())
+                }
+            }
+        }
+        if (!hideIntent && !compact) IntentLine(state, aim, stage)
     }
 }
 
@@ -463,15 +516,13 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
     val fraction = remember { Animatable(hp / maxHp.toFloat()) }
     LaunchedEffect(hp, maxHp) { fraction.animateTo(hp / maxHp.toFloat(), tween(400)) }
     val cards = com.starwright.game.ui.info.LocalInfo.current
-    Column(Modifier.fillMaxWidth().holdForInfo(card = info, onTap = {
+    Column(Modifier.fillMaxWidth().height(48.dp).holdForInfo(card = info, onTap = {
         cards.show(info(), 0f, sticky = true)
-    }, tapLabel = "About $name")) {
-        Row(Modifier.fillMaxWidth()) {
-            Text(name, color = Palette.GoldPale, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text("$hp / $maxHp", color = Palette.GoldPale, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-        }
+    }, tapLabel = "About $name").padding(horizontal = 3.dp), verticalArrangement = Arrangement.Center) {
+        CellLabel(name, Palette.GoldPale, Modifier.fillMaxWidth().height(18.dp), size = 14)
+        CellLabel("$hp / $maxHp", color, Modifier.fillMaxWidth().height(17.dp), size = 13)
         Box(
-            Modifier.padding(top = 3.dp).fillMaxWidth().height(10.dp)
+            Modifier.padding(top = 3.dp).fillMaxWidth().height(7.dp)
                 .background(Palette.Night.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
                 .border(1.dp, Palette.GoldPale.copy(alpha = 0.25f), RoundedCornerShape(6.dp)),
         ) {
@@ -486,35 +537,60 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
 }
 
 @Composable
-private fun IntentLine(state: BattleState, aim: WordPreview?) {
-    val move = state.nextMove
-    val text = (state.signature?.let { if (move is EnemyMove.Brace) it else "$it · ${move.intent()}" }
-        ?: state.enemy.namedIntent(move)) + (if (state.windUp) " ×2" else "")
-    val compass = com.starwright.game.logic.Charm.COMPASS in state.charms
-    val hazard = BattleEngine.hazardTiles(move) > 0 || move is EnemyMove.Scorch || move is EnemyMove.Daze || move is EnemyMove.Mute || move is EnemyMove.Barbs
-    val color = if (hazard) Color(0xFFFF9AA5) else Palette.GoldPale
-    val freeze = state.frozen || aim?.freezes == true
-    val half = state.moonTurns > 0 || (aim?.valid == true && state.selectedTiles.any { it.shining == StarKind.MOON })
-    val line = buildAnnotatedString {
-        if (freeze && !state.frozen) {
-            withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = color.copy(alpha = .55f))) { append(text) }
-            append(" → ")
-        }
-        if (freeze) withStyle(SpanStyle(color = com.starwright.game.ui.info.KeyColors.Comet)) { append("Frozen") }
-        else {
-            append(text)
-            if (half) append(" · half")
-        }
-        if (compass && state.enemy.id != "hollow_wren") append("  ›  " + state.upcomingMoves(2).last().intent())
+private fun IntentLine(state: BattleState, aim: WordPreview?, stage: Stage) {
+    val move = stage.enemyAct?.move ?: state.nextMove
+    val active = stage.enemyAct != null
+    val name = state.enemy.attackName(move)
+    // Keep the chosen consequence during the cast, until the resolver publishes its impact.
+    val pending = stage.strike?.takeUnless { it.id == state.lastStrike?.id }
+    val finishing = aim?.lethal == true || pending?.killed == true
+    val skipped = stage.enemyAct?.frozen ?: (state.frozen || aim?.freezes == true ||
+        pending?.letters?.any { it.star == StarKind.COMET } == true)
+    val phaseChange = !active && !finishing && (pending?.phaseShift == true ||
+        aim != null && state.enemy.stageAt(state.enemyHp - aim.totalDamage) > state.stage)
+    val base = InfoText.intent(state)
+    val card = when {
+        active -> com.starwright.game.ui.info.InfoCard(name, listOf(InfoText.moveDetails(state.enemy, move)))
+        finishing -> com.starwright.game.ui.info.InfoCard("Finishing cast", listOf("The enemy will not respond."))
+        skipped -> base.copy(lines = listOf("Frozen · skips this action.") + base.lines)
+        phaseChange -> com.starwright.game.ui.info.InfoCard("Next stage", listOf("The attack order changes after this cast."))
+        else -> base
     }
-    Row(
-        Modifier.padding(top = 5.dp).holdForInfo(card = { InfoText.intent(state) }),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Canvas(Modifier.size(14.dp)) { drawIntentIcon(move, color) }
-        Spacer(Modifier.width(5.dp))
-        Text(line, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
-            maxLines = if (compass || freeze) 4 else 3, textAlign = TextAlign.End, overflow = TextOverflow.Ellipsis)
+    val info = LocalInfo.current
+    val effect = when {
+        stage.enemyAct != null && state.lastEnemy?.id == stage.enemyAct.id -> {
+            val event = stage.enemyAct
+            when {
+                event.frozen -> "Frozen · skipped"
+                event.resisted -> "Resisted"
+                event.damage > 0 -> "−${event.damage} HP"
+                event.hits.isNotEmpty() -> "Blocked"
+                else -> move.intent()
+            }
+        }
+        finishing -> "Finishing cast"
+        skipped -> "Frozen · skips action"
+        phaseChange -> "New stage · order changes"
+        else -> state.intentEffect(aim)
+    }
+    val then = when {
+        active || phaseChange || finishing || com.starwright.game.logic.Charm.COMPASS !in state.charms -> ""
+        state.enemy.id == "hollow_wren" -> "Then · Depends on cast"
+        else -> "Then · " + state.upcomingMoves(2).last().intent()
+    }
+    val tint = when { finishing -> Palette.Gold; skipped -> KeyColors.Comet; else -> move.effectColor() }
+    Row(Modifier.fillMaxWidth().height(48.dp).background(Palette.NightHigh, RoundedCornerShape(12.dp))
+        .holdForInfo({ card }, onTap = { info.show(card, 0f, sticky = true) }, tapLabel = "Attack order")
+        .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(14.dp)) { drawIntentIcon(move, tint) }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            val cue = if (active) "Now" else "Turn ${state.turn} · Next"
+            CellLabel(if (phaseChange) "Next stage" else if (finishing) "Your turn" else "$cue · $name", Palette.GoldPale, Modifier.heightIn(max = 21.dp), weight = FontWeight.Medium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CellLabel(effect, tint, Modifier.weight(1f).heightIn(max = 24.dp), weight = FontWeight.ExtraBold)
+                if (then.isNotEmpty()) CellLabel(then, Palette.Mist, Modifier.weight(.9f).heightIn(max = 24.dp), lines = 2, size = 13)
+            }
+        }
     }
 }
 

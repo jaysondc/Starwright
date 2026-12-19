@@ -8,7 +8,6 @@ import com.starwright.game.ui.codex.drawCharmIcon
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -24,7 +23,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -33,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,11 +64,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,7 +80,6 @@ import com.starwright.game.logic.Items
 import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Phase
 import com.starwright.game.logic.WordPreview
-import com.starwright.game.ui.art.drawFear
 import com.starwright.game.ui.battle.fx.starColor
 import com.starwright.game.logic.intent
 import com.starwright.game.ui.GameViewModel
@@ -94,11 +90,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.mutableStateOf
 import com.starwright.game.ui.Stage
 import com.starwright.game.ui.adaptive.AdaptiveSplit
-import com.starwright.game.ui.adaptive.SplitMode
-import com.starwright.game.ui.art.Starfield
-import com.starwright.game.ui.art.drawEnemy
-import com.starwright.game.ui.art.drawHero
-import com.starwright.game.ui.art.drawWounds
 import com.starwright.game.ui.art.rememberIdlePhase
 import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.battle.fx.EnemyTiming
@@ -136,10 +127,17 @@ fun BattleScreen(vm: GameViewModel) {
     val anchors = remember { FxAnchors() }
     val density = LocalDensity.current
 
-    BackHandler { if (stage.shuffled != null) vm.backToBoard() else vm.askLeave() }
+    val inspection = LocalInfo.current
+    BackHandler(enabled = !inspection.sticky && !inspection.inspecting) {
+        when {
+            stage.pick != null -> vm.cancelPick()
+            stage.shuffled != null -> vm.backToBoard()
+            else -> vm.askLeave()
+        }
+    }
 
     // Lethal and overkill depend on the enemy's health, so it's part of the key too.
-    val preview = remember(battle.board, battle.selection, battle.auroraLetters, battle.emberReady, battle.brace, battle.charms, battle.wordsCast, battle.enemyHp, words) {
+    val preview = remember(battle, words) {
         words?.let { com.starwright.game.logic.BattleEngine.preview(battle, it) } ?: WordPreview(battle.word, false, 0)
     }
     val confirmRedraw = remember(battle.enemy.id) { mutableStateOf(false) }
@@ -168,7 +166,7 @@ fun BattleScreen(vm: GameViewModel) {
     val strikeClock = rememberFxClock(stage.strike?.id, stage.strike?.let { StrikeTiming.totalMs(it) } ?: 0, stage.strike?.let { StrikeTiming.impactMs(it) } ?: 0, stage.strike?.let { StrikeTiming.slowMs(it) } ?: 0)
     val enemyClock = rememberFxClock(stage.enemyAct?.id, stage.enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0, enemy = stage.enemyAct?.let { EnemyTiming.of(it.move) })
     // Casts shake through Wren's rig (only the stage); an enemy hit jolts the whole screen.
-    val shake = with(density) {
+    val shake = if (!android.animation.ValueAnimator.areAnimatorsEnabled()) Offset.Zero else with(density) {
         val s = stage.strike?.let { com.starwright.game.ui.battle.fx.StarBeats.shakeOffset(it, strikeClock.value, 1.dp.toPx()) } ?: Offset.Zero
         val e = stage.enemyAct?.let { ev ->
             EnemyTiming.hitTimes(ev.move, EnemyTiming.of(ev.move)).fold(Offset.Zero) { acc, h -> acc + if (ev.hits.isNotEmpty()) shakeAt(enemyClock.value, h, 4.dp.toPx()) else Offset.Zero }
@@ -188,24 +186,47 @@ fun BattleScreen(vm: GameViewModel) {
     Box(Modifier.fillMaxSize().background(Palette.Night)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = shake.x; translationY = shake.y }) {
             AdaptiveSplit(
-                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
                 first = { m, mode ->
-                    val bottomInset = if (mode == SplitMode.SIDE_BY_SIDE || mode == SplitMode.BOOK) {
-                        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                    } else Modifier
                     SideEffect { anchors.sceneMode = mode }
-                    Column(m.then(bottomInset).onGloballyPositioned { anchors.scene = it.boundsInRoot() }) {
-                        BattleHeader(battle, vm::askLeave, vm::debugTogglePanel, backLabel)
-                        BattleStage(
-                            status = status,
-                            state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value, enemyMs = enemyClock.value,
-                            aim = aim, live = live, cleared = cleared, eliteLit = eliteLit, walkFrom = walkFrom, trailLoot = trailLoot,
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                        )
+                    BoxWithConstraints(m.onGloballyPositioned { anchors.scene = it.boundsInRoot() }) {
+                        val compact = maxHeight < 335.dp || maxWidth < 315.dp
+                        val short = shortSplit(mode, maxHeight)
+                        val tiny = maxHeight < 205.dp || short && maxHeight < 290.dp
+                        val sceneContent: @Composable (Modifier) -> Unit = { bounds ->
+                            BattleStage(
+                                state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value,
+                                enemyMs = enemyClock.value, aim = aim, live = live, cleared = cleared,
+                                eliteLit = eliteLit, walkFrom = walkFrom, trailLoot = trailLoot,
+                                modifier = bounds,
+                            )
+                        }
+                        Column(Modifier.fillMaxSize()) {
+                            BattleHeader(battle, vm::askLeave, vm::debugTogglePanel, backLabel, compact, stage, aim)
+                            if (tiny) {
+                                Row(Modifier.fillMaxWidth().weight(1f)) {
+                                    HealthOverlay(battle, stage, aim, status, compact, Modifier.weight(1f))
+                                    sceneContent(Modifier.width(72.dp).fillMaxHeight())
+                                }
+                            } else {
+                                HealthOverlay(battle, stage, aim, status, compact, Modifier.fillMaxWidth())
+                                sceneContent(Modifier.fillMaxWidth().weight(1f))
+                            }
+                            if (short) {
+                                WordBar(battle, preview, battle.phase == Phase.PLAYER_TURN && !stage.busy &&
+                                    stage.pick == null, anchors, actions, stage.pick)
+                                ItemChips(battle, battle.phase == Phase.PLAYER_TURN && !stage.busy,
+                                    actions.onItem, stage.pick != null, stage.pick?.item)
+                            }
+                        }
                     }
                 },
-                // The spelling prompt is for the first battle only; after that the empty bar stays quiet.
-                second = { m, _ -> BoardPanel(battle, preview, stage, anchors, actions, m, showPrompt = stats.battlesWon == 0) },
+                second = { m, mode ->
+                    BoxWithConstraints(m) {
+                        BoardPanel(battle, preview, stage, anchors, actions, Modifier.fillMaxSize(),
+                            showPrompt = stats.battlesWon == 0, controlsInScene = shortSplit(mode, maxHeight))
+                    }
+                },
             )
         }
         LowHealthVignette(battle.heroVitality, active = !battle.isOver)
@@ -380,93 +401,47 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
 }
 
 /** Charms, the familiar, and everything that's in effect right now, on either side. */
-@Composable
-internal fun StatusChips(state: BattleState, enemy: Boolean = false) {
+internal data class Readout(val text: String, val tint: Color, val card: InfoCard)
+
+internal fun statusReadouts(state: BattleState, enemy: Boolean): List<Readout> = buildList {
+    fun chip(text: String, color: Color, card: InfoCard) { add(Readout(text, color, card)) }
     if (!enemy) {
-        state.charms.filter { !it.familiar }.forEach { charm -> Chip((if (state.isEnhanced(charm)) "◆ " else "") + charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm, state)) }
-        state.familiar?.let {
-            if (state.foxForm != null) Chip("Moss Fox · ${state.foxForm.name.lowercase()}", Palette.Mint, InfoText.charm(it))
-            else FamiliarChip(it, state)
-        }
-        state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> Chip("Escapes in $left", KeyColors.Hazard, InfoText.escape(state.enemy.name, left)) }
-        if (state.haloProtection) Chip("Halo protection", KeyColors.Halo, InfoCard("Halo", listOf("Damage is blocked through this enemy turn.")))
-        if (state.ward > 0) Chip("Ward ${state.ward}", KeyColors.Guard, InfoText.ward(state.ward))
-        if (state.emberReady) Chip("Ember +${if (state.guardianGear) Items.EMBER_BOOST_PCT else Items.LEGACY_EMBER_PCT}%", Palette.Gold, InfoText.ember())
+        state.charms.filter { !it.familiar }.forEach { charm -> chip((if (state.isEnhanced(charm)) "◆ " else "") + charm.label.substringAfterLast(' '), Palette.Teal, InfoText.charm(charm, state)) }
+        // The companion and charge already have a dedicated cell in the supply bar.
+        state.foxForm?.takeIf { state.familiar != null }?.let { chip("Fox · ${it.name.lowercase()}", Palette.Teal, InfoText.charm(requireNotNull(state.familiar))) }
+        if (state.salted) chip("Salt 1t", KeyColors.Guard, InfoCard("Salt", listOf("Blocks Scorch, Daze and Mute this turn.")))
+        if (state.haloProtection) chip("Halo", KeyColors.Halo, InfoCard("Halo", listOf("Damage is blocked through this enemy turn.")))
+        if (state.ward > 0) chip("Ward ${state.ward}", KeyColors.Guard, InfoText.ward(state.ward))
+        if (state.ledgerReady) chip("Ledger ready", Palette.Gold, InfoCard("Ledger", listOf("Your next word deals bonus damage.")))
+        if (state.mentorReady) chip("Mentor +25%", Palette.Gold, InfoCard("Mentor", listOf("Your next word deals 25% more damage.")))
+        if (state.emberReady) chip("Ember +${if (state.guardianGear) Items.EMBER_BOOST_PCT else Items.LEGACY_EMBER_PCT}%", Palette.Gold, InfoText.ember())
 
-        if (state.scorch > 0) Chip("♨ ${state.scorch} · ${state.scorch.burnTurns()}t", KeyColors.Hazard, InfoText.scorched(state.scorch))
-        if (state.dazed) Chip("✧ Dazed 1t", KeyColors.Hazard, InfoText.dazed())
-        if (state.muted > 0) Chip("× Mute ${state.muted}t", KeyColors.Hazard, InfoText.muted(state.muted))
-        if (state.barbTurns > 0) Chip("♯ Barbs ${state.barbTurns}t", KeyColors.Hazard, InfoText.barbs(state.enemy.name, state.barbs, state.barbTurns))
-        return
+        if (state.scorch > 0) chip("Burn ${state.scorch} · ${state.scorch.burnTurns()}t", KeyColors.Hazard, InfoText.scorched(state.scorch))
+        if (state.dazed) chip("✧ Dazed 1t", KeyColors.Hazard, InfoText.dazed())
+        if (state.muted > 0) chip("× Mute ${state.muted}t", KeyColors.Hazard, InfoText.muted(state.muted))
+        if (state.barbTurns > 0) chip("♯ Barbs ${state.barbTurns}t", KeyColors.Hazard, InfoText.barbs(state.enemy.name, state.barbs, state.barbTurns))
+        return@buildList
     }
-        if (state.brace > 0) Chip("◆ −${state.brace} · 1t", Palette.Rose, InfoText.braced(state.enemy.name, state.brace))
-        if (state.windUp) Chip("↑ ×2 · 1 hit", Palette.Rose, InfoText.intent(state))
-        if (state.enemy.phases.isNotEmpty() && !state.isOver) Chip("Stage ${state.stage + 1}/${state.enemy.phases.size + 1}", Palette.Gold, InfoText.stage(state))
-        if (state.traits.tideRhythm) Chip(if (state.highTide) "High tide" else "Low tide +${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%", KeyColors.Moon, InfoText.tide(state))
-        state.traits.deafTo?.let { Chip("Deaf: ${it.plural}", KeyColors.Guard, InfoText.deaf(state.enemy.name, it)) }
-        if (state.baseHide > 0) Chip("◆ Hide ${state.baseHide}" + if (state.hardened > 0) " · ${state.hardened}t" else "", KeyColors.Guard, InfoText.hide(state))
-        if (state.frozen) Chip("Frozen", KeyColors.Comet, InfoCard("Frozen", listOf(StarKind.COMET.effect)))
-        else if (state.hushed) Chip("◌ Hush 1t", KeyColors.Guard, InfoText.hushed(state.enemy.name))
-        if (state.weakened) Chip("Next hit ½", KeyColors.Comet, InfoText.weakened(state.enemy.name))
-        if (state.echo > 0) Chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state))
-        if (state.stolen.isNotEmpty()) Chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
-        if (state.stolenStars.isNotEmpty()) Chip("Stars taken ${state.stolenStars.size}", KeyColors.Hazard, InfoText.stolenStars(state.enemy.name, state.stolenStars))
-        if (state.moonTurns > 0) Chip("Moon veil ${state.moonTurns}t", KeyColors.Moon, InfoCard("Moon veil", listOf("Enemy damage is halved.")))
-        if (state.starPoisonTurns > 0) Chip("Poison ${state.starPoisonTurns}t", KeyColors.Star, InfoCard("Poison", listOf("Deals 1 damage before each enemy move.")))
-        if (state.celestialBurn > 0) Chip("Flare ${state.celestialBurn} · ${state.celestialBurn.burnTurns()}t", KeyColors.Flare, InfoText.burning(state.enemy.name, state.celestialBurn))
-        if (state.enemyScorch > 0) Chip("♨ ${state.enemyScorch} · ${state.enemyScorch.burnTurns()}t", KeyColors.Meteor, InfoText.burning(state.enemy.name, state.enemyScorch))
-}
-
-@Composable
-private fun RoundButton(text: String, color: Color, onClick: () -> Unit) {
-    Box(
-        Modifier.padding(start = 8.dp).size(30.dp).background(color, RoundedCornerShape(50)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, color = Palette.Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
-}
-
-@Composable
-private fun Chip(text: String, color: Color, card: InfoCard) {
-    Text(
-        text,
-        color = Palette.Ink,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        modifier = Modifier
-            .padding(start = 5.dp)
-            .background(color, RoundedCornerShape(50))
-            .holdForInfo(card = { card })
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-    )
-}
-
-/** A familiar in the top bar: a ring fills one quarter per turn, and it acts when the ring is full. */
-@Composable
-private fun FamiliarChip(charm: com.starwright.game.logic.Charm, state: BattleState) {
-    val charge = state.familiarCharge
-    val full = charge >= com.starwright.game.logic.Charms.FAMILIAR_TURNS
-    val pulse = if (full) {
-        val p by rememberInfiniteTransition(label = "fam").animateFloat(0.6f, 1f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "fp")
-        p
-    } else 1f
-    Row(
-        Modifier
-            .padding(start = 5.dp)
-            .background(Palette.Teal.copy(alpha = 0.25f + 0.25f * (if (full) pulse else 0f)), RoundedCornerShape(50))
-            .holdForInfo(card = { InfoText.familiar(charm, state) })
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Canvas(Modifier.size(12.dp)) {
-            drawCircle(Palette.Dusk, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
-            drawArc(
-                Palette.Teal, startAngle = -90f, sweepAngle = 360f * charge / com.starwright.game.logic.Charms.FAMILIAR_TURNS, useCenter = false,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
-            )
-        }
-        Text(" ${charm.label}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
+    state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> chip("Escape $left", KeyColors.Hazard, InfoText.escape(state.enemy.name, left)) }
+    if (state.enraged) chip("Enraged", KeyColors.Hazard, InfoCard("Enraged", listOf("Hits deal ${com.starwright.game.logic.Enemies.ENRAGE_PCT}% more.")))
+    if (state.bleedTurns > 0) chip("Bleed ${state.bleedPower} · ${state.bleedTurns}t", KeyColors.Hazard,
+        InfoCard("Bleed", listOf("Deals ${state.bleedPower} damage before each move for ${state.bleedTurns} turns.")))
+    if (state.brace > 0) chip("Brace ${state.brace} · 1t", KeyColors.Guard, InfoText.braced(state.enemy.name, state.brace))
+    if (state.windUp) chip("↑ ×2 next", Palette.Rose, InfoText.intent(state))
+    if (state.enemy.phases.isNotEmpty() && !state.isOver) chip("Stage ${state.stage + 1}/${state.enemy.phases.size + 1}", Palette.Gold, InfoText.stage(state))
+    if (state.traits.tideRhythm) chip(if (state.highTide) "High tide" else "Low tide +${com.starwright.game.logic.Enemies.LOW_TIDE_PCT}%", KeyColors.Moon, InfoText.tide(state))
+    state.traits.deafTo?.let { chip("Deaf: ${it.plural}", KeyColors.Guard, InfoText.deaf(state.enemy.name, it)) }
+    if (state.baseHide > 0) chip("◆ Hide ${state.baseHide}" + if (state.hardened > 0) " · ${state.hardened}t" else "", KeyColors.Guard, InfoText.hide(state))
+    if (state.frozen) chip("Frozen", KeyColors.Comet, InfoCard("Frozen", listOf(StarKind.COMET.effect)))
+    else if (state.hushed) chip("◌ Hush 1t", KeyColors.Guard, InfoText.hushed(state.enemy.name))
+    if (state.weakened) chip("½ hit", KeyColors.Comet, InfoText.weakened(state.enemy.name))
+    if (state.echo > 0) chip("Echo +${state.echo}", KeyColors.Hazard, InfoText.echo(state))
+    if (state.stolen.isNotEmpty()) chip("Stolen ${state.stolen.size}", KeyColors.Hazard, InfoText.stolen(state.enemy.name, state.stolen))
+    if (state.stolenStars.isNotEmpty()) chip("Stars taken ${state.stolenStars.size}", KeyColors.Hazard, InfoText.stolenStars(state.enemy.name, state.stolenStars))
+    if (state.moonTurns > 0) chip("Moon veil ${state.moonTurns}t", KeyColors.Moon, InfoCard("Moon veil", listOf("Enemy damage is halved.")))
+    if (state.starPoisonTurns > 0) chip("Poison ${state.starPoisonTurns}t", KeyColors.Star, InfoCard("Poison", listOf("Deals 1 damage before each enemy move.")))
+    if (state.celestialBurn > 0) chip("Flare ${state.celestialBurn} · ${state.celestialBurnTurns}t", KeyColors.Flare, InfoText.burning(state.enemy.name, state.celestialBurn))
+    if (state.enemyScorch > 0) chip("Burn ${state.enemyScorch} · ${state.enemyScorch.burnTurns()}t", KeyColors.Meteor, InfoText.burning(state.enemy.name, state.enemyScorch))
 }
 
 /** "Finish", or the overkill grade and the star it would forge, pulsing under an enemy about to fall. */
@@ -511,29 +486,31 @@ internal fun rememberAimTell(aim: WordPreview?): AimTell {
 internal fun HitPopup(hit: Hit?, skipId: Long?, modifier: Modifier = Modifier) {
     if (hit == null) return
     val progress = remember(hit.id) { Animatable(if (hit.id == skipId) 1f else 0f) }
-    LaunchedEffect(hit.id) { if (progress.value < 1f) progress.animateTo(1f, tween(1200)) }
+    val motion = android.animation.ValueAnimator.areAnimatorsEnabled()
+    LaunchedEffect(hit.id) {
+        if (progress.value < 1f) {
+            if (motion) progress.animateTo(1f, tween(1200))
+            else {
+                kotlinx.coroutines.delay(1200)
+                progress.snapTo(1f)
+            }
+        }
+    }
     val p = progress.value
     if (p >= 1f) return
-    val density = LocalDensity.current
-    val (prefix, color) = when (hit.kind) {
-        HitKind.HEAL -> "+" to Palette.Mint
-        HitKind.WARD -> "◈" to Color(0xFFDDE6FF)
-        HitKind.DAMAGE -> "−" to Palette.Gold
+    val (label, color) = when (hit.kind) {
+        HitKind.HEAL -> "+${hit.amount} HP" to Palette.Mint
+        HitKind.WARD -> "+${hit.amount} Ward" to KeyColors.Guard
+        HitKind.DAMAGE -> "−${hit.amount} HP" to Palette.Rose
     }
-    Text(
-        text = prefix + hit.amount,
-        color = color,
-        fontSize = (30 + minOf(hit.amount, 40) / 3).sp,
-        fontWeight = FontWeight.Black,
-        style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 3f), 8f)),
-        modifier = modifier.graphicsLayer {
-            translationY = -p * with(density) { 44.dp.toPx() }
-            alpha = 1f - p * p
-            val s = if (p < 0.15f) 0.5f + p / 0.15f * 0.9f else 1.4f - 0.4f * ((p - 0.15f) / 0.85f)
-            scaleX = s
-            scaleY = s
-        },
-    )
+    Box(modifier.graphicsLayer {
+        alpha = ((1f - p) * 4f).coerceIn(0f, 1f)
+        translationY = if (motion) (1f - p) * 5.dp.toPx() else 0f
+    }, contentAlignment = Alignment.TopCenter) {
+        com.starwright.game.ui.theme.CellLabel(label, color,
+            Modifier.background(Palette.Night.copy(alpha = .92f), RoundedCornerShape(9.dp))
+                .padding(horizontal = 4.dp, vertical = 1.dp), size = 22, weight = FontWeight.ExtraBold)
+    }
 }
 
 // ---- End of battle -------------------------------------------------------------------------
@@ -646,7 +623,7 @@ private fun EndSummary(state: BattleState, won: Boolean, status: ExpeditionStatu
     }
     state.bestWord?.let { best ->
         Text("Best word: ${best.word} (${best.damage})", color = Color.White, fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center, modifier = Modifier.holdForInfo({ InfoText.result(best) }))
+            textAlign = TextAlign.Center, modifier = Modifier.holdForInfo({ InfoText.result(best) }).heightIn(min = 48.dp))
     }
     // A graded finish left a celestial tile on the board for the next battle.
     if (won) state.finish?.let { grade ->

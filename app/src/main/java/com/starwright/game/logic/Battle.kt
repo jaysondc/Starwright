@@ -907,6 +907,43 @@ object BattleEngine {
         )
     }
 
+    /** Shared by the combat resolver and the bounds shown for an announced attack. */
+    internal data class IncomingHit(
+        val hits: List<Int>, val absorbed: Int, val damage: Int, val block: Boolean,
+        val windUp: Boolean, val echo: Int, val weakened: Boolean,
+    )
+
+    internal fun incomingHit(
+        state: BattleState, move: EnemyMove, rawHits: List<Int>,
+        charged: Boolean = state.windUp, bonus: Int = state.echo,
+    ): IncomingHit {
+        var windUp = charged
+        var echo = bonus
+        var weakened = state.weakened
+        val extra = state.lateHitBonus
+        var shaped = if (rawHits.isEmpty() || extra == 0) rawHits else listOf(rawHits.first() + extra) + rawHits.drop(1)
+        if (shaped.isNotEmpty()) {
+            if (windUp && move != EnemyMove.WindUp) { shaped = shaped.map { it * 2 }; windUp = false }
+            if (state.enraged) shaped = shaped.map { (it * (100 + Enemies.ENRAGE_PCT) + 99) / 100 }
+            if (echo > 0 && !state.echoDelayed) { shaped = listOf(shaped.first() + echo) + shaped.drop(1); echo = 0 }
+            if (weakened) { shaped = listOf((shaped.first() + 1) / 2) + shaped.drop(1); weakened = false }
+        }
+        if (state.moonTurns > 0) shaped = shaped.map { (it + 1) / 2 }
+        val thimble = (if (state.foxForm == FoxForm.STONE) 1 else 0) + Charms.thimble(state.charms) + if (state.isEnhanced(Charm.THIMBLE) || state.isEnhanced(Charm.SILVER_THIMBLE)) 1 else 0
+        val cap = maxOf(1, state.heroMaxHp * Enemies.HIT_CAP_PCT / 100)
+        val block = state.isEnhanced(Charm.STEADY_BROOCH) && !state.broochUsed &&
+            shaped.isNotEmpty() && !state.invincible && !state.haloProtection
+        val hits = shaped.mapIndexed { index, raw ->
+            val hit = minOf(cap, maxOf(1, raw - thimble - state.guard))
+            if (block && index == 0) (hit - 4).coerceAtLeast(0) else hit
+        }
+        val incoming = if (state.invincible || state.haloProtection) 0 else hits.sum()
+        val absorbed = minOf(state.ward, incoming)
+        val damage = incoming - absorbed
+
+        return IncomingHit(hits, absorbed, damage, block, windUp, echo, weakened)
+    }
+
     fun enemyTurn(start: BattleState, random: Random): BattleState {
         if (start.phase != Phase.ENEMY_TURN) return start
         // A burning enemy takes its burn before it moves, then the burn halves. Burning out ends the battle.
@@ -1060,27 +1097,14 @@ object BattleEngine {
         // shrugged off halves the first. Then the Thimble and Guard come off, and no hit may take more than the cap.
         var echo = if (state.enemy.id == "black_beacon" && move is EnemyMove.Snuff)
             6 * targets.size else state.echo
-        var weakened = state.weakened
-        val extra = state.lateHitBonus
-        var shaped = if (rawHits.isEmpty() || extra == 0) rawHits else listOf(rawHits.first() + extra) + rawHits.drop(1)
-        if (shaped.isNotEmpty()) {
-            if (windUp && move != EnemyMove.WindUp) { shaped = shaped.map { it * 2 }; windUp = false }
-            if (state.enraged) shaped = shaped.map { (it * (100 + Enemies.ENRAGE_PCT) + 99) / 100 }
-            if (echo > 0 && !state.echoDelayed) { shaped = listOf(shaped.first() + echo) + shaped.drop(1); echo = 0 }
-            if (weakened) { shaped = listOf((shaped.first() + 1) / 2) + shaped.drop(1); weakened = false }
-        }
-        if (state.moonTurns > 0) shaped = shaped.map { (it + 1) / 2 }
-        val thimble = (if (state.foxForm == FoxForm.STONE) 1 else 0) + Charms.thimble(state.charms) + if (state.isEnhanced(Charm.THIMBLE) || state.isEnhanced(Charm.SILVER_THIMBLE)) 1 else 0
-        val cap = maxOf(1, state.heroMaxHp * Enemies.HIT_CAP_PCT / 100)
-        val block = state.isEnhanced(Charm.STEADY_BROOCH) && !state.broochUsed &&
-            shaped.isNotEmpty() && !state.invincible && !state.haloProtection
-        val hits = shaped.mapIndexed { index, raw ->
-            val hit = minOf(cap, maxOf(1, raw - thimble - state.guard))
-            if (block && index == 0) (hit - 4).coerceAtLeast(0) else hit
-        }
-        val incoming = if (state.invincible || state.haloProtection) 0 else hits.sum()
-        val absorbed = minOf(state.ward, incoming)
-        val damage = incoming - absorbed
+        val impact = incomingHit(state, move, rawHits, windUp, echo)
+        windUp = impact.windUp
+        echo = impact.echo
+        val weakened = impact.weakened
+        val hits = impact.hits
+        val block = impact.block
+        val absorbed = impact.absorbed
+        val damage = impact.damage
 
         // Regrowth after its move.
         if (traits.regrowth > 0) enemyHeal += minOf(traits.regrowth, state.enemy.maxHp - state.enemyHp - enemyHeal).coerceAtLeast(0)
@@ -1244,7 +1268,7 @@ object BattleEngine {
             windUp = windUp,
             hardened = hardened,
             echo = echo,
-            echoDelayed = state.echoDelayed && shaped.isEmpty(),
+            echoDelayed = state.echoDelayed && hits.isEmpty(),
             antlerInterrupted = false,
             weakened = weakenedAfter,
             moonTurns = (state.moonTurns - 1).coerceAtLeast(0),

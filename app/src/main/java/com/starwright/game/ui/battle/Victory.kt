@@ -220,6 +220,7 @@ private fun RewardChip(r: Reward, t: Float) {
         Modifier
             .graphicsLayer { alpha = t; translationY = (1f - t) * 40f; scaleX = 0.8f + 0.2f * t; scaleY = scaleX }
             .then(if (r.info != null) Modifier.holdForInfo({ r.info }) else Modifier)
+            .heightIn(min = 48.dp)
             .background(r.bg, RoundedCornerShape(50))
             .then(if (r.edge != null) Modifier.border(1.5.dp, r.edge, RoundedCornerShape(50)) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -263,7 +264,7 @@ private fun RelitLine(mark: String, title: String, body: String) {
 @Composable
 internal fun ResultWords(words: List<com.starwright.game.logic.BestWord>) {
     words.forEach { best ->
-        Row(Modifier.fillMaxWidth().holdForInfo({ InfoText.result(best) }).padding(vertical = 5.dp),
+        Row(Modifier.fillMaxWidth().holdForInfo({ InfoText.result(best) }).heightIn(min = 48.dp).padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
                 if (best.faces.isEmpty()) Text(best.word, color = Palette.GoldPale)

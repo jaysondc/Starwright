@@ -4,7 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,9 +109,9 @@ internal fun LogbookPage(
             Label("ACHIEVEMENTS")
             Achievement.entries.sortedByDescending { achievements[it] ?: -1 }.forEach { a -> AchievementCard(a, achievements[a] ?: -1, stats) }
             Label("SATCHEL")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Item.entries.filter { it.ordinal < 3 || inventory[it] > 0 }.forEach { item ->
-                    Row(Modifier.height(36.dp).background(Palette.NightHigh, RoundedCornerShape(18.dp)).border(1.dp, Palette.Dusk, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.height(48.dp).background(Palette.NightHigh, RoundedCornerShape(18.dp)).border(1.dp, Palette.Dusk, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Canvas(Modifier.size(18.dp)) { drawItemIcon(item) }
                         Spacer(Modifier.width(6.dp))
                         Text("${item.label} ×${inventory[item]}", color = Palette.GoldPale, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
@@ -153,11 +153,8 @@ private fun WrenCard(xp: Int, beaten: Set<String>) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Wren", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Palette.GoldPale)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Chapter ${chapter.number} · ${chapter.title}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(bottom = 3.dp))
-                }
+                Text("Wren", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Palette.GoldPale)
+                Text("Chapter ${chapter.number} · ${chapter.title}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Lv $level", color = Palette.Ink, fontWeight = FontWeight.Black, fontSize = 13.sp, modifier = Modifier.background(Palette.Gold, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 2.dp))
                     Spacer(Modifier.width(8.dp))
@@ -175,7 +172,7 @@ private fun WrenCard(xp: Int, beaten: Set<String>) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile("♥", Palette.Mint, stats.maxHp.toString(), "Max HP", Modifier.weight(1f))
             StatTile("★", Palette.Gold, "+${stats.focusPct}%", "Focus", Modifier.weight(1f))
-            StatTile("◈", Color(0xFF7FB6FF), stats.guard.toString(), "Guard", Modifier.weight(1f))
+            StatTile("◈", com.starwright.game.ui.info.KeyColors.Guard, stats.guard.toString(), "Guard", Modifier.weight(1f))
             StatTile("☾", Palette.Silver, stats.moonlight.toString(), "Moonlight", Modifier.weight(1f))
         }
     }
@@ -191,7 +188,7 @@ private fun shortReward(r: LevelReward) = when (r) {
 /** A word as little letter plates, rimmed by each letter's worth. */
 @Composable
 private fun Plates(word: String, size: Dp) {
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    FlowRow(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         var i = 0
         while (i < word.length) {
             val qu = word[i] == 'Q' && word.getOrNull(i + 1) == 'U'
@@ -235,13 +232,13 @@ private fun BestWords(stats: Stats) {
             Text("STRONGEST WORD", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = Modifier.weight(1f))
             strongest?.let { TierChip(it.damage) }
         }
-        if (strongest != null) Box(Modifier.horizontalScroll(rememberScrollState())) { Plates(strongest.word, 30.dp) } else Text("Nothing cast yet.", color = Palette.Mist, fontSize = 13.sp)
+        if (strongest != null) Box(Modifier.fillMaxWidth()) { Plates(strongest.word, 30.dp) } else Text("Nothing cast yet.", color = Palette.Mist, fontSize = 13.sp)
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Mist.copy(alpha = 0.15f)))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("LONGEST WORD", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = Modifier.weight(1f))
             longest?.let { Text("${it.word.length} letters", color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
         }
-        if (longest != null) Box(Modifier.horizontalScroll(rememberScrollState())) { Plates(longest.word, 26.dp) }
+        if (longest != null) Box(Modifier.fillMaxWidth()) { Plates(longest.word, 26.dp) }
     }
 }
 

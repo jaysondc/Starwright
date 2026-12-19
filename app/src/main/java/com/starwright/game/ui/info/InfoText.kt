@@ -527,14 +527,15 @@ object InfoText {
         listOf(
             "Spell a word of *3*+ letters from any tiles, then {Cast} it.",
             "Longer words and rarer letters deal more {damage}.",
+            "−HP means health lost. +HP means healing. {Ward} blocks damage. A number with t counts turns. Tap a status group for details.",
             "Words with an effective length of *6* or more forge a {celestial tile} on a random replacement letter. Hollowed, Smouldering and shadow-drained tiles count as zero. Drifting counts as one without bonuses. Add letter bonuses, round up and cap at 12. Hold Cast to check the total.",
             "Each chapter's {bonus words} deal more. The map shows its theme.",
-            "The enemy's next move shows above it. Moves repeat in order.",
+            "Next shows the enemy response. Inspect it for the move order. Some foes react to your cast.",
             "{Shuffle} only previews a new order. It and items are {Free}. {New letters} {Ends turn|ends your turn}.",
             "Pick two {charms} and an optional companion at the tent. Wren starts each fight at full HP.",
             "Mid-bosses are required. Elites are optional. Two revival stars cover the whole expedition.",
             "For mastery, defeat the optional elite and clear without retries or voluntary {New letters}. Three and ten diamonds upgrade the left and right slots.",
-            "Tap a selected letter to return it and all later letters. Survivors fall after a cast.",
+            "Tap the word to edit it. Choose a letter to return it and all later letters. Survivors fall after a cast.",
             "Tap an enemy health bar for its story and move list. Hold anything for details.",
         ),
     )

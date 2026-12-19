@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,7 +109,7 @@ internal fun CharmsPage(loadout: Loadout, progress: com.starwright.game.logic.Ex
                     }
                 }
                 full {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip("All", Palette.GoldPale, filter == null) { filter = null }
                         CharmTag.entries.forEach { t -> FilterChip(t.label, t.color, filter == t) { filter = t } }
                     }
@@ -241,7 +240,7 @@ internal fun Icon24(d: String, color: Color, size: Dp, stroke: Float = 1.8f, mod
 @Composable
 private fun FilterChip(label: String, dot: Color, on: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.height(36.dp)
+        Modifier.height(48.dp)
             .background(if (on) Palette.Gold else Palette.NightHigh, RoundedCornerShape(18.dp))
             .border(1.dp, if (on) Palette.Gold else Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
             .clickable(onClick = onClick).padding(horizontal = 14.dp),

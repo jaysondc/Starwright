@@ -22,19 +22,24 @@ internal val LocalTileSettings = compositionLocalOf { TileSettings() }
 internal fun TileSettingsDialog(save: (TileSettings) -> Unit, dismiss: () -> Unit) {
     val current = LocalTileSettings.current
     var draft by remember { mutableStateOf(current) }
+    var columns by remember { mutableIntStateOf(4) }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text("Tile accessibility") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 CompositionLocalProvider(LocalTileSettings provides draft) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (count in 4..5) FilterChip(columns == count, { columns = count }, { Text("Preview ${count}×4") })
+                    }
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val side = (maxWidth - 24.dp) / 4
+                        val side = (maxWidth - 8.dp * (columns - 1)) / columns
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LetterTile(Tile(1, 'S', StarKind.MOON), side, enabled = false)
-                            LetterTile(Tile(2, 'T', hazard = Hazard.RIMED, hazardTurns = 3), side, enabled = false)
-                            LetterTile(Tile(3, 'A', StarKind.STAR), side, enabled = false, effects = PlateEffects(frost = true))
-                            LetterTile(Tile(4, 'R', hazard = Hazard.LURING, hazardTurns = 1), side, enabled = false)
+                            if (columns == 5) LetterTile(Tile(5, 'A'), side, enabled = false, recap = true)
+                            LetterTile(Tile(1, 'S', StarKind.MOON), side, enabled = false, recap = true)
+                            LetterTile(Tile(2, 'T', hazard = Hazard.RIMED, hazardTurns = 3), side, enabled = false, recap = true)
+                            LetterTile(Tile(3, 'A', StarKind.STAR), side, enabled = false, recap = true, effects = PlateEffects(frost = true))
+                            LetterTile(Tile(4, 'R', hazard = Hazard.LURING, hazardTurns = 1), side, enabled = false, recap = true)
                         }
                     }
                 }
@@ -44,7 +49,7 @@ internal fun TileSettingsDialog(save: (TileSettings) -> Unit, dismiss: () -> Uni
                 Text("Circle diameter · ${draft.diameter}%")
                 Slider(draft.diameter.toFloat(), { draft = draft.copy(diameter = it.roundToInt()) }, valueRange = 50f..72f)
                 Text("Tile motion")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TileMotion.entries.forEach { mode ->
                         FilterChip(draft.motion == mode, { draft = draft.copy(motion = mode) }, { Text(mode.label) })
                     }

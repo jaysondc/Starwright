@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -171,7 +172,7 @@ private fun TitleWords(p: TitleProgress, xp: Int) {
     Text(line, color = Palette.GoldPale, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
     if (p.started) {
         val level = Levels.levelFor(xp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill("Act ${roman(p.act.number)} · ${p.act.title}", Palette.Lilac)
             Pill("${p.relit.size} of ${p.chapters} relit", Palette.Gold)
             Pill("Level $level", Palette.Teal)
@@ -194,7 +195,11 @@ private fun Pill(text: String, color: Color) {
 private fun Buttons(vm: GameViewModel, p: TitleProgress, paused: com.starwright.game.ui.PausedBattle?, ready: Boolean, pulse: Float) {
     val (title, sub, action) = when {
         !ready -> Triple("Gathering words…", null, {})
-        paused != null -> Triple("Resume", "${paused.state.enemy.name} · turn ${paused.state.turn}", vm::resumeBattle)
+        paused != null -> {
+            val chapter = Campaign.chapterOf(paused.state.enemy)
+            val progress = chapter?.let { "Ch. ${it.number} · " }.orEmpty()
+            Triple("Resume", "$progress${paused.state.enemy.name} · turn ${paused.state.turn}", vm::resumeBattle)
+        }
         !p.started -> Triple("Begin", "Chapter 1 · ${Campaign.chapters.first().title}", { vm.prepareArea(1) })
         p.finished -> Triple("Open the Star Chart", "Replay an area", vm::openMap)
         else -> Triple("Continue", "Star Chart · ${p.current.title}", {
@@ -213,9 +218,9 @@ private fun Buttons(vm: GameViewModel, p: TitleProgress, paused: com.starwright.
         verticalArrangement = Arrangement.Center,
     ) {
         Text(title, color = if (ready) Palette.Ink else Palette.Mist, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-        sub?.let { Text(it, color = Palette.Ink.copy(alpha = 0.75f), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        sub?.let { Text(it, color = Palette.Ink.copy(alpha = 0.75f), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (ready && (!p.finished || paused != null)) SecondaryButton("Star Chart", vm::openMap)
         SecondaryButton("Codex", { vm.openCodex() }, enabled = ready)
         if (BuildConfig.DEBUG) {

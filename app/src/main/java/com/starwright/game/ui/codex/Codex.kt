@@ -5,11 +5,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import com.starwright.game.ui.theme.CellLabel
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -55,7 +55,6 @@ import com.starwright.game.logic.WordRecord
 import com.starwright.game.logic.intent
 import com.starwright.game.ui.CodexTab
 import com.starwright.game.ui.GameViewModel
-import com.starwright.game.ui.art.Starfield
 import com.starwright.game.ui.art.drawEnemy
 import com.starwright.game.ui.art.rememberIdlePhase
 import com.starwright.game.ui.art.starPath
@@ -101,14 +100,14 @@ internal fun CodexHeader(title: String, subtitle: String, onBack: () -> Unit, on
         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).height(56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(backLabel, color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.width(76.dp).clickable(onClick = onBack).padding(vertical = 12.dp))
+        Box(Modifier.size(76.dp, 48.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { CellLabel(backLabel, Palette.Gold) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, fontFamily = com.starwright.game.ui.theme.Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Palette.GoldPale)
-            Text(subtitle, color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            CellLabel(title, Palette.GoldPale, Modifier.height(28.dp), size = 20)
+            CellLabel(subtitle, Palette.Mist, Modifier.height(22.dp), size = 12)
         }
         Box(Modifier.width(76.dp), contentAlignment = Alignment.CenterEnd) {
             if (onHelp != null) Box(
-                Modifier.size(40.dp).background(Palette.NightHigh, androidx.compose.foundation.shape.CircleShape).border(1.dp, Palette.Mist.copy(alpha = 0.4f), androidx.compose.foundation.shape.CircleShape).clickable(onClick = onHelp),
+                Modifier.size(48.dp).background(Palette.NightHigh, androidx.compose.foundation.shape.CircleShape).border(1.dp, Palette.Mist.copy(alpha = 0.4f), androidx.compose.foundation.shape.CircleShape).clickable(onClick = onHelp),
                 contentAlignment = Alignment.Center,
             ) { Text("?", color = Palette.GoldPale, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
         }
@@ -144,7 +143,7 @@ private fun CodexTabs(tab: CodexTab, onPick: (CodexTab) -> Unit) {
                         drawPath(medallionPath(TAB_ICONS.getValue(t)), color, style = androidx.compose.ui.graphics.drawscope.Stroke(1.8f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                     }
                 }
-                Text(t.label, color = color, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                CellLabel(t.label, color, Modifier.height(22.dp), size = 13)
             }
         }
     }

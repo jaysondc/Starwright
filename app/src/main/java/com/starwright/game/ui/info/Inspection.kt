@@ -15,3 +15,10 @@ internal fun inspectionSpace(height: Int, fingerY: Int, padding: Int) = Inspecti
 
 internal fun inspectionLeft(width: Int, fingerX: Int, cardWidth: Int) =
     (fingerX - cardWidth / 2).coerceIn(0, width - cardWidth)
+
+/** Half-open pane bounds. A pinned hint without a finger uses the roomier side. */
+internal fun hintRange(size: Int, start: Float, end: Float, finger: Float?): Pair<Int, Int> {
+    if (start <= 0 || end >= size || end < start) return 0 to size
+    val after = if (finger == null) size - end > start else finger < start
+    return if (after) kotlin.math.ceil(end).toInt() to size else 0 to start.toInt()
+}
