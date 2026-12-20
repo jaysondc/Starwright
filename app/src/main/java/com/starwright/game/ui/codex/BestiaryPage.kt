@@ -200,8 +200,9 @@ private fun ChapterSection(c: Chapter, stats: Stats, beaten: Set<String>, open: 
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(c.title, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (open) Palette.GoldPale else Palette.Mist)
-                Text("Ch ${c.number} · $noted of ${c.battles.size} noted" + (c.theme?.let { " · ${it.label}" } ?: ""), color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                // An area not reached yet keeps its name and theme hidden, as on the chart.
+                Text(if (open) c.title else "Uncharted", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (open) Palette.GoldPale else Palette.Mist)
+                Text("Ch ${c.number} · $noted of ${c.battles.size} noted" + (c.theme?.takeIf { open }?.let { " · ${it.label}" } ?: ""), color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             com.starwright.game.ui.ExpandChevron(open = !folded)
         }

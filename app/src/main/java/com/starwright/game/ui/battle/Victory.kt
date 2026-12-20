@@ -13,7 +13,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,30 +92,15 @@ internal fun WinOverlay(
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(if (relit) 2600 else 1600, easing = FastOutSlowInEasing)) }
 
-    val acknowledged = remember(state.enemy.id) { androidx.compose.runtime.mutableStateOf(false) }
-    val ready = enter.value >= .99f
-    if (ready && rewards.leveledUp && !acknowledged.value) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { acknowledged.value = true },
-            containerColor = Palette.NightHigh,
-            title = { Text("✦ Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}", color = Palette.Gold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (level in rewards.levelFrom + 1..rewards.levelTo) {
-                        val reward = Levels.reward(level) ?: continue
-                        Text("${reward.label} · ${reward.describe()}", color = Palette.GoldPale)
-                    }
-                }
-            },
-            confirmButton = { androidx.compose.material3.Button({ acknowledged.value = true }) { Text("Onward") } },
-        )
-    }
+    // A level gained is a chip like any other reward: hold it to see what the level gives. No dialog to close.
+    val levelCard = if (rewards.leveledUp) InfoCard("Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}",
+        (rewards.levelFrom + 1..rewards.levelTo).mapNotNull { l -> Levels.reward(l)?.let { "${it.label} · ${it.describe()}" } }.ifEmpty { listOf("Wren grows stronger.") }) else null
     val newCharms = if (state.guardianGear) rewards.charms.toList() else (rewards.charms + rewards.achievements.mapNotNull { it.reward }).distinct()
     val chips = buildList {
         if (state.enemy.role == Role.ELITE && state.expeditionStats?.defeated?.get(state.enemy.id) == null)
             add(Reward("◆ ${state.enemy.name.removePrefix("The ")} seal", Palette.NightHigh, Palette.Gold))
         if (rewards.xp > 0) add(Reward("+${(rewards.xp * (enter.value * 1.1f).coerceAtMost(1f)).toInt()} XP", Palette.Mint, Palette.Ink))
-        if (rewards.leveledUp) add(Reward("Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}", Palette.Gold, Palette.Ink))
+        if (rewards.leveledUp) add(Reward("Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}", Palette.Gold, Palette.Ink, info = levelCard))
         state.drops.groupingBy { it }.eachCount().forEach { (item, n) ->
             add(Reward("${item.label} ×$n", Palette.NightHigh, Palette.GoldPale, Palette.Rose, InfoText.item(item, n, null)) { drawItemIcon(item) })
         }
@@ -131,9 +115,7 @@ internal fun WinOverlay(
         if (next != null) state.finish?.let { g -> add(Reward("${g.label}! A ${g.star.label.lowercase()} tile waits on the next board", Palette.NightHigh, starColor(g.star), starColor(g.star))) }
     }
 
-    Box(
-        Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-    ) {
+    Box(Modifier.fillMaxSize()) {
         val stage = anchors.scene
         // The board dims: input waits while the win plays.
         if (stage.height > 0f) with(density) {
@@ -183,12 +165,12 @@ internal fun WinOverlay(
                     .background(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.35f * glow), Color.Transparent)), RoundedCornerShape(27.dp))
                     .padding(3.dp)
                     .background(Palette.Gold, RoundedCornerShape(27.dp))
-                    .clickable(enabled = !rewards.leveledUp || acknowledged.value) { if (next != null) onNext() else onMap() },
+                    .clickable { if (next != null) onNext() else onMap() },
                 contentAlignment = Alignment.Center,
             ) { Text(primary, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1) }
             if (next != null) Text(
                 if (backLabel == "Map") "‹ Back to the chart" else "‹ Back to ${backLabel.lowercase()}", color = Palette.Mist, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
-                modifier = Modifier.heightIn(min = 48.dp).clickable(enabled = !rewards.leveledUp || acknowledged.value, onClick = onMap).padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onMap).padding(horizontal = 16.dp, vertical = 14.dp),
             )
         }
     }

@@ -1,6 +1,7 @@
 package com.starwright.game.ui.battle
 
 import androidx.compose.ui.graphics.Color
+import com.starwright.game.logic.BattleEngine
 import com.starwright.game.logic.EnemyEvent
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.StrikeEvent
@@ -59,14 +60,16 @@ object Pacing {
             list += Beat(text, color, if (list === hero) Lane.HERO else Lane.ENEMY, start, (readMs(text) * f).toInt(), badge)
         }
         // Each hit gets its own number, then the total after the ward.
-        val multi = event.hits.size > 1 && event.hits.any { it > 0 }
+        val multi = event.protectedDamage == 0 && event.hits.size > 1 && event.hits.any { it > 0 }
         if (multi) event.hits.forEach { add(hero, "−$it", Palette.Rose, gap = HIT_GAP_MS) }
         val hurt = event.damage + event.scorchTaken
         if (hurt > 0) add(hero, "♥ −$hurt" + if (multi) " total" else "", Palette.Rose)
         if (event.absorbed > 0) add(hero, "${event.absorbed} blocked", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
+        if (event.protectedDamage > 0) add(hero, "${event.protectedDamage} prevented", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
         status(event)?.let { (word, badge) ->
             if (self(move)) add(foe, word, badge.second.color, badge) else add(hero, word, badge.second.color, badge)
         }
+        if (event.cleansedHazards > 0) add(hero, "Cleansed ×${event.cleansedHazards}", StatusFamily.MEND.color, Glyph.WARD to StatusFamily.MEND)
         if (event.burned > 0) add(foe, "−${event.burned}", Palette.Rose, Glyph.SCORCHED to StatusFamily.HURT)
         if (event.healed > 0) add(foe, "♥ +${event.healed}", Palette.Mint)
         return hero + foe
@@ -96,6 +99,8 @@ object Pacing {
     fun status(event: EnemyEvent): Pair<String, Pair<Glyph, StatusFamily>>? {
         if (event.resisted) return "Resisted" to (Glyph.WARD to StatusFamily.MEND)
         val move = event.move
+        if (BattleEngine.hazardTiles(move) > 0 && event.targets.isEmpty())
+            return "No eligible tiles" to (Glyph.WARD to StatusFamily.GUARD)
         return when (move) {
             is EnemyMove.Daze -> "Dazed" to (Glyph.DAZED to StatusFamily.HOLD)
             is EnemyMove.Scorch -> "Scorched" to (Glyph.SCORCHED to StatusFamily.HURT)

@@ -38,7 +38,7 @@ class MasteryTest {
     }
 
     @Test fun suppliesExpireAndSpentRationsStaySpentOnRetry() {
-        val run = profile(3).prepare(1).depart(ExpeditionSetup(listOf(Charm.TRAIL_RATION)), rng)
+        val run = profile(3).prepare(1).depart(ExpeditionSetup(listOf(Charm.TRAIL_RATION), belt = listOf(Item.DEWDROP)), rng)
         val opening = run.start!!
         assertEquals(3, opening.available(Item.DEWDROP))
         val used = BattleEngine.useItem(opening.copy(heroHp = 1), Item.DEWDROP)

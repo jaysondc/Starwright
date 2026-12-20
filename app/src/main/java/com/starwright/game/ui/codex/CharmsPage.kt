@@ -62,6 +62,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.starwright.game.ui.art.starPath
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.starwright.game.logic.Charm
@@ -72,8 +75,8 @@ import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 import kotlin.math.sin
 
-/** Charms Wren can wear, in the order the page lists them: an upgraded charm shows as its upgrade only. */
-internal fun shownCharms(loadout: Loadout) = Charms.campaignGear.filter { c -> Charms.upgrades[c]?.let { it !in loadout.owned } ?: true }
+/** Charms Wren can wear, one cell per family as in the tent: an upgrade takes its base's cell once found. */
+internal fun shownCharms(loadout: Loadout) = com.starwright.game.ui.tentCharms(loadout.owned)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -121,6 +124,11 @@ internal fun CharmsPage(loadout: Loadout, progress: com.starwright.game.logic.Ex
                     full { Row { Label("STILL OUT THERE", Modifier.weight(1f)); Label(out.size.toString()) } }
                     items(out) { c -> MedallionCell(c, false, worn = false, grows = false) { sel = c } }
                 }
+                val friends = Charms.campaignGear.filter { it.familiar }
+                if (filter == null && friends.isNotEmpty()) {
+                    full { Row { Label("COMPANIONS", Modifier.weight(1f)); Label("${friends.count { it in loadout.owned }} of ${friends.size}") } }
+                    items(friends) { c -> MedallionCell(c, c in loadout.owned, worn = false, grows = false) { sel = c } }
+                }
             }
         }
 
@@ -135,12 +143,17 @@ private fun LazyGridScope.full(content: @Composable () -> Unit) = item(span = { 
 internal fun Label(text: String, modifier: Modifier = Modifier) =
     Text(text, color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = modifier)
 
-/** Wren's cord: her figure on the left and open slots hanging from a sagging cord. */
+/** Wren's cord: her figure on the left and open slots hanging from a sagging cord. Upgraded slots carry a mint +1 tag. */
 @Composable
-internal fun Cord(worn: List<Charm>, slots: Int = Loadout.SLOTS, diamonds: Int = 0, upgraded: Int = 0, onSlot: (Charm) -> Unit) {
+internal fun Cord(
+    worn: List<Charm>, slots: Int = Loadout.SLOTS, diamonds: Int = 0, upgraded: Int = 0,
+    picked: Int? = null, inviting: Boolean = false,
+    slotModifier: ((Int, Charm?) -> Modifier)? = null,
+    onSlot: (Charm) -> Unit = {},
+) {
     val pulse by rememberInfiniteTransition(label = "cord").animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "p")
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(200.dp)
+        Modifier.fillMaxWidth().height(204.dp)
             .background(Brush.verticalGradient(listOf(Color(0xFF151B3D), Color(0xFF1D2552))), RoundedCornerShape(18.dp))
             .border(1.dp, Palette.Mist.copy(alpha = 0.15f), RoundedCornerShape(18.dp)),
     ) {
@@ -179,30 +192,73 @@ internal fun Cord(worn: List<Charm>, slots: Int = Loadout.SLOTS, diamonds: Int =
         }
         anchors.forEachIndexed { i, (x, y, d) ->
             val c = worn.getOrNull(i)
+            val boosted = i < upgraded
             val sway = sin((pulse + d) * 3.14f) * 2f
             Column(
                 Modifier.offset(x = (x * k - 32).dp, y = (y * k - 2).dp).width(64.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Canvas(Modifier.size(64.dp, 16.dp)) {
-                    drawCircle(Color(0xFFCFD6E6), radius = 3.dp.toPx(), center = Offset(size.width / 2, 3.5f.dp.toPx()), style = Stroke(1.6f.dp.toPx()))
-                    drawLine(Color(0xFFCFD6E6), Offset(size.width / 2, 6.5f.dp.toPx()), Offset(size.width / 2, size.height), 1.6f.dp.toPx())
+                Box(Modifier.size(64.dp, 16.dp)) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val hook = if (boosted) Palette.Mint else Color(0xFFCFD6E6)
+                        drawCircle(hook, radius = 3.dp.toPx(), center = Offset(size.width / 2, 3.5f.dp.toPx()), style = Stroke(1.6f.dp.toPx()))
+                        drawLine(hook, Offset(size.width / 2, 6.5f.dp.toPx()), Offset(size.width / 2, size.height), 1.6f.dp.toPx())
+                    }
+                    // An upgraded slot says so whether or not a charm hangs from it.
+                    if (boosted) Text("+1", color = Palette.Ink, fontSize = 9.sp, fontWeight = FontWeight.Black, lineHeight = 10.sp,
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp).background(Palette.Mint, RoundedCornerShape(5.dp)).padding(horizontal = 4.dp))
                 }
+                val level = c?.let { it.baseLevel + if (boosted) 1 else 0 }
                 Box(
                     Modifier.size(64.dp).offset(x = sway.dp)
-                        .then(if (i < upgraded) Modifier.border(2.dp, Palette.Mint, CircleShape) else Modifier)
-                        .then(if (c == null) Modifier.border(2.dp, Palette.Mist.copy(alpha = 0.5f), CircleShape) else Modifier)
-                        .clickable(enabled = c != null) { c?.let(onSlot) },
+                        .then(when {
+                            picked == i -> Modifier.border(3.dp, Palette.Gold.copy(alpha = .6f + .4f * pulse), CircleShape)
+                            c == null && boosted -> Modifier.dashedCircle(Palette.Mint.copy(alpha = if (inviting) .6f + .4f * pulse else .8f))
+                            c == null -> Modifier.dashedCircle(Palette.Mist.copy(alpha = if (inviting) .5f + .5f * pulse else .5f))
+                            inviting -> Modifier.border(2.dp, Palette.Gold.copy(alpha = .3f + .5f * pulse), CircleShape)
+                            else -> Modifier.border(2.dp, levelColor(level ?: 1).copy(alpha = if ((level ?: 1) > 1) 1f else 0f), CircleShape)
+                        })
+                        .then(slotModifier?.invoke(i, c) ?: Modifier.clickable(enabled = c != null) { c?.let(onSlot) }),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (c != null) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            drawMedallion(c, true)
-                        }
-                    } else Text("+", color = Palette.Mist, fontSize = 18.sp)
+                        Canvas(Modifier.fillMaxSize().padding(2.dp)) { drawMedallion(c, true) }
+                        LevelBadge(level ?: 1, Modifier.align(Alignment.BottomCenter).offset(y = 8.dp))
+                    } else Text(if (boosted) "+1" else "+", color = if (boosted) Palette.Mint else Palette.Mist, fontSize = if (boosted) 15.sp else 18.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
+    }
+}
+
+private fun Modifier.dashedCircle(color: Color) = this.drawBehind {
+    drawCircle(color, radius = size.minDimension / 2 - 1.dp.toPx(),
+        style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+}
+
+/** Level 1 is a pale disc, level 2 a mint diamond, level 3 a gold star: told apart by shape and colour. */
+internal fun levelColor(level: Int) = when { level >= 3 -> Palette.Gold; level == 2 -> Palette.Mint; else -> Palette.Mist }
+
+/** A charm's level as a small badge, shaped by level so it reads without the colour. */
+@Composable
+internal fun LevelBadge(level: Int, modifier: Modifier = Modifier, base: Dp = 22.dp) {
+    // A star's points eat its middle: one size up so the number still reads.
+    val size = if (level >= 3) base + 6.dp else base
+    val fill = levelColor(level)
+    Box(modifier.size(size).semantics { contentDescription = "Level $level" }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = center
+            val r = this.size.minDimension / 2
+            val shape = when {
+                level >= 3 -> starPath(c.x, c.y, r, r * .55f, points = 5)
+                level == 2 -> Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close() }
+                else -> Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r * .82f)) }
+            }
+            drawPath(shape, Palette.Night, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
+            drawPath(shape, fill)
+        }
+        Text(level.toString(), color = Palette.Ink, fontSize = (size.value * .45f).sp, fontWeight = FontWeight.Black, lineHeight = (size.value * .5f).sp,
+            modifier = Modifier.offset(y = if (level >= 3) 1.dp else 0.dp))
     }
 }
 
@@ -255,13 +311,12 @@ internal fun FilterChip(label: String, dot: Color, on: Boolean, onClick: () -> U
 
 /** One medallion with its name; worn ones carry a check, ones that grow into an upgrade an arrow. */
 @Composable
-internal fun MedallionCell(charm: Charm, owned: Boolean, worn: Boolean, grows: Boolean, upgraded: Boolean = false, interaction: Modifier? = null, onClick: () -> Unit = {}) {
+internal fun MedallionCell(charm: Charm, owned: Boolean, worn: Boolean, grows: Boolean, upgraded: Boolean = false, interaction: Modifier? = null, held: Boolean = false, onClick: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().then(interaction ?: Modifier.clickable(onClick = onClick)), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(66.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(66.dp).then(if (held) Modifier.border(3.dp, Palette.Gold, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(60.dp)) { drawMedallion(charm, owned) }
             // An upgrade sits in its base's cell: the tag says it grew, so the base never takes a second cell.
-            if (upgraded) Text("↑ Lv ${charm.baseLevel}", color = Palette.Ink, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.align(Alignment.TopCenter).offset(y = (-4).dp).background(Palette.Mint, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp))
+            if (upgraded) LevelBadge(charm.baseLevel, Modifier.align(Alignment.BottomCenter).offset(y = 4.dp))
             if (worn) Badge(Palette.Mint, Modifier.align(Alignment.TopEnd)) { drawPath(Path().apply { moveTo(2.5f, 6.2f); lineTo(5f, 8.6f); lineTo(9.5f, 3.6f) }, Palette.Ink, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
             if (grows) Badge(Palette.Gold, Modifier.align(Alignment.BottomStart)) { drawPath(Path().apply { moveTo(6f, 10f); lineTo(6f, 2.5f); moveTo(2.8f, 5.6f); lineTo(6f, 2.4f); lineTo(9.2f, 5.6f) }, Palette.Ink, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
         }
@@ -284,6 +339,7 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
     val has = charm in loadout.owned
     val worn = charm in loadout.equipped
     val up = Charms.upgrades[charm]?.takeIf { has && it !in loadout.owned }
+    androidx.activity.compose.BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(Palette.Night.copy(alpha = 0.6f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -327,18 +383,19 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
             ) {
                 Canvas(Modifier.size(38.dp)) { drawMedallion(charm, true) }
                 Text("  →  ", color = Palette.Gold, fontWeight = FontWeight.Black)
-                Canvas(Modifier.size(38.dp)) { drawMedallion(up, true) }
+                Canvas(Modifier.size(38.dp)) { drawMedallion(up, false) }
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text("GROWS INTO", color = Palette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
                     Text(buildAnnotatedString {
-                        append(up.label + "  ")
+                        // Not found yet: its name stays hidden, as in the satchel.
+                        append("Unknown charm  ")
                         withStyle(SpanStyle(color = Palette.Gold, fontSize = 12.sp)) { append("Lv. 2") }
                     }, color = Palette.GoldPale, fontFamily = Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     Text(up.earnedBy, color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            val label = if (has) "Equip at the tent · Close" else "Not found yet"
+            val label = if (has) (if (charm.familiar) "Choose at the tent · Close" else "Equip at the tent · Close") else "Not found yet"
             Box(
                 Modifier.fillMaxWidth().height(52.dp)
                     .background(when { !has -> Palette.Dusk; worn -> Color.Transparent; else -> Palette.Gold }, RoundedCornerShape(26.dp))

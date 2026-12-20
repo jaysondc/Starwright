@@ -9,6 +9,8 @@ import kotlin.random.Random
 /**
  * A balance report, not a rule test: a bot plays every campaign battle through the real engine as the reference
  * player of docs/EXPANSION.md §3b, and writes turns, damage and HP lost per battle to `app/build/balance.txt`.
+ * The pressure report also counts resolved enemy damage, skipped hazard moves, placements and tiles surviving
+ * enemy-turn resolution (including familiar cleanses).
  * It runs only when asked, because it takes a minute or two:
  *
  *     STARWRIGHT_BALANCE=1 ./gradlew testDebugUnitTest --tests '*BalanceReport*'
@@ -144,13 +146,32 @@ class BalanceReport {
         return null
     }
 
-    private data class Run(val won: Boolean, val turns: Int, val damage: Int, val hpLostPct: Int)
+    private data class Run(
+        val won: Boolean,
+        val turns: Int,
+        val damage: Int,
+        val hpLostPct: Int,
+        val hazardMoves: Int,
+        val skippedHazards: Int,
+        val requested: Int,
+        val placed: Int,
+        val surviving: Int,
+        val enemyDamage: Int,
+        val enemyTurns: Int,
+    )
 
     private fun fight(opening: BattleState, chapter: Int, random: Random, supplies: Boolean): Pair<Run, BattleState> {
         var s = opening
         var turns = 0
         var dealt = 0
         var lowest = s.heroHp
+        var hazardMoves = 0
+        var skippedHazards = 0
+        var requested = 0
+        var placed = 0
+        var surviving = 0
+        var enemyDamage = 0
+        var enemyTurns = 0
         while (!s.isOver && turns < 40) {
             s = when (s.phase) {
                 Phase.PLAYER_TURN -> {
@@ -170,7 +191,25 @@ class BalanceReport {
                         BattleEngine.cast(spelled, words, random) { words.isPlayable(it) }.also { dealt += (before - it.enemyHp).coerceAtLeast(0) }
                     }
                 }
-                Phase.ENEMY_TURN -> BattleEngine.enemyTurn(s, random)
+                Phase.ENEMY_TURN -> {
+                    val intended = s.pattern[s.moveIndex % s.pattern.size]
+                    val count = BattleEngine.hazardTiles(intended)
+                    val next = BattleEngine.enemyTurn(s, random)
+                    val event = next.lastEnemy?.takeIf { it.id != s.lastEnemy?.id }
+                    if (event != null && next.phase != Phase.VICTORY) {
+                        enemyTurns++
+                        enemyDamage += event.damage + event.scorchTaken
+                        if (count > 0 && (s.frozen || s.hushed)) skippedHazards++
+                        val actual = BattleEngine.hazardTiles(event.move)
+                        if (actual > 0) {
+                            hazardMoves++
+                            requested += actual
+                            placed += event.targets.size
+                            surviving += event.targets.count { next.board[it].hazard != null }
+                        }
+                    }
+                    next
+                }
                 else -> s
             }
             // A win heals Wren, so the low point is what the fight cost.
@@ -178,7 +217,7 @@ class BalanceReport {
         }
         val won = s.phase == Phase.VICTORY
         val lost = (s.heroMaxHp - minOf(lowest, s.heroHp)) * 100 / s.heroMaxHp
-        return Run(won, turns, dealt, lost) to s
+        return Run(won, turns, dealt, lost, hazardMoves, skippedHazards, requested, placed, surviving, enemyDamage, enemyTurns) to s
     }
 
     @Test
@@ -188,31 +227,37 @@ class BalanceReport {
         val trials = System.getenv("STARWRIGHT_TRIALS")?.toIntOrNull() ?: 16
         require(trials > 0)
         val rows = File("build/expeditions-${shape.name}.txt")
+        val pressure = File("build/pressure-${shape.name}.txt")
         val fights = File("build/balance${if (shape == BoardShape.WIDE) "-5x4" else ""}.txt")
-        rows.printWriter().use { out ->
-            fights.printWriter().use { details ->
-                out.println("area route supplies trials clears mastered retries turnsOnClears itemsUsed gear endingPotions cappedStacks")
-                details.println("area role reached wins meanTurns meanHpLostPct damagePerTurn enemy")
-                val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
-                try {
-                    Campaign.chapters.map { chapter ->
-                        pool.submit<Pair<String, String>> { simulate(chapter, shape, trials) }
-                    }.forEach { future ->
-                        val (summary, battles) = future.get()
-                        out.print(summary)
-                        details.print(battles)
-                        out.flush()
+        pressure.printWriter().use { combat ->
+            combat.println("area route supplies enemyTurns enemyDamage hazardMoves skippedHazards requested placed surviving")
+            rows.printWriter().use { out ->
+                fights.printWriter().use { details ->
+                    out.println("area route supplies trials clears mastered retries turnsOnClears itemsUsed gear endingPotions cappedStacks")
+                    details.println("area role reached wins meanTurns meanHpLostPct damagePerTurn enemy")
+                    val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+                    try {
+                        Campaign.chapters.map { chapter ->
+                            pool.submit<Triple<String, String, String>> { simulate(chapter, shape, trials) }
+                        }.forEach { future ->
+                            val (summary, battles, pressureRows) = future.get()
+                            out.print(summary)
+                            details.print(battles)
+                            combat.print(pressureRows)
+                            out.flush()
+                        }
+                    } finally {
+                        pool.shutdownNow()
                     }
-                } finally {
-                    pool.shutdownNow()
                 }
             }
         }
     }
 
-    private fun simulate(chapter: Chapter, shape: BoardShape, trials: Int): Pair<String, String> {
+    private fun simulate(chapter: Chapter, shape: BoardShape, trials: Int): Triple<String, String, String> {
         val rows = StringBuilder()
         val fights = StringBuilder()
+        val pressure = StringBuilder()
         val area = chapter.number
         val supplyModes = if (System.getenv("STARWRIGHT_SUPPLIED_ONLY") == "1") listOf(true) else listOf(false, true)
         for (elite in listOf(false, true)) for (supplies in supplyModes) {
@@ -229,8 +274,9 @@ class BalanceReport {
             val gear = (preferred + listOf(Charm.CLOCK_ENGINE, Charm.BRASS_SPURS, Charm.PRISM_STAFF, Charm.PRISM_CHAIN,
                 Charm.PAINTER_LEDGER, Charm.TRAIL_RATION)).filter { it in history.owned }.take(2)
             val companion = if (stock && Charm.TANSY in history.owned) Charm.TANSY else listOf(Charm.LARK_MENTOR, Charm.MOTH_GUIDE, Charm.TANSY).firstOrNull { it in history.owned }
-            val setup = ExpeditionSetup(gear, companion = companion)
+            val setup = ExpeditionSetup(gear, belt = Items.potions, companion = companion)
             val results = mutableMapOf<EnemyDef, MutableList<Run>>()
+            val encounters = mutableListOf<Run>()
             var clears = 0
             var mastered = 0
             var retries = 0
@@ -246,6 +292,7 @@ class BalanceReport {
                 while (run.stage == ExpeditionStage.ENCOUNTER) {
                     val (stats, battle) = fight(checkNotNull(run.start), area, random, supplies)
                     check(battle.isOver)
+                    encounters += stats
                     if (!retrying) results.getOrPut(battle.enemy) { mutableListOf() } += stats
                     turns += stats.turns
                     items += battle.spent.size
@@ -272,13 +319,19 @@ class BalanceReport {
             }
             val route = if (elite) "full" else "direct"
             rows.appendLine("$area $route $supplies $trials $clears $mastered $retries $turnsOnClears $items ${(gear + listOfNotNull(companion)).joinToString(",")} $ending $capped")
+            val totals = listOf(
+                encounters.sumOf { it.enemyTurns }, encounters.sumOf { it.enemyDamage },
+                encounters.sumOf { it.hazardMoves }, encounters.sumOf { it.skippedHazards },
+                encounters.sumOf { it.requested }, encounters.sumOf { it.placed }, encounters.sumOf { it.surviving },
+            )
+            pressure.appendLine("$area $route $supplies ${totals.joinToString(" ")}")
             if (elite && !supplies) for ((enemy, runs) in results) {
                 fights.appendLine(String.format(java.util.Locale.ROOT, "%d %s %d %d %.2f %.2f %.2f %s",
                     area, enemy.role, runs.size, runs.count { it.won }, runs.map { it.turns }.average(),
                     runs.map { it.hpLostPct }.average(), runs.sumOf { it.damage }.toDouble() / runs.sumOf { it.turns }, enemy.name))
             }
         }
-        return rows.toString() to fights.toString()
+        return Triple(rows.toString(), fights.toString(), pressure.toString())
     }
 
     /** Paired starting boards against the same mix of hazards and celestial tiles. */

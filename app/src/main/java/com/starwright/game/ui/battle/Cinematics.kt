@@ -71,15 +71,18 @@ import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.theme.Palette
 import kotlinx.coroutines.delay
 
+/** How long an elite, required fight or guardian's title card holds once it is in, before it fades. */
+internal const val MAJOR_TITLE_HOLD_MS = 3200L
+
 /** The story beats around a battle: title card, dialogue, the dark of defeat, and running away. */
 @Composable
-fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0, onSkipWalk: () -> Unit = {}) {
+fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0, onSkipWalk: () -> Unit = {}, onSkipTitle: () -> Unit = {}) {
     when {
         // Walking on from the last fight: no title card, the stage stays in view while it pans; a tap skips to the foe.
         scene.kind == SceneKind.INTRO && scene.index < 0 && scene.walk -> Box(
             Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onSkipWalk),
         )
-        scene.kind == SceneKind.INTRO && scene.index < 0 -> TitleCard(scene.title, enemy)
+        scene.kind == SceneKind.INTRO && scene.index < 0 -> TitleCard(scene.title, enemy, onSkipTitle)
         scene.kind == SceneKind.DEFEAT && scene.index < 0 -> Darken(to = 0.55f, ms = 1200)
         // Wren dashes off (drawn by the battle scene) while the edges dim.
         scene.kind == SceneKind.FLEE && scene.index < 0 -> Darken(to = 0.3f, ms = 1100)
@@ -106,18 +109,20 @@ private fun Darken(to: Float, ms: Int) {
 }
 
 @Composable
-private fun TitleCard(title: String, enemy: EnemyDef) {
+private fun TitleCard(title: String, enemy: EnemyDef, onSkip: () -> Unit) {
     val curtain = remember { Animatable(1f) }
     val card = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         card.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
         if (enemy.role != com.starwright.game.logic.Role.REGULAR) {
-            kotlinx.coroutines.delay(800)
+            // Held long enough to read the name and blurb; the view model's beat ends the card.
+            kotlinx.coroutines.delay(MAJOR_TITLE_HOLD_MS)
             card.animateTo(0f, tween(300))
             curtain.animateTo(0f, tween(400))
         } else curtain.animateTo(0.35f, tween(900))
     }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = curtain.value)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = curtain.value))
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onSkip), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.graphicsLayer { alpha = card.value; translationY = (1 - card.value) * 40.dp.toPx() },

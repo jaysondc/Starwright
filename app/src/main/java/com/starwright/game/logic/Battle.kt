@@ -85,6 +85,8 @@ data class EnemyEvent(
     val burned: Int = 0,
     val resisted: Boolean = false,
     val frozen: Boolean = false,
+    val protectedDamage: Int = 0,
+    val cleansedHazards: Int = 0,
 )
 
 data class BattleState(
@@ -933,6 +935,7 @@ object BattleEngine {
         var brace = state.brace
         var anchorUsed = state.anchorUsed
         var targets: List<Int> = emptyList()
+        var hazardResisted = false
         var windUp = state.windUp
         var hardened = state.hardened
         var inventory = state.inventory
@@ -949,7 +952,10 @@ object BattleEngine {
         // A hazard picks its tiles as it lands, from the board Wren left behind.
         fun place(tiles: Int, hazard: Hazard, turns: Int = Board.HAZARD_TURNS) {
             val duration = hazardTurns(state, hazard, turns)
-            if (resistsHazard(state, hazard) || duration == 0) return
+            if (resistsHazard(state, hazard) || duration == 0) {
+                hazardResisted = true
+                return
+            }
             targets = when (state.enemy.id) {
                 "orchard_pyre" -> pickTargets(board, board.size, random, hazard)
                     .filter { it % board.columns % 2 == state.moveIndex % 2 }.take(tiles)
@@ -975,7 +981,10 @@ object BattleEngine {
                 action = "plants ${targets.size} burning coals"
             }
             is EnemyMove.Freeze -> {
-                if (!anchorUsed && state.tier(Charm.STONE_SCRIPT) == 3) anchorUsed = true
+                if (!anchorUsed && state.tier(Charm.STONE_SCRIPT) == 3) {
+                    anchorUsed = true
+                    hazardResisted = true
+                }
                 else place(move.tiles, Hazard.FROZEN, Board.FREEZE_TURNS)
                 rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
                 action = "freezes ${targets.size} tiles"
@@ -1114,6 +1123,7 @@ object BattleEngine {
         // A full familiar acts at the start of Wren's turn, if it has something to do; otherwise it waits, full.
         var familiarCharge = state.familiarCharge
         var familiarNote = ""
+        var cleansedHazards = 0
         var hushed = false
         var weakenedAfter = weakened
         var mentorReady = state.mentorReady
@@ -1129,6 +1139,7 @@ object BattleEngine {
                     familiarNote = " Tansy grants $shield Ward" + if (room) " and a Dewdrop." else ". Dewdrops full."
                 }
                 Charm.MOTH_GUIDE -> if (scorch > 0 || dazed || muted > 0 || barbTurns > 0 || finalBoard.cleanable.isNotEmpty()) {
+                    cleansedHazards = finalBoard.cleanable.size
                     finalBoard = finalBoard.clearHazards(finalBoard.cleanable)
                     scorch = 0; dazed = false; muted = 0; barbs = 0; barbTurns = 0
                     familiarCharge = 0
@@ -1174,6 +1185,7 @@ object BattleEngine {
                 Charm.WICK -> {
                     val hazards = finalBoard.cleanable.sortedBy { if (finalBoard[it].hazard == Hazard.ROOTED) 0 else 1 }.take(Charms.WICK_CLEANSE)
                     if (hazards.isNotEmpty()) {
+                        cleansedHazards = hazards.size
                         finalBoard = finalBoard.clearHazards(hazards)
                         familiarCharge = 0
                         familiarNote = " Wick cleanses ${hazards.size} tile${if (hazards.size == 1) "" else "s"}."
@@ -1214,8 +1226,8 @@ object BattleEngine {
             scorchTaken, burn, when (move) {
                 is EnemyMove.Scorch, is EnemyMove.Mute -> state.salted
                 is EnemyMove.Daze -> !dazed
-                else -> false
-            }, frozen = state.frozen)
+                else -> hazardResisted
+            }, frozen = state.frozen, protectedDamage = hits.sum() - incoming, cleansedHazards = cleansedHazards)
 
         val resolved = state.copy(
             anchorUsed = anchorUsed, broochUsed = state.broochUsed || block,

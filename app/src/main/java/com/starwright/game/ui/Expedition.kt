@@ -55,8 +55,9 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
     val visit = pending ?: return
     val chapter = requireNotNull(Campaign.chapter(visit.area))
     val staff by vm.staff.collectAsStateWithLifecycle()
+    // Only what Wren has seen: foes not met yet keep their moves hidden.
     val threats = remember(visit.area) {
-        chapter.battles.flatMap { it.pattern + it.phases.flatMap { p -> p.pattern } }
+        chapter.battles.filter { it.id in visit.profile.history.stats.seen }.flatMap { it.pattern + it.phases.flatMap { p -> p.pattern } }
             .filter { BattleEngine.hazardTiles(it) > 0 || it is EnemyMove.Daze || it is EnemyMove.Mute ||
                 it is EnemyMove.Scorch || it is EnemyMove.Barbs || it is EnemyMove.Snuff || it is EnemyMove.Pilfer }
             .map { it.intent().substringBefore(' ') }.distinct()
