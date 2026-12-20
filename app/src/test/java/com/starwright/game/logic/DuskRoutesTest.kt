@@ -1,6 +1,5 @@
 package com.starwright.game.logic
 
-import com.starwright.game.ui.art.Creatures
 import com.starwright.game.ui.info.InfoText
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
@@ -29,10 +28,8 @@ class DuskRoutesTest {
             assertTrue(InfoText.spoils(elite).contains("100%"))
             assertTrue(InfoText.payout(elite).contains("${ch.xp(elite, true)} XP"))
             for (e in ch.battles.filter { Campaign.originalEnemy(it.id) == null }) {
-                val portrait = Creatures.asset(e.look, e.id)
-                assertEquals(e.id, portrait)
-                val svg = xml.parse(File("src/main/assets/creatures/$portrait.svg"))
-                assertEquals("0 0 120 120", svg.documentElement.getAttribute("viewBox"))
+                val svg = xml.parse(File("src/main/assets/creatures/${e.id}.svg"))
+                assertEquals(e.name, svg.documentElement.getAttribute("aria-label"))
             }
         }
         assertEquals(21, DuskRoutes.portraits.size)

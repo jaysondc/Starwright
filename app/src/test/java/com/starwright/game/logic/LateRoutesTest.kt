@@ -1,6 +1,5 @@
 package com.starwright.game.logic
 
-import com.starwright.game.ui.art.Creatures
 import com.starwright.game.ui.info.InfoText
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
@@ -43,9 +42,8 @@ class LateRoutesTest {
                 assertTrue(e.id, e.maxHp in (c.number * 3)..(c.number * 20))
                 assertTrue(InfoText.enemy(e).lines.contains(e.blurb))
                 if (e.role == Role.ELITE || (e.boss && c.number > 20)) {
-                    assertEquals(e.id, Creatures.asset(e.look, e.id))
                     val svg = xml.parse(File("src/main/assets/creatures/${e.id}.svg"))
-                    assertEquals("0 0 120 120", svg.documentElement.getAttribute("viewBox"))
+                    assertEquals(e.name, svg.documentElement.getAttribute("aria-label"))
                 }
             }
         }

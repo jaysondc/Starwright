@@ -345,8 +345,7 @@ Winning recruits it: it drifts over to Wren instead of dissolving, and the card 
 
 **Two phases.** The Dusk Warden fights in two phases. When a word takes it to 50% health or below, it passes into its
 second phase once: its moves change to a new pattern (Daze · Flurry · Harden · Strike · Scorch · Root, starting from
-the first), it gains Thick Hide 4, its drawing turns from sunset to night (dark cloak, moon shield, cracked armor
-glowing blue), and it says a line before its next move. The hint lists both phases. Saves keep the phase.
+the first), it gains Thick Hide 4, its portrait takes on a blue night tint, and it says a line before its next move. The hint lists both phases. Saves keep the phase.
 
 **Upgrades.** An upgrade charm replaces its base in the same slot, keeping it worn. The Codex and the tent's satchel
 show one cell per charm family, holding the best version found, tagged with a level badge once upgraded. Mastery positions add a
@@ -374,8 +373,7 @@ letters) and acts at the start of her turn once it has charged **4**, if it has 
 full. Its chip in the top bar shows a ring filling a quarter per turn and pulses when full. **Wick** cleanses 2 hazard
 tiles, rooted ones first. **Pip** hushes the enemy, so it lets its next move pass.
 
-Starseed drops from chapter 4 on and Clarity Salt from chapter 5. Re-ranked creatures reuse a drawing (Fair Lantern,
-Heath Jackal, elites); the Mill Wisp and Smoldering Husk have their own floury and burning variants.
+Starseed drops from chapter 4 on and Clarity Salt from chapter 5. Each enemy has its own portrait, including re-ranked creatures and elites.
 
 ## Act II: Midnight (chapters 11–20)
 
@@ -578,8 +576,14 @@ debug and help work mid-scene.
 
 The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
 stop along it. Every win lights a fishing boat's lamp on the horizon, and beating the Lampless King wakes the
-lighthouse, its beam sweeping the shore. The strip and the chapter's creature portraits are SVG assets exported from
-the design canvas (`design/environments/android.py`, `design/creatures/export.py`) and drawn by `ui/art/svg/SvgArt.kt`.
+lighthouse, its beam sweeping the shore. The strip and enemy portraits use the native SVG renderer in `ui/art/svg/SvgArt.kt`.
+
+The 229 handoff portraits in `assets/creatures/` use encounter IDs across both routes. Their shared
+`assets/enemies.css` holds the idle loops, moving parts, six strike styles and 25 moves. Keep one rule or
+keyframe block per line for `CreatureMotion`. Rank scaling is built into the art. The stage aligns feet at
+y = 186 and maps release to the battle's impact clock. The four background rooks carry numbered
+`data-rook` attributes so one leaves at each phase change. Android's disabled animator setting freezes
+the loops and shows the current move's effect without tweening.
 
 ## Progress
 

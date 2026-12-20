@@ -48,6 +48,9 @@ internal class Pres(
 }
 
 internal sealed class SvgNode {
+    var clip: Path? = null
+    var rook: Int = 0
+    var part: CreatureMotion.Part? = null
     var matrix: Matrix? = null
     var opacity = 1f
     var opacityVar: String? = null
@@ -74,14 +77,27 @@ internal class SvgShape(val path: Path, val pres: Pres) : SvgNode() {
 }
 
 object SvgArt {
-    private val cache = HashMap<String, SvgDoc>()
+    private val cache = object : LinkedHashMap<String, SvgDoc>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SvgDoc>) = size > 40
+    }
+    private var motion: CreatureMotion? = null
 
     /** Loads (once) an SVG from the app's assets. */
     fun load(context: Context, asset: String): SvgDoc = synchronized(cache) {
-        cache.getOrPut(asset) { context.assets.open(asset).use { parse(it.bufferedReader().readText()) } }
+        cache.getOrPut(asset) {
+            if (asset.startsWith("creatures/") && motion == null) {
+                motion = context.assets.open("enemies.css").bufferedReader().use { CreatureMotion(it.readText()) }
+            }
+            context.assets.open(asset).bufferedReader().use { parse(it.readText()) }
+        }
     }
 
-    fun parse(text: String): SvgDoc {
+    fun parse(text: String): SvgDoc = parse(text, motion)
+
+    private fun parse(text: String, rig: CreatureMotion?): SvgDoc {
+        val clips = mutableMapOf<String, Path>()
+        var clipId: String? = null
+        var flavor = ""
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
         parser.setInput(text.reader())
@@ -103,7 +119,11 @@ object SvgArt {
                     val a = (0 until parser.attributeCount).associate { parser.getAttributeName(it) to parser.getAttributeValue(it) }
                     if (skip > 0) { skip++; continue }
                     when (tag) {
-                        "svg" -> a["viewBox"]?.let { vb -> nums(vb).takeIf { it.size == 4 }?.let { viewBox = RectF(it[0], it[1], it[0] + it[2], it[1] + it[3]) } }
+                        "clipPath" -> clipId = a["id"]
+                        "svg" -> {
+                            flavor = a["class"]?.substringAfter("cr s-", "").orEmpty()
+                            a["viewBox"]?.let { vb -> nums(vb).takeIf { it.size == 4 }?.let { viewBox = RectF(it[0], it[1], it[0] + it[2], it[1] + it[3]) } }
+                        }
                         "defs" -> Unit
                         "linearGradient", "radialGradient" -> { gradId = a["id"]; gradAttrs = a; gradLinear = tag == "linearGradient"; gradStops.clear() }
                         "stop" -> {
@@ -115,12 +135,32 @@ object SvgArt {
                         }
                         "g" -> {
                             val g = SvgGroup(); common(g, a)
+                            g.rook = a["data-rook"]?.toInt() ?: 0
+                            a["clip-path"]?.let { g.clip = clips[it.removePrefix("url(#").removeSuffix(")")] }
+                            if (flavor.isNotEmpty()) a["class"]?.let { g.part = rig?.bind(it, flavor, styleMap(a["style"])) }
                             val p = pres.last().copy(); presentation(p, a)
                             stack.last().children += g; stack.addLast(g); pres.addLast(p)
                         }
+                        "text" -> {
+                            val label = parser.nextText()
+                            val paint = Paint().apply {
+                                textSize = num(a["font-size"], 13f)
+                                typeface = com.starwright.game.ui.art.wren.WrenFonts.heading
+                                textAlign = Paint.Align.CENTER
+                                isFakeBoldText = true
+                            }
+                            val path = Path()
+                            paint.getTextPath(label, 0, label.length, num(a["x"]), num(a["y"]), path)
+                            val p = pres.last().copy()
+                            presentation(p, a)
+                            stack.last().children += SvgShape(path, p).also { common(it, a) }
+                        }
                         "path", "rect", "circle", "ellipse", "polygon", "polyline", "line" -> {
                             val path = shapePath(tag, a)
-                            if (path != null) {
+                            if (path != null && clipId != null) {
+                                a["transform"]?.let { path.transform(transform(it)) }
+                                clips[clipId] = path
+                            } else if (path != null) {
                                 val p = pres.last().copy(); presentation(p, a)
                                 if (tag == "line" || tag == "polyline") { if (a["fill"] == null) p.fill = null }
                                 val s = SvgShape(path, p); common(s, a)
@@ -134,6 +174,7 @@ object SvgArt {
                 XmlPullParser.END_TAG -> {
                     if (skip > 0) { skip--; continue }
                     when (parser.name) {
+                        "clipPath" -> clipId = null
                         "g" -> { stack.removeLast(); pres.removeLast() }
                         "linearGradient", "radialGradient" -> {
                             gradId?.let { id -> grads[id] = makeGrad(gradLinear, gradAttrs, gradStops) }
@@ -151,11 +192,11 @@ object SvgArt {
     // ---- parsing helpers -----------------------------------------------------------------------
 
     private val NUM = Regex("-?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?")
-    private fun nums(s: String): List<Float> = NUM.findAll(s).map { it.value.toFloat() }.toList()
+    internal fun nums(s: String): List<Float> = NUM.findAll(s).map { it.value.toFloat() }.toList()
     private fun num(s: String?, d: Float = 0f): Float = s?.let { NUM.find(it)?.value?.toFloatOrNull() } ?: d
     private fun frac(s: String, d: Float): Float = if (s.endsWith("%")) num(s, d * 100) / 100f else s.toFloatOrNull() ?: d
 
-    private fun styleMap(s: String?): Map<String, String> = s.orEmpty().split(';').mapNotNull { part ->
+    internal fun styleMap(s: String?): Map<String, String> = s.orEmpty().split(';').mapNotNull { part ->
         val i = part.indexOf(':'); if (i < 0) null else part.substring(0, i).trim() to part.substring(i + 1).trim()
     }.toMap()
 
@@ -218,12 +259,13 @@ object SvgArt {
     private val EASE_IN = CubicBezierEasing(0.42f, 0f, 1f, 1f)
     private val EASE_OUT = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 
-    private fun anim(s: String): Anim? {
+    internal fun anim(s: String): Anim? {
         val parts = s.split(Regex("\\s+")).filter { it.isNotBlank() }
         if (parts.isEmpty()) return null
         val times = parts.drop(1).filter { it.endsWith("ms") || (it.endsWith("s") && it.dropLast(1).toFloatOrNull() != null) }
             .map { if (it.endsWith("ms")) it.dropLast(2).toFloat() else it.dropLast(1).toFloat() * 1000 }
         val easing: (Float) -> Float = when {
+            "steps(1,end)" in parts -> { t -> if (t < 1f) 0f else 1f }
             "linear" in parts -> { t -> t }
             "ease-in-out" in parts -> { t -> EASE_IN_OUT.transform(t) }
             "ease-in" in parts -> { t -> EASE_IN.transform(t) }
@@ -331,8 +373,8 @@ object SvgArt {
 
     // ---- drawing -------------------------------------------------------------------------------
 
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val fillPaint by lazy { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL } }
+    private val strokePaint by lazy { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
     private val tmp = Matrix()
     private val out = FloatArray(6)
 
@@ -340,11 +382,13 @@ object SvgArt {
      * Draws [doc] in its own viewBox units (the caller sets up the canvas transform), at [timeMs] on the animation
      * clock, with [tokens] for its `var()` values and [alpha] over all of it.
      */
-    fun draw(canvas: Canvas, doc: SvgDoc, timeMs: Float, tokens: Tokens = Tokens { 1f }, alpha: Float = 1f) {
-        synchronized(this) { node(canvas, doc, doc.root, timeMs, tokens, alpha) }
+    fun draw(canvas: Canvas, doc: SvgDoc, timeMs: Float, tokens: Tokens = Tokens { 1f }, alpha: Float = 1f, action: CreatureAction? = null, stage: Int = 0) {
+        synchronized(this) { node(canvas, doc, doc.root, timeMs, tokens, alpha, action,
+            CreatureMotion.Frame(android.animation.ValueAnimator.areAnimatorsEnabled(), stage)) }
     }
 
-    private fun node(canvas: Canvas, doc: SvgDoc, n: SvgNode, t: Float, tokens: Tokens, alphaIn: Float) {
+    private fun node(canvas: Canvas, doc: SvgDoc, n: SvgNode, t: Float, tokens: Tokens, alphaIn: Float, action: CreatureAction?, frame: CreatureMotion.Frame) {
+        if (n.rook in 1..frame.stage) return
         var a = alphaIn * n.opacity
         n.opacityVar?.let {
             val opacity = tokens[it].coerceIn(0f, 1f)
@@ -353,6 +397,14 @@ object SvgArt {
         if (a <= 0.003f) return
         val save = canvas.save()
         n.matrix?.let { canvas.concat(it) }
+        n.clip?.let { canvas.clipPath(it) }
+        val dashBefore = frame.dash
+        n.part?.let {
+            frame.alpha = a
+            it.apply(canvas, t, action, frame)
+            a = frame.alpha
+            if (a <= 0.003f) { canvas.restoreToCount(save); return }
+        }
         n.translateXVar?.let { canvas.translate(n.direction * tokens[it], 0f) }
         n.anim?.let { an ->
             val running = n.playVar?.let { tokens[it] > 0f } ?: true
@@ -373,7 +425,7 @@ object SvgArt {
             canvas.concat(tmp)
         }
         when (n) {
-            is SvgGroup -> n.children.forEach { node(canvas, doc, it, t, tokens, a) }
+            is SvgGroup -> n.children.forEach { node(canvas, doc, it, t, tokens, a, action, frame) }
             is SvgShape -> {
                 if (n.hasFill) {
                     fillPaint.shader = n.fillShader
@@ -387,11 +439,12 @@ object SvgArt {
                     strokePaint.strokeCap = n.pres.cap
                     strokePaint.strokeJoin = n.pres.join
                     val dash = n.pres.dash
-                    strokePaint.pathEffect = if (dash != null) DashPathEffect(if (dash.size % 2 == 0) dash else dash + dash, n.dashOffsetVar?.let { tokens[it] } ?: 0f) else null
+                    strokePaint.pathEffect = if (dash != null) DashPathEffect(if (dash.size % 2 == 0) dash else dash + dash, n.dashOffsetVar?.let { tokens[it] } ?: frame.dash) else null
                     canvas.drawPath(n.path, strokePaint)
                 }
             }
         }
+        frame.dash = dashBefore
         canvas.restoreToCount(save)
     }
 
