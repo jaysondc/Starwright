@@ -281,10 +281,9 @@ before levels are given XP for the wins they already have.
 ### Between battles
 
 Wren starts each battle at full health. The board carries over with hazards cleared. Victory shows the top
-three distinct words as played tiles with final totals (hold for modifiers), counts up XP, and shows stat gains on the level chip (hold it for the level's rewards). A quiet win walks on by
-itself after 2.4 seconds, the Walk on button filling as it counts; tapping the recap stays. Anything worth reading
-(a level-up, a new charm, an achievement, a relit chapter, a stolen item back, a first elite seal) waits for a tap
-instead. No dialog sits between ordinary fights: the only one is the guardian fork. Walk on
+three distinct words as played tiles with final totals (hold for modifiers), counts up XP, and shows stat gains on
+the level chip (hold it for the level's rewards). The victory recap stays open until the player taps Walk on,
+Choose your path, or Back to the chart. No dialog sits between ordinary fights: the only one is the guardian fork. Walk on
 pans along the chapter strip for 3.1 seconds with the recap still visible. Bosses and elites have a special entrance and dialogue screen. A boss treasure
 is awarded after locking the battle loadout, so it becomes usable at the next preparation screen.
 Winning a chapter's last fight relights the region on the stage and names its constellation; the final recap returns

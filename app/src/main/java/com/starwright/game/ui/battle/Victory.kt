@@ -13,7 +13,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,8 +52,6 @@ import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Role
 import com.starwright.game.ui.Rewards
 import com.starwright.game.ui.info.InfoCard
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.drawBehind
 import com.starwright.game.ui.info.InfoText
 import com.starwright.game.ui.info.holdForInfo
 import com.starwright.game.ui.art.starPath
@@ -95,7 +92,6 @@ internal fun WinOverlay(
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(if (relit) 2600 else 1600, easing = FastOutSlowInEasing)) }
 
-    val ready = enter.value >= .99f
     // A level gained is a chip like any other reward: hold it to see what the level gives. No dialog to close.
     val levelCard = if (rewards.leveledUp) InfoCard("Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}",
         (rewards.levelFrom + 1..rewards.levelTo).mapNotNull { l -> Levels.reward(l)?.let { "${it.label} · ${it.describe()}" } }.ifEmpty { listOf("Wren grows stronger.") }) else null
@@ -119,20 +115,7 @@ internal fun WinOverlay(
         if (next != null) state.finish?.let { g -> add(Reward("${g.label}! A ${g.star.label.lowercase()} tile waits on the next board", Palette.NightHigh, starColor(g.star), starColor(g.star))) }
     }
 
-    // Walking on is automatic unless something new needs a look: a level, a charm, a seal, a title, a relit chapter.
-    val notable = rewards.leveledUp || newCharms.isNotEmpty() || rewards.achievements.isNotEmpty() || relit || state.stolen.isNotEmpty() ||
-        state.enemy.role == Role.ELITE && state.expeditionStats?.defeated?.get(state.enemy.id) == null
-    var auto by remember(state.enemy.id) { androidx.compose.runtime.mutableStateOf(next != null && !notable) }
-    val countdown = remember(state.enemy.id) { Animatable(0f) }
-    LaunchedEffect(auto, ready) {
-        if (!auto || !ready) return@LaunchedEffect
-        countdown.animateTo(1f, tween(AUTO_WALK_MS, easing = androidx.compose.animation.core.LinearEasing))
-        if (auto) onNext()
-    }
-    Box(
-        // A tap anywhere holds the recap so it can be read.
-        Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { auto = false },
-    ) {
+    Box(Modifier.fillMaxSize()) {
         val stage = anchors.scene
         // The board dims: input waits while the win plays.
         if (stage.height > 0f) with(density) {
@@ -182,17 +165,12 @@ internal fun WinOverlay(
                     .background(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.35f * glow), Color.Transparent)), RoundedCornerShape(27.dp))
                     .padding(3.dp)
                     .background(Palette.Gold, RoundedCornerShape(27.dp))
-                    .then(if (auto) Modifier.drawBehind {
-                        drawRoundRect(Palette.GoldPale, size = androidx.compose.ui.geometry.Size(size.width * countdown.value, size.height),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
-                    } else Modifier)
-                    .clickable { auto = false; if (next != null) onNext() else onMap() },
+                    .clickable { if (next != null) onNext() else onMap() },
                 contentAlignment = Alignment.Center,
             ) { Text(primary, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1) }
-            if (auto) Text("Walking on… tap to stay", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             if (next != null) Text(
                 if (backLabel == "Map") "‹ Back to the chart" else "‹ Back to ${backLabel.lowercase()}", color = Palette.Mist, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
-                modifier = Modifier.heightIn(min = 48.dp).clickable { auto = false; onMap() }.padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onMap).padding(horizontal = 16.dp, vertical = 14.dp),
             )
         }
     }
@@ -287,6 +265,3 @@ internal fun ResultWords(words: List<com.starwright.game.logic.BestWord>) {
         }
     }
 }
-
-/** How long a quiet win waits before walking on by itself. */
-private const val AUTO_WALK_MS = 2400
