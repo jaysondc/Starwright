@@ -373,9 +373,9 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
         }
         is EnemyMove.Siphon -> {
             val pull = if (t in 250f..timing.impactMs.toFloat()) sin((t - 250) / 60f) * 3.dp.toPx() else 0f
-            p.copy(enemyDy = -10.dp.toPx() * sin(minOf(1f, t / timing.totalMs) * Math.PI.toFloat()), heroDx = p.heroDx + pull, heroFlash = if (t > timing.impactMs) 0.6f else 0f)
+            p.copy(heroDx = p.heroDx + pull, heroFlash = if (t > timing.impactMs) 0.6f else 0f)
         }
-        else -> p.copy(enemyDy = -18.dp.toPx() * sin(minOf(1f, t / 600f) * Math.PI.toFloat()))
+        else -> p // The creature rig owns the cast and recovery.
     }
 }
 

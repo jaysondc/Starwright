@@ -86,6 +86,9 @@ import com.starwright.game.logic.intent
 import com.starwright.game.ui.SceneKind
 import com.starwright.game.ui.Stage
 import com.starwright.game.ui.art.AnimClock
+import com.starwright.game.ui.art.svg.CreatureAction
+import com.starwright.game.ui.art.svg.rigName
+import com.starwright.game.ui.battle.fx.EnemyTiming
 import com.starwright.game.ui.art.drawCreature
 import com.starwright.game.ui.art.drawFear
 import com.starwright.game.ui.art.drawWounds
@@ -248,6 +251,13 @@ internal fun BattleStage(
     val info = remember(chapter) { chapter?.let { StripArt.info(ctx, it.number) } }
     val strip = remember(chapter) { chapter?.let { StripArt.doc(ctx, it.number) } }
     val creature = rememberCreature(state.enemy)
+    val action = stage.enemyAct?.let {
+        // Match the handoff's release to the battle clock, including accelerated turns.
+        val timing = EnemyTiming.of(it.move)
+        val progress = if (enemyMs <= timing.impactMs) 0.45f * enemyMs / timing.impactMs
+            else 0.45f + 0.55f * (enemyMs - timing.impactMs) / (timing.totalMs - timing.impactMs)
+        CreatureAction(it.move.rigName(), progress.coerceIn(0f, 1f))
+    }
     val clock = rememberFrameClock()
     val idle = rememberIdlePhase()
     val gfx = remember { Gfx() }
@@ -364,7 +374,7 @@ internal fun BattleStage(
                     .holdForInfo(card = { InfoText.enemy(state.enemy, state.enemyHp, state) }),
             ) {
                 fun body() {
-                    drawCreature(creature, state.enemy, clock.value, idle, state.stage)
+                    drawCreature(creature, state.enemy, clock.value, idle, state.stage, action, battle = true)
                     if (creature == null && !state.enemy.companion) drawWounds(state.enemyVitality, idle)
                     drawFear(tell.dread, idle)
                 }
@@ -424,12 +434,12 @@ internal fun BattleStage(
 
         // Health across the top; the enemy's next move under its bar.
         BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground, onSkip)
-        HealthOverlay(state, stage, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
+        HealthOverlay(state, stage, enemyMs, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 
 @Composable
-private fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, status: com.starwright.game.ui.ExpeditionStatus?, modifier: Modifier) {
+private fun HealthOverlay(state: BattleState, stage: Stage, enemyMs: Float, aim: WordPreview?, status: com.starwright.game.ui.ExpeditionStatus?, modifier: Modifier) {
     val hideIntent = state.isOver || stage.scene?.kind == SceneKind.INTRO || stage.scene?.kind == SceneKind.FLEE
     // Bars on top; under them Wren's marks on the left and the enemy's intent on the right. The intent takes the
     // width its name needs (up to 70%) and Wren's marks fit what's left; the enemy's marks sit under its intent.
@@ -460,7 +470,10 @@ private fun HealthOverlay(state: BattleState, stage: Stage, aim: WordPreview?, s
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Box(Modifier.weight(1f).padding(top = 6.dp, end = 10.dp)) { MarkRow(marks(state), Modifier.fillMaxWidth()) }
                 if (!hideIntent) Box(Modifier.widthIn(max = intentMax)) {
-                    IntentLine(state, aim, settled = stage.enemyAct == null && stage.announce == null)
+                    // Reuse the intent lane so the banner leaves faces and crowns visible.
+                    val named = stage.announce ?: stage.enemyAct?.takeIf { enemyMs < EnemyTiming.of(it.move).impactMs }
+                    if (named != null) MoveBanner(state, named)
+                    else IntentLine(state, aim, settled = stage.enemyAct == null)
                 }
             }
             if (!hideIntent) Row(Modifier.fillMaxWidth()) {

@@ -56,8 +56,7 @@ import com.starwright.game.logic.intent
 import com.starwright.game.ui.CodexTab
 import com.starwright.game.ui.GameViewModel
 import com.starwright.game.ui.art.Starfield
-import com.starwright.game.ui.art.drawEnemy
-import com.starwright.game.ui.art.rememberIdlePhase
+import com.starwright.game.ui.art.CreaturePortrait
 import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.battle.LetterTile
 import com.starwright.game.ui.battle.drawItemIcon
@@ -391,11 +390,10 @@ private fun HazardCard(hazard: Hazard) {
 
 @Composable
 private fun BestiaryCard(enemy: com.starwright.game.logic.EnemyDef, seen: Boolean, defeated: Int) {
-    val t = rememberIdlePhase(2600)
     Card(highlight = if (defeated > 0) Palette.Teal else Palette.Dusk) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(72.dp)) {
-                if (seen) Canvas(Modifier.fillMaxSize()) { drawEnemy(enemy.look, t, enemy.role == com.starwright.game.logic.Role.ELITE) }
+                if (seen) CreaturePortrait(enemy, Modifier.fillMaxSize())
                 else Text("?", color = Palette.Mist, fontSize = 32.sp, modifier = Modifier.align(Alignment.Center))
             }
             Spacer(Modifier.width(10.dp))

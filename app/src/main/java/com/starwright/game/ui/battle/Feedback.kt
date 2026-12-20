@@ -114,19 +114,14 @@ internal fun BoxScope.BattleFeedback(
     if (stage.announce != null || stage.enemyAct != null) {
         Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onSkip))
     }
-    // 1. Announce: the move's badge and name, held before it lands.
-    val named = stage.announce ?: act?.takeIf { !landed }
-    if (named != null) {
-        Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) { Banner(state, named) }
-        return
-    }
+    if (stage.announce != null || (act != null && !landed)) return
     // 2–3. What it did, one beat at a time.
     if (stage.beats.isNotEmpty()) Beats(stage.beats, stage.beatsId)
 }
 
 /** The enemy's move about to land: its badge and name, popped in. */
 @Composable
-private fun Banner(state: BattleState, event: EnemyEvent) {
+internal fun MoveBanner(state: BattleState, event: EnemyEvent) {
     val pop = remember(event.id) { Animatable(0f) }
     LaunchedEffect(event.id) { pop.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
     val (glyph, family) = if (event.frozen) Glyph.FROZEN to StatusFamily.COLD else event.move.glyph()
