@@ -144,6 +144,7 @@ data class Expedition private constructor(
             inventory = inventory, carriedBoard = carriedBoard, shape = shape,
             charms = gear.charms, enhancedSlots = gear.enhancedSlots, hero = hero, luck = luck, playable = playable,
         ).copy(
+            damageBonusFifths = history.adaptive.active(area),
             belt = gear.belt, temporaryDewdrop = temporaryDewdrop,
             companion = gear.companion, enhancedCharmSlots = gear.enhancedSlots,
             guardianGear = history.progress.guardianGear,
@@ -185,7 +186,7 @@ data class Expedition private constructor(
             eliteWon = eliteWon || (won && enemyId == elite?.id),
             usedNewLetters = usedNewLetters || battle.usedNewLetters,
             records = records.include(battle),
-            history = history.leave(battle),
+            history = history.leave(battle).copy(adaptive = history.adaptive.record(area, battle)),
         )
         return if (won) result.copy(history = result.history.victory(result, battle.enemy, eliteRewards)) else result
     }
@@ -194,6 +195,7 @@ data class Expedition private constructor(
         check(stage == ExpeditionStage.RETRY)
         val opening = checkNotNull(start)
         return copy(stage = ExpeditionStage.ENCOUNTER, start = opening.copy(
+            damageBonusFifths = history.adaptive.active(area),
             inventory = inventory, temporaryDewdrop = temporaryDewdrop, luck = luck,
             bonusDewdrops = bonusDewdrops, bonusEmber = bonusEmber,
             expeditionStats = history.stats,

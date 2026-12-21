@@ -75,6 +75,8 @@ object ExpeditionSave {
         put("luck", profile.luck.encode())
         val h = profile.history
         put("xp", h.xp)
+        put("recentHealth", h.adaptive.recent.joinToString(","))
+        put("damageBonusFifths", h.adaptive.bonusFifths)
         put("stats", h.stats.encode())
         put("achievements", Achievement.encode(h.achievements))
         put("discovered", h.discovered.joinToString(","))
@@ -133,6 +135,10 @@ object ExpeditionSave {
             records, claims,
             get("discovered")?.split(',')?.filter { it.isNotEmpty() }?.map(Item::valueOf)?.toSet()
                 ?: (Inventory.STARTING.counts.keys + requireNotNull(Inventory.decode(required("stock"))).counts.filterValues { it > 0 }.keys),
+            adaptive = AdaptiveDamage(
+                get("recentHealth").orEmpty().split(',').filter(String::isNotEmpty).map(String::toInt),
+                get("damageBonusFifths")?.toInt() ?: 0,
+            ),
         ).let { if (it.progress.guardianGear) it.backfillCampaignGear() else it.claimPastElites() }
         val profile = CampaignSave.MapState(history, requireNotNull(Inventory.decode(required("stock"))),
             Luck.decode(required("luck")), setup("last"))

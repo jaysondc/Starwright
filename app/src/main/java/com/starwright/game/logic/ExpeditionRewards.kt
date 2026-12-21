@@ -44,6 +44,7 @@ data class ExpeditionHistory(
     val areas: Map<Int, AreaRecords> = emptyMap(),
     val eliteClaims: Map<String, Charm> = emptyMap(),
     val discovered: Set<Item> = Inventory.STARTING.counts.keys,
+    val adaptive: AdaptiveDamage = AdaptiveDamage(),
 ) {
     val hero get() = Levels.stats(Levels.levelFor(xp))
 

@@ -172,6 +172,28 @@ Open **Settings** on the title screen to adjust opacity (50–100%), diameter (5
 Full animates the whole plate. Calm keeps hazard warnings. Still pauses ambient tile motion.
 Selection, casts and refills remain visible in every mode.
 
+### Adaptive damage
+
+Expeditions track battle outcomes across chapters, independently for each campaign save. Chapter 1 is exempt.
+Chapter 2 can build history. Damage changes begin in chapter 3. Existing campaigns and Act-ready seeds
+start at zero with no invented outcomes. Hold the next move to see an active bonus. Move descriptions
+and the compact intent chip still show base values.
+
+- Each win records remaining HP as a whole percentage, rounded down. If Wren used Dewdrops, use the
+  lower of the finishing HP and the lowest HP immediately before drinking one. A defeat records zero,
+  including escape. Abandoning a live fight records nothing.
+- Fill six results. Starting with result seven, replace the oldest, discard one highest score from the
+  calculation and average the other five. Keep all six for the next update.
+- Above 75%, add the whole part of the average minus 70 in percentage points. At or below 50%, subtract
+  twice the shortfall from 50. Otherwise leave the bonus unchanged. The floor is zero. Act I caps the
+  bonus at 100%, Act II at 150% and Act III at 175%. The next attempt, including a retry, gets the updated bonus.
+- Ordinary direct hits gain the bonus after Guard and before Ward. Wind Up and Enrage instead add one third
+  of the rate on the original hit before defense, once even when combined. A weakened hit gains nothing.
+  Round down added HP. Each hit still has the existing 40% max-HP ceiling. Echo, tile costs, ongoing damage,
+  enemy healing, move timing, hazard counts and durations keep their own rules.
+
+See [the Act III study](ACT3_STUDY.md) for the paired playthrough test.
+
 ### Hazards
 
 Enemy intent shows the move and tile count. Targets are chosen after Wren casts, from clean
