@@ -204,6 +204,8 @@ data class BattleState(
     val longestCast: WordRecord? = null,
     /** Only expedition battles track lifetime strikes here. Legacy screens have their own stats path. */
     val expeditionStats: Stats? = null,
+    val damageBonusFifths: Int = 0,
+    val lowestBeforeHeal: Int = heroMaxHp,
 ) {
     fun available(item: Item): Int = when {
         item !in belt -> 0
@@ -843,7 +845,8 @@ object BattleEngine {
             Item.DEWDROP -> {
                 val healed = minOf(dewdropHeal(state), state.heroMaxHp - state.heroHp)
                 val id = state.eventCounter + 1
-                spent.copy(heroHp = state.heroHp + healed, heroHit = Hit(id, healed, HitKind.HEAL), eventCounter = id, message = "A Dewdrop restores $healed HP.")
+                spent.copy(lowestBeforeHeal = minOf(state.lowestBeforeHeal, state.heroHp),
+                    heroHp = state.heroHp + healed, heroHit = Hit(id, healed, HitKind.HEAL), eventCounter = id, message = "A Dewdrop restores $healed HP.")
             }
             Item.EMBER_VIAL -> spent.copy(emberReady = true, message = "Embers gather. Your next word deals +${if (state.guardianGear) Items.EMBER_BOOST_PCT else Items.LEGACY_EMBER_PCT}% damage.")
             Item.LANTERN_OIL -> {
@@ -1072,10 +1075,18 @@ object BattleEngine {
         var weakened = state.weakened
         val extra = state.lateHitBonus
         var shaped = if (rawHits.isEmpty() || extra == 0) rawHits else listOf(rawHits.first() + extra) + rawHits.drop(1)
+        val powered = windUp || state.enraged
+        val weakenedHit = weakened
+        val hasEcho = echo > 0 && !state.echoDelayed
         if (shaped.isNotEmpty()) {
+            // A powered attack gets a third of the bonus on its original strength, once.
+            val original = shaped
             if (windUp && move != EnemyMove.WindUp) { shaped = shaped.map { it * 2 }; windUp = false }
             if (state.enraged) shaped = shaped.map { (it * (100 + Enemies.ENRAGE_PCT) + 99) / 100 }
-            if (echo > 0 && !state.echoDelayed) { shaped = listOf(shaped.first() + echo) + shaped.drop(1); echo = 0 }
+            if (powered && state.damageBonusFifths > 0) shaped = shaped.mapIndexed { index, hit ->
+                if (weakenedHit && index == 0) hit else hit + AdaptiveDamage.extra(original[index], state.damageBonusFifths, powered = true)
+            }
+            if (hasEcho) { shaped = listOf(shaped.first() + echo) + shaped.drop(1); echo = 0 }
             if (weakened) { shaped = listOf((shaped.first() + 1) / 2) + shaped.drop(1); weakened = false }
         }
         if (state.moonTurns > 0) shaped = shaped.map { (it + 1) / 2 }
@@ -1084,7 +1095,19 @@ object BattleEngine {
         val block = state.isEnhanced(Charm.STEADY_BROOCH) && !state.broochUsed &&
             shaped.isNotEmpty() && !state.invincible && !state.haloProtection
         val hits = shaped.mapIndexed { index, raw ->
-            val hit = minOf(cap, maxOf(1, raw - thimble - state.guard))
+            val defended = maxOf(1, raw - thimble - state.guard)
+            // Echo is returned damage. Only the underlying direct strike earns a bonus.
+            val eligible = when {
+                powered || (weakenedHit && index == 0) -> 0
+                hasEcho && index == 0 -> {
+                    val direct = rawHits.first() + extra
+                    val beforeGuard = if (state.moonTurns > 0) (direct + 1) / 2 else direct
+                    maxOf(1, beforeGuard - thimble - state.guard)
+                }
+                else -> defended
+            }
+            val extraDamage = AdaptiveDamage.extra(eligible, state.damageBonusFifths)
+            val hit = minOf(cap, defended + extraDamage)
             if (block && index == 0) (hit - 4).coerceAtLeast(0) else hit
         }
         val incoming = if (state.invincible || state.haloProtection) 0 else hits.sum()

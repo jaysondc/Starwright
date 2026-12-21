@@ -282,6 +282,11 @@ object InfoText {
             lines = listOfNotNull(
                 if (guard) "Its guard depends on what remains after your turn: your next word deals less." else move(move),
                 state.signature?.takeIf { !guard },
+                if (state.damageBonusFifths > 0) {
+                    val bonus = state.damageBonusFifths
+                    val pct = "${bonus / 5}" + if (bonus % 5 == 0) "" else ".${bonus % 5 * 2}"
+                    "Adaptive damage · +$pct% after Guard on ordinary hits. Powered hits gain a third of this rate before Guard. Weakened hits are exempt."
+                } else null,
                 state.traits.deafTo?.let { "Words that are only ${it.plural} deal ~half~ this turn." },
                 if (state.echo > 0) "{Echo}: ~+${state.echo}~ on the ${if (state.echoDelayed) "second" else "next"} attack." else null,
                 if (state.windUp) "{Wind Up}: this attack deals ~double~." else null,

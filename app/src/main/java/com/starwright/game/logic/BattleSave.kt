@@ -60,6 +60,8 @@ object BattleSave {
         add("enemyHp=${state.enemyHp}")
         add("heroHp=${state.heroHp}")
         add("heroMaxHp=${state.heroMaxHp}")
+        add("lowestBeforeHeal=${state.lowestBeforeHeal}")
+        add("damageBonusFifths=${state.damageBonusFifths}")
         add("streak=${state.plainStreak}")
         (listOfNotNull(state.bestWord) + state.runnersUp).forEachIndexed { i, best ->
             add("faces$i=" + best.faces.joinToString(";") { t ->
@@ -174,6 +176,8 @@ object BattleSave {
             enemyHp = (int("enemyHp") ?: return null).coerceIn(0, enemy.maxHp),
             heroHp = (int("heroHp") ?: return null).coerceIn(0, heroMaxHp),
             heroMaxHp = heroMaxHp,
+            lowestBeforeHeal = int("lowestBeforeHeal")?.coerceIn(0, heroMaxHp) ?: heroMaxHp,
+            damageBonusFifths = int("damageBonusFifths")?.coerceIn(0, AdaptiveDamage.MAX_BONUS) ?: 0,
             belt = m["belt"]?.split(",")?.mapNotNull { n -> Item.entries.find { it.name == n } } ?: Item.entries.take(3),
             inventory = Inventory.decode(m["inventory"]) ?: Inventory(),
             board = board,
