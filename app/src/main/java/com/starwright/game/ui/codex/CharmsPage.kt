@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -119,7 +121,7 @@ internal fun CharmsPage(loadout: Loadout, progress: com.starwright.game.logic.Ex
                     }
                 }
                 full { Row { Label("IN YOUR SATCHEL", Modifier.weight(1f)); Label("${owned.size} of ${all.count { it in loadout.owned }}") } }
-                items(owned) { c -> MedallionCell(c, true, c in loadout.equipped, grows = Charms.upgrades[c]?.let { it !in loadout.owned } ?: false, upgraded = c.baseLevel > 1) { sel = c } }
+                items(owned) { c -> MedallionCell(c, true, c in loadout.equipped, grows = Charms.upgrades[c]?.let { it !in loadout.owned } ?: false, showLevel = c.baseLevel > 1) { sel = c } }
                 if (out.isNotEmpty()) {
                     full { Row { Label("STILL OUT THERE", Modifier.weight(1f)); Label(out.size.toString()) } }
                     items(out) { c -> MedallionCell(c, false, worn = false, grows = false) { sel = c } }
@@ -152,83 +154,95 @@ internal fun Cord(
     onSlot: (Charm) -> Unit = {},
 ) {
     val pulse by rememberInfiniteTransition(label = "cord").animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "p")
-    BoxWithConstraints(
+    Box(
         Modifier.fillMaxWidth().height(204.dp)
             .background(Brush.verticalGradient(listOf(Color(0xFF151B3D), Color(0xFF1D2552))), RoundedCornerShape(18.dp))
             .border(1.dp, Palette.Mist.copy(alpha = 0.15f), RoundedCornerShape(18.dp)),
     ) {
-        val w = maxWidth
-        val k = w.value / 358f
-        Canvas(Modifier.fillMaxSize()) {
-            val u = size.width / 358f
-            listOf(40f to 24f, 120f to 50f, 210f to 20f, 280f to 60f, 340f to 30f, 180f to 80f).forEachIndexed { i, (x, y) ->
-                drawCircle(Palette.GoldPale.copy(alpha = 0.3f + 0.5f * ((i * 37 % 10) / 10f)), radius = 1.2f * u, center = Offset(x * u, y * u))
-            }
-            val cord = Path().apply { moveTo(104 * u, 70 * u); quadraticTo(200 * u, 112 * u, 345 * u, 64 * u) }
-            val thread = when {
-                diamonds >= 30 -> Color(0xFFFFAC85)
-                diamonds >= 20 -> Palette.Mint
-                diamonds >= 15 -> Color(0xFFE4F2FF)
-                diamonds >= 5 -> Palette.Gold
-                else -> Color(0xFFCFD6E6)
-            }
-            drawPath(cord, thread, style = Stroke((if (diamonds >= 5) 3f else 1.6f) * u))
-            if (diamonds >= 8) repeat(5) { i ->
-                val x = (160 + 31 * i) * u
-                val y = (48 - (2 - kotlin.math.abs(i - 2)) * 5) * u
-                drawLine(thread, Offset(x, y - 6*u), Offset(x, y + 6*u), 2*u)
-                drawLine(thread, Offset(x - 4*u, y), Offset(x + 4*u, y), 2*u)
-            }
-            listOf(160f to 86f, 250f to 84f, 320f to 70f).forEach { (x, y) -> drawCircle(Palette.Gold.copy(alpha = 0.6f), radius = 1.6f * u, center = Offset(x * u, y * u)) }
-            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Palette.Dusk.copy(alpha = 0.5f))), topLeft = Offset(0f, size.height * 0.7f))
-        }
         Text("ON WREN'S CORD", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = Modifier.padding(start = 14.dp, top = 12.dp))
         Text("${worn.size} / $slots", color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 12.dp))
-        WrenFigure(Modifier.offset(x = 6.dp, y = 50.dp).size(96.dp, 140.dp))
-        val anchors = when (slots) {
-            1 -> listOf(Triple(225f, 89f, .5f))
-            2 -> listOf(Triple(177f, 88f, 0f), Triple(276f, 82f, 1f))
-            else -> listOf(Triple(150f, 84f, 0f), Triple(228f, 89f, 0.5f), Triple(304f, 76f, 1f))
-        }
-        anchors.forEachIndexed { i, (x, y, d) ->
-            val c = worn.getOrNull(i)
-            val boosted = i < upgraded
-            val sway = sin((pulse + d) * 3.14f) * 2f
-            Column(
-                Modifier.offset(x = (x * k - 32).dp, y = (y * k - 2).dp).width(64.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.size(64.dp, 16.dp)) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val hook = if (boosted) Palette.Mint else Color(0xFFCFD6E6)
-                        drawCircle(hook, radius = 3.dp.toPx(), center = Offset(size.width / 2, 3.5f.dp.toPx()), style = Stroke(1.6f.dp.toPx()))
-                        drawLine(hook, Offset(size.width / 2, 6.5f.dp.toPx()), Offset(size.width / 2, size.height), 1.6f.dp.toPx())
-                    }
-                    // An upgraded slot says so whether or not a charm hangs from it.
-                    if (boosted) Text("+1", color = Palette.Ink, fontSize = 9.sp, fontWeight = FontWeight.Black, lineHeight = 10.sp,
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp).background(Palette.Mint, RoundedCornerShape(5.dp)).padding(horizontal = 4.dp))
+        // The art is drawn for a phone-wide card. On a tablet it stays that size, centred, so the slots never outgrow the card.
+        BoxWithConstraints(Modifier.align(Alignment.Center).widthIn(max = CORD_MAX_WIDTH).fillMaxWidth().fillMaxHeight()) {
+            val w = maxWidth
+            val k = w.value / 358f
+            Canvas(Modifier.fillMaxSize()) {
+                val u = size.width / 358f
+                listOf(40f to 24f, 120f to 50f, 210f to 20f, 280f to 60f, 340f to 30f, 180f to 80f).forEachIndexed { i, (x, y) ->
+                    drawCircle(Palette.GoldPale.copy(alpha = 0.3f + 0.5f * ((i * 37 % 10) / 10f)), radius = 1.2f * u, center = Offset(x * u, y * u))
                 }
-                val level = c?.let { it.baseLevel + if (boosted) 1 else 0 }
-                Box(
-                    Modifier.size(64.dp).offset(x = sway.dp)
-                        .then(when {
-                            picked == i -> Modifier.border(3.dp, Palette.Gold.copy(alpha = .6f + .4f * pulse), CircleShape)
-                            c == null && boosted -> Modifier.dashedCircle(Palette.Mint.copy(alpha = if (inviting) .6f + .4f * pulse else .8f))
-                            c == null -> Modifier.dashedCircle(Palette.Mist.copy(alpha = if (inviting) .5f + .5f * pulse else .5f))
-                            inviting -> Modifier.border(2.dp, Palette.Gold.copy(alpha = .3f + .5f * pulse), CircleShape)
-                            else -> Modifier.border(2.dp, levelColor(level ?: 1).copy(alpha = if ((level ?: 1) > 1) 1f else 0f), CircleShape)
-                        })
-                        .then(slotModifier?.invoke(i, c) ?: Modifier.clickable(enabled = c != null) { c?.let(onSlot) }),
-                    contentAlignment = Alignment.Center,
+                val cord = Path().apply { moveTo(104 * u, 70 * u); quadraticTo(200 * u, 112 * u, 345 * u, 64 * u) }
+                val thread = when {
+                    diamonds >= 30 -> Color(0xFFFFAC85)
+                    diamonds >= 20 -> Palette.Mint
+                    diamonds >= 15 -> Color(0xFFE4F2FF)
+                    diamonds >= 5 -> Palette.Gold
+                    else -> Color(0xFFCFD6E6)
+                }
+                drawPath(cord, thread, style = Stroke((if (diamonds >= 5) 3f else 1.6f) * u))
+                if (diamonds >= 8) repeat(5) { i ->
+                    val x = (160 + 31 * i) * u
+                    val y = (48 - (2 - kotlin.math.abs(i - 2)) * 5) * u
+                    drawLine(thread, Offset(x, y - 6*u), Offset(x, y + 6*u), 2*u)
+                    drawLine(thread, Offset(x - 4*u, y), Offset(x + 4*u, y), 2*u)
+                }
+                listOf(160f to 86f, 250f to 84f, 320f to 70f).forEach { (x, y) -> drawCircle(Palette.Gold.copy(alpha = 0.6f), radius = 1.6f * u, center = Offset(x * u, y * u)) }
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Palette.Dusk.copy(alpha = 0.5f))), topLeft = Offset(0f, size.height * 0.7f))
+            }
+            WrenFigure(Modifier.offset(x = 6.dp, y = 50.dp).size(96.dp, 140.dp))
+            val anchors = when (slots) {
+                1 -> listOf(Triple(225f, 89f, .5f))
+                2 -> listOf(Triple(177f, 88f, 0f), Triple(276f, 82f, 1f))
+                else -> listOf(Triple(150f, 84f, 0f), Triple(228f, 89f, 0.5f), Triple(304f, 76f, 1f))
+            }
+            anchors.forEachIndexed { i, (x, y, d) ->
+                val c = worn.getOrNull(i)
+                val boosted = i < upgraded
+                val sway = sin((pulse + d) * 3.14f) * 2f
+                Column(
+                    Modifier.offset(x = (x * k - 32).dp, y = (y * k - 2).dp).width(64.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (c != null) {
-                        Canvas(Modifier.fillMaxSize().padding(2.dp)) { drawMedallion(c, true) }
-                        LevelBadge(level ?: 1, Modifier.align(Alignment.BottomCenter).offset(y = 8.dp))
-                    } else Text(if (boosted) "+1" else "+", color = if (boosted) Palette.Mint else Palette.Mist, fontSize = if (boosted) 15.sp else 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Box(Modifier.size(64.dp, 16.dp)) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val hook = if (boosted) Palette.Mint else Color(0xFFCFD6E6)
+                            drawCircle(hook, radius = 3.dp.toPx(), center = Offset(size.width / 2, 3.5f.dp.toPx()), style = Stroke(1.6f.dp.toPx()))
+                            drawLine(hook, Offset(size.width / 2, 6.5f.dp.toPx()), Offset(size.width / 2, size.height), 1.6f.dp.toPx())
+                        }
+                        // An upgraded slot says so whether or not a charm hangs from it.
+                        if (boosted) Text("+1", color = Palette.Ink, fontSize = 9.sp, fontWeight = FontWeight.Black, lineHeight = 10.sp,
+                            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp).background(Palette.Mint, RoundedCornerShape(5.dp)).padding(horizontal = 4.dp))
+                    }
+                    val level = c?.let { it.baseLevel + if (boosted) 1 else 0 }
+                    Box(
+                        Modifier.size(64.dp).offset(x = sway.dp)
+                            // Rings are drawn behind the medallion, so the level badge always sits on top of them.
+                            .then(when {
+                                picked == i -> Modifier.ringBehind(3.dp, Palette.Gold.copy(alpha = .6f + .4f * pulse))
+                                c == null && boosted -> Modifier.dashedCircle(Palette.Mint.copy(alpha = if (inviting) .6f + .4f * pulse else .8f))
+                                c == null -> Modifier.dashedCircle(Palette.Mist.copy(alpha = if (inviting) .5f + .5f * pulse else .5f))
+                                inviting -> Modifier.ringBehind(2.dp, Palette.Gold.copy(alpha = .3f + .5f * pulse))
+                                else -> Modifier.ringBehind(2.dp, levelColor(level ?: 1).copy(alpha = if ((level ?: 1) > 1) 1f else 0f))
+                            })
+                            .then(slotModifier?.invoke(i, c) ?: Modifier.clickable(enabled = c != null) { c?.let(onSlot) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (c != null) {
+                            Canvas(Modifier.fillMaxSize().padding(2.dp)) { drawMedallion(c, true) }
+                            LevelBadge(level ?: 1, Modifier.align(Alignment.BottomCenter).offset(y = 8.dp))
+                        } else Text(if (boosted) "+1" else "+", color = if (boosted) Palette.Mint else Palette.Mist, fontSize = if (boosted) 15.sp else 18.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }
     }
+}
+
+private val CORD_MAX_WIDTH = 400.dp
+
+/** A solid ring inside the bounds, drawn under the content (a border would cover badges that overlap the edge). */
+internal fun Modifier.ringBehind(width: Dp, color: Color) = this.drawBehind {
+    val w = width.toPx()
+    drawCircle(color, radius = size.minDimension / 2 - w / 2, style = Stroke(w))
 }
 
 private fun Modifier.dashedCircle(color: Color) = this.drawBehind {
@@ -309,15 +323,17 @@ internal fun FilterChip(label: String, dot: Color, on: Boolean, onClick: () -> U
     }
 }
 
-/** One medallion with its name; worn ones carry a check, ones that grow into an upgrade an arrow. */
+/**
+ * One medallion with its name; worn ones carry a check, ones that grow into an upgrade an arrow. [showLevel] puts the
+ * level badge on it (the tent shows every level; the Codex only marks upgrades, which sit in their base's cell).
+ */
 @Composable
-internal fun MedallionCell(charm: Charm, owned: Boolean, worn: Boolean, grows: Boolean, upgraded: Boolean = false, interaction: Modifier? = null, held: Boolean = false, onClick: () -> Unit = {}) {
+internal fun MedallionCell(charm: Charm, owned: Boolean, worn: Boolean, grows: Boolean, showLevel: Boolean = false, interaction: Modifier? = null, held: Boolean = false, onClick: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().then(interaction ?: Modifier.clickable(onClick = onClick)), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(66.dp).then(if (held) Modifier.border(3.dp, Palette.Gold, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(66.dp).then(if (held) Modifier.ringBehind(3.dp, Palette.Gold) else Modifier), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(60.dp)) { drawMedallion(charm, owned) }
-            // An upgrade sits in its base's cell: the tag says it grew, so the base never takes a second cell.
-            if (upgraded) LevelBadge(charm.baseLevel, Modifier.align(Alignment.BottomCenter).offset(y = 4.dp))
-            if (worn) Badge(Palette.Mint, Modifier.align(Alignment.TopEnd)) { drawPath(Path().apply { moveTo(2.5f, 6.2f); lineTo(5f, 8.6f); lineTo(9.5f, 3.6f) }, Palette.Ink, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+            if (showLevel) LevelBadge(charm.baseLevel, Modifier.align(Alignment.BottomCenter).offset(y = 4.dp))
+            if (worn) CheckBadge(Modifier.align(Alignment.TopEnd))
             if (grows) Badge(Palette.Gold, Modifier.align(Alignment.BottomStart)) { drawPath(Path().apply { moveTo(6f, 10f); lineTo(6f, 2.5f); moveTo(2.8f, 5.6f); lineTo(6f, 2.4f); lineTo(9.2f, 5.6f) }, Palette.Ink, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
         }
         Spacer(Modifier.height(4.dp))
@@ -331,6 +347,14 @@ private fun Badge(bg: Color, modifier: Modifier, icon: androidx.compose.ui.graph
         Canvas(Modifier.size(12.dp)) { scale(size.width / 12f, size.height / 12f, pivot = Offset.Zero) { icon() } }
     }
 }
+
+/** The one check used for anything worn, packed, carried or done: a mint disc ringed in night with an ink tick. */
+@Composable
+internal fun CheckBadge(modifier: Modifier = Modifier) = Badge(Palette.Mint, modifier) { drawCheck(Palette.Ink) }
+
+/** The check's tick in a 12-unit box (scale the canvas to size it). */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCheck(color: Color, stroke: Float = 2f) =
+    drawPath(Path().apply { moveTo(2.5f, 6.2f); lineTo(5f, 8.6f); lineTo(9.5f, 3.6f) }, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
 /** A charm's page, rising from the bottom. */
 @Composable
@@ -365,7 +389,7 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
             }
             Column(Modifier.fillMaxWidth().background(Palette.Night, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("WHAT IT DOES", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp)
-                Text(if (has) highlightNumbers(charm.description) else buildAnnotatedString { append("Only its outline shows. Find it to learn what it does.") },
+                Text(if (has) highlightNumbers(charm.description) else buildAnnotatedString { append("Find it to learn what it does.") },
                     color = if (has) Palette.GoldPale else Palette.Mist, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 20.sp)
             }
             if (has && charm.flavor.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {

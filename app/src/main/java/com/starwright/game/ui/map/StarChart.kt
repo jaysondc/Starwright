@@ -6,6 +6,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -119,21 +121,39 @@ fun StarChart(
         // Side by side when the screen is wider than tall.
         val wide = maxWidth > maxHeight
         var sheetPx by remember { mutableIntStateOf(0) }
+        var headerPx by remember { mutableIntStateOf(0) }
         val sheetH = with(density) { sheetPx.toDp() }.coerceAtLeast(160.dp)
         val chartW = if (wide) maxWidth - SIDE_SHEET else maxWidth
         val chartH = if (wide) maxHeight else maxHeight - sheetH + 24.dp
         val sx = with(density) { chartW.toPx() } / 390f
-        // On a short, wide screen the header needs its own band, or it covers the last chapters.
-        val top = if (wide) 64.dp else 0.dp
+        // The header has its own band (status bar included), so no chapter or Wren's pin ever sits under it.
+        val top = if (headerPx > 0) with(density) { headerPx.toDp() } else 120.dp
         val topPx = with(density) { top.toPx() }
         val sy = with(density) { (chartH - top).toPx() } / 600f
         fun at(i: Int) = NODES[i].let { (x, y) -> Offset(x * sx, y * sy + topPx) }
 
-        Canvas(Modifier.offset(y = top).width(chartW).height(chartH - top)) { drawChart(sx, sy, clock * 60_000f, act, chapters.size) }
+        // Acts: the arrows by the act's name, or a swipe across the chart. A dark act can be looked at; its chapters stay unnamed.
+        val actIndex = acts.indexOf(act)
+        fun goTo(a: Act) {
+            val open = Campaign.chapters.lastOrNull { it.act == a && Campaign.isChapterOpen(it, beaten) }
+            onPickChapter((open ?: Campaign.chapters.first { it.act == a }).number)
+        }
+        val prevAct = acts.getOrNull(actIndex - 1)
+        val nextAct = acts.getOrNull(actIndex + 1)
+        val swipe = with(density) { 72.dp.toPx() }
+        Canvas(
+            Modifier.offset(y = top).width(chartW).height(chartH - top).pointerInput(act, beaten) {
+                var dx = 0f
+                detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
+                    if (dx < -swipe) nextAct?.let(::goTo) else if (dx > swipe) prevAct?.let(::goTo)
+                }) { _, d -> dx += d }
+            },
+        ) { drawChart(sx, sy, clock * 60_000f, act, chapters.size) }
 
         // Header.
         Row(
-            Modifier.width(chartW).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.width(chartW).onSizeChanged { headerPx = it.height }
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Top,
         ) {
             // Back to the title screen: a big round button, easy to hit.
@@ -144,18 +164,10 @@ fun StarChart(
                 contentAlignment = Alignment.Center,
             ) { Canvas(Modifier.size(22.dp)) { drawHomeIcon(Palette.Gold) } }
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (acts.size > 1) Text("‹ ", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.clickable {
-                        val prev = acts.getOrNull(acts.indexOf(act) - 1)
-                        prev?.let { a -> Campaign.chapters.lastOrNull { it.act == a && Campaign.isChapterOpen(it, beaten) }?.let { onPickChapter(it.number) } }
-                    })
-                    Text("ACT ${roman(act.number)} · ${act.title.uppercase()}", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    if (acts.size > 1) {
-                        val next = acts.getOrNull(acts.indexOf(act) + 1)
-                        val nextOpen = next?.let { a -> Campaign.chapters.lastOrNull { it.act == a && Campaign.isChapterOpen(it, beaten) } }
-                        Text(" ›", color = if (nextOpen != null) Palette.Gold else Palette.Dusk, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
-                            modifier = Modifier.clickable(enabled = nextOpen != null) { nextOpen?.let { onPickChapter(it.number) } })
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (acts.size > 1) ActArrow(left = true, target = prevAct, onGo = ::goTo)
+                    Text("ACT ${roman(act.number)} · ${act.title.uppercase()}", color = Palette.GoldPale, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, maxLines = 1)
+                    if (acts.size > 1) ActArrow(left = false, target = nextAct, onGo = ::goTo)
                 }
                 Text("Wren's Star Chart", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Palette.GoldPale)
                 Text("✦ ${progress.relit.size} relit  ◆ ${progress.mastered.size} mastered  ·  Lv ${Levels.levelFor(history.xp)}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -223,6 +235,25 @@ fun StarChart(
 }
 
 private val SIDE_SHEET = 380.dp
+
+/** A round arrow beside the act's name, to the act before or after; faded where there is none. */
+@Composable
+private fun ActArrow(left: Boolean, target: Act?, onGo: (Act) -> Unit) {
+    val on = target != null
+    Box(
+        Modifier.size(34.dp).alpha(if (on) 1f else 0.35f).background(Palette.NightHigh, CircleShape).border(1.5.dp, Palette.Gold.copy(alpha = if (on) 0.7f else 0.3f), CircleShape)
+            .clickable(enabled = on, onClickLabel = target?.let { "Act ${roman(it.number)}" }) { target?.let(onGo) }
+            .semantics { contentDescription = if (left) "Previous act" else "Next act" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(14.dp)) {
+            val w = size.width; val h = size.height
+            val path = if (left) Path().apply { moveTo(w * 0.65f, h * 0.15f); lineTo(w * 0.3f, h * 0.5f); lineTo(w * 0.65f, h * 0.85f) }
+                else Path().apply { moveTo(w * 0.35f, h * 0.15f); lineTo(w * 0.7f, h * 0.5f); lineTo(w * 0.35f, h * 0.85f) }
+            drawPath(path, Palette.Gold, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
+    }
+}
 
 private fun roman(n: Int) = listOf("", "I", "II", "III", "IV")[n.coerceIn(0, 4)]
 
@@ -338,6 +369,8 @@ private fun ChapterSheet(chapter: Chapter, history: ExpeditionHistory, beaten: S
                     Text(theme.label, color = Color(0xFFFF9AA5), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
                 }
             } ?: if (chapter.setPiece) Text("A special trial awaits.", color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold) else Unit
+            val threats = remember(chapter.number) { com.starwright.game.ui.chapterThreats(chapter) }
+            ThreatRow(threats)
             // Large text can outgrow the sheet: the strip scrolls, the way on stays in reach.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 ProgressStrip(chapter, stopStates(chapter, beaten, pausedHere?.state?.enemy?.id), known, labels = true)

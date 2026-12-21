@@ -71,7 +71,6 @@ import com.starwright.game.logic.Act
 import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.Chapter
 import com.starwright.game.logic.Levels
-import com.starwright.game.logic.Role
 import com.starwright.game.ui.GameViewModel
 import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.art.Camp
@@ -91,8 +90,6 @@ internal data class TitleProgress(
     val relit: List<Chapter>,
     /** The furthest chapter open. */
     val current: Chapter,
-    /** The next fight to win in [current], if any. */
-    val next: com.starwright.game.logic.EnemyDef?,
     /** Battles won (required ones), and how many there are. */
     val named: Int,
     val total: Int,
@@ -111,7 +108,6 @@ internal data class TitleProgress(
             return TitleProgress(
                 relit = Campaign.chapters.filter { Campaign.isRelit(it, beaten) },
                 current = current,
-                next = current.battles.firstOrNull { it.role != Role.ELITE && it.id !in beaten },
                 named = required.count { it.id in beaten },
                 total = required.size,
                 started = beaten.isNotEmpty(),
@@ -124,7 +120,7 @@ internal data class TitleProgress(
  * Home: the camp under a sky that follows the campaign (sunset through Act I, midnight through Act II, then toward
  * dawn, with the Hollow's dark at the edges receding and a lantern on the shore for each relit chapter). Over it, an
  * arc of every chapter (gold once relit, the current one ringed in teal), the name and where the story stands, then
- * one gold card for the next thing to do (Begin, Continue with the next foe's portrait, or Resume) and three round
+ * one gold card for the next thing to do (Begin, Continue, or Resume with the paused foe's portrait) and three round
  * buttons: Chart, Codex, Settings. In debug builds a long press on the name opens the Debug screen. Wide screens put
  * the scene on the left and everything else on the right.
  */
@@ -297,7 +293,7 @@ private fun Chip(text: String, color: Color, fill: Color = Palette.Night.copy(al
     )
 }
 
-/** One gold card for the next thing to do: Begin, Continue (with the next foe), Resume a paused fight, or the chart. */
+/** One gold card for the next thing to do: Begin, Continue to the chart, Resume a paused expedition (with its foe), or the chart. */
 @Composable
 private fun NextCard(vm: GameViewModel, p: TitleProgress, paused: com.starwright.game.ui.PausedBattle?, ready: Boolean, pulse: Float) {
     val first = Campaign.chapters.first()
@@ -305,17 +301,13 @@ private fun NextCard(vm: GameViewModel, p: TitleProgress, paused: com.starwright
     val next = when {
         !ready -> Next("Gathering words…", null, null) {}
         paused != null -> Next("Resume", "${paused.state.enemy.name} · turn ${paused.state.turn}", paused.state.enemy, vm::resumeBattle)
-        !p.started -> Next("Begin", "Chapter 1 · ${first.title}", first.battles.first()) { vm.prepareArea(1) }
+        // A foe shows only while an expedition is under way (Resume, above). Otherwise the next one is fight one of a
+        // fresh expedition, so the card names the chapter, not a foe.
+        !p.started -> Next("Begin", "Chapter 1 · ${first.title}", null) { vm.prepareArea(1) }
         p.finished -> Next("Open the Star Chart", "Replay any chapter", null, vm::openMap)
-        else -> {
-            val required = Campaign.required(p.current)
-            val at = p.next?.let { required.indexOf(it) } ?: -1
-            val sub = if (p.next != null && at >= 0) "${p.next.name} · Ch ${p.current.number} · fight ${at + 1} of ${required.size}"
-                else "Star Chart · ${p.current.title}"
-            Next("Continue", sub, p.next) {
-                vm.showChapter(p.current.number)
-                vm.openMap()
-            }
+        else -> Next("Continue", "Star Chart · Ch ${p.current.number} · ${p.current.title}", null) {
+            vm.showChapter(p.current.number)
+            vm.openMap()
         }
     }
     val shape = RoundedCornerShape(24.dp)

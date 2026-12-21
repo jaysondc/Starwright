@@ -128,7 +128,8 @@ class BoardActions(
 
 /**
  * Word bar, letter plates, items and turn buttons. Everything here can be held for an explanation.
- * Tall areas stack everything; short, wide areas (tabletop half, landscape phone) put the controls beside the grid.
+ * Tall areas stack everything. Short, wide areas put the controls beside the grid: either side of it when there's room
+ * (unfolded foldable, tabletop half: items left, turn buttons right), in one column on its right when not (landscape phone).
  */
 @Composable
 fun BoardPanel(
@@ -157,18 +158,39 @@ fun BoardPanel(
         val k = controlScale(maxWidth, maxHeight, wide)
         val gap = 8.dp * k
         if (wide) {
+            // The grid is square and limited by height, so the controls take whatever width it leaves.
+            val rows = state.board.rows; val cols = state.board.columns
+            val gridH = panelHeight - 58.dp * k - 11.dp - gap
+            val tileGap = if (minOf(panelWidth, gridH) > 520.dp) 14.dp else if (cols >= 5) 8.dp else 10.dp
+            val tile = minOf((gridH - tileGap * (rows - 1)) / rows, 150.dp)
+            val gridW = tile * cols + tileGap * (cols - 1)
+            val spacing = 12.dp * k
+            // With room for a column either side (an unfolded foldable, a tabletop half), the grid sits in the middle with
+            // the items to its left and the turn buttons to its right. The grid may give up a little size for that.
+            // Narrower panels (landscape phones) keep a single column beside the grid.
+            val side = ((panelWidth - gridW) / 2 - spacing).coerceIn(MARGIN_MIN * k, MARGIN_MAX * k)
+            val gridRoom = panelWidth - side * 2 - spacing * 2
+            val margins = gridRoom >= gridW * 0.85f
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 WordBar(state, preview, free, anchors, actions, stage.pick, k)
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp * k)) {
+                if (margins) Row(
+                    Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.width(side)) {
+                        ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k, vertical = true)
+                    }
+                    TileGrid(state, stage, canAct, anchors, actions, Modifier.width(minOf(gridRoom, gridW)).fillMaxHeight())
+                    Column(Modifier.width(side), verticalArrangement = Arrangement.spacedBy(gap * 1.25f)) {
+                        CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.fillMaxWidth(), picking, k)
+                        SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.fillMaxWidth(), k)
+                        SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.fillMaxWidth(), k)
+                    }
+                } else Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(spacing)) {
                     TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight())
-                    // The grid is square and limited by height, so the controls take whatever width it leaves.
-                    val rows = state.board.rows; val cols = state.board.columns
-                    val gridH = panelHeight - 58.dp * k - 11.dp - gap
-                    val tileGap = if (minOf(panelWidth, gridH) > 520.dp) 14.dp else if (cols >= 5) 8.dp else 10.dp
-                    val tile = minOf((gridH - tileGap * (rows - 1)) / rows, 150.dp)
-                    val gridW = tile * cols + tileGap * (cols - 1)
                     Column(
-                        Modifier.width((panelWidth - gridW - 12.dp * k).coerceIn(240.dp, 520.dp)).fillMaxHeight(),
+                        Modifier.width((panelWidth - gridW - spacing).coerceIn(240.dp, 520.dp)).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(gap * 1.25f, Alignment.CenterVertically),
                     ) {
                         ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
@@ -199,6 +221,10 @@ fun BoardPanel(
  * How much bigger than phone size the board's controls are drawn: 1 on phones, up to 1.45 on tablets and unfolded
  * foldables, picked from the room the panel has (by height beside the grid, by both ways when stacked under it).
  */
+/** The narrowest and widest a margin column beside the grid gets, before [controlScale]. */
+private val MARGIN_MIN = 150.dp
+private val MARGIN_MAX = 260.dp
+
 internal fun controlScale(width: Dp, height: Dp, wide: Boolean): Float {
     val k = if (wide) height / 400.dp else minOf(width / 390.dp, height / 560.dp)
     return k.coerceIn(1f, 1.45f)
@@ -815,12 +841,12 @@ private fun ClearButton(enabled: Boolean, onClick: () -> Unit, k: Float = 1f) {
  * Held, each explains itself.
  */
 @Composable
-private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null, k: Float = 1f) {
+private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null, k: Float = 1f, vertical: Boolean = false) {
     val shown = state.belt.take(3)
     if (shown.isEmpty() && state.familiar == null) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Every chip says the same amount: full names if they all fit, else first words, else just the counts.
-        val cells = shown.size + (if (state.familiar != null) 1 else 0)
+        val cells = if (vertical) 1 else shown.size + (if (state.familiar != null) 1 else 0)
         val gap = 6.dp * k
         val room = (maxWidth - gap * (cells - 1)) / cells - 16.dp * k - 18.dp * k - 5.dp
         val style = androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp * minOf(k, 1.12f), fontWeight = FontWeight.ExtraBold)
@@ -832,7 +858,11 @@ private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Uni
             shown.all { fits("${it.label.substringBefore(' ')} ×${state.available(it)}") } -> 1
             else -> 2
         }
-        Row(
+        // Stacked in a margin column beside the grid, or in a row under it.
+        if (vertical) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap * 1.5f)) {
+            shown.forEach { item -> ItemChip(item, state, canAct, onItem, picking, pickedItem, Modifier.fillMaxWidth(), k, level) }
+            state.familiar?.let { f -> FamiliarPill(f, state, Modifier.fillMaxWidth(), k) }
+        } else Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -967,7 +997,7 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
         enabled -> Palette.Gold
         else -> Color(0xFF5A5F86)
     }
-    Box(
+    BoxWithConstraints(
         modifier
             .height(54.dp * k)
             .drawBehind {
@@ -982,9 +1012,17 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
                 onTap = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); actions.onCast() }, tapEnabled = enabled, tapLabel = label),
         contentAlignment = Alignment.Center,
     ) {
+        // A long word in a narrow button (a phone, a margin column) shrinks a little before it would be cut off.
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val room = with(LocalDensity.current) { (maxWidth - 16.dp).roundToPx() }
+        val fit = remember(label, room, k) {
+            val w = measurer.measure(label, androidx.compose.ui.text.TextStyle(fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 19.sp * k),
+                maxLines = 1, softWrap = false).size.width
+            if (w <= room) 1f else (room.toFloat() / w).coerceAtLeast(0.72f)
+        }
         Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold,
-                fontSize = 19.sp * k, lineHeight = 21.sp * k, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                fontSize = 19.sp * k * fit, lineHeight = 21.sp * k, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (enabled && preview.forges.isNotEmpty()) Text(preview.forge.summary, color = Palette.Ink,
                 fontSize = 11.sp * k, lineHeight = 13.sp * k, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)

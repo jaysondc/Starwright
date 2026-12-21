@@ -54,8 +54,9 @@ enum class SplitMode { STACKED, SIDE_BY_SIDE, TABLETOP, BOOK }
  * Lays out the battle scene ([first]) and the board ([second]):
  * - tabletop fold: split exactly at the hinge, scene on top;
  * - book fold: split at the hinge, scene on the left;
- * - wide windows (landscape phones, unfolded foldables, tablets): side by side;
- * - otherwise (portrait phones, folded outer screens): stacked.
+ * - much wider than tall (landscape phones, landscape tablets): side by side;
+ * - otherwise (portrait phones, folded outer screens, an unfolded foldable either way up, portrait tablets): stacked.
+ *   A near-square screen keeps the scene on top, and the board puts its controls in the margins beside the grid.
  */
 @Composable
 fun AdaptiveSplit(
@@ -97,7 +98,7 @@ fun AdaptiveSplit(
                     second(Modifier.fillMaxHeight().weight(1f), SplitMode.BOOK)
                 }
 
-                boxWidth > boxHeight * 1.1f && (boxWidth >= 600.dp || boxHeight < 480.dp) -> Row(Modifier.fillMaxSize()) {
+                (boxWidth > boxHeight * 1.4f && boxWidth >= 600.dp) || (boxWidth > boxHeight * 1.1f && boxHeight < 480.dp) -> Row(Modifier.fillMaxSize()) {
                     // Short landscape phones give the board more room; big screens split closer to even.
                     val sceneShare = if (boxHeight < 480.dp) 0.36f else 0.45f
                     first(Modifier.fillMaxHeight().weight(sceneShare), SplitMode.SIDE_BY_SIDE)
