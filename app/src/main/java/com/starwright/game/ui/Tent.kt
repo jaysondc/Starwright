@@ -50,7 +50,7 @@ import com.starwright.game.ui.theme.Palette
  */
 @Composable
 internal fun TentScreen(
-    visit: TentVisit, staff: StaffSkin, threats: List<String>,
+    visit: TentVisit, staff: StaffSkin, threats: List<Keyword>,
     select: (ExpeditionSetup) -> Unit, chooseStaff: (StaffSkin) -> Unit, close: () -> Unit, depart: () -> Unit,
 ) {
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -126,14 +126,11 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
         held = if ((held as? Held.Packed)?.item == item) null else Held.Packed(item, gear.belt.indexOf(item).takeIf { it >= 0 })
     }
 
-    /** Put [thing] in slot [i]: what was there goes back to where [thing] came from, or into the satchel. */
-    private fun <T : Any> place(list: List<T>, slots: Int, thing: T, from: Int?, i: Int): List<T> {
-        val arr = MutableList<T?>(slots) { list.getOrNull(it) }
-        if (from == i) { arr[i] = null; return arr.filterNotNull() }
-        if (from != null) arr[from] = arr[i]
-        arr[i] = thing
-        return arr.filterNotNull()
-    }
+    /**
+     * Put [thing] in slot [i]. It replaces whatever was there, which goes back to the satchel (nothing is pushed into
+     * another slot); the slot [thing] came from, if any, empties. Tapping its own slot takes it off.
+     */
+    private fun <T : Any> place(list: List<T>, slots: Int, thing: T, from: Int?, i: Int): List<T> = replaceSlot(list, slots, thing, from, i)
 
     fun tapCharmSlot(i: Int) {
         when (val h = held) {
@@ -196,8 +193,8 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
     }
 
     fun hint(): String = when (val h = held) {
-        is Held.Worn -> if (h.from != null) "Tap another slot to move ${h.charm.label}, or the same slot to take it off." else "Tap a slot on the cord to wear ${h.charm.label}."
-        is Held.Packed -> if (h.from != null) "Tap another pouch to move ${h.item.label}, or the same pouch to unpack it." else "Tap a pouch to pack ${h.item.label}."
+        is Held.Worn -> if (h.from != null) "Tap another slot to move ${h.charm.label} there, or the same slot to take it off." else "Tap a slot on the cord to wear ${h.charm.label} there."
+        is Held.Packed -> if (h.from != null) "Tap another pouch to move ${h.item.label} there, or the same pouch to unpack it." else "Tap a pouch to pack ${h.item.label} there."
         null -> "Tap a charm or supply, then its slot. Hold anything to read it."
     }
 
@@ -262,7 +259,7 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
             }
             full { Row { Label("IN YOUR SATCHEL", Modifier.weight(1f)); Label("${options.charms.size} found") } }
             items(owned) { c ->
-                MedallionCell(c, true, c in gear.charms, grows = false, upgraded = c.baseLevel > 1, held = (held as? Held.Worn)?.charm == c,
+                MedallionCell(c, true, c in gear.charms, grows = false, showLevel = true, held = (held as? Held.Worn)?.charm == c,
                     interaction = Modifier.holdForInfo({ charmCard(c) }, { pick(c) }, tapLabel = c.label))
             }
             if (out.isNotEmpty()) {
@@ -270,7 +267,7 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
                 // As in the Codex: an outline and where to look, nothing of what it does.
                 items(out) { c ->
                     MedallionCell(c, false, worn = false, grows = false,
-                        interaction = Modifier.holdForInfo({ InfoCard("Unknown charm", listOf("Only its outline shows. Find it to learn what it does.", CharmArt.of(c).hint)) }, null))
+                        interaction = Modifier.holdForInfo({ InfoCard("Unknown charm", listOf("Find it to learn what it does.", CharmArt.of(c).hint)) }, null))
                 }
             }
             full { Row { Label("SUPPLIES", Modifier.weight(1f)); Label("PACK ${capacity.itemSlots}") } }
@@ -316,8 +313,7 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
                     else Text("?", color = Palette.Mist, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 if (known) CountTag(countOf(item), Modifier.align(Alignment.BottomEnd))
-                if (packed) Box(Modifier.align(Alignment.TopEnd).size(22.dp).background(Palette.Night, CircleShape).padding(2.dp).background(Palette.Mint, CircleShape),
-                    contentAlignment = Alignment.Center) { Text("✓", color = Palette.Ink, fontSize = 11.sp, fontWeight = FontWeight.Black) }
+                if (packed) CheckBadge(Modifier.align(Alignment.TopEnd))
             }
             Spacer(Modifier.height(4.dp))
             Text(if (known) item.label else "Not found", color = if (known) Palette.GoldPale else Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
@@ -327,7 +323,7 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
 
     /** The foot of the tent: set out, or, while something is held in portrait, the slots it can go in. */
     @Composable
-    fun Foot(chapter: Chapter, threats: List<String>, depart: () -> Unit, targets: Boolean) {
+    fun Foot(chapter: Chapter, threats: List<Keyword>, depart: () -> Unit, targets: Boolean) {
         val h = held
         if (targets && h != null) {
             Column(Modifier.fillMaxWidth().background(Palette.NightHigh, RoundedCornerShape(18.dp)).border(1.5.dp, Palette.Gold.copy(alpha = .5f), RoundedCornerShape(18.dp))
@@ -412,10 +408,10 @@ private fun KitTile(label: String, name: String, ring: Color, modifier: Modifier
 }
 
 @Composable
-private fun SetOut(chapter: Chapter, threats: List<String>, seen: Set<String>, depart: () -> Unit) {
+private fun SetOut(chapter: Chapter, threats: List<Keyword>, seen: Set<String>, depart: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val notes = listOfNotNull(chapter.theme?.let { "Bonus · ${it.label}" }, threats.takeIf { it.isNotEmpty() }?.let { "Watch for ${it.joinToString(", ")}" })
-        if (notes.isNotEmpty()) Text(notes.joinToString("  ·  "), color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+        chapter.theme?.let { Text("Bonus words · ${it.label}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        com.starwright.game.ui.map.ThreatRow(threats)
         val boss = chapter.battles.lastOrNull()?.takeIf { it.id in seen }?.name
         Box(Modifier.fillMaxWidth().height(52.dp).background(Palette.Gold, RoundedCornerShape(16.dp)).clickable(onClick = depart),
             contentAlignment = Alignment.Center) {
@@ -462,9 +458,7 @@ private fun Wardrobe(history: ExpeditionHistory, worn: StaffSkin, choose: (Staff
                         .clickable { looking = skin }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(54.dp, 64.dp)) {
                             WrenFigure(Modifier.fillMaxSize().alpha(if (have) 1f else .2f), clip = "composed", skin = skin)
-                            if (skin == worn) Box(Modifier.align(Alignment.TopEnd).size(18.dp).background(Palette.Gold, CircleShape), contentAlignment = Alignment.Center) {
-                                Text("✓", color = Palette.Ink, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                            }
+                            if (skin == worn) CheckBadge(Modifier.align(Alignment.TopEnd))
                         }
                         Text(if (have) skin.label else skin.earnedBy, color = if (have) Palette.GoldPale else Palette.Mist, fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp)

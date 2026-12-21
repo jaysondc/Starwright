@@ -71,3 +71,32 @@ internal val chestRows = listOf(
 internal fun tentCharms(owned: Set<Charm>): List<Charm> = Charms.campaignGear
     .filter { !it.familiar && it !in Charms.upgrades.values }
     .map { base -> Charms.upgrades[base]?.takeIf { it in owned } ?: base }
+
+/**
+ * The tent's slot rule. [thing] goes into slot [i] of [list] (which has [slots] slots) and replaces what was there,
+ * which goes back to the satchel: nothing is pushed or swapped into another slot. [from] is the slot [thing] was
+ * picked up from (it empties), or null when it came from the satchel. Its own slot takes it off. The list stays
+ * packed from the left, as the battle reads it.
+ */
+internal fun <T : Any> replaceSlot(list: List<T>, slots: Int, thing: T, from: Int?, i: Int): List<T> {
+    val arr = MutableList<T?>(slots) { list.getOrNull(it) }
+    if (from == i) arr[i] = null
+    else {
+        if (from != null) arr[from] = null
+        arr[i] = thing
+    }
+    return arr.filterNotNull()
+}
+
+/**
+ * What a chapter's foes do to the board and to Wren beyond plain hits, as keywords (Shadowed, Rimed, Dazed…), in the
+ * order they first appear. Types only: no foe is named, so it can be shown before any of them is met.
+ */
+internal fun chapterThreats(chapter: Chapter): List<com.starwright.game.ui.info.Keyword> =
+    chapter.battles.flatMap { it.pattern + it.phases.flatMap { p -> p.pattern } }
+        .filter {
+            BattleEngine.hazardTiles(it) > 0 || it is EnemyMove.Daze || it is EnemyMove.Mute || it is EnemyMove.Scorch ||
+                it is EnemyMove.Barbs || it is EnemyMove.Snuff || it is EnemyMove.Pilfer || it is EnemyMove.Babble
+        }
+        .mapNotNull { com.starwright.game.ui.info.Keyword.find(it.intent().substringBefore(' ')) }
+        .distinct()

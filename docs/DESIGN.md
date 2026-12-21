@@ -477,9 +477,12 @@ The tent and Codex list each enhancement. See the [full table](PHASE_2.md#charm-
 
 The tent is a compact Codex: Wren's cord, then PACKED (a belt of three pouches), the Staff tile, and the satchel
 (charms found, STILL OUT THERE, SUPPLIES, COMPANIONS). Equipping is tap, then tap: tap a charm or supply to hold it
-(gold ring), then tap a cord slot or pouch to put it there. Placing swaps with whatever sat there; tapping the slot it
-came from takes it off; Cancel or Back drops it. In portrait a bar at the foot repeats the slots while something is
-held. Hold anything, worn or not, to read it. A guardian expedition packs at most three supply types.
+(gold ring), then tap a cord slot or pouch to put it there. Placing replaces whatever sat there, which goes back to
+the satchel; nothing shifts along. Worn charms always fill the cord from the left, since the left slots carry the
+enhancements. Tapping the slot it came from takes it off; Cancel or Back drops it. In portrait a bar at the foot repeats the slots while something is
+held. Hold anything, worn or not, to read it. A guardian expedition packs at most three supply types. Above Set out,
+the chapter's bonus words and a "Be ready for" row: a chip (with its battle badge) for each hazard or ailment the
+chapter's foes use, named by type only, so no unmet foe is given away. Hold a chip to read it.
 
 Level badges read by shape and colour: level 1 a mist disc, level 2 a mint diamond, level 3 a larger gold star.
 An enhanced cord slot has a mint hook tagged "+1"; empty, it shows a dashed mint ring with "+1"; filled, the charm's
@@ -596,14 +599,17 @@ the loops and shows the current move's effect without tweening.
   lights on the shore under Wren for each relit chapter. Over the title, an arc holds every chapter as a point: gold and
   joined once relit, the current one ringed in teal. The line under the name gives the current chapter and its subtitle
   (or the premise before the first win, or the end of the night once everything is relit), with chips for the act,
-  chapters relit and level. One gold card does the next thing: **Begin**, **Continue** (the next foe's portrait, "fight
-  N of M"; opens the Star Chart at the current chapter) or **Resume** (the paused fight). Below it, three round buttons:
+  chapters relit and level. One gold card does the next thing: **Begin**, **Continue** (the current chapter; opens the
+  Star Chart there) or **Resume** (the paused fight, with its foe's portrait). Only Resume shows a foe, since only then
+  is an expedition under way. Below it, three round buttons:
   **Chart**, **Codex** and **Settings** (tile accessibility). In debug builds a long press on the name opens Debug.
   Wide screens put the scene on the left and the rest on the right.
 - **Star Chart (the map):** the act's chapters as stars on a path climbing from the shore, landmarks along it, Wren's
-  pin on the chapter she's in. A round home button goes back to the title. Locked chapters show "?" and no name. Picking a chapter
+  pin on the chapter she's in. A round home button goes back to the title. Arrows either side of the act name, or a
+  sideways swipe on the chart, move between acts (any act can be looked at; opening one shows its latest open chapter).
+  The chart starts below the header in either orientation. Locked chapters show "?" and no name. Picking a chapter
   opens a sheet (at most half the screen): number, relit/mastered marks, title, "x of y" with Records, the bonus words,
-  then a progress strip of its fights (done stops checked and joined by a mint line, the current one ringed gold, the
+  the "Be ready for" row (as in the tent), then a progress strip of its fights (done stops checked and joined by a mint line, the current one ringed gold, the
   elite a lilac diamond, the guardian a larger crowned stop; hold any stop to inspect), and the action button.
 - **Codex:** three pages on a tab bar. **Charms**: Wren's cord with three slots, what she's wearing, filters (Words,
   Guard, Stars, Helpers), every charm as a medallion whose rim says where it came from, a page for each (what it does,
@@ -679,7 +685,10 @@ the loops and shows the current move's effect without tweening.
   effects, and a single timer on hazards. Selected letters lift with a gold outline and a dashed inner ring.
 - **Board controls:** the items share one row that always fills the width and never scrolls (names, first words or
   just counts, whichever fits all of them). On tablets and unfolded foldables the word bar, items and turn buttons
-  scale up (to 1.45×) and take the width the square grid leaves. Holding anything shows its card right beside it,
+  scale up (to 1.45×) and take the width the square grid leaves. The scene sits beside the board only on screens much
+  wider than tall (landscape phones and tablets); a near-square unfolded foldable keeps the scene on top either way up,
+  with the grid in the middle of the board, items stacked in the left margin and Cast, Shuffle and New letters in the
+  right. A long word on Cast shrinks a little rather than being cut off. Holding anything shows its card right beside it,
   above it when there's room.
 - Enemies wind up and lunge for strikes, send hazard motes to the tiles they target, shield up to brace, and
   drain Wren with a stream for siphons.

@@ -55,13 +55,8 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
     val visit = pending ?: return
     val chapter = requireNotNull(Campaign.chapter(visit.area))
     val staff by vm.staff.collectAsStateWithLifecycle()
-    // Only what Wren has seen: foes not met yet keep their moves hidden.
-    val threats = remember(visit.area) {
-        chapter.battles.filter { it.id in visit.profile.history.stats.seen }.flatMap { it.pattern + it.phases.flatMap { p -> p.pattern } }
-            .filter { BattleEngine.hazardTiles(it) > 0 || it is EnemyMove.Daze || it is EnemyMove.Mute ||
-                it is EnemyMove.Scorch || it is EnemyMove.Barbs || it is EnemyMove.Snuff || it is EnemyMove.Pilfer }
-            .map { it.intent().substringBefore(' ') }.distinct()
-    }
+    // The hazards to be ready for, by type: no foe is named, so they show before any is met.
+    val threats = remember(visit.area) { chapterThreats(chapter) }
     TentScreen(visit, staff, threats, select = { vm.tent.value = visit.select(it) }, chooseStaff = vm::chooseStaff,
         close = { vm.tent.value = null }, depart = vm::depart)
 }

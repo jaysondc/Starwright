@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -196,7 +197,11 @@ private fun ChapterSection(c: Chapter, stats: Stats, beaten: Set<String>, open: 
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = if (folded) "Expand" else "Collapse", onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(42.dp).background(if (relit) Palette.Mint else if (open) Palette.Gold else Palette.Dusk, CircleShape), contentAlignment = Alignment.Center) {
-                Text(if (relit) "✓" else c.number.toString(), color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                // The same tick as a worn charm's check, drawn rather than typed.
+                if (relit) androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
+                    scale(size.width / 12f, size.height / 12f, pivot = Offset.Zero) { drawCheck(Palette.Ink) }
+                }
+                else Text(c.number.toString(), color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
