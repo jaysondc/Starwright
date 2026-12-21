@@ -299,15 +299,19 @@ internal fun BattleStage(
             else -> (1f - walk.value) * w * 0.6f
         }
         val tell = rememberAimTell(aim)
-        val boss = state.enemy.boss
-        val enemySize = minOf(h * (if (boss) 0.58f else 0.48f), w * 0.46f)
+        // Wren stands about 108 rig units tall. Keep the intent lane and the right edge clear.
+        val profile = enemyScales.getValue(state.enemy.id)
+        val hudHeight = minOf(h * .4f, with(density) { 82.dp.toPx() })
+        val unit = profile.pixelsPerUnit(108f * rigScale, ground - hudHeight, w * .25f)
+        val enemySize = profile.rise * unit
+        val enemyWidth = 2f * profile.radius * unit
         val enemyDx = base.enemyDx + walkDx + tell.dread * with(density) { 12.dp.toPx() } + tell.tremble.x * tell.dread * with(density) { 2.5f.dp.toPx() }
         androidx.compose.runtime.SideEffect {
             anchors.speakerDx = enemyDx + (sfx.shakeX + sfx.foeDx + sfx.foeX) * rigScale
         }
         val enemyDy = base.enemyDy + tell.tremble.y * tell.dread * with(density) { 1.5f.dp.toPx() }
         // The foe's near edge in Wren's units, where her letters aim.
-        val edge = (enemyX + enemyDx - enemySize * 0.32f - heroX) / rigScale
+        val edge = (enemyX + enemyDx - enemyWidth * 0.34f - heroX) / rigScale
         // The cast shakes the stage: the scenery, the foe and Wren, but not the bars over them.
         val shaken = Modifier.graphicsLayer { clock.value; translationX = sfx.shakeX * rigScale; translationY = sfx.shakeY * 0.75f * rigScale }
 
@@ -350,10 +354,10 @@ internal fun BattleStage(
             val f by rememberInfiniteTransition(label = "flicker").animateFloat(0.6f, 1f, infiniteRepeatable(tween(140, easing = LinearEasing), RepeatMode.Reverse), label = "f")
             f
         } else 1f
-        val enemyDp = with(density) { enemySize.toDp() }
+        val enemyDp = with(density) { androidx.compose.ui.unit.DpSize(enemyWidth.toDp(), enemySize.toDp()) }
         Box(
             Modifier
-                .offset { IntOffset((enemyX - enemySize / 2).roundToInt(), (ground - enemySize).roundToInt()) }
+                .offset { IntOffset((enemyX - enemyWidth / 2).roundToInt(), (ground - enemySize).roundToInt()) }
                 .size(enemyDp)
                 .onGloballyPositioned { val b = it.boundsInRoot(); anchors.enemy = b.center; anchors.enemySize = b.height }
                 .graphicsLayer {
@@ -374,7 +378,7 @@ internal fun BattleStage(
                     .holdForInfo(card = { InfoText.enemy(state.enemy, state.enemyHp, state) }),
             ) {
                 fun body() {
-                    drawCreature(creature, state.enemy, clock.value, idle, state.stage, action, battle = true)
+                    drawCreature(creature, state.enemy, clock.value, idle, state.stage, action, battleScale = unit)
                     if (creature == null && !state.enemy.companion) drawWounds(state.enemyVitality, idle)
                     drawFear(tell.dread, idle)
                 }

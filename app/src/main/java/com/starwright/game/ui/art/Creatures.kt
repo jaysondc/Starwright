@@ -23,13 +23,12 @@ fun rememberCreature(enemy: EnemyDef): SvgDoc? {
 
 /** Rank scaling and shadows are in the SVG. Align all ranks on the same baseline. */
 fun DrawScope.drawCreature(doc: SvgDoc?, enemy: EnemyDef, timeMs: Float, phaseT: Float, stage: Int = 0,
-    action: CreatureAction? = null, battle: Boolean = false) {
+    action: CreatureAction? = null, battleScale: Float? = null) {
     if (doc == null) { drawEnemy(enemy.look, phaseT, enemy.role == Role.ELITE, stage); return }
     val box = doc.viewBox
-    val s = if (battle) minOf(size.width / 200f, size.height / (186f - box.top))
-        else minOf(size.width / box.width(), size.height / box.height())
-    val ox = size.width / 2 - (if (battle) 100f else box.centerX()) * s
-    val oy = size.height - (if (battle) 186f else box.bottom) * s
+    val s = battleScale ?: minOf(size.width / box.width(), size.height / box.height())
+    val ox = size.width / 2 - (if (battleScale != null) 100f else box.centerX()) * s
+    val oy = size.height - (if (battleScale != null) 186f else box.bottom) * s
     drawIntoCanvas { c ->
         val n = c.nativeCanvas
         val save = n.save()
