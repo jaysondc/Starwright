@@ -46,7 +46,7 @@ class AdaptiveDamageTest {
         val event = hit(EnemyMove.Flurry(3, 10, 10), base.copy(ward = 7)).lastEnemy!!
         assertEquals(listOf(12,12,12), event.hits)
         assertEquals(29, event.damage)
-        assertEquals(40, hit(EnemyMove.Strike(30, 30)).lastEnemy!!.damage)
+        assertEquals(50, hit(EnemyMove.Strike(50, 50)).lastEnemy!!.damage)
         assertEquals(0, hit(EnemyMove.Strike(10, 10), base.copy(invincible = true)).lastEnemy!!.damage)
         val siphon = hit(EnemyMove.Siphon(9), base.copy(enemyHp = 1))
         assertEquals(10, siphon.lastEnemy!!.damage)
