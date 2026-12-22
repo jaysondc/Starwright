@@ -95,6 +95,11 @@ import com.starwright.game.ui.art.drawWounds
 import com.starwright.game.ui.art.rememberCreature
 import com.starwright.game.ui.art.rememberFrameClock
 import com.starwright.game.ui.art.rememberIdlePhase
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.starwright.game.ui.art.svg.SvgArt
+import com.starwright.game.ui.art.svg.SvgDoc
 import com.starwright.game.ui.art.svg.StripArt
 import com.starwright.game.ui.art.wren.Gfx
 import com.starwright.game.ui.art.wren.WrenLive
@@ -249,7 +254,21 @@ internal fun BattleStage(
     val chapter = remember(state.enemy.id) { Campaign.chapterOf(state.enemy) }
     val place = remember(state.enemy.id) { chapter?.battles?.indexOfFirst { it.id == state.enemy.id } ?: 0 }
     val info = remember(chapter) { chapter?.let { StripArt.info(ctx, it.number) } }
-    val strip = remember(chapter) { chapter?.let { StripArt.doc(ctx, it.number) } }
+    val art = androidx.compose.runtime.key(chapter) {
+        produceState<Pair<SvgDoc, SvgDoc>?>(null) {
+            if (info != null) value = withContext(Dispatchers.IO) {
+                SvgArt.load(ctx, "strips/ch${info.chapter}.svg") to SvgArt.load(ctx, "murk/ch${info.chapter}.svg")
+            }
+        }
+    }.value
+    val strip = art?.first
+    val smoke = remember(state.enemy.id) { Animatable(info?.stop(walkFrom ?: place) ?: 0f) }
+    LaunchedEffect(state.enemy.id, state.phase, walkFrom) {
+        if (info != null) {
+            val next = if (state.phase == Phase.VICTORY) place + 1 else place
+            smoke.animateTo(info.stop(next), tween(1600, easing = FastOutSlowInEasing))
+        }
+    }
     val creature = rememberCreature(state.enemy)
     val action = stage.enemyAct?.let {
         // Match the handoff's release to the battle clock, including accelerated turns.
@@ -409,6 +428,22 @@ internal fun BattleStage(
             }
             HitPopup(state.enemyHit, skipId = if (stage.enemyAct != null) state.enemyHit?.id else remember(state.enemy.id) { state.enemyHit?.id }, modifier = Modifier.align(Alignment.Center))
 
+        }
+
+        if (info != null && art != null && camTarget != null) {
+            Canvas(Modifier.fillMaxSize().then(shaken)) {
+                val from = camFrom ?: camTarget
+                val cam = camAt(info, from + (camTarget - from) * walk.value)
+                val opacity = (info.stops.size - lights.value).coerceIn(0f, 1f)
+                if (opacity > 0f) drawIntoCanvas { c ->
+                    val canvas = c.nativeCanvas
+                    val save = canvas.save()
+                    canvas.translate(cam.toScreenX(smoke.value + 52f), cam.ty)
+                    canvas.scale(cam.scale, cam.scale)
+                    SvgArt.draw(canvas, art.second, clock.value, alpha = opacity)
+                    canvas.restoreToCount(save)
+                }
+            }
         }
 
         // Wren, drawn by her rig over the backdrop; call-outs and the screen flash come with her casts.

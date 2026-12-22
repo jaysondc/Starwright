@@ -6,7 +6,7 @@ import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** A region's painted strip: 1200 × 200 units, with a stop for each of its fights. */
+/** A region's painted strip: 200 high units, with a stop for each of its fights. */
 class StripInfo(
     val chapter: Int,
     val title: String,
@@ -16,6 +16,7 @@ class StripInfo(
     val exit: Float,
     val extras: Map<String, Pair<Float, Float>>,
     val elite: Float? = null,
+    val width: Float = 1200f,
 ) {
     // Campaign positions include the optional detour. Only required stops count toward relighting.
     val route = if (elite == null) stops else (stops + elite).sorted()
@@ -30,7 +31,6 @@ class StripInfo(
         return desired.coerceIn(half + index * step, width - half - (route.lastIndex - index) * step)
     }
 
-    val width = 1200f
     val height = 200f
     /** Where fighters stand, in strip units. */
     val groundY = 166f
@@ -46,12 +46,12 @@ object StripArt {
     fun info(context: Context, chapter: Int): StripInfo? = synchronized(infos) {
         infos.getOrPut(chapter) {
             runCatching {
-                val o = JSONObject(context.assets.open("strips/ch$chapter.json").bufferedReader().readText())
+                val o = JSONObject(context.assets.open("strips/ch$chapter.json").bufferedReader().use { it.readText() })
                 val stops = o.getJSONArray("stops").let { a -> List(a.length()) { a.getDouble(it).toFloat() } }
                 val ex = o.optJSONObject("extras")
                 val extras = ex?.keys()?.asSequence()?.associate { k -> val a = ex.getJSONArray(k); k to (a.getDouble(0).toFloat() to a.getDouble(1).toFloat()) } ?: emptyMap()
                 StripInfo(o.getInt("n"), o.getString("title"), o.getString("constellation"), o.getInt("stars"), stops, o.optDouble("exit", 1132.0).toFloat(), extras,
-                    if (o.isNull("elite")) null else o.getDouble("elite").toFloat())
+                    if (o.isNull("elite")) null else o.getDouble("elite").toFloat(), o.optDouble("width", 1200.0).toFloat())
             }.getOrNull()
         }
     }

@@ -130,6 +130,8 @@ private fun MapScreen(vm: GameViewModel) {
     com.starwright.game.ui.map.StarChart(
         beaten = beaten,
         shownChapter = chapter.number,
+        newlyLit = vm.newlyLit,
+        onRevealed = vm::chartRevealed,
         history = history,
         paused = paused,
         onPickChapter = vm::showChapter,

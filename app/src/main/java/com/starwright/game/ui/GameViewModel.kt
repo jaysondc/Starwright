@@ -146,6 +146,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val _mapChapter = MutableStateFlow(Campaign.latestOpen(_beaten.value).number)
     val mapChapter: StateFlow<Int> = _mapChapter.asStateFlow()
 
+    var newlyLit: Int? = null
+        private set
+
+    fun chartRevealed() { newlyLit = null }
+
     fun showChapter(number: Int) {
         // Any chapter can be picked on the chart; a dark one just says what lights the way to it.
         Campaign.chapter(number) ?: return
@@ -1032,6 +1037,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 if (live.run.stage == ExpeditionStage.ENCOUNTER && state.isOver) {
                     publish(live)
                     val result = live.settle()
+                    if (live.run.area in result.profile.history.progress.relit &&
+                        live.run.area !in save.profile.history.progress.relit
+                    ) newlyLit = live.run.area
                     publish(result)
                     reflect()
                     result.rewards?.let { earned ->
