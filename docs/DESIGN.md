@@ -449,8 +449,8 @@ instead and fights with Babble, Barbs, star theft and Daze.
 **Call-outs** (Bright → Supernova) keep Act I's thresholds (8/15/25/40/60) through chapter 10, then scale with the
 chapter's reference damage (×1.05 at chapter 11, ×1.51 at chapter 20), so a late word still has to earn "Supernova".
 
-**Map.** The Star Chart shows one act at a time. The arrows above the chart switch acts.
-The header counts relit areas and mastered areas across the campaign. Gold diamonds on the chart
+**Map.** The Star Chart runs from the shore to the Hollow. Dusk, Midnight and Dawn show the
+number of areas relit in each act. Tap a reached act to jump to its latest open area. Lilac diamonds
 mark permanent mastery. The battle diamond shows eligibility for the current expedition.
 
 Open **Records** on a chapter sheet to see all mastery conditions together, including the elite
@@ -513,7 +513,7 @@ and read like charms.
 
 Nothing unmet is named. Unfound charms show only an outline and where to find them; unfound supplies read "Unknown
 supply"; a foe Wren hasn't faced is "Unknown foe" (or guardian) on the chart, in the tent's departure line and at the
-fork; locked chapters read "Uncharted" on the chart and in the Bestiary.
+fork; the chart hides all but the next locked stop, and the Bestiary calls locked chapters "Uncharted".
 The inventory remembers discoveries after the last dose is spent. Earlier checkpoints can identify
 the three starting items and current stock. An exhausted nonstarter from an older save becomes known
 again on the next pickup.
@@ -599,7 +599,7 @@ closes with a victory or defeat scene. The dialogue box is always the same size 
 place, hung from the foot of the stage and pointing at whoever is speaking. The top bar stays live under it, so Map,
 debug and help work mid-scene.
 
-The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
+All 30 chapters use individual painted roads with smoke ahead of the current stop. The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
 stop along it. Every win lights a fishing boat's lamp on the horizon, and beating the Lampless King wakes the
 lighthouse, its beam sweeping the shore. The strip and enemy portraits use the native SVG renderer in `ui/art/svg/SvgArt.kt`.
 
@@ -626,11 +626,12 @@ the loops and shows the current move's effect without tweening.
   is an expedition under way. Below it, three round buttons:
   **Chart**, **Codex** and **Settings** (tile accessibility). In debug builds a long press on the name opens Debug.
   Wide screens put the scene on the left and the rest on the right.
-- **Star Chart (the map):** the act's chapters as stars on a path climbing from the shore, landmarks along it, Wren's
-  pin on the chapter she's in. A round home button goes back to the title. Arrows either side of the act name, or a
-  sideways swipe on the chart, move between acts (any act can be looked at; opening one shows its latest open chapter).
-  The chart starts below the header in either orientation. Locked chapters show "?" and no name. Picking a chapter
-  opens a sheet (at most half the screen): number, relit/mastered marks, title, "x of y" with Records, the bonus words,
+- **Star Chart (the map)** scrolls vertically through 30 regions. Fog recedes as Wren moves to
+  the next region. Relighting the Hollow brings morning. Find Wren returns to her when she is
+  more than 420 map units offscreen. Only the next locked marker appears, as a question mark.
+  Wide screens put the header and preview in a right panel. On phones tap a marker to open
+  the sheet. Each open area shows a landscape, chapter number, relit/mastered marks, title,
+  description, "x of y" with Records, the bonus words,
   the "Be ready for" row (as in the tent), then a progress strip of its fights (done stops checked and joined by a mint line, the current one ringed gold, the
   elite a lilac diamond, the guardian a larger crowned stop; hold any stop to inspect), and the action button.
 - **Codex:** three pages on a tab bar. **Charms**: Wren's cord with three slots, what she's wearing, filters (Words,

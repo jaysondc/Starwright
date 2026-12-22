@@ -11,13 +11,19 @@ import org.junit.Test
 class ActOneArtTest {
     @Test fun paintedRoutesCoverEveryEncounterAndPanInsideBounds() {
         val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-        for (chapter in Campaign.chapters.take(10)) {
+        for (chapter in Campaign.chapters) {
             val n = chapter.number
             val path = "src/main/assets/strips/ch$n"
             val json = File("$path.json").readText()
             val stops = json.substringAfter("\"stops\":[").substringBefore(']').split(',').map(String::toFloat)
             val elite = json.substringAfter("\"elite\":").substringBefore(',').toFloatOrNull()
-            val info = StripInfo(n, "", "", 5, stops, 0f, emptyMap(), elite)
+            val width = json.substringAfter("\"width\":").substringBefore('}').toFloat()
+            val info = StripInfo(n, "", "", 5, stops, 0f, emptyMap(), elite, width)
+            assertEquals("0 0 ${width.toInt()} 200", xml.parse(File("$path.svg")).documentElement.getAttribute("viewBox"))
+            assertTrue(File("src/main/assets/pictures/region_$n.jpg").length() > 0)
+            for (asset in listOf("map/region_$n", "murk/ch$n")) {
+                assertEquals("svg", xml.parse(File("src/main/assets/$asset.svg")).documentElement.tagName)
+            }
             assertEquals("svg", xml.parse(File("$path.svg")).documentElement.tagName)
             assertEquals(Campaign.required(chapter).size, stops.size)
             assertEquals(chapter.battles.size, info.route.size)
