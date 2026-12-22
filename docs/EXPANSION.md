@@ -210,6 +210,26 @@ damage. Most fights kept their cost with their old hits. The exceptions, with 25
 | Old Hoot (ch8 elite) | 62% | 53% | softer hits |
 | The Night Mother (finale) | 77% | 80% | slightly harder hits |
 
+**The combat gaps pass (built).** Venom, Wound, Hex, Wilt, Wildfire, Mirror, Stasis, Stun, Petrify and shifting
+weaknesses replaced beats in existing patterns. Bot results at 16 runs a battle on 4 × 4, wins and mean HP lost
+(small samples, so treat a change of a few points as noise):
+
+| Enemy | Before | After |
+|---|---|---|
+| Spire Widow (ch20) | 16/16, 38% | 15/16, 47% |
+| Ink Rook (ch17) | 14/16, 74% | 16/16, 45% |
+| Black Magistrate (ch17 elite) | 61% | 55% |
+| Dial Knight (ch22) | 15/16, 40% | 13/16, 55% |
+| The Ash Orchardist (ch23 boss) | 8/13, 79% | 7/10, 71% |
+| The Burning Page (ch25 mid-boss) | 10/16, 74% | 14/16, 62% |
+| Bookbinder (ch28) | 16/16, 34% | 14/16, 50% |
+| The Blank Librarian (ch28 mid-boss) | 42% | 55% |
+| Hollow Sentinel (ch30) | 33% | 45% |
+| The Hollow (ch30 boss) | 10/15, 81% | 14/16, 73% |
+
+The Thirteenth Hour (ch22 elite) wasn't edited but moved from 13/16 to 6/15, since the bot reaches it after the Dial
+Knight. Playtest that pair first. The 5 × 4 board hasn't been rerun.
+
 **Novice check** (chapter 5, novice dealing about 10 with early levels): regulars take about 5 turns and cost
 about 65% HP, which is survivable. Bosses are out of reach without replays (XP), items or Story difficulty.
 That matches the benchmark's design, where levels carry weaker spellers.
@@ -420,8 +440,12 @@ One-off board tricks (not states): **Babble** (vowel ↔ consonant), **Pilfer** 
 | Scorched N | at the start of your turn, take N, then N halves (stops below 1) | runs out, Lantern Oil |
 | Dazed | your next word deals −40% | the next word, Lantern Oil |
 | Muted N **(built)** | no items for N turns | count, Lantern Oil (usable while Muted) |
-| Stilled N | charms and familiars do nothing for N turns | count. Purification interaction planned. |
-| Spellbound | your next turn is skipped | the skipped turn. Prevention is planned with the Act III hazard pass. |
+| Stasis N **(built)** | charms and the companion do nothing for N turns | count, or purification |
+| Stunned **(built)** | lose one turn, then Steady for two | the lost turn. Ward, Clarity Salt, Halo or Steady prevents it |
+| Petrified **(built)** | lose two turns at half damage, then Steady | the lost turns. Same prevention |
+| Venom N **(built)** | N damage every turn. Repeats add turns, up to six | count, or purification |
+| Wounded N **(built)** | N damage, +2 each turn | spending a shining tile, or purification |
+| Hexed **(built)** | 12% max HP, due three turns after a hexed letter is used | purification before it comes due |
 
 ### 6c. Enemy statuses Wren can cause
 

@@ -43,11 +43,11 @@ object Themes {
 
     /**
      * The theme boost a word gets against [enemy], if any: its personal weakness, or its chapter's theme, whichever
-     * is larger. Returns the theme and the percentage.
+     * is larger. [weakness] is the one its current stage has (see [EnemyPhase.weakness]). Returns the theme and the percentage.
      */
-    fun boost(enemy: EnemyDef, info: WordInfo): Pair<WordTheme, Int>? {
+    fun boost(enemy: EnemyDef, info: WordInfo, weakness: WordTheme? = enemy.weakness): Pair<WordTheme, Int>? {
         if (!info.valid) return null
-        val weak = enemy.weakness?.takeIf { it in info.themes }?.let { it to WEAKNESS_PCT }
+        val weak = weakness?.takeIf { it in info.themes }?.let { it to WEAKNESS_PCT }
         val region = Campaign.chapterOf(enemy)?.theme?.takeIf { it in info.themes }?.let { it to REGION_PCT }
         return listOfNotNull(weak, region).maxByOrNull { it.second }
     }

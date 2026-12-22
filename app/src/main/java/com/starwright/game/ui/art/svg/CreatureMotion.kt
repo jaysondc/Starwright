@@ -8,7 +8,11 @@ import com.starwright.game.logic.EnemyMove
 
 data class CreatureAction(val move: String, val progress: Float)
 
-internal fun EnemyMove.rigName(): String = when (this) {
+/**
+ * The gesture a creature makes for this move. The newer moves have no drawing of their own, so they borrow the closest
+ * one this creature [has]; every creature can at least strike.
+ */
+internal fun EnemyMove.rigName(has: (String) -> Boolean = { true }): String = borrowed()?.let { it.firstOrNull(has) ?: "strike" } ?: when (this) {
     is EnemyMove.Strike -> "strike"
     is EnemyMove.Flurry -> "flurry"
     is EnemyMove.Hollow -> "hollow"
@@ -34,6 +38,19 @@ internal fun EnemyMove.rigName(): String = when (this) {
     is EnemyMove.Barbs -> "barbs"
     is EnemyMove.Babble -> "babble"
     is EnemyMove.Rest -> "rest"
+    else -> "strike"
+}
+
+private fun EnemyMove.borrowed(): List<String>? = when (this) {
+    is EnemyMove.Venom, is EnemyMove.Wound -> listOf("strike")
+    is EnemyMove.Hex -> listOf("mute", "shadow", "blight", "babble", "pilfer")
+    is EnemyMove.Wilt -> listOf("blight", "root")
+    is EnemyMove.Wildfire -> listOf("smoulder", "scorch")
+    is EnemyMove.Reflect -> listOf("brace", "harden", "barbs", "drift", "daze")
+    is EnemyMove.Stasis -> listOf("mute", "daze", "babble")
+    is EnemyMove.Stun -> listOf("daze", "strike")
+    EnemyMove.Petrify -> listOf("root", "daze")
+    else -> null
 }
 
 /** The exporter emits one flat rule or keyframe block per line. Compile once,
@@ -89,6 +106,8 @@ internal class CreatureMotion(css: String) {
         private val moves: Map<String, Anim>, private val delay: Float,
         private val x: Float, private val y: Float,
     ) {
+        val gesture: String? get() = effect.takeIf { name == "fx" }
+
         fun apply(canvas: Canvas, ms: Float, action: CreatureAction?, frame: Frame) {
             if (name == "fx" && effect != action?.move) { frame.alpha = 0f; return }
             if (name == "p-ma" || name == "p-mo") {

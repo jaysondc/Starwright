@@ -102,7 +102,7 @@ internal fun TileWorkshop(initial: BoardShape, words: WordList?, back: () -> Uni
                         val spent = used + reach.shattering
                         val refilled = board.refill(used, rng, forge?.rewards.orEmpty(), randomForge = true, shatter = reach.shattering)
                         val next = if (halo) refilled.clearHazards() else
-                            refilled.clearHazards(reach.thawing).spreadBlight(rng).tickHazards()
+                            refilled.clearHazards(reach.thawing).spreadBlight(rng).spreadWilt(rng).tickHazards()
                         reset(next.settleColumns(spent).advanceCoals().first.drift(rng))
                     }
                     ButtonFlow {

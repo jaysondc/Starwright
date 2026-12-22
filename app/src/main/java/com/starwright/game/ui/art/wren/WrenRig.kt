@@ -62,7 +62,7 @@ private const val GROUND = 4f    // ground line, below the feet origin
 private val CHANNELS = listOf(
     "x", "y", "lean", "sq", "turn", "head", "look", "toe", "kneel", "hx", "hy", "sa", "sg", "hold", "fx", "fy", "pv", "sbx", "sby",
     "bx", "by", "bh", "bsg", "blush", "blink", "sweat", "glow", "charge", "tier", "tint", "motes", "flare", "lift", "bob", "pant",
-    "still", "alpha", "walk", "run",
+    "still", "alpha", "walk", "run", "stone",
 )
 private val INDEX: Map<String, Int> = CHANNELS.withIndex().associate { it.value to it.index }
 private val SA = INDEX.getValue("sa")
@@ -556,7 +556,26 @@ private fun Gfx.drawStaffGroup(sk: Sk) {
     }
 }
 
+private val STONE by lazy {
+    // Greyscale, a little warm and flattened, so she reads as carved rather than faded.
+    android.graphics.Paint().apply {
+        colorFilter = android.graphics.ColorMatrixColorFilter(floatArrayOf(
+            .27f, .45f, .10f, 0f, 38f,
+            .26f, .45f, .10f, 0f, 36f,
+            .25f, .43f, .10f, 0f, 34f,
+            0f, 0f, 0f, 1f, 0f))
+    }
+}
+
 private fun Gfx.drawFigure(hist: List<Sk>, headOnly: Boolean) {
+    if (hist[0].p["stone"] > 0.5f && !headOnly) {
+        val layer = canvas.saveLayer(null, STONE)
+        drawLiving(hist, false)
+        canvas.restoreToCount(layer)
+    } else drawLiving(hist, headOnly)
+}
+
+private fun Gfx.drawLiving(hist: List<Sk>, headOnly: Boolean) {
     val sk = hist[0]; val p = sk.p
     fun local() { save(); translate(sk.rx, sk.ry); rotate(sk.lean); scale(sk.sxe, p["sq"]) }
     if (headOnly) {
@@ -868,6 +887,88 @@ private fun Gfx.thornFx(sk: Sk, prick: Float) {
     }
 }
 
+/** Venom: slow green beads climb her sleeve and drip from the hem. */
+private fun Gfx.venomFx(sk: Sk, tA: Float) {
+    val c = 0xFF9BE84F.toInt()
+    for (i in 0 until 7) {
+        val u = mod(tA * 0.00045f + hash(i, 31), 1f)
+        val w = toW(sk, V(-22 + i * 7f, -30f + 32 * u))
+        glow(w.x, w.y, 7f, c, 0.3f * (1 - u))
+        fill(ellipse(w.x, w.y, 1.7f, 2.6f), rgba(c, 0.95f * sin(u * PIf)))
+    }
+    for (i in 0 until 5) {
+        val u = mod(tA * 0.0006f + i / 5f, 1f)
+        val x = sk.rx + (hash(i, 32) - 0.5f) * 62
+        stroke(circle(x, 2 - u * 38, 1.5f + 2.5f * u), rgba(c, 0.7f * (1 - u)), 1.1f)
+    }
+}
+
+/** A wound: a stitched cut across her robe that throbs. */
+private fun Gfx.woundFx(sk: Sk, tA: Float) {
+    val beat = 0.55f + 0.45f * sin(tA * 0.007f)
+    val a = toW(sk, V(-9f, -46f)); val b = toW(sk, V(9f, -28f))
+    glow((a.x + b.x) / 2, (a.y + b.y) / 2, 20f, WC.rose, 0.4f * beat)
+    line(a.x, a.y, b.x, b.y, rgba(0xFF8E1F35.toInt(), 1f), 3.4f)
+    line(a.x, a.y, b.x, b.y, rgba(WC.rose, 0.5f + 0.5f * beat), 1.6f)
+    for (i in 1..3) {
+        val f = i / 4f; val x = lerp(a.x, b.x, f); val y = lerp(a.y, b.y, f)
+        line(x - 3, y + 3, x + 3, y - 3, rgba(WC.goldPale, 0.9f), 1.2f)
+    }
+}
+
+/** A hex she carries: a watching eye in a triangle, over her head. */
+private fun Gfx.hexFx(sk: Sk, tA: Float) {
+    val h = toW(sk, V(0f, -119 + sk.ku)); val c = 0xFFE06ACB.toInt()
+    val y = h.y + 1.5f * sin(tA * 0.0024f); val beat = 0.65f + 0.35f * sin(tA * 0.004f)
+    glow(h.x, y, 19f, c, 0.45f * beat)
+    val p = begin(); p.moveTo(h.x - 11, y - 7); p.lineTo(h.x + 11, y - 7); p.lineTo(h.x, y + 11); p.close()
+    fill(p, rgba(WC.night, 0.75f)); stroke(p, rgba(c, 1f), 1.8f)
+    val open = if (mod(tA, 3400f) < 160f) 0.5f else 3f
+    fill(ellipse(h.x, y - 2, 5f, open), rgba(WC.goldPale, 0.95f))
+    if (open > 1f) fill(circle(h.x + 1.4f * sin(tA * 0.0011f), y - 2, 1.6f), rgba(0xFF6A1B6F.toInt(), 1f))
+}
+
+/** Stasis: a stopped hourglass over the satchel, its sand hanging in the air. */
+private fun Gfx.stasisFx(sk: Sk, tA: Float) {
+    val c = toW(sk, sk.satchelC); val col = 0xFFB9A8F0.toInt()
+    glow(c.x, c.y, 22f, col, 0.35f)
+    val p = begin()
+    p.moveTo(c.x - 7, c.y - 11); p.lineTo(c.x + 7, c.y - 11); p.lineTo(c.x - 7, c.y + 11); p.lineTo(c.x + 7, c.y + 11); p.close()
+    fill(p, rgba(WC.night, 0.6f)); stroke(p, rgba(col, 0.95f), 1.8f)
+    for (i in 0 until 9) {
+        val a = i * TAU / 9; val r = 17 + 3 * hash(i, 41)
+        fill(circle(c.x + cos(a) * r, c.y + sin(a) * r, 1.3f), rgba(WC.goldPale, 0.45f + 0.35f * sin(tA * 0.002f + i)))
+    }
+}
+
+/** Stunned: a ring of heavy stars and a jolt mark over her brow. */
+private fun Gfx.stunFx(sk: Sk, tA: Float) {
+    val h = toW(sk, V(0f, -112 + sk.ku))
+    stroke(ellipse(h.x, h.y, 22f, 6f), rgba(WC.gold, 0.45f), 1.2f)
+    for (i in 0 until 5) {
+        val a = tA * 0.0065f + i * TAU / 5; val near = sin(a) > 0
+        sparkle(h.x + cos(a) * 22, h.y + sin(a) * 6, if (near) 5f else 3.4f, WC.gold, if (near) 1f else 0.55f, a)
+    }
+    for (i in -1..1) line(h.x + i * 7, h.y + 8, h.x + i * 10, h.y - 1 - 2 * abs(sin(tA * 0.009f)), rgba(WC.goldPale, 0.9f), 1.8f)
+}
+
+/** Petrified: cracks over the stone and grit falling from it. Her colour goes with the "stone" channel. */
+private fun Gfx.stoneFx(sk: Sk, tA: Float) {
+    fun crack(vararg pts: Float) {
+        val p = begin()
+        for (i in pts.indices step 2) { val w = toW(sk, V(pts[i], pts[i + 1])); if (i == 0) p.moveTo(w.x, w.y) else p.lineTo(w.x, w.y) }
+        stroke(p, rgba(0xFF3E3C44.toInt(), 0.85f), 1.3f)
+    }
+    crack(-14f, -92f, -8f, -84f, -11f, -76f, -5f, -70f)
+    crack(8f, -46f, 3f, -36f, 9f, -27f, 5f, -16f, 10f, -8f)
+    crack(3f, -36f, -7f, -31f, -12f, -22f)
+    for (i in 0 until 8) {
+        val u = mod(tA * 0.0004f + hash(i, 51), 1f)
+        val x = sk.rx + (hash(i, 52) - 0.5f) * 56
+        fill(circle(x, -72 * (1 - u) * hash(i, 53), 1.2f + hash(i, 54)), rgba(0xFFB4B2AC.toInt(), 0.8f * (1 - u)))
+    }
+}
+
 private fun Gfx.stillFx(sk: Sk, a: Float) {
     if (a <= 0.01f) return
     for (i in 0 until 14) {
@@ -900,7 +1001,7 @@ val CAM_CAST = Cam(218f, 0.36f, 0.82f)
 private fun blinkAt(p: Pose, t: Float, at: Float, len: Float = 220f) { p["blink"] = max(p["blink"], bump(t, at, len)) }
 
 val CAST_IDS = listOf("plain", "bright", "brilliant", "radiant", "stellar", "supernova")
-val AILS = listOf("scorched", "dazed", "muted", "barbs", "still")
+val AILS = listOf("scorched", "dazed", "muted", "barbs", "still", "venom", "wound", "hexed", "stasis", "stunned", "petrified")
 val IDLES = listOf("composed", "strained", "fading")
 
 /** Phase timings of each tier's cast: gather, charge, release, impact (ms). */
@@ -1202,6 +1303,20 @@ private fun buildClips() {
     val stillMod: (Pose, Float, Float) -> Unit = { p, _, _ -> p["still"] = 1f; p["glow"] *= 0.55f; p["bob"] *= 0.2f; p["pant"] *= 0.2f }
     val still = clip("still") { cam = CAM; dur = 3600f; keys = listOf(k(0), k(3600)); mod = stillMod; fxFront = { g, env, _, _ -> g.stillFx(env.sk, 1f) } }
     still.overlay = clip("still.o") { fxFront = { g, env, _, _ -> g.stillFx(env.sk, 1f) } }
+    fun ail(id: String, len: Float, sway: ((Pose, Float, Float) -> Unit)? = null, draw: (Gfx, Sk, Float) -> Unit) {
+        val c = clip(id) { cam = CAM; dur = len; keys = listOf(k(0), k(len.toInt())); mod = sway; fxFront = { g, env, _, _ -> draw(g, env.sk, env.tA) } }
+        c.overlay = clip("$id.o") { fxFront = { g, env, _, _ -> draw(g, env.sk, env.tA) } }
+    }
+    ail("venom", 3200f) { g, sk, tA -> g.venomFx(sk, tA) }
+    ail("wound", 3000f, { p, t, _ -> p["lean"] += 0.035f * sin(t / 3000 * TAU) }) { g, sk, tA -> g.woundFx(sk, tA) }
+    ail("hexed", 3400f) { g, sk, tA -> g.hexFx(sk, tA) }
+    ail("stasis", 3600f) { g, sk, tA -> g.stasisFx(sk, tA) }
+    ail("stunned", 2400f, { p, t, _ ->
+        p["lean"] += 0.1f * sin(t / 2400 * TAU); p["head"] += 0.2f; p["kneel"] += 0.12f; p.eyes = "daze"
+    }) { g, sk, tA -> g.stunFx(sk, tA) }
+    ail("petrified", 3600f, { p, _, _ ->
+        p["stone"] = 1f; p["still"] = 1f; p["glow"] = 0f; p["bob"] = 0f; p["pant"] = 0f; p["motes"] = 0f; p["blink"] = 0f
+    }) { g, sk, tA -> g.stoneFx(sk, tA) }
     clip("wardGlow") {
         cam = CAM; dur = 3000f; keys = listOf(k(0), k(3000))
         fxBack = { g, env, _, _ -> g.crescent(env.sk.rx - 6, -110f, 13f, WC.moon, 0.5f) }

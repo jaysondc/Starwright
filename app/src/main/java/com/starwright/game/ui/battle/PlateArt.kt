@@ -67,6 +67,9 @@ private val hazards = mapOf(
     Hazard.LURING to Finish(0x5f2536, 0x421624, 0x2b0c17, 0x15040a),
     Hazard.DRIFTING to Finish(0x6db8e6, 0x3a87c6, 0x2563a3, 0x173f6e),
     Hazard.SMOULDERING to Finish(0x433138, 0x211e29, 0x3e3239, 0x7d2c14),
+    Hazard.HEXED to Finish(0xf1e2f7, 0xd9bfe8, 0xb58ccf, 0x5f3580),
+    Hazard.WILTED to Finish(0xcfcdb4, 0xaaa88c, 0x7f7e65, 0x4b4a3a),
+    Hazard.WILDFIRE to Finish(0xb8401c, 0x7a1a0e, 0x4a0c0a, 0x2a0505),
 )
 private val rainbow = listOf(0xff86b8, 0xffb36b, 0xffe46b, 0x86f0a6, 0x6fd2ff, 0x9f8cff, 0xff86b8).map(::rgb)
 
@@ -326,6 +329,68 @@ internal class PlateArt(private val tile: Tile, private val settings: TileSettin
                 val seams = svgPath("M38 0L27 20L8 26L0 21M27 20L44 32L20 56L0 51M44 32L71 22L80 0M71 22L86 33L100 40M86 33L78 66L100 74M78 66L48 82L26 77L20 56M26 77L9 93L0 85M21 82L37 100M67 73L82 100")
                 drawPath(seams, rgb(0xff4716).copy(alpha = .22f+.35f*heat), style = Stroke(5f))
                 drawPath(seams, rgb(0xffb52d).copy(alpha = .38f+.58f*heat), style = Stroke(2.1f))
+            }
+            Hazard.HEXED -> {
+                // A turning sigil round the letter, with an open eye at its foot.
+                val beat = pulse(t, 2.6f)
+                light(Offset(50f, 88f), 34f, rgb(0xd13b9a).copy(alpha = .25f + .35f*beat))
+                rotate(if (still) 0f else t * 14f, middle) {
+                    drawPath(svgPath("M50 2L91.600 74H8.400Z"), rgb(0x7a2a86).copy(alpha = .75f), style = Stroke(1.8f))
+                    drawPath(svgPath("M50 98L8.400 26H91.600Z"), rgb(0x7a2a86).copy(alpha = .75f), style = Stroke(1.8f))
+                }
+                repeat(6) { i -> rotate(i*60f + 30f, middle) {
+                    drawCircle(rgb(0xd13b9a).copy(alpha = .4f + .6f*pulse(t + i*.4f, 2.4f)), 2.6f, Offset(50f, 5f))
+                } }
+                // It blinks now and then.
+                val lid = if ((t + seed) % 4.2f < .18f) .15f else 1f
+                translate(50f, 91f) { scale(1f, lid, Offset.Zero) {
+                    drawPath(svgPath("M-12 0Q0 -9 12 0Q0 9 -12 0Z"), rgb(0x2a0c33))
+                    drawCircle(rgb(0xff6fc4), 3.6f, Offset.Zero)
+                    drawCircle(rgb(0x2a0c33), 1.500f, Offset.Zero)
+                } }
+            }
+            Hazard.WILTED -> {
+                // Bowed stems at both sides. Open flowers shed petals; a budding tile's are still closed.
+                repeat(2) { side -> scale(if (side == 0) 1f else -1f, 1f, middle) {
+                    rotate(2.500f*wave(t + side, 4.6f), Offset(12f, 100f)) {
+                        drawPath(svgPath("M9 102C3 82 1 50 6 42C9 36 15 37 14 44"), rgb(0x3d4327), style = Stroke(3.200f, cap = StrokeCap.Round))
+                        translate(14f, 43f) {
+                            val open = if (tile.budding) .45f else 1f
+                            for (a in listOf(-34f, 0f, 34f)) rotate(a*open, Offset.Zero) {
+                                drawPath(svgPath("M0 0Q-6 9 0 17Q6 9 0 0Z"), rgb(if (tile.budding) 0x8c8f58 else 0x7d4a63))
+                                drawPath(svgPath("M0 0Q-6 9 0 17Q6 9 0 0Z"), rgb(0x35202e), style = Stroke(.9f))
+                            }
+                        }
+                        leaf(5f, 74f, 40f)
+                    }
+                } }
+                if (!tile.budding) repeat(5) { i ->
+                    val f = (t/4.400f + i*.2f) % 1
+                    translate(12f + (i*41 % 78) + 7f*wave(t + i, 2.7f), 8f + 90f*f) {
+                        rotate(t*50f + i*70f, Offset.Zero) {
+                            drawPath(svgPath("M0 0Q5 -4 9 0Q5 4 0 0Z"), rgb(0x7d4a63).copy(alpha = .9f*sin(PI.toFloat()*f)))
+                        }
+                    }
+                }
+            }
+            Hazard.WILDFIRE -> {
+                // Tall tongues climb both edges and the floor; gold hearts, never a coal's cracks.
+                light(Offset(50f, 100f), 70f, rgb(0xffb52d).copy(alpha = .4f + .3f*pulse(t, .9f)))
+                repeat(9) { i ->
+                    val x = 4f + i*11.500f
+                    val edge = abs(i - 4) / 4f
+                    val tall = (.75f + 1.500f*edge) * (.82f + .18f*wave(t + i*.61f, .7f + i%3*.17f))
+                    translate(x, 102f) { scale(1.150f, tall, Offset.Zero) {
+                        rotate(5f*wave(t + i*.3f, .9f), Offset.Zero) {
+                            drawPath(svgPath("M0 0C-9 -2 -9 -12 -4 -19C-3 -14 -1 -14 1 -25C7 -17 9 -4 0 0Z"), rgb(0xff5a1c))
+                            drawPath(svgPath("M0 0C-5 -1 -5 -8 -2 -12C-1 -9 0 -9 1 -16C4 -10 5 -2 0 0Z"), rgb(0xffd75a))
+                        }
+                    } }
+                }
+                repeat(6) { i ->
+                    val f = (t/1.500f + i/6f) % 1
+                    drawCircle(rgb(0xffe08a).copy(alpha = 1 - f), 1.900f, Offset(10f + i*16f + 5f*wave(t + i, .8f), 92f - 88f*f))
+                }
             }
             Hazard.HOLLOWED, null -> Unit
         }

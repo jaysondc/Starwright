@@ -203,6 +203,15 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
     // A won fight leaves her pleased, not panting, however low she got.
     val won = state.phase == Phase.VICTORY || stage.scene?.kind == SceneKind.VICTORY
     LaunchedEffect(won) { live.content(won, AnimClock.now()) }
+    LaunchedEffect(state.venomTurns > 0, state.woundTurns > 0, state.hexTurns > 0, state.stasis > 0, state.turnsLost > 0, state.petrified) {
+        val now = AnimClock.now()
+        live.setAilment("venom", state.venomTurns > 0, now)
+        live.setAilment("wound", state.woundTurns > 0, now)
+        live.setAilment("hexed", state.hexTurns > 0, now)
+        live.setAilment("stasis", state.stasis > 0, now)
+        live.setAilment("stunned", state.turnsLost > 0 && !state.petrified, now)
+        live.setAilment("petrified", state.petrified, now)
+    }
     LaunchedEffect(state.scorch > 0, state.dazed, state.muted > 0, state.barbTurns > 0) {
         val now = AnimClock.now()
         live.setAilment("scorched", state.scorch > 0, now)
@@ -275,7 +284,7 @@ internal fun BattleStage(
         val timing = EnemyTiming.of(it.move)
         val progress = if (enemyMs <= timing.impactMs) 0.45f * enemyMs / timing.impactMs
             else 0.45f + 0.55f * (enemyMs - timing.impactMs) / (timing.totalMs - timing.impactMs)
-        CreatureAction(it.move.rigName(), progress.coerceIn(0f, 1f))
+        CreatureAction(it.move.rigName { g -> creature == null || g in creature.gestures }, progress.coerceIn(0f, 1f))
     }
     val clock = rememberFrameClock()
     val idle = rememberIdlePhase()
@@ -426,6 +435,7 @@ internal fun BattleStage(
                 val fl = maxOf(base.enemyFlash, sfx.foeFlash)
                 if (fl > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.6f * fl), Color.Transparent), center = center, radius = size.minDimension / 2))
             }
+            if (state.panes > 0 && !state.isOver) Canvas(Modifier.fillMaxSize()) { drawPanes(state.panes, clock.value / 1000f) }
             HitPopup(state.enemyHit, skipId = if (stage.enemyAct != null) state.enemyHit?.id else remember(state.enemy.id) { state.enemyHit?.id }, modifier = Modifier.align(Alignment.Center))
 
         }
@@ -474,6 +484,22 @@ internal fun BattleStage(
         // Health across the top; the enemy's next move under its bar.
         BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground, onSkip)
         HealthOverlay(state, stage, enemyMs, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
+    }
+}
+
+/** The enemy's standing mirror panes: they circle it, one for each word they'll still answer. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPanes(count: Int, t: Float) {
+    val tall = size.minDimension * .2f
+    repeat(count) { i ->
+        val a = t * .7f + i * 6.2832f / count
+        val at = center + Offset(kotlin.math.cos(a) * size.width * .44f, sin(a) * size.height * .1f)
+        // Edge-on at the sides, broad in front; behind the enemy they dim.
+        val wide = tall * (.22f + .28f * kotlin.math.abs(sin(a)))
+        val alpha = if (sin(a) < 0) .45f else .95f
+        val pane = Path().apply { moveTo(at.x, at.y - tall); lineTo(at.x + wide, at.y); lineTo(at.x, at.y + tall); lineTo(at.x - wide, at.y); close() }
+        drawPath(pane, Brush.linearGradient(listOf(Color(0xFFEAF6FF), Color(0xFF7FB6FF), Color(0xFFDDEBFF)), at - Offset(wide, tall), at + Offset(wide, tall)), alpha = alpha * .6f)
+        drawPath(pane, Color.White.copy(alpha = alpha), style = Stroke(width = 1.5.dp.toPx()))
+        drawLine(Color.White.copy(alpha = alpha), at + Offset(-wide * .3f, tall * .1f), at + Offset(wide * .3f, -tall * .4f), strokeWidth = 1.5.dp.toPx())
     }
 }
 
@@ -567,7 +593,7 @@ private fun IntentLine(state: BattleState, aim: WordPreview?, settled: Boolean) 
     val (glyph, family) = move.glyph()
     val freeze = state.frozen || aim?.freezes == true
     val half = state.moonTurns > 0 || (aim?.valid == true && state.selectedTiles.any { it.shining == StarKind.MOON })
-    val compass = com.starwright.game.logic.Charm.COMPASS in state.charms && state.enemy.id != "hollow_wren"
+    val compass = com.starwright.game.logic.Charm.COMPASS in state.activeCharms && state.enemy.id != "hollow_wren"
     val name = state.enemy.attackName(move).removePrefix("The ")
     val numbers = if (state.signature != null && move is EnemyMove.Brace) "" else move.numbers()
     val fade = remember { Animatable(if (settled) 1f else 0f) }

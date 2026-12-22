@@ -2,6 +2,7 @@ package com.starwright.game.ui.battle
 
 import androidx.compose.ui.graphics.Color
 import com.starwright.game.logic.BattleEngine
+import com.starwright.game.logic.Enemies
 import com.starwright.game.logic.EnemyEvent
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.StrikeEvent
@@ -69,6 +70,12 @@ object Pacing {
         status(event)?.let { (word, badge) ->
             if (self(move)) add(foe, word, badge.second.color, badge) else add(hero, word, badge.second.color, badge)
         }
+        // Lost turns are said outright: the enemy is about to move again.
+        if (event.stunned > 0) add(hero, if (event.stunned > 1) "${event.stunned} turns lost" else "Turn lost", StatusFamily.HOLD.color)
+        if (event.venomTaken > 0) add(hero, "Venom −${event.venomTaken}", Palette.Rose, Glyph.VENOM to StatusFamily.HURT)
+        if (event.woundTaken > 0) add(hero, "Wound −${event.woundTaken}", Palette.Rose, Glyph.WOUND to StatusFamily.HURT)
+        if (event.hexTaken > 0) add(hero, "Hex due −${event.hexTaken}", Palette.Rose, Glyph.HEX to StatusFamily.HURT)
+        if (event.fireHeld) add(hero, "Star holds the fire", StatusFamily.MEND.color, Glyph.WILDFIRE to StatusFamily.MEND)
         if (event.cleansedHazards > 0) add(hero, "Cleansed ×${event.cleansedHazards}", StatusFamily.MEND.color, Glyph.WARD to StatusFamily.MEND)
         if (event.burned > 0) add(foe, "−${event.burned}", Palette.Rose, Glyph.SCORCHED to StatusFamily.HURT)
         if (event.healed > 0) add(foe, "♥ +${event.healed}", Palette.Mint)
@@ -79,13 +86,17 @@ object Pacing {
     fun strike(event: StrikeEvent, speed: BattleSpeed): List<Beat> {
         val f = speed.factor
         val out = mutableListOf<Beat>()
-        fun add(text: String, color: Color, badge: Pair<Glyph, StatusFamily>? = null) {
-            val start = out.lastOrNull()?.let { it.startMs + (STAGGER_MS * f).toInt() } ?: 0
-            out += Beat(text, color, Lane.HERO, start, (readMs(text) * f).toInt(), badge)
+        fun add(text: String, color: Color, badge: Pair<Glyph, StatusFamily>? = null, lane: Lane = Lane.HERO) {
+            val start = out.lastOrNull { it.lane == lane }?.let { it.startMs + (STAGGER_MS * f).toInt() } ?: 0
+            out += Beat(text, color, lane, start, (readMs(text) * f).toInt(), badge)
         }
         if (event.thornDamage > 0) add("♥ −${event.thornDamage}", Palette.Rose)
         if (event.healed > 0) add("♥ +${event.healed}", Palette.Mint)
         if (event.wardGained > 0) add("+${event.wardGained} ward", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
+        if (event.woundClosed) add("Wound closed", StatusFamily.MEND.color, Glyph.WOUND to StatusFamily.MEND)
+        if (event.hexed > 0) add("Hexed: ${event.hexed} due in ${Enemies.HEX_DELAY}", Palette.Rose, Glyph.HEX to StatusFamily.HURT)
+        if (event.paneBroken) add("Pane broken", StatusFamily.GUARD.color, Glyph.MIRROR to StatusFamily.GUARD, Lane.ENEMY)
+        event.opened?.let { add("Now weak: ${it.label}", StatusFamily.POWER.color, Glyph.SHIFT to StatusFamily.POWER, Lane.ENEMY) }
         return out
     }
 
@@ -93,11 +104,11 @@ object Pacing {
     fun endMs(beats: List<Beat>) = beats.maxOfOrNull { it.startMs + it.holdMs + FADE_MS } ?: 0
 
     /** Moves that change the enemy itself, so their word shows on its side. */
-    fun self(move: EnemyMove) = move is EnemyMove.Brace || move is EnemyMove.Harden || move is EnemyMove.WindUp || move is EnemyMove.Rest
+    fun self(move: EnemyMove) = move is EnemyMove.Brace || move is EnemyMove.Harden || move is EnemyMove.WindUp || move is EnemyMove.Rest || move is EnemyMove.Reflect
 
     /** The status a move leaves, as a word with its badge, or null for a plain hit. */
     fun status(event: EnemyEvent): Pair<String, Pair<Glyph, StatusFamily>>? {
-        if (event.resisted) return "Resisted" to (Glyph.WARD to StatusFamily.MEND)
+        if (event.resisted) return (if (event.move is EnemyMove.Stun || event.move == EnemyMove.Petrify) "Steady" else "Resisted") to (Glyph.WARD to StatusFamily.MEND)
         val move = event.move
         if (BattleEngine.hazardTiles(move) > 0 && event.targets.isEmpty())
             return "No eligible tiles" to (Glyph.WARD to StatusFamily.GUARD)
@@ -110,6 +121,12 @@ object Pacing {
             is EnemyMove.Harden -> "Thick Hide" to (Glyph.THICK_HIDE to StatusFamily.GUARD)
             EnemyMove.WindUp -> "Wind Up ×2" to (Glyph.WIND_UP to StatusFamily.POWER)
             EnemyMove.Rest -> if (event.frozen) "Frozen" to (Glyph.FROZEN to StatusFamily.COLD) else "Hushed" to (Glyph.HUSHED to StatusFamily.HOLD)
+            is EnemyMove.Venom -> "Envenomed" to (Glyph.VENOM to StatusFamily.HURT)
+            is EnemyMove.Wound -> "Wounded" to (Glyph.WOUND to StatusFamily.HURT)
+            is EnemyMove.Stasis -> "Charms asleep" to (Glyph.STASIS to StatusFamily.HOLD)
+            is EnemyMove.Reflect -> "Mirror ×${move.panes}" to (Glyph.MIRROR to StatusFamily.GUARD)
+            is EnemyMove.Stun -> "Stunned" to (Glyph.STUNNED to StatusFamily.HOLD)
+            EnemyMove.Petrify -> "Petrified" to (Glyph.PETRIFIED to StatusFamily.HOLD)
             is EnemyMove.Pilfer -> "Pilfered" to (Glyph.PILFER to StatusFamily.HOLD)
             else -> if (event.targets.isEmpty()) null else {
                 val (glyph, family) = move.glyph()
@@ -126,6 +143,9 @@ object Pacing {
                     is EnemyMove.Blight -> "Blighted"
                     is EnemyMove.Babble -> if (move.reroll) "Jumble" else "Babble"
                     is EnemyMove.Snuff -> "Snuffed"
+                    is EnemyMove.Hex -> "Hexed"
+                    is EnemyMove.Wilt -> "Wilted"
+                    is EnemyMove.Wildfire -> "Wildfire"
                     else -> "Spoiled"
                 }
                 "$kind ×${event.targets.size}" to (glyph to family)

@@ -374,6 +374,9 @@ private fun HazardCard(hazard: Hazard) {
                 Hazard.FROZEN -> m is EnemyMove.Freeze
                 Hazard.THORNED -> m is EnemyMove.Thorn
                 Hazard.BLIGHTED -> m is EnemyMove.Blight
+                Hazard.HEXED -> m is EnemyMove.Hex
+                Hazard.WILTED -> m is EnemyMove.Wilt
+                Hazard.WILDFIRE -> m is EnemyMove.Wildfire
             }
         }
     }

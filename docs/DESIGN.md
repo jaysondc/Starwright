@@ -212,6 +212,9 @@ player turns, with move-specific timers for Root and a six-turn timer for Freeze
 | Rimed | Spending it replaces every adjacent tile outside the word, including hazards and unspent celestial tiles. Neighbors in the word resolve normally. |
 | Smouldering | Zero power and forging length. Spend the coal or cleanse it before it reaches the bottom. |
 | Frozen | Cannot be selected. Lasts up to six turns, or thaws when an adjacent letter is spent or Lantern Oil clears it. Targets plain tiles only. |
+| Hexed | Full power. Using one hexes Wren: 12% of max HP comes due three turns later unless she is purified first. |
+| Wilted | Zero power. After one turn's grace, each unspent tile can wilt a plain neighbor every turn. |
+| Wildfire | Burns down its column. Lantern Oil can't clear it. A celestial tile below holds it for a turn and goes out. Spend the burning letter to stop it. If it lands, it hollows the bottom row's plain letters and Scorches Wren for 8. |
 
 Tile damage rounds up, goes through ward, and cannot take Wren below 1 HP. Lantern Oil
 and Lantern Moth clear unsealed hazards, including Frozen. Halo can clear sealed hazards.
@@ -227,6 +230,37 @@ shortens timed hazards other than Lure, whose countdown tracks its price.
   phase, including effects from that cast. Control effects still resolve.
 - Chapter 28's Index Golem blocks direct damage from words under five letters on turns 1–3.
   Short words still cycle tiles and trigger celestial effects. Qu counts as two letters.
+
+**Lasting damage queues.** Star poison and bleed add turns when repeated (up to six) instead of refreshing.
+Wren has two ailments of her own. **Venom** deals the same damage every turn and queues the same way.
+A **Wound** grows by 2 each turn until she spends a shining tile. Ward soaks both, Lantern Oil cures both,
+and neither can knock her out.
+
+**Mirror** raises panes around a foe. Each word that deals damage breaks one pane and returns its listed
+damage. The finishing word is free.
+
+**Stasis** puts equipped charms and the companion to sleep for a few turns. They stay equipped, and their
+badges show an hourglass.
+
+**Lost turns.** Stun costs one turn. Petrify costs two, but stone halves the hits she takes. Both leave Wren
+**Steady** for two turns, when neither can land. A ward that absorbs the whole hit, Clarity Salt or a Halo
+also prevents them.
+
+**Shifting weakness.** A phase change can swap the foe's weakness. A badge shows the health where the next
+shift comes, the callout names the new category, and the tab on the word bar follows it.
+
+| Mechanic | Where |
+|---|---|
+| Venom | 12 Cave Slug, 20 Spire Widow |
+| Wound | 15 Needle Finch and Rose Knight, 25 Ash Hound |
+| Hex | 17 Ink Rook and Black Magistrate, 26 Toll Keeper |
+| Wilt | 23 Ember Sapling, 28 Ink Serpent |
+| Wildfire | 23 Furnace Boar and The Ash Orchardist, 25 The Burning Page |
+| Mirror | 19 Mirror Carp, 27 The Silver Double |
+| Stasis | 28 The Blank Librarian, 30 Hollow Sentinel |
+| Stun | 22 Dial Knight, 28 Bookbinder |
+| Petrify | 26 Milestone Golem |
+| Shifting weakness | 20 The Night Mother (at 50%), 30 The Hollow (at 66% and 33%) |
 
 The battle debug panel shows the active adaptive damage percentage for this encounter,
 including zero. Powered hits use a third of that rate.

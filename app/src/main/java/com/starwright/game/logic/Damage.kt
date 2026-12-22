@@ -117,7 +117,7 @@ object Damage {
                 add("Bell recovery" to 8)
             if (Charm.BRASS_SPURS in charms) add(Charm.BRASS_SPURS.label to if (context?.isEnhanced(Charm.BRASS_SPURS) == true) 3 else 1)
             if (Charm.CLOCK_ENGINE in charms) add(Charm.CLOCK_ENGINE.label to if (context?.isEnhanced(Charm.CLOCK_ENGINE) == true) 4 else 3)
-            if (context?.foxForm == FoxForm.SPARK) add(Charm.MOSS_FOX.label to 2)
+            if (context?.activeFox == FoxForm.SPARK) add(Charm.MOSS_FOX.label to 2)
             if (Charm.THREAD in charms && tiles.isNotEmpty() && tiles.none { it.lit })
                 add(Charm.THREAD.label to minOf(2, (context?.plainStreak ?: 0) + 1))
             if (Charm.CLASP in charms && tiles.count { it.shining != null } >= 2) add(Charm.CLASP.label to 3)

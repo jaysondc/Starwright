@@ -140,7 +140,7 @@ fun BattleScreen(vm: GameViewModel) {
     BackHandler { if (stage.shuffled != null) vm.backToBoard() else vm.askLeave() }
 
     // Lethal and overkill depend on the enemy's health, so it's part of the key too.
-    val preview = remember(battle.board, battle.selection, battle.auroraLetters, battle.emberReady, battle.brace, battle.charms, battle.wordsCast, battle.enemyHp, words) {
+    val preview = remember(battle.board, battle.selection, battle.auroraLetters, battle.emberReady, battle.brace, battle.charms, battle.wordsCast, battle.enemyHp, battle.panes, battle.stasis, battle.stage, words) {
         words?.let { com.starwright.game.logic.BattleEngine.preview(battle, it) } ?: WordPreview(battle.word, false, 0)
     }
     val confirmRedraw = remember(battle.enemy.id) { mutableStateOf(false) }
@@ -388,10 +388,10 @@ internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = bui
     fun status(key: String, name: String, glyph: Glyph, family: StatusFamily, count: Any?, card: InfoCard) =
         add(Mark.Status(key, name, glyph, family, count?.toString(), card))
     if (!enemy) {
-        state.charms.filter { !it.familiar }.forEach { charm -> add(Mark.Charm(charm, state.isEnhanced(charm), InfoText.charm(charm, state))) }
+        state.charms.filter { !it.familiar }.forEach { charm -> add(Mark.Charm(charm, state.isEnhanced(charm), InfoText.charm(charm, state), asleep = state.stasis > 0)) }
         state.familiar?.let {
             val charge = if (state.foxForm != null) null else state.familiarCharge / com.starwright.game.logic.Charms.FAMILIAR_TURNS.toFloat()
-            add(Mark.Charm(it, false, if (state.foxForm != null) InfoText.charm(it) else InfoText.familiar(it, state), charge?.coerceIn(0f, 1f)))
+            add(Mark.Charm(it, false, if (state.foxForm != null) InfoText.charm(it) else InfoText.familiar(it, state), charge?.coerceIn(0f, 1f), asleep = state.stasis > 0))
         }
         state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> status("escape", "Escape", Glyph.ESCAPE, StatusFamily.POWER, left, InfoText.escape(state.enemy.name, left)) }
         if (state.haloProtection) status("halo", "Halo", Glyph.HALO, StatusFamily.GUARD, null, InfoCard("Halo", listOf("Blocks all damage through this enemy turn."), tag = "This turn"))
@@ -401,9 +401,19 @@ internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = bui
         if (state.dazed) status("dazed", "Dazed", Glyph.DAZED, StatusFamily.HOLD, null, InfoText.dazed())
         if (state.muted > 0) status("muted", "Muted", Glyph.MUTED, StatusFamily.HOLD, state.muted, InfoText.muted(state.muted))
         if (state.barbTurns > 0) status("barbs", "Barbs", Glyph.BARBS, StatusFamily.HURT, state.barbTurns, InfoText.barbs(state.enemy.name, state.barbs, state.barbTurns))
+        if (state.turnsLost > 0 && state.petrified) status("petrified", "Petrified", Glyph.PETRIFIED, StatusFamily.HOLD, state.turnsLost, InfoText.petrified(state.turnsLost))
+        else if (state.turnsLost > 0) status("stunned", "Stunned", Glyph.STUNNED, StatusFamily.HOLD, state.turnsLost, InfoText.stunned(state.turnsLost))
+        if (state.venomTurns > 0) status("venom", "Venom", Glyph.VENOM, StatusFamily.HURT, state.venomTurns, InfoText.venom(state))
+        if (state.woundTurns > 0) status("wound", "Wound", Glyph.WOUND, StatusFamily.HURT, state.wound, InfoText.wound(state))
+        if (state.hexTurns > 0) status("hex", "Hex", Glyph.HEX, StatusFamily.HURT, state.hexTurns, InfoText.hex(state))
+        if (state.stasis > 0) status("stasis", "Stasis", Glyph.STASIS, StatusFamily.HOLD, state.stasis, InfoText.stasis(state.stasis))
+        if (state.steady > 0 && state.turnsLost == 0) status("steady", "Steady", Glyph.STEADFAST, StatusFamily.MEND, state.steady, InfoText.steady(state.steady))
         return@buildList
     }
     if (state.enemy.phases.isNotEmpty() && !state.isOver) status("stage", "Stage", Glyph.STAGE, StatusFamily.POWER, "${state.stage + 1}/${state.enemy.phases.size + 1}", InfoText.stage(state))
+    if (state.enemy.shifts && !state.isOver) status("shift", "Shifting weakness", Glyph.SHIFT, StatusFamily.POWER,
+        state.enemy.phases.drop(state.stage).firstOrNull { it.weakness != null }?.atPct, InfoText.shift(state))
+    if (state.panes > 0) status("panes", "Mirror", Glyph.MIRROR, StatusFamily.GUARD, state.panes, InfoText.panes(state))
     if (state.windUp) status("windup", "Wind Up", Glyph.WIND_UP, StatusFamily.POWER, "×2", InfoText.intent(state))
     if (state.echo > 0) status("echo", "Echo", Glyph.ECHO, StatusFamily.POWER, state.echo, InfoText.echo(state))
     if (state.brace > 0) status("brace", "Brace", Glyph.BRACE, StatusFamily.GUARD, state.brace, InfoText.braced(state.enemy.name, state.brace))

@@ -96,7 +96,9 @@ internal fun chapterThreats(chapter: Chapter): List<com.starwright.game.ui.info.
     chapter.battles.flatMap { it.pattern + it.phases.flatMap { p -> p.pattern } }
         .filter {
             BattleEngine.hazardTiles(it) > 0 || it is EnemyMove.Daze || it is EnemyMove.Mute || it is EnemyMove.Scorch ||
-                it is EnemyMove.Barbs || it is EnemyMove.Snuff || it is EnemyMove.Pilfer || it is EnemyMove.Babble
+                it is EnemyMove.Barbs || it is EnemyMove.Snuff || it is EnemyMove.Pilfer || it is EnemyMove.Babble ||
+                it is EnemyMove.Venom || it is EnemyMove.Wound || it is EnemyMove.Reflect || it is EnemyMove.Stasis ||
+                it is EnemyMove.Stun || it == EnemyMove.Petrify
         }
         .mapNotNull { com.starwright.game.ui.info.Keyword.find(it.intent().substringBefore(' ')) }
         .distinct()
