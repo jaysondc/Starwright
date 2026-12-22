@@ -105,8 +105,10 @@ object ExpeditionSave {
         fun required(key: String) = requireNotNull(get(key)) { "Missing save field $key" }
         fun flag(key: String) = required(key).toBooleanStrict()
         fun list(key: String) = required(key).split(',').filter(String::isNotEmpty)
+        // Upgrade both the locked kit and battle snapshots before checking their agreement.
+        val automatic = get("guardianGear") == "true" && required("kind") == "active"
         fun setup(key: String) = ExpeditionSetup(
-            list(key).map(Charm::valueOf), list("$key.belt").map(Item::valueOf),
+            list(key).map(Charm::valueOf), if (automatic) Items.campaignItems else list("$key.belt").map(Item::valueOf),
             get("$key.companion")?.let(Charm::valueOf), required("$key.enhanced").toInt(),
         )
         fun word(key: String) = get(key)?.let { WordRecord(it.substringBefore(':'), it.substringAfter(':').toInt()) }
@@ -115,7 +117,7 @@ object ExpeditionSave {
         fun battle(key: String) = get(key)?.let { text ->
             requireNotNull(BattleSave.decode(text) { id ->
                 if (originalRoute) Campaign.originalEnemy(id) else Campaign.byId(id)
-            })
+            }).let { if (automatic) it.copy(belt = Items.campaignItems) else it }
         }
 
         require(required("version") == "1") { "Unsupported expedition save" }

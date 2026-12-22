@@ -301,6 +301,23 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         }
     })
 
+    /** One draw per plain tile, with no ongoing effect or forced vowel swap. */
+    fun jumble(count: Int, random: Random): Pair<Board, List<Int>> {
+        val targets = tiles.indices.filter { tiles[it].star == null && tiles[it].hazard == null }
+            .shuffled(random).take(count)
+        var board = this
+        for (p in targets) {
+            val others = board.tiles.filterIndexed { index, _ -> index != p }
+            var letter = drawBalanced(others, random, shape)
+            if (letter == board[p].letter) {
+                val pool = if (Letters.isVowel(letter)) "AEIOU" else "LNSTR"
+                letter = pool.filter { it != board[p].letter }.random(random)
+            }
+            board = board.withLetter(p, letter)
+        }
+        return board to targets
+    }
+
     /**
      * Babble: turns up to [count] plain tiles (no star, no hazard) from vowels into consonants, or from consonants
      * into vowels when the board has fewer than its shape's [BoardShape.babbleVowels]. Rare letters are never drawn.
@@ -330,7 +347,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         const val MAX_RARE = 2
         const val THORN_PCT = 4
         const val FREEZE_TURNS = 6
-        const val COAL_SCORCH = 5
+        const val COAL_SCORCH = 8
         /** How many of your turns a hazard lasts unless its move says otherwise (roots set their own). */
         const val HAZARD_TURNS = 3
         const val LURE_PCT = 4

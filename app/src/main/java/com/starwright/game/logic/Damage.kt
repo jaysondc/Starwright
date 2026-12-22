@@ -13,13 +13,14 @@ data class DamageParts(
     val halved: Boolean = false,
     /** The enemy is deaf to this word's only type: it deals half. */
     val muffled: Boolean = false,
+    val blocked: Boolean = false,
 ) {
     val boostPct: Int get() = boosts.sumOf { it.second }
     val flat: Int get() = flats.sumOf { it.second }
 
     val total: Int
         get() {
-            if (power == 0 && flat == 0) return 0
+            if (blocked || (power == 0 && flat == 0)) return 0
             val scaled = power.toLong() * lengthPct * (100 + boostPct)
             val full = maxOf(0, ((scaled + 9_999) / 10_000).toInt()) + flat
             val hidden = if (halved) (full + 1) / 2 else full
@@ -145,7 +146,8 @@ object Damage {
                 if (extra > 0) add("Enhanced ${charm.label}" to extra)
             }
         }
-        return DamageParts(wordPower(tiles), lengthMultiplierPct(wordLength), boosts, flats, brace, halved, muffled)
+        return DamageParts(wordPower(tiles), lengthMultiplierPct(wordLength), boosts, flats, brace, halved, muffled,
+            blocked = (context?.wordShieldTurns ?: 0) > 0 && spelled.length < 5)
     }
 
     private fun celestialBoosts(tiles: List<Tile>, extraPct: Int = 0): List<Pair<String, Int>> =

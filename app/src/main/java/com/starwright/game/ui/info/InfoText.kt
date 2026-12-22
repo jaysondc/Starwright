@@ -156,6 +156,7 @@ object InfoText {
             p.boosts.forEach { (label, pct) -> add("$label *${if (pct > 0) "+" else ""}$pct%*.") }
             p.flats.forEach { (label, n) -> add("$label *+$n*.") }
             if (p.brace > 0) add("{Brace} *−${p.brace}*.")
+            if (p.blocked) add("Word shield blocks direct damage from words under five letters.")
             if (p.halved) add("{Thick Hide}: halved.")
             if (p.muffled) add("{Deaf}: it can't hear this word, so it deals half.")
             if (preview.echoes.isNotEmpty()) add("{Meteor}: strikes again for *${preview.echoes.joinToString(" + ")}*.")
@@ -232,7 +233,8 @@ object InfoText {
             is EnemyMove.Mute -> "{Muted|Mutes} Wren for *${move.turns}* turns.${hits(move.damage)}"
             is EnemyMove.Blight -> "{Blighted|Blights} *${move.tiles}* tiles: using one costs ~${com.starwright.game.logic.Board.THORN_PCT}%~ of max HP, and each spreads.${hits(move.damage)}"
             is EnemyMove.Barbs -> "{Barbs}: for *${com.starwright.game.logic.Enemies.BARBS_TURNS}* turns, each word costs Wren ~${move.amount}~ HP.${hits(move.damage)}"
-            is EnemyMove.Babble -> "{Babble|Babbles}: *${move.tiles}* plain tiles swap vowels and consonants.${hits(move.damage)}"
+            is EnemyMove.Babble -> if (move.reroll) "{Jumble}: replaces *${move.tiles}* random plain letters once.${hits(move.damage)}"
+                else "{Babble|Babbles}: *${move.tiles}* plain tiles swap vowels and consonants.${hits(move.damage)}"
             EnemyMove.Rest -> "No attack this turn."
         }
     }
@@ -259,7 +261,7 @@ object InfoText {
             is EnemyMove.Mute -> Keyword.MUTED
             is EnemyMove.Blight -> Keyword.BLIGHTED
             is EnemyMove.Barbs -> Keyword.BARBS
-            is EnemyMove.Babble -> Keyword.BABBLE
+            is EnemyMove.Babble -> if (move.reroll) Keyword.JUMBLE else Keyword.BABBLE
             EnemyMove.Rest -> null
             else -> null
         }
@@ -283,9 +285,7 @@ object InfoText {
                 if (guard) "Its guard depends on what remains after your turn: your next word deals less." else move(move),
                 state.signature?.takeIf { !guard },
                 if (state.damageBonusFifths > 0) {
-                    val bonus = state.damageBonusFifths
-                    val pct = "${bonus / 5}" + if (bonus % 5 == 0) "" else ".${bonus % 5 * 2}"
-                    "Adaptive damage · +$pct% after Guard on ordinary hits. Powered hits gain a third of this rate before Guard. Weakened hits are exempt."
+                    "Adaptive damage · +${com.starwright.game.logic.AdaptiveDamage.percent(state.damageBonusFifths)} after Guard on ordinary hits. Powered hits gain a third of this rate before Guard. Weakened hits are exempt."
                 } else null,
                 state.traits.deafTo?.let { "Words that are only ${it.plural} deal ~half~ this turn." },
                 if (state.echo > 0) "{Echo}: ~+${state.echo}~ on the ${if (state.echoDelayed) "second" else "next"} attack." else null,

@@ -14,7 +14,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     CLOUD_CAP("Cloud Cap", "Start with a Star. New letters grants a random celestial tile reward.", "", "Defeat the Chapter 8 guardian."),
     CLEAR_MIRROR("Clear Mirror", "Upgrades Vesper Chime. Timed ailments and tile hazards last one fewer turn. Lure keeps its countdown.", "", "Defeat the Chapter 9 guardian."),
     BOTTLE_RACK("Bottle Rack", "Raises the chance an enemy drops a supply by 25 percentage points.", "", "Defeat the Chapter 10 guardian."),
-    BRIAR_FANG("Briar Fang", "Word attacks have a 25% chance to make the enemy bleed for two turns.", "", "Defeat the Chapter 11 guardian."),
+    BRIAR_FANG("Briar Fang", "Word attacks have a 25% chance to make the enemy bleed for 2–4 damage per turn for two turns.", "", "Defeat the Chapter 11 guardian."),
     STONE_SCRIPT("Stone Script", "Wren’s tiles resist Hollow and its forging penalty.", "", "Defeat the Chapter 12 guardian."),
     LARK_MENTOR("Lark Mentor", "Every four turns, hushes the enemy and strengthens Wren’s next word by 25%.", "", "Defeat the Chapter 13 guardian.", familiar = true),
     WAYFARER_LEDGER("Wayfarer’s Ledger", "Upgrades Painter’s Ledger. A verb powers up the next word by 25%.", "", "Defeat the Chapter 14 guardian."),
@@ -25,7 +25,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     TWIN_KEY("Twin Key", "Words with adjacent double letters deal 25% more damage.", "", "Defeat the Chapter 19 guardian."),
     ANCHOR_SCRIPT("Anchor Script", "Upgrades Stone Script. Wren’s tiles resist Hollow and Root. Freeze and Rime still apply.", "", "Defeat the Chapter 20 guardian."),
     CLOCK_ENGINE("Clock Engine", "Upgrades Brass Spurs. Every word attack gains 3 damage.", "", "Defeat the Chapter 21 guardian."),
-    THORN_RELIC("Thorn Relic", "Upgrades Briar Fang. Word attacks have a 50% chance to make the enemy bleed more heavily for two turns.", "", "Defeat the Chapter 22 guardian."),
+    THORN_RELIC("Thorn Relic", "Upgrades Briar Fang. Word attacks have a 50% chance to make the enemy bleed for 4–7 damage per turn for two turns.", "", "Defeat the Chapter 22 guardian."),
     LANTERN_KEEPER("Lantern Keeper", "Every four turns, clears Wren’s ailments and protects her from damage for one enemy turn.", "", "Defeat the Chapter 23 guardian.", familiar = true),
     SKY_HELM("Sky Helm", "Upgrades Cloud Cap. Start with a Nebula. New letters grants better random celestial rewards.", "", "Defeat the Chapter 24 guardian."),
     LEXICON_SEAL("Lexicon Seal", "Words about language deal 30% more damage.", "", "Defeat the Chapter 25 guardian."),
@@ -144,6 +144,9 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
 enum class FoxForm { EMBER, BLOOM, MIST, SPARK, STONE }
 
 object Charms {
+    fun bleedDamage(maxHp: Int, heavy: Boolean): Int =
+        if (heavy) (maxHp / 40).coerceIn(4, 7) else (maxHp / 60).coerceIn(2, 4)
+
     fun tansyWard(enemy: EnemyDef): Int = 4 * (Campaign.chapterOf(enemy)?.act?.number ?: 1)
 
     val languageWords = setOf(

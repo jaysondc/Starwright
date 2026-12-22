@@ -8,7 +8,7 @@ enum class StarKind(val label: String, val damagePct: Int, val effect: String, v
     STAR(
         label = "Star",
         damagePct = 15,
-        effect = "+15% damage. Deals 1 lingering damage before each of the next two enemy turns.",
+        effect = "+15% damage. Poisons for 2–5 damage before each of the next two enemy turns, based on enemy max HP.",
         forgedBy = "Effective word length 6 or overkill.",
         flavor = "A letter that remembers being a star.",
     ),
@@ -36,7 +36,7 @@ enum class StarKind(val label: String, val damagePct: Int, val effect: String, v
     FLARE(
         label = "Flare",
         damagePct = 35,
-        effect = "+35% damage. Burns the enemy before its next three turns.",
+        effect = "+35% damage. Burns for 4–16 damage based on enemy max HP and word damage, halving over three turns.",
         forgedBy = "Effective word length 10 or overkill.",
         flavor = "A letter with a coal in it.",
     ),
@@ -71,9 +71,13 @@ data class ForgePlan(val quarters: Int, val rewards: List<StarKind>) {
 }
 
 object Stars {
-    const val FLARE_PCT = 10
+    fun poisonDamage(maxHp: Int) = ((maxHp + 25) / 50).coerceIn(2, 5)
+
+    fun flareDamage(maxHp: Int, wordDamage: Int) =
+        maxOf(maxHp * 7 / 100, wordDamage * 15 / 100).coerceIn(FLARE_MIN, FLARE_MAX)
+
     const val FLARE_MIN = 4
-    const val FLARE_MAX = 7
+    const val FLARE_MAX = 16
 
     /** A Nebula tile heals this share of Wren's max HP. */
     const val NEBULA_HEAL_PCT = 12

@@ -110,11 +110,11 @@ Overkill and elite rewards require a battle.
 
 | Tile | Effective length | Damage bonus | Effect |
 |---|---:|---:|---|
-| Star | 6 | +15% | Deals 1 lingering damage on each of the next two enemy turns |
+| Star | 6 | +15% | Poison deals 2% of enemy max HP (nearest integer, 2–5) before each of the next two enemy moves |
 | Nebula | 7 | +20% | Heals 12% of Wren's max HP |
 | Moon | 8 | +30% | Halves enemy damage for two turns |
 | Comet | 9 | +25% | Freezes the enemy for one turn, cancelling its shown move and wind-up |
-| Flare | 10 | +35% | Burns the enemy over its next three turns |
+| Flare | 10 | +35% | Burn starts at the greater of 7% of enemy max HP and 15% of word damage (round down, 4–16), then halves over three ticks |
 | Halo | 11 | +50% | Clears hazards and ailments and prevents damage through the enemy turn |
 | Meteor | 12+ | +100% | Fully heals Wren and gives a Dewdrop, Ember Vial and Lantern Oil |
 
@@ -154,7 +154,7 @@ Frozen lasts six turns by default. Rooted typically lasts two. Spending an adjac
 each enemy turn, hollowing the letter it reaches and replacing any celestial or hazard there.
 It leaves a three-turn Hollowed tile behind. Spending the coal stops the fire. On reaching the
 bottom it leaves that letter hollowed and triggers Scorch. A coal placed on the bottom triggers
-on the next enemy turn. Each arrival applies 5 Scorch before defenses. The warning accounts for column gravity.
+on the next enemy turn. Each arrival applies 8 Scorch before defenses. The warning accounts for column gravity.
 
 Use black letters throughout. Plain plates retain their ivory finish. Each celestial gets a distinct
 shimmering face. Use a letter circle at 84% opacity and 58% of tile width.
@@ -219,23 +219,34 @@ New letters clears all hazards at the cost of a turn. Rime can replace a sealed 
 Stone Script prevents direct Hollow. Anchor Script also prevents Root. Clear Mirror
 shortens timed hazards other than Lure, whose countdown tracks its price.
 
+### Late encounter rules
+
+- Chapter 22 introduces Jumble. Page Golem alternates Babble with a one-time reroll
+  of three random plain letters. Celestial tiles and hazards are safe.
+- Chapter 25's Fractured Saint clears all lingering damage when a cast triggers its second
+  phase, including effects from that cast. Control effects still resolve.
+- Chapter 28's Index Golem blocks direct damage from words under five letters on turns 1–3.
+  Short words still cycle tiles and trigger celestial effects. Qu counts as two letters.
+
+The battle debug panel shows the active adaptive damage percentage for this encounter,
+including zero. Powered hits use a third of that rate.
+
 ### Items
 
-Kept between battles. Using one doesn't end the turn, but only **one item per turn**. Defeated enemies drop items by
-role: regulars 40% of the time (one item), bosses always (two). The chance is on its own fair die. Items used during an expedition stay spent after a loss.
+All four campaign supplies travel automatically, including on resumed guardian expeditions.
+The tent shows stock and discovery state. Hold a supply for details. The battle bar shows
+the three potions and adds Blank Page while one is available. Multiple potions can be used
+per turn. A second Ember Vial cannot stack with an active one.
 
 | Item | Effect | Carry |
 |---|---|---|
-| Dewdrop | Restores 30% of max HP (15 at 50) | 10 |
-| Ember Vial | Next word +40% damage | 10 |
-| Lantern Oil | Cleanses up to 3 hazard tiles you pick, rooted ones too. With 3 or fewer hazards it takes them all at once; with more, the board enters a pick mode (hazards glow, the rest dim; picking the third cleanses at once, or tap Cleanse) | 10 |
-| Starseed | Forges a Star on a tile you pick (pick mode; celestial tiles can't be picked) | 10 |
-| Clarity Salt | Cures Scorched, Dazed and Muted; the enemy can't give Wren new ailments until her next turn. Usable only when there's something to cure or one is coming, and even while Muted | 10 |
-| Quiet Bell | Hushes the enemy: it lets its next move pass. A Steadfast enemy's next hit deals half instead | 10 |
+| Dewdrop | Restores 8 HP before healing bonuses | 10 |
+| Ember Vial | Next word +25% damage | 10 |
+| Lantern Oil | Clears Wren's ailments and all unsealed tile hazards | 10 |
 | Blank Page | Forges an Aurora on a plain tile you pick. Can drop from the Night Mother | 2 |
 
-Before an expedition, choose item types, charms and an optional unlocked companion. The preparation screen lists chapter threats.
-The belt persists and a paused battle keeps its own loadout. Drops enter inventory on victory, so skipping
+Starseed, Clarity Salt and Quiet Bell remain for legacy battles. New departures use the campaign drop table.
+Drops enter inventory on victory, so skipping
 the walk never loses loot. On the trail the items fall from the foe and move to Wren as she walks.
 
 ### Charms (up to three positions, managed during preparation)
@@ -275,6 +286,10 @@ the walk never loses loot. On the trail the items fall from the foe and move to 
 | Namer's Loupe (upgrade) | Replaces the Namer's Lens: nouns +6 and each undrained S +1 | First encounter with the Foreman of Rust |
 | Wedding Bells (upgrade) | Replaces the Twin Bell: words with a double letter +50% | First encounter with the Lake That Drinks Stars |
 | Last Light | Once per battle, a hit that would knock Wren out leaves her at 1 HP | First encounter with the Night Mother |
+
+Briar Fang bleed deals 1 damage per 60 enemy max HP (round down, 2–4) for two turns.
+Heavy bleed uses 1 per 40 HP (4–7). Bleed, poison and Flare tick together before the enemy moves.
+Reapplying poison or bleed refreshes its duration. Flare keeps the stronger burn and longer duration.
 
 A **burning** enemy (Tinder Box) takes its burn before its next move, then the burn halves; burning out wins the
 battle. It shows as a "Burning" chip in the top bar.
@@ -492,17 +507,12 @@ A revival card offers Try again or Pause, even when the last star has just been 
 defeat offers Prepare Again in this area or Return to Map. Final recaps show this run’s mastery
 outcome independently of permanent marks.
 
-Preparation starts with one charm and one item type. Relighting 1 and 5 areas opens the second and third
-charm positions. Item positions open at 3 and 10. Clearing the Lighthouse unlocks Wick and one optional
-companion position. Mastering 1, 8 and 20 areas enhances the first, second and third charm positions.
-The tent and Codex list each enhancement. See the [full table](PHASE_2.md#charm-awards-and-enhancements).
-
-The tent is a compact Codex: Wren's cord, then PACKED (a belt of three pouches), the Staff tile, and the satchel
-(charms found, STILL OUT THERE, SUPPLIES, COMPANIONS). Equipping is tap, then tap: tap a charm or supply to hold it
-(gold ring), then tap a cord slot or pouch to put it there. Placing replaces whatever sat there, which goes back to
-the satchel; nothing shifts along. Worn charms always fill the cord from the left, since the left slots carry the
-enhancements. Tapping the slot it came from takes it off; Cancel or Back drops it. In portrait a bar at the foot repeats the slots while something is
-held. Hold anything, worn or not, to read it. A guardian expedition packs at most three supply types. Above Set out,
+Campaign expeditions have two charm positions and an optional companion unlocked after chapter 3.
+Mastering 3 and 10 areas enhances the first and second positions. The tent shows the cord,
+automatic supplies, staff and satchel. Tap a charm and then a slot to replace its occupant.
+Tapping the original slot takes the charm off. Cancel or Back drops the selection.
+In portrait the slots also appear at the foot while holding a charm. Hold anything for details.
+Above Set out,
 the chapter's bonus words and a "Be ready for" row: a chip (with its battle badge) for each hazard or ailment the
 chapter's foes use, named by type only, so no unmet foe is given away. Hold a chip to read it.
 
@@ -519,13 +529,8 @@ the three starting items and current stock. An exhausted nonstarter from an olde
 again on the next pickup.
 
 The expedition tent preselects valid choices from the previous setup in order. Empty slots are allowed.
-Departure locks charm order, enhancements, item types and one optional companion. Wick and Pip use the
-companion position. Only packed types are usable, including drops of those types during the expedition.
-Victory adds drops to permanent stock. Fleeing or retrying keeps items spent.
-
-At zero owned Dewdrops, packing that type grants one temporary dose. It uses a normal belt position,
-is spent before any collected dose, never enters permanent inventory and expires when the attempt ends.
-Retrying preserves the remaining supply. A new departure checks eligibility again.
+Departure locks charm order, enhancements and one optional companion. All campaign drops
+are usable from the next fight. Fleeing or retrying keeps items spent.
 
 A fresh departure generates a new board. After victory, the next encounter carries forward the rewarded
 board with hazards cleared, including the elite Halo even on a burn finish when space permits. Wren starts

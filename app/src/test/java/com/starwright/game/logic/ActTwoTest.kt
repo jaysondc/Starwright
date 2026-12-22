@@ -276,6 +276,34 @@ class ActTwoTest {
     }
 
     @Test
+    fun lingeringDamageScalesWithMaxHealthAndTicksIndependently() {
+        val board = boardOf("STAR").withStar(0, StarKind.STAR).withStar(1, StarKind.FLARE)
+        val start = battle(wisp.copy(maxHp = 200), board).copy(enemyHp = 100)
+        val cast = BattleEngine.cast(spell(start, "STAR"), words, Random(1))
+        assertEquals(4, cast.poisonDamage)
+        assertEquals(14, cast.celestialBurn)
+        val first = enemyDoes(cast.copy(bleedTurns = 2, bleedPower = 5), EnemyMove.Rest)
+        val second = enemyDoes(first, EnemyMove.Rest)
+        val third = enemyDoes(second, EnemyMove.Rest)
+        assertEquals(cast.enemyHp - 23, first.enemyHp)
+        assertEquals(first.enemyHp - 16, second.enemyHp)
+        assertEquals(second.enemyHp - 3, third.enemyHp)
+        assertEquals(third.enemyHp, enemyDoes(third, EnemyMove.Rest).enemyHp)
+    }
+
+    @Test
+    fun lingeringDamageHasFloorsAndBossCaps() {
+        assertEquals(2, Stars.poisonDamage(20))
+        assertEquals(5, Stars.poisonDamage(600))
+        assertEquals(12, Stars.flareDamage(100, 80))
+        assertEquals(16, Stars.flareDamage(600, 200))
+        assertEquals(2, Charms.bleedDamage(100, false))
+        assertEquals(4, Charms.bleedDamage(600, false))
+        assertEquals(5, Charms.bleedDamage(200, true))
+        assertEquals(7, Charms.bleedDamage(600, true))
+    }
+
+    @Test
     fun elementStarsBurnShieldAndHeal() {
         val flare = BattleEngine.cast(spell(battle().copy(board = boardOf("STAR").withStar(0, StarKind.FLARE)), "STAR"), words, Random(1))
         assertEquals(4, flare.celestialBurn)

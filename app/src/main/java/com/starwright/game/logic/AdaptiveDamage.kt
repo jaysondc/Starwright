@@ -39,6 +39,8 @@ data class AdaptiveDamage(
     }
 
     companion object {
+        fun percent(fifths: Int) = "${fifths / 5}" + if (fifths % 5 == 0) "%" else ".${fifths % 5 * 2}%"
+
         private const val WINDOW = 6
         const val MAX_BONUS = 175 * 5
 

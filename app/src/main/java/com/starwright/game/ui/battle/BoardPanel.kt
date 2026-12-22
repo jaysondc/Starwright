@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -842,7 +843,7 @@ private fun ClearButton(enabled: Boolean, onClick: () -> Unit, k: Float = 1f) {
  */
 @Composable
 private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null, k: Float = 1f, vertical: Boolean = false) {
-    val shown = state.belt.take(3)
+    val shown = state.belt.filter { it != Item.BLANK_PAGE || state.available(it) > 0 }
     if (shown.isEmpty() && state.familiar == null) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Every chip says the same amount: full names if they all fit, else first words, else just the counts.
@@ -859,7 +860,7 @@ private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Uni
             else -> 2
         }
         // Stacked in a margin column beside the grid, or in a row under it.
-        if (vertical) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap * 1.5f)) {
+        if (vertical) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gap * 1.5f)) {
             shown.forEach { item -> ItemChip(item, state, canAct, onItem, picking, pickedItem, Modifier.fillMaxWidth(), k, level) }
             state.familiar?.let { f -> FamiliarPill(f, state, Modifier.fillMaxWidth(), k) }
         } else Row(
@@ -913,10 +914,10 @@ private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (I
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 onItem(item)
             }, tapEnabled = usable, tapLabel = "Use ${item.label}")
-            .padding(horizontal = 8.dp * k),
+            .padding(horizontal = (if (level == 2) 3.dp else 8.dp) * k),
         contentAlignment = Alignment.Center,
     ) {
-        val icon = 18.dp * k
+        val icon = minOf(18.dp * k, maxWidth * .38f)
         val style = androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp * minOf(k, 1.12f), fontWeight = FontWeight.ExtraBold)
         val name = if (pickingThis) "Picking" else if (active) "Ready" else item.label
         val label = when (level) {
@@ -942,10 +943,10 @@ private fun FamiliarPill(charm: com.starwright.game.logic.Charm, state: BattleSt
             .background(Palette.NightHigh, RoundedCornerShape(50))
             .border(1.dp, Palette.Teal.copy(alpha = 0.7f), RoundedCornerShape(50))
             .holdForInfo(card = { InfoText.familiar(charm, state) })
-            .padding(horizontal = 8.dp * k),
+            .padding(horizontal = 4.dp * k),
         contentAlignment = Alignment.Center,
     ) {
-        val ring = 16.dp * k
+        val ring = minOf(16.dp * k, maxWidth * .30f)
         val style = androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp * k, fontWeight = FontWeight.ExtraBold)
         val now = charge.coerceAtMost(turns)
         val label = fitText(listOf("${charm.label} · $now of $turns", "${charm.label} $now/$turns", "$now/$turns"), maxWidth - ring - 6.dp, style)

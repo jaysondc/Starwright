@@ -262,6 +262,7 @@ data class BattleState(
     val selectedTiles: List<Tile> get() = selection.map(::displayTile)
     val isOver: Boolean get() = phase == Phase.VICTORY || phase == Phase.DEFEAT
     val heroVitality: Float get() = heroHp / heroMaxHp.toFloat()
+    val poisonDamage: Int get() = Stars.poisonDamage(enemy.maxHp)
     val enemyVitality: Float get() = enemyHp / enemy.maxHp.toFloat()
 }
 
@@ -512,7 +513,7 @@ object BattleEngine {
             tinderLuck.chance("charm-bleed", bleedChance, random) else false to tinderLuck
         val gemBoost = 10 * state.tier(Charm.PRISM_CHAIN).coerceAtMost(2)
         val kindled = if (!won && tiles.any { it.shining == StarKind.FLARE })
-            (total * Stars.FLARE_PCT / 100).coerceIn(Stars.FLARE_MIN, Stars.FLARE_MAX) else 0
+            Stars.flareDamage(state.enemy.maxHp, total) else 0
         val alight = (if (lit) maxOf(2, total * (if (state.isEnhanced(Charm.TINDER_BOX)) 40 else Charms.TINDER_PCT) / 100) else 0)
         val castWord = BestWord(
             preview.word, total, buildList {
@@ -537,6 +538,7 @@ object BattleEngine {
             // Focus applies to every word, so it isn't repeated in each message (the damage card lists it).
             preview.parts.boosts.filter { it.first != Damage.FOCUS }.forEach { (label, pct) -> add(if (pct >= 0) "$label +$pct%" else "$label −${-pct}%") }
             if (preview.ebb) add("the tide goes out")
+            if (preview.parts.blocked) add("word shield blocks it")
             if (preview.parts.halved) add("thick hide halves it")
             if (preview.parts.muffled) add("it's deaf to ${traits.deafTo?.plural} and hears half")
             preview.parts.flats.forEach { (label, n) -> add("$label +$n") }
@@ -652,7 +654,7 @@ object BattleEngine {
             enemyScorch = state.enemyScorch + alight,
             celestialBurn = if (kindled > 0) maxOf(state.celestialBurn, kindled) else state.celestialBurn,
             celestialBurnTurns = if (kindled > 0) maxOf(state.celestialBurnTurns, 3 + gemBoost / 10) else state.celestialBurnTurns,
-            bleedPower = if (bleeding) (if (bleedChance >= 50) 4 else 1) else state.bleedPower,
+            bleedPower = if (bleeding) Charms.bleedDamage(state.enemy.maxHp, bleedChance >= 50) else state.bleedPower,
             bleedTurns = if (bleeding) 2 else state.bleedTurns,
             ledgerReady = when (state.tier(Charm.PAINTER_LEDGER)) {
                 1 -> preview.info.adjective
@@ -667,7 +669,13 @@ object BattleEngine {
             salted = state.salted || halo,
             scorch = if (halo) 0 else state.scorch,
             familiarCharge = chargeFamiliar(state, won),
-        )
+        ).let { result ->
+            if (phaseShift && state.enemy.id == "fractured_saint") result.copy(
+                starPoisonTurns = 0, bleedPower = 0, bleedTurns = 0,
+                enemyScorch = 0, celestialBurn = 0, celestialBurnTurns = 0,
+                message = result.message + " The Saint clears all lingering damage.",
+            ) else result
+        }
     }
 
     /**
@@ -775,7 +783,7 @@ object BattleEngine {
 
     /** Why an item can't be used right now, or null if it can. */
     fun whyNot(state: BattleState, item: Item): String? = when {
-        item !in state.belt -> "Pack this item before battle."
+        item !in state.belt -> "This supply is unavailable in this battle."
         state.available(item) == 0 -> "You don't have any. Defeated enemies sometimes drop items."
         state.phase == Phase.ENEMY_TURN -> "Wait for your turn."
         state.phase != Phase.PLAYER_TURN -> "The battle is over."
@@ -915,7 +923,7 @@ object BattleEngine {
     fun enemyTurn(start: BattleState, random: Random): BattleState {
         if (start.phase != Phase.ENEMY_TURN) return start
         // A burning enemy takes its burn before it moves, then the burn halves. Burning out ends the battle.
-        val poison = if (start.starPoisonTurns > 0) 1 else 0
+        val poison = if (start.starPoisonTurns > 0) start.poisonDamage else 0
         val burn = minOf(start.enemyScorch + start.celestialBurn + poison +
             (if (start.bleedTurns > 0) start.bleedPower else 0), start.enemyHp)
         val state = if (burn > 0) start.copy(
@@ -1059,11 +1067,11 @@ object BattleEngine {
                 action = "bristles with barbs"
             }
             is EnemyMove.Babble -> {
-                val (babbled, changed) = board.babble(move.tiles, random)
+                val (babbled, changed) = if (move.reroll) board.jumble(move.tiles, random) else board.babble(move.tiles, random)
                 board = babbled
                 targets = changed
                 rawHits = listOfNotNull(move.damage.takeIf { it > 0 })
-                action = "babbles, and ${changed.size} letters change"
+                action = if (move.reroll) "jumbles ${changed.size} letters" else "babbles, and ${changed.size} letters change"
             }
             EnemyMove.Rest -> action = if (state.frozen) "is frozen and loses its turn" else "is hushed and lets its move pass"
         }
@@ -1219,7 +1227,10 @@ object BattleEngine {
         }
 
         val message = buildString {
-            if (burn > 0) append("$name burns for $burn. ")
+            if (burn > 0) {
+                if (poison > 0 || start.bleedTurns > 0) append("$name takes $burn lingering damage. ")
+                else append("$name burns for $burn. ")
+            }
             append("$name $action")
             if (damage > 0) append(" for $damage")
             if (absorbed > 0) append(" ($absorbed warded)")

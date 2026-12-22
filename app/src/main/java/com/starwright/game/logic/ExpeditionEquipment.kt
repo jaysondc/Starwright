@@ -1,6 +1,6 @@
 package com.starwright.game.logic
 
-/** The tent reads current ownership each visit. Only the confirmed selection travels with Wren. */
+/** The tent reads current ownership each visit. Campaign supplies always travel with Wren. */
 class ExpeditionEquipment(
     progress: ExpeditionProgress,
     owned: Set<Charm>,
@@ -14,20 +14,20 @@ class ExpeditionEquipment(
     val items = if (guardianGear) Items.campaignItems else Item.entries.filter { it == Item.DEWDROP || inventory[it] > 0 }
     val offersTemporaryDewdrop = !guardianGear && inventory[Item.DEWDROP] == 0
 
-    /** Preserve order, dropping unavailable choices without filling empty slots. A first campaign visit packs the first supplies. */
-    fun preselect(last: ExpeditionSetup = ExpeditionSetup()) = normalize(last, fillBelt = guardianGear && last.belt.isEmpty() && last.charms.isEmpty())
+    /** Preserve order, dropping unavailable choices without filling empty slots. */
+    fun preselect(last: ExpeditionSetup = ExpeditionSetup()) = normalize(last)
 
     fun lock(selection: ExpeditionSetup): ExpeditionSetup {
-        val valid = normalize(selection, fillBelt = false)
-        require(capacity.prepare(selection) == valid) { "Unavailable or duplicate expedition equipment" }
+        val valid = normalize(selection)
+        require(capacity.prepare(if (guardianGear) selection.copy(belt = items) else selection) == valid) { "Unavailable or duplicate expedition equipment" }
         return valid
     }
 
-    private fun normalize(last: ExpeditionSetup, fillBelt: Boolean) = capacity.prepare(
+    private fun normalize(last: ExpeditionSetup) = capacity.prepare(
         ExpeditionSetup(
             charms = last.charms.map { c -> Charms.upgrades[c]?.takeIf { it in charms } ?: c }
                 .filter { it in charms }.distinct().take(capacity.charmSlots),
-            belt = (if (fillBelt) items else last.belt.filter { it in items }).distinct().take(capacity.itemSlots),
+            belt = if (guardianGear) items else last.belt.filter { it in items }.distinct().take(capacity.itemSlots),
             companion = last.companion?.takeIf { it in companions },
         )
     )

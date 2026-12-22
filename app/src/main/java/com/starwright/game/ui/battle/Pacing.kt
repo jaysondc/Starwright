@@ -124,7 +124,7 @@ object Pacing {
                     is EnemyMove.Freeze -> "Frozen"
                     is EnemyMove.Thorn -> "Thorned"
                     is EnemyMove.Blight -> "Blighted"
-                    is EnemyMove.Babble -> "Babble"
+                    is EnemyMove.Babble -> if (move.reroll) "Jumble" else "Babble"
                     is EnemyMove.Snuff -> "Snuffed"
                     else -> "Spoiled"
                 }
