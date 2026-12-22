@@ -108,6 +108,7 @@ import com.starwright.game.ui.battle.fx.StrikeTiming
 import com.starwright.game.ui.battle.fx.rememberFxClock
 import com.starwright.game.ui.battle.fx.shakeAt
 import com.starwright.game.ui.debug.BattleDebugPanel
+import com.starwright.game.logic.wordShieldTurns
 import com.starwright.game.ui.info.InfoCard
 import com.starwright.game.ui.info.InfoText
 import com.starwright.game.ui.info.LocalInfo
@@ -406,6 +407,8 @@ internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = bui
     if (state.windUp) status("windup", "Wind Up", Glyph.WIND_UP, StatusFamily.POWER, "×2", InfoText.intent(state))
     if (state.echo > 0) status("echo", "Echo", Glyph.ECHO, StatusFamily.POWER, state.echo, InfoText.echo(state))
     if (state.brace > 0) status("brace", "Brace", Glyph.BRACE, StatusFamily.GUARD, state.brace, InfoText.braced(state.enemy.name, state.brace))
+    if (state.wordShieldTurns > 0) status("wordShield", "Word shield", Glyph.THICK_HIDE, StatusFamily.GUARD, "5+",
+        InfoCard("Word shield", listOf("Words under five letters deal no direct damage. Tiles and lingering damage still work."), tag = "${state.wordShieldTurns} turns"))
     if (state.baseHide > 0) status("hide", "Thick Hide", Glyph.THICK_HIDE, StatusFamily.GUARD, state.baseHide, InfoText.hide(state))
     state.traits.deafTo?.let { status("deaf", "Deaf", Glyph.DEAF, StatusFamily.GUARD, null, InfoText.deaf(state.enemy.name, it)) }
     if (state.traits.tideRhythm) status("tide", if (state.highTide) "High tide" else "Low tide", Glyph.TIDE,
@@ -416,7 +419,9 @@ internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = bui
     if (state.moonTurns > 0) status("veil", "Moon veil", Glyph.VEIL, StatusFamily.COLD, state.moonTurns, InfoCard("Moon veil", listOf("Its hits deal ~half~."), tag = "${state.moonTurns} turns"))
     if (state.stolen.isNotEmpty()) status("stolen", "Pilfered", Glyph.PILFER, StatusFamily.HOLD, state.stolen.size, InfoText.stolen(state.enemy.name, state.stolen))
     if (state.stolenStars.isNotEmpty()) status("stars", "Stars taken", Glyph.SNUFF, StatusFamily.HOLD, state.stolenStars.size, InfoText.stolenStars(state.enemy.name, state.stolenStars))
-    if (state.starPoisonTurns > 0) status("poison", "Poison", Glyph.POISON, StatusFamily.HURT, state.starPoisonTurns, InfoCard("Poison", listOf("Deals ^1^ damage before each of its moves."), tag = "${state.starPoisonTurns} turns"))
+    if (state.bleedTurns > 0) status("bleed", "Bleed", Glyph.POISON, StatusFamily.HURT, state.bleedTurns,
+        InfoCard("Bleed", listOf("Deals ^${state.bleedPower}^ damage before each of its moves."), tag = "${state.bleedTurns} turns"))
+    if (state.starPoisonTurns > 0) status("poison", "Poison", Glyph.POISON, StatusFamily.HURT, state.starPoisonTurns, InfoCard("Poison", listOf("Deals ^${state.poisonDamage}^ damage before each of its moves."), tag = "${state.starPoisonTurns} turns"))
     if (state.celestialBurn > 0) status("flare", "Flare", Glyph.FLARE, StatusFamily.HURT, state.celestialBurn, InfoText.burning(state.enemy.name, state.celestialBurn))
     if (state.enemyScorch > 0) status("burn", "Scorched", Glyph.SCORCHED, StatusFamily.HURT, state.enemyScorch, InfoText.burning(state.enemy.name, state.enemyScorch))
 }

@@ -1,11 +1,6 @@
 package com.starwright.game.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,8 +39,8 @@ import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 
 /**
- * Wren's tent: a compact Charms page. The cord and the packed supplies at the top, staff below them, then the satchel,
- * the supplies and the companions. Tap something, then the slot it goes in; hold anything to read it. An upgraded charm
+ * Wren's tent: a compact Charms page. The cord and the supplies at the top, staff below them, then the satchel,
+ * and the companions. Tap a charm, then the slot it goes in; hold anything to read it. An upgraded charm
  * takes its base's cell and slot; mastery positions add a level, never a slot.
  */
 @Composable
@@ -71,7 +66,7 @@ internal fun TentScreen(
                         Column(Modifier.width(360.dp).fillMaxHeight().padding(start = 16.dp, end = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 tent.CordPanel(diamonds)
-                                tent.Belt()
+                                tent.Supplies()
                                 tent.Kit(staff) { wardrobe = true }
                             }
                             // Set out stays in reach however short the screen is.
@@ -81,7 +76,7 @@ internal fun TentScreen(
                     } else Box(Modifier.weight(1f)) {
                         tent.Satchel(Modifier.fillMaxSize(), bottom = 170.dp) {
                             full { tent.CordPanel(diamonds) }
-                            full { tent.Belt() }
+                            full { tent.Supplies() }
                             full { tent.Kit(staff) { wardrobe = true } }
                         }
                         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -100,12 +95,7 @@ internal fun TentScreen(
     }
 }
 
-/** What Wren has picked up in the tent: a charm or a supply, from the satchel or from one of her slots. */
-private sealed interface Held {
-    val from: Int?
-    data class Worn(val charm: Charm, override val from: Int?) : Held
-    data class Packed(val item: Item, override val from: Int?) : Held
-}
+private data class Held(val charm: Charm, val from: Int?)
 
 private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit) {
     var visit by mutableStateOf(first)
@@ -119,11 +109,7 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
     val shown get() = tentCharms(options.charms)
 
     fun pick(c: Charm) {
-        held = if ((held as? Held.Worn)?.charm == c) null else Held.Worn(c, gear.charms.indexOf(c).takeIf { it >= 0 })
-    }
-
-    fun pick(item: Item) {
-        held = if ((held as? Held.Packed)?.item == item) null else Held.Packed(item, gear.belt.indexOf(item).takeIf { it >= 0 })
+        held = if (held?.charm == c) null else Held(c, gear.charms.indexOf(c).takeIf { it >= 0 })
     }
 
     /**
@@ -134,24 +120,14 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
 
     fun tapCharmSlot(i: Int) {
         when (val h = held) {
-            is Held.Worn -> { select(gear.copy(charms = place(gear.charms, capacity.charmSlots, h.charm, h.from, i))); held = null }
-            is Held.Packed -> held = null
-            null -> gear.charms.getOrNull(i)?.let { held = Held.Worn(it, i) }
-        }
-    }
-
-    fun tapBeltSlot(i: Int) {
-        when (val h = held) {
-            is Held.Packed -> { select(gear.copy(belt = place(gear.belt, capacity.itemSlots, h.item, h.from, i))); held = null }
-            is Held.Worn -> held = null
-            null -> gear.belt.getOrNull(i)?.let { held = Held.Packed(it, i) }
+            is Held -> { select(gear.copy(charms = place(gear.charms, capacity.charmSlots, h.charm, h.from, i))); held = null }
+            null -> gear.charms.getOrNull(i)?.let { held = Held(it, i) }
         }
     }
 
     fun takeOff() {
         when (val h = held) {
-            is Held.Worn -> select(gear.copy(charms = gear.charms - h.charm))
-            is Held.Packed -> select(gear.copy(belt = gear.belt - h.item))
+            is Held -> select(gear.copy(charms = gear.charms - h.charm))
             null -> Unit
         }
         held = null
@@ -177,10 +153,10 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
 
     @Composable
     fun CordPanel(diamonds: Int) {
-        val picking = held is Held.Worn
+        val picking = held != null
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Cord(gear.charms, capacity.charmSlots, diamonds, capacity.enhancedSlots,
-                picked = (held as? Held.Worn)?.from, inviting = picking,
+                picked = held?.from, inviting = picking,
                 slotModifier = { i, c ->
                     Modifier.holdForInfo(
                         { if (c != null) wornCard(c, i) else InfoCard(if (i < capacity.enhancedSlots) "Upgraded slot" else "Empty slot",
@@ -193,43 +169,17 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
     }
 
     fun hint(): String = when (val h = held) {
-        is Held.Worn -> if (h.from != null) "Tap another slot to move ${h.charm.label} there, or the same slot to take it off." else "Tap a slot on the cord to wear ${h.charm.label} there."
-        is Held.Packed -> if (h.from != null) "Tap another pouch to move ${h.item.label} there, or the same pouch to unpack it." else "Tap a pouch to pack ${h.item.label} there."
-        null -> "Tap a charm or supply, then its slot. Hold anything to read it."
+        is Held -> if (h.from != null) "Tap another slot to move ${h.charm.label} there, or the same slot to take it off." else "Tap a slot on the cord to wear ${h.charm.label} there."
+        null -> "Tap a charm, then its slot. Hold anything to read it."
     }
 
-    /** The supplies Wren carries: three pouches under the cord. */
     @Composable
-    fun Belt() {
-        val picking = held is Held.Packed
-        val pulse by rememberInfiniteTransition(label = "belt").animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "p")
-        Column(Modifier.fillMaxWidth().background(Color(0xFF151B3D), RoundedCornerShape(18.dp)).border(1.dp, Palette.Mist.copy(alpha = .15f), RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row { Label("PACKED", Modifier.weight(1f)); Text("${gear.belt.size} / ${capacity.itemSlots}", color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                repeat(capacity.itemSlots) { i ->
-                    val item = gear.belt.getOrNull(i)
-                    val from = (held as? Held.Packed)?.from
-                    val ring = when {
-                        from == i -> Palette.Gold.copy(alpha = .6f + .4f * pulse)
-                        picking -> Palette.Gold.copy(alpha = .3f + .5f * pulse)
-                        item == null -> Palette.Mist.copy(alpha = .4f)
-                        else -> Palette.Mist.copy(alpha = .25f)
-                    }
-                    Column(Modifier.width(76.dp).holdForInfo({ item?.let(::itemCard) ?: InfoCard("Empty pouch", listOf("Tap a supply, then this pouch.")) }, { tapBeltSlot(i) },
-                        tapLabel = item?.label ?: "Pouch ${i + 1}"), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(60.dp).background(Palette.Night, RoundedCornerShape(18.dp)).border(if (from == i) 3.dp else 1.5.dp, ring, RoundedCornerShape(18.dp)),
-                            contentAlignment = Alignment.Center) {
-                            if (item != null) {
-                                Canvas(Modifier.size(34.dp)) { drawItemIcon(item) }
-                                CountTag(countOf(item), Modifier.align(Alignment.BottomEnd))
-                            } else Text("+", color = Palette.Mist, fontSize = 18.sp)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(item?.label ?: "Empty", color = if (item != null) Palette.GoldPale else Palette.Mist, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
-                }
+    fun Supplies() {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Label("SUPPLIES")
+            Text("All supplies travel with you. Hold one for details.", color = Palette.Mist, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth()) {
+                options.items.forEach { item -> Box(Modifier.weight(1f)) { SupplyCell(item) } }
             }
         }
     }
@@ -259,7 +209,7 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
             }
             full { Row { Label("IN YOUR SATCHEL", Modifier.weight(1f)); Label("${options.charms.size} found") } }
             items(owned) { c ->
-                MedallionCell(c, true, c in gear.charms, grows = false, showLevel = true, held = (held as? Held.Worn)?.charm == c,
+                MedallionCell(c, true, c in gear.charms, grows = false, showLevel = true, held = held?.charm == c,
                     interaction = Modifier.holdForInfo({ charmCard(c) }, { pick(c) }, tapLabel = c.label))
             }
             if (out.isNotEmpty()) {
@@ -270,8 +220,6 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
                         interaction = Modifier.holdForInfo({ InfoCard("Unknown charm", listOf("Find it to learn what it does.", CharmArt.of(c).hint)) }, null))
                 }
             }
-            full { Row { Label("SUPPLIES", Modifier.weight(1f)); Label("PACK ${capacity.itemSlots}") } }
-            items(options.items) { item -> SupplyCell(item) }
             full { Row { Label("COMPANIONS", Modifier.weight(1f)); Label(if (capacity.companionSlots > 0) "ONE TRAVELS WITH YOU" else "LOCKED") } }
             if (capacity.companionSlots == 0) item {
                 LockedCell("Clear Chapter 3’s guardian to travel with a friend.")
@@ -297,23 +245,20 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
         }
     }
 
-    /** One supply, sized like a charm cell: its icon, how many Wren has, and a check when it's packed. */
+    /** One supply, sized like a charm cell: its icon, how many Wren has, and its discovery state. */
     @Composable
     fun SupplyCell(item: Item) {
         val have = visit.profile.inventory[item]
         val known = have > 0 || item in visit.profile.history.discovered
-        val packed = item in gear.belt
-        val isHeld = (held as? Held.Packed)?.item == item
-        Column(Modifier.fillMaxWidth().holdForInfo({ itemCard(item) }, { if (known) pick(item) }, tapLabel = item.label), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().holdForInfo({ itemCard(item) }), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(66.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(60.dp).background(Palette.Night, RoundedCornerShape(18.dp))
-                    .border(if (isHeld) 3.dp else 1.5.dp, if (isHeld) Palette.Gold else Palette.Mist.copy(alpha = .25f), RoundedCornerShape(18.dp)),
+                    .border(1.5.dp, Palette.Mist.copy(alpha = .25f), RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center) {
                     if (known) Canvas(Modifier.size(34.dp).alpha(if (have > 0 || countOf(item) == "1") 1f else .4f)) { drawItemIcon(item) }
                     else Text("?", color = Palette.Mist, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 if (known) CountTag(countOf(item), Modifier.align(Alignment.BottomEnd))
-                if (packed) CheckBadge(Modifier.align(Alignment.TopEnd))
             }
             Spacer(Modifier.height(4.dp))
             Text(if (known) item.label else "Not found", color = if (known) Palette.GoldPale else Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
@@ -334,24 +279,16 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
                         modifier = Modifier.heightIn(min = 44.dp).clickable { held = null }.padding(horizontal = 10.dp, vertical = 12.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    when (h) {
-                        is Held.Worn -> repeat(capacity.charmSlots) { i ->
-                            val c = gear.charms.getOrNull(i)
-                            val up = i < capacity.enhancedSlots
-                            Target(i == h.from, if (up) Palette.Mint else Palette.Mist, CircleShape, { tapCharmSlot(i) }, c?.label ?: "Slot ${i + 1}") {
-                                if (c != null) Canvas(Modifier.fillMaxSize().padding(3.dp)) { drawMedallion(c, true) }
-                                else Text(if (up) "+1" else "+", color = if (up) Palette.Mint else Palette.Mist, fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
-                        is Held.Packed -> repeat(capacity.itemSlots) { i ->
-                            val item = gear.belt.getOrNull(i)
-                            Target(i == h.from, Palette.Mist, RoundedCornerShape(14.dp), { tapBeltSlot(i) }, item?.label ?: "Pouch ${i + 1}") {
-                                if (item != null) Canvas(Modifier.size(28.dp)) { drawItemIcon(item) } else Text("+", color = Palette.Mist, fontWeight = FontWeight.ExtraBold)
-                            }
+                    repeat(capacity.charmSlots) { i ->
+                        val c = gear.charms.getOrNull(i)
+                        val up = i < capacity.enhancedSlots
+                        Target(i == h.from, if (up) Palette.Mint else Palette.Mist, CircleShape, { tapCharmSlot(i) }, c?.label ?: "Slot ${i + 1}") {
+                            if (c != null) Canvas(Modifier.fillMaxSize().padding(3.dp)) { drawMedallion(c, true) }
+                            else Text(if (up) "+1" else "+", color = if (up) Palette.Mint else Palette.Mist, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    if (h.from != null) Text(if (h is Held.Worn) "Take off" else "Unpack", color = Palette.Rose, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                    if (h.from != null) Text("Take off", color = Palette.Rose, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.heightIn(min = 44.dp).clickable(onClick = ::takeOff).padding(horizontal = 8.dp, vertical = 12.dp))
                 }
             }

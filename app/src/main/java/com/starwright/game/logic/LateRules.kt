@@ -1,5 +1,8 @@
 package com.starwright.game.logic
 
+val BattleState.wordShieldTurns: Int get() =
+    if (enemy.id == "index_golem") (4 - turn).coerceAtLeast(0) else 0
+
 val BattleState.namedLetter: Char get() {
     val available = board.tiles.filter { it.selectable && it.shining != StarKind.AURORA }
     return if (available.isEmpty()) 'A' else available[wordsCast % available.size].letter
@@ -29,6 +32,8 @@ internal val BattleState.lateHitBonus: Int get() = when (enemy.id) {
 
 /** Live text for the intent badge and both combat inspection surfaces. */
 val BattleState.signature: String? get() = when (enemy.id) {
+    "index_golem" -> if (wordShieldTurns > 0) "Only 5+ letters deal direct damage · $wordShieldTurns turns" else null
+    "fractured_saint" -> if (stage == 0) "Clears poison, bleed and burns at half health" else null
     "astronomer_engine" -> "Use $namedLetter · +10"
     "glass_mammoth" -> if (wordArmor > 0) "Ice 8" else "Ice pierced"
     "falling_star" -> if (wordArmor > 0) "Armor $wordArmor" else "Core +10"

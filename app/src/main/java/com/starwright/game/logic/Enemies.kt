@@ -42,7 +42,7 @@ sealed interface EnemyMove {
     /** For [Enemies.BARBS_TURNS] of Wren's turns, every word she casts costs her [amount] HP. */
     data class Barbs(val amount: Int, val damage: Int = 0) : EnemyMove
     /** Turns [tiles] plain vowels into consonants, or consonants into vowels when vowels are few. */
-    data class Babble(val tiles: Int, val damage: Int = 0) : EnemyMove
+    data class Babble(val tiles: Int, val damage: Int = 0, val reroll: Boolean = false) : EnemyMove
     /** Does nothing: what a hushed enemy does instead of its move. Never in a pattern. */
     data object Rest : EnemyMove
 }
@@ -72,7 +72,7 @@ fun EnemyMove.intent(): String = when (this) {
     is EnemyMove.Mute -> "Mute $turns" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Blight -> "Blight $tiles tiles" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Barbs -> "Barbs $amount" + if (damage > 0) " · $damage" else ""
-    is EnemyMove.Babble -> "Babble $tiles" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Babble -> (if (reroll) "Jumble $tiles" else "Babble $tiles") + if (damage > 0) " · $damage" else ""
     EnemyMove.Rest -> "Rest"
 }
 
@@ -116,7 +116,8 @@ fun EnemyMove.explain(): String = when (this) {
         if (damage > 0) ", and hits Wren for $damage." else "."
     is EnemyMove.Barbs -> "Grows barbs: for ${Enemies.BARBS_TURNS} turns, every word you cast costs Wren $amount HP" +
         if (damage > 0) ", and hits her for $damage." else "."
-    is EnemyMove.Babble -> "Babbles: $tiles plain tiles swap vowels for consonants (or the reverse when vowels are few)" +
+    is EnemyMove.Babble -> (if (reroll) "Replaces $tiles plain letters once, leaving stars and hazards untouched"
+        else "Babbles: $tiles plain tiles swap vowels for consonants (or the reverse when vowels are few)") +
         if (damage > 0) ", and hits Wren for $damage." else "."
     EnemyMove.Rest -> "No attack this turn."
 }
@@ -286,7 +287,7 @@ data class EnemyDef(
             is EnemyMove.Mute -> "Silence"
             is EnemyMove.Blight -> "Rot"
             is EnemyMove.Barbs -> "Hooks"
-            is EnemyMove.Babble -> "Riddle"
+            is EnemyMove.Babble -> if (move.reroll) "Jumble" else "Riddle"
             is EnemyMove.Rest -> "Rest"
         }
         val prefix = attackThemes[id] ?: name

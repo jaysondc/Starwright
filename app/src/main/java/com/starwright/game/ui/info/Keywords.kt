@@ -115,6 +115,7 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     DAZED("Dazed", KeyColors.Hold, "Wren's next word deals *40%* less.", listOf("Daze")),
     MUTED("Muted", KeyColors.Hold, "Wren can't use items for a few turns. {Lantern Oil} still works.", listOf("Mute")),
     BARBS("Barbs", KeyColors.Hazard, "Each word Wren casts costs her some HP for a couple of turns. It can't knock her out."),
+    JUMBLE("Jumble", KeyColors.Hold, "Replaces random plain letters once. Celestial tiles and hazards stay intact."),
     BABBLE("Babble", KeyColors.Hold, "Plain tiles swap vowels for consonants, or the reverse when vowels are few."),
     HUSHED("Hushed", KeyColors.Hold, "The enemy skips its next move.", listOf("Hush")),
     CHILLED("Chilled", KeyColors.Cold, "The enemy's next hit deals half.", listOf("Chill")),
@@ -174,7 +175,7 @@ val Keyword.glyph: Pair<Glyph, StatusFamily>?
         Keyword.DAZED -> Glyph.DAZED to StatusFamily.HOLD
         Keyword.MUTED -> Glyph.MUTED to StatusFamily.HOLD
         Keyword.BARBS -> Glyph.BARBS to StatusFamily.HURT
-        Keyword.BABBLE -> Glyph.BABBLE to StatusFamily.HOLD
+        Keyword.JUMBLE, Keyword.BABBLE -> Glyph.BABBLE to StatusFamily.HOLD
         Keyword.HUSHED -> Glyph.HUSHED to StatusFamily.HOLD
         Keyword.CHILLED -> Glyph.CHILLED to StatusFamily.COLD
         Keyword.DEAF -> Glyph.DEAF to StatusFamily.GUARD

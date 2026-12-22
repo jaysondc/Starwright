@@ -942,7 +942,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun debugOpening(enemy: EnemyDef) = BattleEngine.start(
         enemy, random, _inventory.value, charms = _loadout.value.equipped, hero = hero, luck = luck,
         playable = playable, shape = _boardShape.value,
-    ).copy(belt = Item.entries.take(3))
+    ).copy(belt = Items.campaignItems, guardianGear = true)
 
     private fun debugEdit(change: (BattleState) -> BattleState) {
         if (_stage.value.busy && _stage.value.scene == null) return

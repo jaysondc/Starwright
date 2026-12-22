@@ -28,8 +28,7 @@ class GuardianGearTest {
         val profile = CampaignSave.MapState(inventory = Inventory.STARTING.add(Item.DEWDROP)).withGuardianGear()
         val opening = profile.prepare(1).depart(profile.preselect(), Random(2)).start!!
         assertTrue(opening.guardianGear)
-        // Three of the four supplies are packed; the first visit packs the potions.
-        assertEquals(Items.campaignItems.take(3), opening.belt)
+        assertEquals(Items.campaignItems, opening.belt)
         val board = opening.board.withHazard(listOf(0, 1, 2, 3), Hazard.ROOTED)
             .withHazard(listOf(4), Hazard.HOLLOWED, resistant = true)
         val hurt = opening.copy(heroHp = 10, board = board, muted = 2, scorch = 3)
@@ -43,14 +42,18 @@ class GuardianGearTest {
         assertTrue(ember.emberReady)
     }
 
-    @Test fun theBeltHoldsThreeChosenSupplies() {
-        val profile = CampaignSave.MapState().withGuardianGear()
+    @Test fun allSuppliesTravelEvenWithAnOldBeltOrPausedSave() {
+        val profile = CampaignSave.MapState(inventory = Inventory.STARTING.add(Item.BLANK_PAGE)).withGuardianGear()
         val visit = com.starwright.game.ui.TentVisit(1, profile)
-        assertEquals(3, visit.capacity.itemSlots)
-        val swapped = visit.select(visit.selection.copy(belt = listOf(Item.BLANK_PAGE, Item.DEWDROP)))
-        assertEquals(listOf(Item.BLANK_PAGE, Item.DEWDROP), swapped.selection.belt)
-        assertEquals(emptyList<Item>(), visit.select(visit.selection.copy(belt = emptyList())).selection.belt)
-        assertThrows(IllegalArgumentException::class.java) { visit.select(visit.selection.copy(belt = Items.campaignItems)) }
+        val old = visit.selection.copy(belt = Items.potions)
+        assertEquals(Items.campaignItems, visit.select(old).selection.belt)
+        val run = profile.prepare(1).depart(old, Random(2))
+        val save = ExpeditionSave.encode(CampaignSave.Active(run, run.start, paused = true))
+            .replace(Items.campaignItems.joinToString(","), Items.potions.joinToString(","))
+        val restored = ExpeditionSave.decode(save) as CampaignSave.Active
+        assertEquals(Items.campaignItems, restored.run.setup!!.belt)
+        assertEquals(Items.campaignItems, restored.run.start!!.belt)
+        assertEquals(1, restored.battle!!.available(Item.BLANK_PAGE))
     }
 
     @Test fun tansyScalesWithTheCurrentFightEvenAtTheDewdropCap() {

@@ -112,7 +112,7 @@ internal val SAMPLE_MOVES = listOf(
     EnemyMove.Strike(4, 6), EnemyMove.Flurry(3, 2, 3), EnemyMove.Hollow(3, 2), EnemyMove.Root(2, 2, 2),
     EnemyMove.Drift(3, 1), EnemyMove.Shadow(2, 1), EnemyMove.Lure(1), EnemyMove.Rime(2, 1), EnemyMove.Smoulder(1), EnemyMove.Freeze(1, 1), EnemyMove.Thorn(2, 1), EnemyMove.Brace(5), EnemyMove.Siphon(5),
     EnemyMove.WindUp, EnemyMove.Scorch(6), EnemyMove.Daze(3), EnemyMove.Mend(8), EnemyMove.Harden(2), EnemyMove.Pilfer(),
-    EnemyMove.Snuff(1), EnemyMove.Mute(2), EnemyMove.Blight(2), EnemyMove.Barbs(3), EnemyMove.Babble(3),
+    EnemyMove.Snuff(1), EnemyMove.Mute(2), EnemyMove.Blight(2), EnemyMove.Barbs(3), EnemyMove.Babble(3), EnemyMove.Babble(3, reroll = true),
     EnemyMove.Pilfer(stars = 1),
 )
 
@@ -378,6 +378,8 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                 Column(Modifier.weight(1f)) {
                     Text("Debug", color = Palette.Gold, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                     Text("Turn ${state.turn} · ${state.selection.size} tiles selected", color = Palette.Mist, fontSize = 12.sp)
+                    val rate = com.starwright.game.logic.AdaptiveDamage.percent(state.damageBonusFifths)
+                    Text("Adaptive damage +$rate · powered hits use ⅓", color = Palette.Teal, fontSize = 12.sp)
                 }
                 DebugButton("Close", Palette.Teal.copy(alpha = 0.6f)) { vm.debugTogglePanel() }
             }
