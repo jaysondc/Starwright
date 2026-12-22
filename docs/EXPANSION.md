@@ -23,7 +23,7 @@ loss is always the player's to learn from. Every system below follows these rule
 1. **Shown before it happens.** Intent shows the enemy's next move. Moves that change the fight (Wind Up,
    Spellbind, phase changes) show a *gathering* warning one turn earlier. A hazard's intent says how many tiles
    it hits, not which: showing the tiles let players spend them and cancel the hazard (§3b).
-2. **No one-shots.** After Guard, no single enemy hit can take more than 40% of Wren's max HP. (The original
+2. **No one-shots.** After Guard, no single enemy hit can take more than 50% of Wren's max HP. (The original
    caps a hit at half max health plus armor.)
 3. **Every hazard has counters.** Hazards fade on their own (§6). Each one can also be answered by at least two
    of: spelling it, an item, a charm, a celestial tile or New letters.

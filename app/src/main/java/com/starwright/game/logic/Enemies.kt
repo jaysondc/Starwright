@@ -150,7 +150,7 @@ object Enemies {
     const val HARDEN_HIDE = 5
     const val ENRAGE_PCT = 50
     /** No single enemy hit can take more than this share of Wren's max HP. */
-    const val HIT_CAP_PCT = 40
+    const val HIT_CAP_PCT = 50
     /** How many of Wren's turns Barbs last. */
     const val BARBS_TURNS = 2
     /** Thick Hide at high tide (tide rhythm). */

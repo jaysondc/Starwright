@@ -189,7 +189,7 @@ and the compact intent chip still show base values.
   bonus at 100%, Act II at 150% and Act III at 175%. The next attempt, including a retry, gets the updated bonus.
 - Ordinary direct hits gain the bonus after Guard and before Ward. Wind Up and Enrage instead add one third
   of the rate on the original hit before defense, once even when combined. A weakened hit gains nothing.
-  Round down added HP. Each hit still has the existing 40% max-HP ceiling. Echo, tile costs, ongoing damage,
+  Round down added HP. Each hit has a 50% max-HP ceiling. Echo, tile costs, ongoing damage,
   enemy healing, move timing, hazard counts and durations keep their own rules.
 
 See [the Act III study](ACT3_STUDY.md) for the paired playthrough test.
@@ -589,7 +589,7 @@ Dialogue points to the current speaker, including during major encounters.
 | Echo N% | Its next attack adds N% of Wren's last word's damage |
 | Escape N | Flies off after N of its turns; the battle is lost (no harm to Wren) |
 
-No single enemy hit can take more than 40% of Wren's max HP (after Guard). Hits are shaped in this order: wind-up ×2,
+No single enemy hit can take more than 50% of Wren's max HP (after Guard). Hits are shaped in this order: wind-up ×2,
 enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble and Guard, then the cap. Wren's
 ailments (Scorch, Daze, Mute), Barbs, the enemy's stage, tide, deafness, Thick Hide, Echo, a hush or chill on its
 next move, and anything it has stolen show as chips in the top bar, which scrolls sideways when they don't all fit.
