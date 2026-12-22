@@ -401,6 +401,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         price = when (tile.hazard) {
                             Hazard.LURING -> (tile.hazardTurns downTo 1).map { BattleEngine.lureCost(state, it) }
                             Hazard.THORNED, Hazard.BLIGHTED -> listOf(BattleEngine.thornCost(state))
+                            Hazard.HEXED -> listOf(BattleEngine.hexCost(state))
                             else -> emptyList()
                         },
                         effects = state.board.plateEffects(pos, state.selection, reach, smoke, 100f * ((tileW + gap) / tileW)),
@@ -544,6 +545,8 @@ fun LetterTile(
             old.hazard == Hazard.FROZEN && tile.hazard == null -> Color(0xFFB9F7FF)
             tile.hazard == Hazard.BLIGHTED && old.hazard != tile.hazard -> Color(0xFFADDE65)
             tile.hazard == Hazard.SMOULDERING && old.hazard != tile.hazard -> Color(0xFFFF983F)
+            tile.hazard == Hazard.WILTED && old.hazard != tile.hazard -> Color(0xFFC7C49A)
+            tile.hazard == Hazard.WILDFIRE && old.hazard != tile.hazard -> Color(0xFFFFD75A)
             old.suppressed != tile.suppressed -> Color(0xFFAC88FF)
             old.glowBonus < tile.glowBonus -> Palette.Gold
             else -> return@LaunchedEffect
@@ -613,7 +616,7 @@ fun LetterTile(
         if (tile.hazard != null) {
             Box(Modifier.align(Alignment.TopStart).padding(width * .04f).size(width * .25f)
                 .background(Color(0xFF1D1734), androidx.compose.foundation.shape.CircleShape)
-                .border(width * .014f, if (tile.resistant) Palette.Gold else Color.White, androidx.compose.foundation.shape.CircleShape),
+                .border(width * .014f, if (tile.sealed) Palette.Gold else Color.White, androidx.compose.foundation.shape.CircleShape),
                 contentAlignment = Alignment.Center) {
                 Text(tile.hazardTurns.toString(), color = Color.White, fontWeight = FontWeight.Black,
                     fontSize = with(density) { (width * .145f).toSp() })
@@ -775,9 +778,11 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
             if (state.selection.isNotEmpty()) ClearButton(canAct, actions.onClear, k)
             if (preview.valid) Text("✓", color = Palette.Mint, fontSize = 22.sp)
         }
-        chapterTheme?.let { theme ->
+        // An enemy whose weakness moves shows that instead; a word that hits either theme shows the one it hit.
+        val shown = preview.theme?.takeIf { preview.valid } ?: state.weakness?.takeIf { state.enemy.shifts } ?: chapterTheme
+        shown?.let { theme ->
             val hit = preview.valid && preview.theme != null
-            val pct = preview.parts.boosts.firstOrNull { it.first == theme.label }?.second ?: Themes.REGION_PCT
+            val pct = preview.parts.boosts.firstOrNull { it.first == theme.label }?.second ?: if (theme == state.weakness) Themes.WEAKNESS_PCT else Themes.REGION_PCT
             ThemeTab(theme, pct, hit, Modifier.align(Alignment.TopStart).offset(x = 14.dp, y = (-11).dp))
         }
         if (preview.valid && preview.parts.muffled) {
@@ -798,8 +803,8 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
 /** "Sky and shore +50%", on the bar's top edge; it lights up when the word is one of the chapter's bonus words. */
 @Composable
 private fun ThemeTab(theme: WordTheme, pct: Int, hit: Boolean, modifier: Modifier) {
-    val pop = remember(hit) { Animatable(if (hit) 0.6f else 1f) }
-    LaunchedEffect(hit) { pop.animateTo(1f, spring(dampingRatio = 0.45f)) }
+    val pop = remember(hit, theme) { Animatable(if (hit) 0.6f else 0.85f) }
+    LaunchedEffect(hit, theme) { pop.animateTo(1f, spring(dampingRatio = 0.45f)) }
     Text(
         "${theme.label} +$pct%",
         color = if (hit) Palette.Ink else Palette.Mist,
@@ -940,8 +945,9 @@ private fun FamiliarPill(charm: com.starwright.game.logic.Charm, state: BattleSt
     val turns = com.starwright.game.logic.Charms.FAMILIAR_TURNS
     BoxWithConstraints(
         modifier.height(42.dp * k)
+            .alpha(if (state.stasis > 0) .6f else 1f)
             .background(Palette.NightHigh, RoundedCornerShape(50))
-            .border(1.dp, Palette.Teal.copy(alpha = 0.7f), RoundedCornerShape(50))
+            .border(1.dp, (if (state.stasis > 0) StatusFamily.HOLD.color else Palette.Teal).copy(alpha = 0.7f), RoundedCornerShape(50))
             .holdForInfo(card = { InfoText.familiar(charm, state) })
             .padding(horizontal = 4.dp * k),
         contentAlignment = Alignment.Center,
@@ -949,7 +955,7 @@ private fun FamiliarPill(charm: com.starwright.game.logic.Charm, state: BattleSt
         val ring = minOf(16.dp * k, maxWidth * .30f)
         val style = androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp * k, fontWeight = FontWeight.ExtraBold)
         val now = charge.coerceAtMost(turns)
-        val label = fitText(listOf("${charm.label} · $now of $turns", "${charm.label} $now/$turns", "$now/$turns"), maxWidth - ring - 6.dp, style)
+        val label = fitText(if (state.stasis > 0) listOf("${charm.label} · asleep", "Asleep", "zz") else listOf("${charm.label} · $now of $turns", "${charm.label} $now/$turns", "$now/$turns"), maxWidth - ring - 6.dp, style)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(ring)) {
                 drawCircle(Palette.Dusk, style = Stroke(width = 2.5.dp.toPx()))

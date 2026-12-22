@@ -10,6 +10,7 @@ import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.Charm
 import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.Charms
+import com.starwright.game.logic.Enemies
 import com.starwright.game.logic.EnemyDef
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hazard
@@ -57,6 +58,9 @@ object InfoText {
         Hazard.FROZEN -> Keyword.FROZEN
         Hazard.THORNED -> Keyword.THORNED
         Hazard.BLIGHTED -> Keyword.BLIGHTED
+        Hazard.HEXED -> Keyword.HEXED
+        Hazard.WILTED -> Keyword.WILTED
+        Hazard.WILDFIRE -> Keyword.WILDFIRE
     }
 
     private fun key(k: Keyword) = "{${k.label}}"
@@ -80,7 +84,7 @@ object InfoText {
             tile.hazard?.let { hz ->
                 val expiry = when (hz) {
                     Hazard.LURING -> "bursts"
-                    Hazard.SMOULDERING -> "scorches"
+                    Hazard.SMOULDERING, Hazard.WILDFIRE -> "scorches"
                     else -> "fades"
                 }
                 add(key(hazardKeyword(hz)) + ": $expiry in *${tile.hazardTurns}* turn${if (tile.hazardTurns == 1) "" else "s"}.")
@@ -91,6 +95,9 @@ object InfoText {
                 }
                 if (hz == Hazard.RIMED) add("Using it replaces every neighboring tile outside the word.")
                 if (hz == Hazard.FROZEN) add("Cannot be selected. Use a neighboring tile or Lantern Oil to thaw it.")
+                if (hz == Hazard.HEXED) add("Full power. Using it costs ~${Enemies.HEX_PCT}%~ of max HP *${Enemies.HEX_DELAY}* turns later, unless Wren is purified first.")
+                if (hz == Hazard.WILTED) add(if (tile.budding) "Budding: it won't spread this turn. Spend it now." else "Spreads to one plain neighbor each turn. Copies wait a turn first.")
+                if (hz == Hazard.WILDFIRE) add("Oil and companions can't cleanse it. Spend it, or let a {celestial tile} below hold it for a turn.")
                 if (hz == Hazard.BLIGHTED) add("Each surviving Blight can spread to one neighbor. Its copies keep its timer.")
             }
         }
@@ -110,7 +117,7 @@ object InfoText {
             else "Clears Wren’s ailments and every unsealed {hazard} tile."
         Item.BLANK_PAGE -> "Turns a plain tile you pick into an {Aurora} wildcard."
         Item.STARSEED -> "Turns a tile you pick into a {Star}, a {celestial tile}."
-        Item.CLARITY_SALT -> "Cures {Scorched}, {Dazed} and {Muted}. No new ailments until your next turn."
+        Item.CLARITY_SALT -> "Cures every ailment, even {Venom}, a {Wound}, a {Hex} or {Stasis}. No new ones until your next turn, not even {Stunned}."
         Item.QUIET_BELL -> "{Hushed|Hushes} the enemy: it skips its next move ({Steadfast}: its next hit deals half)."
     }
 
@@ -164,6 +171,8 @@ object InfoText {
                 add(types.joinToString(" · ") { "{${it.replaceFirstChar(Char::uppercase)}}" })
             }
             if (preview.cost > 0) add("Costs Wren *${preview.cost}* HP. {Ward} soaks it, and it can't knock her out.")
+            if (preview.reflected > 0) add("{Reflect}: *${preview.reflected}* of that is the mirror's.")
+            if (preview.hex > 0) add("{Hexed}: ~${preview.hex}~ more comes due in *${Enemies.HEX_DELAY}* turns.")
             if (preview.valid) add(forgeDetail(preview))
         },
     )
@@ -235,6 +244,15 @@ object InfoText {
             is EnemyMove.Barbs -> "{Barbs}: for *${com.starwright.game.logic.Enemies.BARBS_TURNS}* turns, each word costs Wren ~${move.amount}~ HP.${hits(move.damage)}"
             is EnemyMove.Babble -> if (move.reroll) "{Jumble}: replaces *${move.tiles}* random plain letters once.${hits(move.damage)}"
                 else "{Babble|Babbles}: *${move.tiles}* plain tiles swap vowels and consonants.${hits(move.damage)}"
+            is EnemyMove.Venom -> "{Venom}: ~${move.amount}~ at the start of each of Wren's next *${move.turns}* turns. Doses queue.${hits(move.damage)}"
+            is EnemyMove.Wound -> "Opens a {Wound}: ~${move.amount}~, then ~+${Enemies.WOUND_GROWTH}~ each turn, for *${move.turns}* turns. A shining {celestial tile} closes it.${hits(move.damage)}"
+            is EnemyMove.Hex -> "{Hexed|Hexes} *${move.tiles}* letter${if (move.tiles == 1) "" else "s"}: full power, but using one costs ~${Enemies.HEX_PCT}%~ of max HP *${Enemies.HEX_DELAY}* turns later.${hits(move.damage)}"
+            is EnemyMove.Wilt -> "{Wilted|Wilts} *${move.tiles}* letter${if (move.tiles == 1) "" else "s"}: no power, and it spreads after a turn.${hits(move.damage)}"
+            is EnemyMove.Wildfire -> "Starts a {Wildfire}. Oil can't put it out: spend it, or let a {celestial tile} hold it.${hits(move.damage)}"
+            is EnemyMove.Reflect -> "{Reflect|Raises} *${move.panes}* mirror panes. Each word that hurts it breaks one and returns ~${move.amount}~."
+            is EnemyMove.Stasis -> "{Stasis}: Wren's charms and companion sleep for *${move.turns}* turns.${hits(move.damage)}"
+            is EnemyMove.Stun -> "Hits for ~${move.damage}~ and leaves Wren {Stunned}: she loses a turn unless her {Ward} takes the whole hit."
+            EnemyMove.Petrify -> "Leaves Wren {Petrified}: she loses *${Enemies.PETRIFY_TURNS}* turns but takes ^half^ damage. Freeze or hush it first."
             EnemyMove.Rest -> "No attack this turn."
         }
     }
@@ -262,6 +280,15 @@ object InfoText {
             is EnemyMove.Blight -> Keyword.BLIGHTED
             is EnemyMove.Barbs -> Keyword.BARBS
             is EnemyMove.Babble -> if (move.reroll) Keyword.JUMBLE else Keyword.BABBLE
+            is EnemyMove.Venom -> Keyword.VENOM
+            is EnemyMove.Wound -> Keyword.WOUND
+            is EnemyMove.Hex -> Keyword.HEXED
+            is EnemyMove.Wilt -> Keyword.WILTED
+            is EnemyMove.Wildfire -> Keyword.WILDFIRE
+            is EnemyMove.Reflect -> Keyword.REFLECT
+            is EnemyMove.Stasis -> Keyword.STASIS
+            is EnemyMove.Stun -> Keyword.STUNNED
+            EnemyMove.Petrify -> Keyword.PETRIFIED
             EnemyMove.Rest -> null
             else -> null
         }
@@ -315,6 +342,39 @@ object InfoText {
 
     fun barbs(@Suppress("UNUSED_PARAMETER") enemyName: String, amount: Int, turns: Int): InfoCard =
         InfoCard("Barbs", listOf("Each word you cast costs Wren ~$amount~ HP."), subject = Keyword.BARBS, tag = turns(turns), then = "{Ward} soaks it. It can't knock her out.")
+
+    fun venom(state: BattleState): InfoCard =
+        InfoCard("Venom", listOf("Wren takes ~${state.venom}~ at the start of each turn."), subject = Keyword.VENOM, tag = turns(state.venomTurns), then = "{Lantern Oil}, {Clarity Salt} or a {Halo} draws it out.")
+
+    fun wound(state: BattleState): InfoCard =
+        InfoCard("Wound", listOf("Wren takes ~${state.wound}~ next turn, and ~${Enemies.WOUND_GROWTH}~ more each turn after."), subject = Keyword.WOUND, tag = turns(state.woundTurns), then = "Spell with any shining {celestial tile} to close it.")
+
+    fun hex(state: BattleState): InfoCard =
+        InfoCard("Hex", listOf("~${state.hex}~ HP comes due in *${turns(state.hexTurns)}*."), subject = Keyword.HEXED, tag = turns(state.hexTurns), then = "{Lantern Oil}, {Clarity Salt} or a {Halo} lifts it first.")
+
+    fun stasis(turns: Int): InfoCard =
+        InfoCard("Stasis", listOf("Wren's charms and companion are asleep."), subject = Keyword.STASIS, tag = turns(turns), then = "They wake by themselves. Nothing is lost.")
+
+    fun stunned(turns: Int): InfoCard =
+        InfoCard("Stunned", listOf("Wren loses her turn. The enemy moves again."), subject = Keyword.STUNNED, tag = turns(turns))
+
+    fun petrified(turns: Int): InfoCard =
+        InfoCard("Petrified", listOf("Wren is stone: she can't act, and hits deal ^half^."), subject = Keyword.PETRIFIED, tag = turns(turns))
+
+    fun steady(turns: Int): InfoCard =
+        InfoCard("Steady", listOf("Wren can't be stunned or petrified yet."), subject = Keyword.STEADY, tag = turns(turns))
+
+    fun panes(state: BattleState): InfoCard =
+        InfoCard("Mirror", listOf("Your next word that hurts it breaks a pane and returns ~${state.paneDamage}~."), subject = Keyword.REFLECT, tag = "${state.panes} left", then = "{Ward} soaks it. The finishing word costs nothing.")
+
+    fun shift(state: BattleState): InfoCard = InfoCard(
+        "Shifting weakness",
+        listOfNotNull(
+            state.weakness?.let { "Now weak to ${themeTag(it)}: ^+${Themes.WEAKNESS_PCT}%^. For example: " + it.examples.joinToString(", ") { w -> "*$w*" } + "." },
+            state.enemy.phases.drop(state.stage).firstOrNull { it.weakness != null }?.let { "At *${it.atPct}%* health it changes to ${themeTag(it.weakness!!)}." },
+        ),
+        subject = Keyword.SHIFTING,
+    )
 
     fun hushed(@Suppress("UNUSED_PARAMETER") enemyName: String): InfoCard =
         InfoCard("Hushed", listOf("It skips its next move."), subject = Keyword.HUSHED, tag = "1 turn")
@@ -370,8 +430,10 @@ object InfoText {
         title = enemy.name,
         tag = enemy.role.label.takeIf { enemy.role != Role.REGULAR },
         lines = buildList {
-            enemy.weakness?.let { add("${themeTag(it)} words ▲ ^+${Themes.WEAKNESS_PCT}%^") }
-            Campaign.chapterOf(enemy)?.theme?.takeIf { it != enemy.weakness }?.let { add("{Bonus words}: ${themeTag(it)} ▲ ^+${Themes.REGION_PCT}%^") }
+            val weakness = if (state != null) state.weakness else enemy.weakness
+            weakness?.let { add("${themeTag(it)} words ▲ ^+${Themes.WEAKNESS_PCT}%^") }
+            enemy.phases.drop(state?.stage ?: 0).forEach { p -> p.weakness?.let { add("{Shifting weakness}: ${themeTag(it)} from *${p.atPct}%* health.") } }
+            Campaign.chapterOf(enemy)?.theme?.takeIf { it != weakness }?.let { add("{Bonus words}: ${themeTag(it)} ▲ ^+${Themes.REGION_PCT}%^") }
             add(enemy.blurb)
             state?.signature?.let { add(it) }
             enemy.pattern.forEachIndexed { i, action -> add("*${i + 1}.* ${moveTag(action)} · ${moveDetails(enemy, action)}") }
@@ -525,6 +587,7 @@ object InfoText {
         val up = state.isEnhanced(charm)
         val level = charm.baseLevel + if (up) 1 else 0
         return InfoCard(charm.label, tag = "Lv $level", lines = buildList {
+            if (state.stasis > 0) add("{Stasis}: asleep for *${turns(state.stasis)}*.")
             add(if (up) charm.upgradedEffect else charm.effect)
             if (up) add("Upgraded slot: ^+1^ level this expedition.")
             if (charm == Charm.STEADY_BROOCH && up && state.broochUsed) add("First-hit protection spent.")

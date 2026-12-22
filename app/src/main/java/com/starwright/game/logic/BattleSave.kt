@@ -11,6 +11,7 @@ object BattleSave {
     private val HAZARD_CODES = mapOf(
         Hazard.HOLLOWED to 'H', Hazard.ROOTED to 'R', Hazard.DRIFTING to 'D', Hazard.THORNED to 'T',
         Hazard.BLIGHTED to 'B', Hazard.SHADOWED to 'W', Hazard.LURING to 'L', Hazard.RIMED to 'I', Hazard.FROZEN to 'F', Hazard.SMOULDERING to 'C',
+        Hazard.HEXED to 'X', Hazard.WILTED to 'P', Hazard.WILDFIRE to 'E',
     )
 
     /** Letter, star, hazard, countdown. Lowercase letter marks Glow and lowercase hazard marks resistance. */
@@ -38,7 +39,7 @@ object BattleSave {
     internal fun snapshot(board: Board): String = buildList {
         add(encodeBoard(board))
         add(board.nextId.toString())
-        board.tiles.forEach { add("${it.id}:${it.hazardTurns}:${it.suppressed}") }
+        board.tiles.forEach { add("${it.id}:${it.hazardTurns}:${it.suppressed}" + if (it.budding) ":true" else "") }
     }.joinToString(",")
 
     internal fun restoreBoard(value: String): Board? {
@@ -47,10 +48,11 @@ object BattleSave {
         if (parts.size != board.tiles.size + 2) return null
         val tiles = board.tiles.mapIndexed { i, tile ->
             val fields = parts[i + 2].split(':')
-            if (fields.size != 3) return null
+            if (fields.size !in 3..4) return null
             tile.copy(id = fields[0].toLongOrNull() ?: return null,
                 hazardTurns = fields[1].toIntOrNull() ?: return null,
-                suppressed = fields[2].toBooleanStrictOrNull() ?: return null)
+                suppressed = fields[2].toBooleanStrictOrNull() ?: return null,
+                budding = fields.getOrNull(3) == "true")
         }
         return Board(tiles, parts[1].toLongOrNull() ?: return null)
     }
@@ -140,6 +142,12 @@ object BattleSave {
         add("lastWord=${state.lastWord}")
         add("muted=${state.muted}")
         add("barbs=${state.barbs}:${state.barbTurns}")
+        add("venom=${state.venom}:${state.venomTurns}")
+        add("wound=${state.wound}:${state.woundTurns}")
+        add("hex=${state.hex}:${state.hexTurns}")
+        add("reflect=${state.panes}:${state.paneDamage}")
+        add("stasis=${state.stasis}")
+        add("control=${state.stunned}:${state.steady}:${state.petrified}")
         add("hushed=${state.hushed}")
         add("highTide=${state.highTide}")
         add("lastLight=${state.lastLightUsed}")
@@ -158,6 +166,7 @@ object BattleSave {
         val m = text.lines().mapNotNull { line -> line.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
         fun int(k: String) = m[k]?.toIntOrNull()
         val enemy = m["enemy"]?.let(enemyById) ?: return null
+        fun pair(k: String) = m[k].orEmpty().split(':').mapNotNull { it.toIntOrNull()?.coerceAtLeast(0) }.let { (it.getOrNull(0) ?: 0) to (it.getOrNull(1) ?: 0) }
         fun faces(index: Int) = m["faces$index"].orEmpty().split(';').mapNotNull { row ->
             val f = row.split(',')
             if (f.size != 9) return@mapNotNull null
@@ -256,6 +265,12 @@ object BattleSave {
             muted = int("muted") ?: 0,
             barbs = m["barbs"]?.substringBefore(":")?.toIntOrNull() ?: 0,
             barbTurns = m["barbs"]?.substringAfter(":", "")?.toIntOrNull() ?: 0,
+            venom = pair("venom").first, venomTurns = pair("venom").second,
+            wound = pair("wound").first, woundTurns = pair("wound").second,
+            hex = pair("hex").first, hexTurns = pair("hex").second,
+            panes = pair("reflect").first, paneDamage = pair("reflect").second,
+            stasis = int("stasis")?.coerceAtLeast(0) ?: 0,
+            stunned = pair("control").first, steady = pair("control").second, petrified = m["control"].orEmpty().endsWith(":true"),
             hushed = m["hushed"] == "true",
             highTide = m["highTide"]?.let { it == "true" } ?: enemy.traits.tideRhythm,
             lastLightUsed = m["lastLight"] == "true",

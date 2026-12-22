@@ -445,9 +445,10 @@ object ActTwo {
             EnemyDef(
                 id = "night_mother", name = "The Night Mother", maxHp = 338, look = EnemyLook.NIGHT_MOTHER,
                 pattern = listOf(Mute(2, 7), Strike(18, 20), Blight(2, 7), Siphon(15), Lure(9), Strike(19, 21)),
-                blurb = "The midnight itself, wearing a crown of dead stars. She won't hear deeds; at half her strength, she stops hearing names.",
+                blurb = "The midnight itself, wearing a crown of dead stars. She won't hear deeds; at half her strength, she stops hearing names, and her weakness changes with her.",
                 drops = drops(Item.DEWDROP to 30, Item.CLARITY_SALT to 30, Item.QUIET_BELL to 25, Item.BLANK_PAGE to 15, count = 2),
                 role = Role.FINALE,
+                weakness = WordTheme.SKY_AND_SHORE,
                 traits = Traits(deafTo = WordType.VERB),
                 phases = listOf(
                     EnemyPhase(
@@ -455,6 +456,7 @@ object ActTwo {
                         pattern = listOf(Babble(2, 7), Flurry(2, 8, 11), Barbs(5), Strike(19, 21), Pilfer(7, stars = 1), Daze(10)),
                         traits = Traits(deafTo = WordType.NOUN),
                         line = "I have heard enough of your names, little scribe. I won't hear another.",
+                        weakness = WordTheme.FEELINGS,
                     ),
                 ),
             ),

@@ -25,7 +25,7 @@ internal fun BattleState.guardAmount(base: Int) = base + when (enemy.id) {
 internal val BattleState.lateHitBonus: Int get() = when (enemy.id) {
     "storm_shepherd" -> stormCharge
     "orchard_pyre" -> 3 * board.tiles.count { it.hazard == Hazard.SMOULDERING }
-    "silver_double" -> 3 * charms.count { !it.familiar }
+    "silver_double" -> 3 * activeCharms.count { !it.familiar }
     "redactor" -> 5 * board.tiles.count { it.hazard == Hazard.SHADOWED && Letters.power(it.letter) + it.glowBonus >= 2 }
     else -> 0
 }

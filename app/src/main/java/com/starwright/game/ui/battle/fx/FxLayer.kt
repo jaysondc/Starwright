@@ -402,6 +402,15 @@ private fun hazardColor(move: EnemyMove): Color = when (move) {
     is EnemyMove.Barbs -> Color(0xFFC05070)
     is EnemyMove.Babble -> Color(0xFFCDB0FF)
     is EnemyMove.Pilfer -> Color(0xFFFFD36B)
+    is EnemyMove.Venom -> Color(0xFF9BE84F)
+    is EnemyMove.Wound -> Color(0xFFFF4D5E)
+    is EnemyMove.Hex -> Color(0xFFE06ACB)
+    is EnemyMove.Wilt -> Color(0xFFB59A7E)
+    is EnemyMove.Wildfire -> Color(0xFFFF6A24)
+    is EnemyMove.Reflect -> Color(0xFF9CC8FF)
+    is EnemyMove.Stasis -> Color(0xFFB9A8F0)
+    is EnemyMove.Stun -> Color(0xFFFFD98A)
+    EnemyMove.Petrify -> Color(0xFFB4B2AC)
     else -> Color.White
 }
 
@@ -443,6 +452,158 @@ private fun DrawScope.drawEnemyAct(e: EnemyEvent, t: Float, anchors: FxAnchors, 
                 val ctrl = Offset((hero.x + enemy.x) / 2, minOf(hero.y, enemy.y) - 60.dp.toPx() - (k % 3) * 12.dp.toPx())
                 val pos = bezier(hero, ctrl, enemy, p)
                 drawCircle(Color(0xFFFF6B7A).copy(alpha = 1 - p * 0.5f), radius = (5 - p * 2).dp.toPx(), center = pos)
+            }
+        }
+        is EnemyMove.Venom -> for (k in 0 until 9) {
+            // Green drops arc over and splash.
+            val p = (t - 260 - k * 40) / (timing.impactMs - 580f)
+            val c = hazardColor(move)
+            if (p in 0f..1f) {
+                val ctrl = Offset((hero.x + enemy.x) / 2, minOf(hero.y, enemy.y) - (30 + k % 3 * 18).dp.toPx())
+                val at = bezier(enemy, ctrl, hero + Offset((k % 3 - 1) * 12.dp.toPx(), 0f), p)
+                drawCircle(c.copy(alpha = .3f), radius = 9.dp.toPx(), center = at)
+                drawCircle(c, radius = (5 - k % 3).dp.toPx(), center = at)
+            }
+            val q = (t - timing.impactMs - k * 25) / 420f
+            if (q in 0f..1f) {
+                val a = TAU * (k + .5f) / 18 + TAU / 2
+                drawCircle(c.copy(alpha = 1 - q), radius = 4.dp.toPx() * (1 - q), center = hero + Offset(cos(a) * 46.dp.toPx() * q, sin(a) * 40.dp.toPx() * q + 46.dp.toPx() * q * q))
+            }
+        }
+        is EnemyMove.Wound -> {
+            // Two crossing cuts that open and stay red a moment.
+            val r = anchors.heroSize * .36f
+            for (k in 0..1) {
+                val q = (t - timing.impactMs + 120 - k * 130) / 520f
+                if (q !in 0f..1f) continue
+                val dir = if (k == 0) Offset(.8f, .6f) else Offset(-.8f, .6f)
+                val from = hero - dir * r; val to = hero - dir * r + dir * (2 * r * minOf(1f, q * 4))
+                val fade = 1 - q * q
+                drawLine(Color(0xFFFF4D5E).copy(alpha = .5f * fade), from, to, strokeWidth = 13.dp.toPx() * fade, cap = StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = fade), from, to, strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+        is EnemyMove.Reflect -> {
+            // Panes fly in and lock round the enemy, each with a glint.
+            repeat(move.panes) { i ->
+                val p = ((t - 120 - i * 140) / 420f).coerceIn(0f, 1f)
+                val out = 1 - ((t - timing.impactMs) / 380f).coerceIn(0f, 1f)
+                if (p <= 0f || out <= 0f) return@repeat
+                val a = i * TAU / move.panes - TAU / 4
+                val at = enemy + Offset(cos(a), sin(a)) * (anchors.enemySize * (.42f + .9f * (1 - p)))
+                val s = anchors.enemySize * .16f
+                val pane = Path().apply { moveTo(at.x, at.y - s); lineTo(at.x + s * .55f, at.y); lineTo(at.x, at.y + s); lineTo(at.x - s * .55f, at.y); close() }
+                drawPath(pane, Color(0xFF9CC8FF).copy(alpha = .5f * p * out))
+                drawPath(pane, Color.White.copy(alpha = p * out), style = Stroke(width = 2.dp.toPx()))
+                val glint = 1 - kotlin.math.abs(t - 540 - i * 140) / 160f
+                if (glint > 0) drawPath(starPath(at.x, at.y, s * glint, s * .2f * glint), Color.White)
+            }
+        }
+        is EnemyMove.Stasis -> {
+            // A clock face closes on Wren and its hands run down.
+            val p = ((t - 200) / (timing.impactMs - 200f)).coerceIn(0f, 1f)
+            val out = 1 - ((t - timing.impactMs) / 400f).coerceIn(0f, 1f)
+            val c = hazardColor(move)
+            if (p > 0f && out > 0f) {
+                val r = anchors.heroSize * (.95f - .45f * p)
+                drawCircle(c.copy(alpha = .14f * p * out), radius = r, center = hero)
+                drawCircle(c.copy(alpha = p * out), radius = r, center = hero, style = Stroke(width = 2.5.dp.toPx()))
+                repeat(12) { i ->
+                    val a = i * TAU / 12
+                    drawLine(c.copy(alpha = p * out), hero + Offset(cos(a), sin(a)) * (r * .86f), hero + Offset(cos(a), sin(a)) * r, strokeWidth = 2.dp.toPx())
+                }
+                val spin = (1 - (1 - p) * (1 - p)) * TAU * 1.5f
+                drawLine(Color.White.copy(alpha = p * out), hero, hero + Offset(sin(spin), -cos(spin)) * (r * .7f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = p * out), hero, hero + Offset(sin(spin / 6), -cos(spin / 6)) * (r * .45f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+        is EnemyMove.Stun -> {
+            // One heavy star-shaped blow, then two rings.
+            val q = (t - timing.impactMs + 80) / 620f
+            if (q in 0f..1f) {
+                val r = anchors.heroSize * .62f * minOf(1f, q * 4)
+                drawPath(starPath(hero.x, hero.y, r, r * .42f), Color(0xFFFFE9A8).copy(alpha = (1 - q) * .85f))
+                drawPath(starPath(hero.x, hero.y, r * .6f, r * .26f), Color.White.copy(alpha = 1 - q))
+                for (k in 0..1) drawCircle(hazardColor(move).copy(alpha = 1 - q), radius = r * (.8f + k * .4f + q * .5f), center = hero, style = Stroke(width = 4.dp.toPx() * (1 - q) + 1))
+            }
+        }
+        EnemyMove.Petrify -> {
+            // A grey stare crosses the stage; dust climbs where it lands.
+            val c = hazardColor(move)
+            val p = ((t - 250) / (timing.impactMs - 250f)).coerceIn(0f, 1f)
+            val out = 1 - ((t - timing.impactMs) / 400f).coerceIn(0f, 1f)
+            if (p > 0f && out > 0f) {
+                val from = enemy - Offset(0f, anchors.enemySize * .18f)
+                val tip = from + (hero - from) * p
+                val wide = anchors.heroSize * .5f * p
+                drawPath(Path().apply { moveTo(from.x, from.y); lineTo(tip.x, tip.y - wide); lineTo(tip.x, tip.y + wide); close() },
+                    Brush.linearGradient(listOf(Color.White.copy(alpha = .6f * out), c.copy(alpha = .35f * out)), from, tip))
+            }
+            for (k in 0 until 14) {
+                val q = (t - timing.impactMs + 200 - k * 28) / 560f
+                if (q !in 0f..1f) continue
+                val x = hero.x + ((k * 37 % 80) - 40).dp.toPx() * .8f
+                val y = hero.y + anchors.heroSize * (.5f - q)
+                val s = (3 + k % 3 * 2).dp.toPx() * (1 - q * .5f)
+                drawPath(Path().apply { moveTo(x, y - s); lineTo(x + s, y); lineTo(x + s * .3f, y + s); lineTo(x - s, y + s * .3f); close() }, c.copy(alpha = 1 - q))
+            }
+        }
+        is EnemyMove.Hex -> e.targets.forEachIndexed { k, slot ->
+            // Each letter is marked by a triangle that spins down onto it.
+            val target = anchors.slots[slot] ?: return@forEachIndexed
+            val c = hazardColor(move)
+            val p = ((t - 200 - k * 120) / (timing.impactMs - 320f)).coerceIn(0f, 1f)
+            val out = 1 - ((t - timing.impactMs) / 380f).coerceIn(0f, 1f)
+            if (p <= 0f || out <= 0f) return@forEachIndexed
+            val at = bezier(enemy, Offset((enemy.x + target.x) / 2, minOf(enemy.y, target.y) - 50.dp.toPx()), target, p)
+            val r = (14 + 26 * p).dp.toPx()
+            for (flip in 0..1) {
+                val tri = Path().apply {
+                    for (j in 0..2) {
+                        val a = j * TAU / 3 + flip * TAU / 6 + (1 - p) * 9f
+                        val v = at + Offset(cos(a), sin(a)) * r
+                        if (j == 0) moveTo(v.x, v.y) else lineTo(v.x, v.y)
+                    }
+                    close()
+                }
+                drawPath(tri, c.copy(alpha = out), style = Stroke(width = 2.5.dp.toPx()))
+            }
+            drawCircle(Color.White.copy(alpha = out), radius = 3.dp.toPx(), center = at)
+        }
+        is EnemyMove.Wilt -> e.targets.forEachIndexed { k, slot ->
+            // Dead petals drift down onto the letter.
+            val target = anchors.slots[slot] ?: return@forEachIndexed
+            repeat(7) { i ->
+                val p = (t - 180 - k * 80 - i * 45) / (timing.impactMs - 380f)
+                if (p !in 0f..1.25f) return@repeat
+                val q = minOf(1f, p)
+                val at = bezier(enemy, Offset((enemy.x + target.x) / 2, minOf(enemy.y, target.y) - 30.dp.toPx()), target, q) +
+                    Offset(sin(q * 9 + i) * 16.dp.toPx() * (1.2f - q), cos(q * 7 + i) * 9.dp.toPx())
+                rotate(q * 400 + i * 50, at) {
+                    drawOval(hazardColor(move).copy(alpha = if (p > 1f) (1.25f - p) * 4 else 1f), at - Offset(6.dp.toPx(), 3.dp.toPx()),
+                        androidx.compose.ui.geometry.Size(12.dp.toPx(), 6.dp.toPx()))
+                }
+            }
+        }
+        is EnemyMove.Wildfire -> e.targets.forEachIndexed { k, slot ->
+            // It falls from above and splashes flame along the row.
+            val target = anchors.slots[slot] ?: return@forEachIndexed
+            val p = (t - 350 - k * 90) / (timing.impactMs - 350f - k * 90)
+            if (p in 0f..1f) {
+                val from = Offset(target.x + 70.dp.toPx(), anchors.stageTop)
+                val eased = p * p
+                for (s in 0..9) {
+                    val tp = (eased - s * .035f).coerceAtLeast(0f)
+                    val at = from + (target - from) * tp
+                    drawCircle((if (s < 3) Color(0xFFFFE27A) else hazardColor(move)).copy(alpha = 1 - s / 10f), radius = (12 - s).dp.toPx(), center = at)
+                }
+            }
+            val q = (t - timing.impactMs) / 420f
+            if (q in 0f..1f) for (i in -3..3) {
+                val at = target + Offset(i * 17.dp.toPx() * minOf(1f, q * 2.5f), 0f)
+                val h = 34.dp.toPx() * (1 - q) * (1.1f - .2f * kotlin.math.abs(i))
+                drawLine(hazardColor(move).copy(alpha = 1 - q), at, at - Offset(0f, h), strokeWidth = 8.dp.toPx() * (1 - q) + 1, cap = StrokeCap.Round)
+                drawLine(Color(0xFFFFE27A).copy(alpha = 1 - q), at, at - Offset(0f, h * .5f), strokeWidth = 4.dp.toPx() * (1 - q) + 1, cap = StrokeCap.Round)
             }
         }
         else -> {

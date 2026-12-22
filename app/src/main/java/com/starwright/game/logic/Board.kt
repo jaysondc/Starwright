@@ -17,7 +17,12 @@ enum class Hazard(val label: String, val effect: String, val endsWhen: String) {
     RIMED("Rimed", "Using it shatters and replaces every unused tile touching it.", "Fades, or ends when used, replaced, or purified."),
     SMOULDERING("Smouldering", "Zero power. Each enemy turn the coal burns through the letter below, even a celestial. At the bottom it inflicts ${Board.COAL_SCORCH} Scorch.", "Spend or cleanse the coal to stop it."),
     FROZEN("Frozen", "Locked for up to ${Board.FREEZE_TURNS} turns. Spend a neighboring tile to thaw it.", "Fades, or ends when a neighbor is used, the tile is shattered, or it is purified."),
+    HEXED("Hexed", "Keeps its power. Using it hexes Wren: ${Enemies.HEX_PCT}% of her max HP comes due ${Enemies.HEX_DELAY} turns later.", "Fades slowly, or ends when used, replaced, or purified. Purifying Wren lifts a hex she already carries."),
+    WILTED("Wilted", "Worth 0 power, though it still counts as a plain letter for forging. After one turn’s grace it spreads to a plain neighbor each turn.", "Copies share the countdown and wait a turn of their own. Spend or purify a tile to stop it spreading."),
+    WILDFIRE("Wildfire", "Zero power. Burns down one letter each enemy turn. A celestial tile holds it for a turn and goes out. At the bottom it hollows the row and inflicts ${Board.COAL_SCORCH} Scorch.", "Spend it to put it out. Oil and companions can’t cleanse it. Halo or New letters can.");
 
+    /** Fires that burn down their column. */
+    val coal: Boolean get() = this == SMOULDERING || this == WILDFIRE
 }
 
 /** The tiles a word changes without using them: stars that shadows put out, tiles that shattering rime hollows, stars that thaw. */
@@ -35,18 +40,21 @@ data class Tile(
     val resistant: Boolean = false,
     // Derived on read, never carried into a different square.
     val glowBonus: Int = 0,
+    /** A wilted tile in its turn of grace: it won't spread yet. */
+    val budding: Boolean = false,
 ) {
     val lit: Boolean get() = star != null
 
     /** The celestial tile whose bonus and effect it gives right now: none while it's frozen. */
     val shining: StarKind? get() = star.takeIf { !drained && hazard != Hazard.FROZEN }
 
-    /** Hollow, Drift, Smouldering and Shadow erase the tile’s attack contribution. */
-    val drained: Boolean get() = shadowed || hazard == Hazard.HOLLOWED || hazard == Hazard.SMOULDERING || hazard == Hazard.DRIFTING
+    /** Hollow, Drift, Wilt, fire and Shadow erase the tile’s attack contribution. */
+    val drained: Boolean get() = shadowed || hazard == Hazard.HOLLOWED || hazard?.coal == true ||
+        hazard == Hazard.DRIFTING || hazard == Hazard.WILTED
     val shadowed: Boolean get() = suppressed || hazard == Hazard.SHADOWED
     val forgingWeight: Int get() = when {
-        shadowed || hazard == Hazard.HOLLOWED || hazard == Hazard.SMOULDERING -> 0
-        hazard == Hazard.DRIFTING -> 4
+        shadowed || hazard == Hazard.HOLLOWED || hazard?.coal == true -> 0
+        hazard == Hazard.DRIFTING || hazard == Hazard.WILTED -> 4
         else -> 4 + Letters.forgeWeight(letter)
     }
 
@@ -54,6 +62,11 @@ data class Tile(
         get() = if (drained || shining == StarKind.AURORA) 0 else Letters.power(letter) + glowBonus
 
     val selectable: Boolean get() = hazard != Hazard.ROOTED && hazard != Hazard.FROZEN
+
+    /** Oil, salt and companions can't lift a sealed hazard or a wildfire. */
+    val sealed: Boolean get() = resistant || hazard == Hazard.WILDFIRE
+
+    fun cleansed(): Tile = copy(hazard = null, hazardTurns = 0, resistant = false, budding = false)
 }
 
 /**
@@ -112,7 +125,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
             val source = cells.filter { it in used } + cells.filter { it !in used }
             cells.forEachIndexed { row, dest ->
                 val tile = tiles[source[row]]
-                result[dest] = if (tile.hazard == Hazard.SMOULDERING) tile.copy(hazardTurns = coalTurns(dest)) else tile
+                result[dest] = if (tile.hazard?.coal == true) tile.copy(hazardTurns = coalTurns(dest)) else tile
             }
         }
         return copy(tiles = result)
@@ -158,7 +171,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
      */
     fun reshaped(shape: BoardShape, random: Random, playable: (Board) -> Boolean = { true }): Board {
         if (shape == this.shape) return this
-        val stars = tiles.filter { it.lit }.take(shape.size).map { it.copy(hazard = null, hazardTurns = 0, resistant = false) }
+        val stars = tiles.filter { it.lit }.take(shape.size).map { it.cleansed() }
         val slots = stars + List(shape.size - stars.size) { Tile(id = -1, letter = 'E') }
         return Board(slots, nextId).refill((stars.size until shape.size).toList(), random, playable = playable).shuffled(random)
     }
@@ -183,16 +196,16 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     fun withHazard(positions: Collection<Int>, hazard: Hazard, hazardTurns: Int = HAZARD_TURNS, resistant: Boolean = false): Board =
         copy(tiles = tiles.mapIndexed { i, t ->
             if (i !in positions) t else t.copy(
-                hazard = hazard, resistant = resistant,
-                hazardTurns = if (hazard == Hazard.SMOULDERING) coalTurns(i) else hazardTurns.coerceAtLeast(1),
+                hazard = hazard, resistant = resistant, budding = hazard == Hazard.WILTED,
+                hazardTurns = if (hazard.coal) coalTurns(i) else hazardTurns.coerceAtLeast(1),
             )
         })
 
-    fun clearHazards(): Board = copy(tiles = tiles.map { it.copy(hazard = null, hazardTurns = 0, resistant = false) })
+    fun clearHazards(): Board = copy(tiles = tiles.map { it.cleansed() })
 
     /** Cleanses just the tiles at [positions]. */
     fun clearHazards(positions: Collection<Int>): Board =
-        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.copy(hazard = null, hazardTurns = 0, resistant = false) else t })
+        copy(tiles = tiles.mapIndexed { i, t -> if (i in positions) t.cleansed() else t })
 
     /** The tiles next to [position] (up, down, left, right). */
     fun neighbors(position: Int): List<Int> {
@@ -218,6 +231,21 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         return result
     }
 
+    /**
+     * Wilt waits out its turn of grace, then each source spreads to one plain neighbor a turn. Copies inherit the
+     * countdown and wait a turn themselves.
+     */
+    fun spreadWilt(random: Random): Board {
+        val sources = tiles.indices.filter { tiles[it].hazard == Hazard.WILTED && !tiles[it].budding && tiles[it].hazardTurns > 1 }.shuffled(random)
+        var result = copy(tiles = tiles.map { if (it.budding) it.copy(budding = false) else it })
+        for (source in sources) {
+            val target = neighbors(source).filter { result.tiles[it].hazard == null && !result.tiles[it].lit }
+                .randomOrNull(random) ?: continue
+            result = result.withHazard(listOf(target), Hazard.WILTED, tiles[source].hazardTurns)
+        }
+        return result
+    }
+
     /** What using the tiles at [used] does to the tiles around them; with none used, what the end of the turn does. */
     fun reach(used: Collection<Int>): Reach {
         val rest = tiles.indices.filter { it !in used }
@@ -229,7 +257,7 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         )
     }
 
-    val cleanable: List<Int> get() = hazardPositions.filterNot { tiles[it].resistant }
+    val cleanable: List<Int> get() = hazardPositions.filterNot { tiles[it].sealed }
 
     fun withGlow(position: Int): Board =
         copy(tiles = tiles.mapIndexed { i, tile -> if (i == position) tile.copy(glow = true) else tile })
@@ -254,21 +282,29 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
 
     /** Read sources before writing destinations so adjoining coals advance exactly once. */
     fun advanceCoals(): Pair<Board, Int> {
-        val sources = tiles.indices.filter { tiles[it].hazard == Hazard.SMOULDERING }
+        val sources = tiles.indices.filter { tiles[it].hazard?.coal == true }
         if (sources.isEmpty()) return this to 0
         val next = tiles.toMutableList()
         fun hollow(p: Int) {
-            next[p] = tiles[p].copy(star = null, hazard = Hazard.HOLLOWED, hazardTurns = HAZARD_TURNS, resistant = false)
+            next[p] = tiles[p].copy(star = null, hazard = Hazard.HOLLOWED, hazardTurns = HAZARD_TURNS, resistant = false, budding = false)
         }
-        sources.forEach(::hollow)
+        // A celestial tile holds a wildfire back for a turn: the star is spent and the fire stays where it is.
+        val (held, falling) = sources.partition { p ->
+            tiles[p].hazard == Hazard.WILDFIRE && p + columns < size && tiles[p + columns].lit
+        }
+        falling.forEach(::hollow)
+        held.forEach { next[it + columns] = tiles[it + columns].copy(star = null) }
         var scorch = 0
-        for (p in sources) {
+        for (p in falling) {
             val below = p + columns
             if (below >= size - columns) {
                 if (below < size) hollow(below)
+                // A wildfire takes the plain letters of the bottom row with it.
+                if (tiles[p].hazard == Hazard.WILDFIRE) (size - columns until size)
+                    .filter { next[it].hazard == null && !next[it].lit }.forEach(::hollow)
                 scorch += COAL_SCORCH
             } else {
-                next[below] = tiles[below].copy(star = null, hazard = Hazard.SMOULDERING,
+                next[below] = tiles[below].copy(star = null, hazard = tiles[p].hazard, budding = false,
                     hazardTurns = coalTurns(below), resistant = tiles[p].resistant)
             }
         }
@@ -278,16 +314,19 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
     /** Surviving letters immediately below a coal after used and shattered tiles fall away. */
     fun smokeTargets(removed: Collection<Int>): Set<Int> = buildSet {
         for (p in tiles.indices) {
-            if (tiles[p].hazard != Hazard.SMOULDERING || p in removed) continue
+            if (tiles[p].hazard?.coal != true || p in removed) continue
             ((p + columns) until tiles.size step columns).firstOrNull { it !in removed }?.let { add(it) }
         }
     }
 
-    /** Counts every hazard down after the player's turn; one that reaches 0 fades from its tile. */
-    fun tickHazards(): Board = copy(tiles = tiles.map { t ->
+    /**
+     * Counts every hazard down after the player's turn; one that reaches 0 fades from its tile. A turn Wren loses
+     * [holdLures], since she had no chance to answer them.
+     */
+    fun tickHazards(holdLures: Boolean = false): Board = copy(tiles = tiles.map { t ->
         when {
-            t.hazard == null || t.hazard == Hazard.SMOULDERING -> t
-            t.hazardTurns <= 1 -> t.copy(hazard = null, hazardTurns = 0, resistant = false)
+            t.hazard == null || t.hazard.coal || (holdLures && t.hazard == Hazard.LURING) -> t
+            t.hazardTurns <= 1 -> t.cleansed()
             else -> t.copy(hazardTurns = t.hazardTurns - 1)
         }
     })
@@ -350,6 +389,10 @@ data class Board(val tiles: List<Tile>, val nextId: Long) {
         const val COAL_SCORCH = 8
         /** How many of your turns a hazard lasts unless its move says otherwise (roots set their own). */
         const val HAZARD_TURNS = 3
+        /** A hex waits several rounds for its letter to be used. */
+        const val HEX_TURNS = 5
+        /** Long enough for a wilt to spread twice after its turn of grace. */
+        const val WILT_TURNS = 4
         const val LURE_PCT = 4
         /** How many draws a board gets to become playable before the last one is accepted anyway. */
         const val PLAYABLE_TRIES = 6

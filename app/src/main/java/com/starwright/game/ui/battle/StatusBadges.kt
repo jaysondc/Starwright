@@ -98,6 +98,16 @@ enum class Glyph(val path: String) {
     SHADOW("M12 3a9 9 0 1 0 0 18Z M12 3a9 9 0 0 1 0 18"),
     SMOULDER("M5 18h14 M7 18c0-3 2-4 2-6 1.2 1 1.5 2 1.5 3 1-1.5 1.2-3 1-5 2.5 1.5 4.5 4 4.5 8"),
     THORN("M4 20c4-2 6-6 8-10s4-6 8-6 M8 15l-3-1 M11 10l-1-3 M15 7l1-3 M10 13l3 1"),
+    VENOM("M5 3.5c0 5 1.2 8 3.4 10 1.8-3 2-6.500 1.600-10 M19 3.500c0 5-1.200 8-3.400 10-1.800-3-2-6.500-1.600-10 M12 14.500c1.800 2.200 2.600 3.300 2.600 4.400a2.600 2.600 0 0 1-5.200 0c0-1.100.8-2.200 2.600-4.400Z"),
+    WOUND("M4 19C8 12 12 8 20 5 M7 11.500l4.500 4 M11 8l4.500 4 M15.500 5l3 3.500"),
+    HEX("M3 5h18L12 21Z M8 9.500c2.200-2 5.800-2 8 0-2.200 2-5.800 2-8 0Z M12 9.500h.01"),
+    WILTED("M9 21C9 13 9 7 14 7c2.600 0 3.500 1.600 3.500 3.500 M14 10.500c0 3 1.300 5 3.500 5s3.500-2 3.500-5c-2-1.300-5-1.300-7 0Z M9 15c-3-.4-4.600-2-5-4.800 3.200 0 5 1.800 5 4.800Z M16 19h.01 M19 20.500h.01"),
+    WILDFIRE("M12 2.500c3.400 3.500 5.800 5.700 5.800 9a5.800 5.800 0 0 1-11.600 0c0-2.500 2.200-3.600 2.900-6 1.300.9 1.900 1.800 2 3 .9-1.500 1.200-3.500.9-6Z M7.500 18.500l4.500 3.500 4.500-3.500"),
+    MIRROR("M12 2.500l7 9.500-7 9.500L5 12Z M9 12l4-5.500 M11 15.500l4-5.500"),
+    STASIS("M6 3h12 M6 21h12 M7.500 3c0 5 3 6.500 4.500 9-1.500 2.500-4.500 4-4.500 9 M16.500 3c0 5-3 6.500-4.500 9 1.500 2.500 4.500 4 4.500 9 M10.500 18h3"),
+    STUNNED("M12 2.500l1.500 3.800 4-.8-2.500 3.200 2.500 3.200-4-.8L12 15l-1.500-3.900-4 .8L9 8.700 6.500 5.500l4 .8Z M3 16.500c3.500 5 14.500 5 18 0"),
+    PETRIFIED("M5 8l4-4.500h7l3.500 5v7.500L16 20.500H8L4.500 15Z M12 3.500L10.500 9l3.500 3-2.500 4 1 4.500 M14 12l5-1.500"),
+    SHIFT("M4 9a8.500 8.500 0 0 1 15-2 M19.500 3v4.500H15 M20 15a8.500 8.500 0 0 1-15 2 M4.500 21v-4.500H9 M12 9.500l2.500 2.500-2.500 2.500L9.500 12Z"),
     // Not on the canvas sheet: Starwright-only states.
     ESCAPE("M4 12h11 M11 7l5 5-5 5 M19 4v16"),
     HALO("M12 7a9 4 0 1 0 .01 0 M12 13v8 M8 17h8"),
@@ -122,7 +132,7 @@ internal sealed interface Mark {
     val card: InfoCard
 
     data class Status(override val key: String, override val name: String, val glyph: Glyph, val family: StatusFamily, val count: String?, override val card: InfoCard) : Mark
-    data class Charm(val charm: com.starwright.game.logic.Charm, val enhanced: Boolean, override val card: InfoCard, val charge: Float? = null) : Mark {
+    data class Charm(val charm: com.starwright.game.logic.Charm, val enhanced: Boolean, override val card: InfoCard, val charge: Float? = null, val asleep: Boolean = false) : Mark {
         override val key get() = "charm:" + charm.name
         override val name get() = charm.label
     }
@@ -157,6 +167,11 @@ internal fun CharmMedal(mark: Mark.Charm, size: Dp = 24.dp) {
         drawCircle(Palette.BrassDark, radius = this.size.minDimension / 2, center = center + Offset(0f, 1.5.dp.toPx()))
         drawCircle(ring, radius = this.size.minDimension / 2)
         inset(2.dp.toPx()) { drawCharmIcon(mark.charm, true) }
+        if (mark.asleep) {
+            // Stasis: the medallion greys over under a small hourglass.
+            drawCircle(Palette.Night.copy(alpha = .68f), radius = this.size.minDimension / 2)
+            inset(this.size.width * .24f) { Glyph.STASIS.draw(this, StatusFamily.HOLD.color, stroke = 2.6f) }
+        }
         mark.charge?.let { c ->
             drawArc(Palette.Teal, -90f, 360f * c, useCenter = false, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
         }
@@ -238,6 +253,15 @@ internal fun EnemyMove.glyph(): Pair<Glyph, StatusFamily> = when (this) {
     is EnemyMove.Blight -> Glyph.BLIGHTED to StatusFamily.HURT
     is EnemyMove.Barbs -> Glyph.BARBS to StatusFamily.HURT
     is EnemyMove.Babble -> Glyph.BABBLE to StatusFamily.HOLD
+    is EnemyMove.Venom -> Glyph.VENOM to StatusFamily.HURT
+    is EnemyMove.Wound -> Glyph.WOUND to StatusFamily.HURT
+    is EnemyMove.Hex -> Glyph.HEX to StatusFamily.HURT
+    is EnemyMove.Wilt -> Glyph.WILTED to StatusFamily.HOLD
+    is EnemyMove.Wildfire -> Glyph.WILDFIRE to StatusFamily.HURT
+    is EnemyMove.Reflect -> Glyph.MIRROR to StatusFamily.GUARD
+    is EnemyMove.Stasis -> Glyph.STASIS to StatusFamily.HOLD
+    is EnemyMove.Stun -> Glyph.STUNNED to StatusFamily.HOLD
+    EnemyMove.Petrify -> Glyph.PETRIFIED to StatusFamily.HOLD
     EnemyMove.Rest -> Glyph.REST to StatusFamily.HOLD
 }
 
@@ -261,6 +285,11 @@ internal fun EnemyMove.hurts(): Boolean = when (this) {
     is EnemyMove.Blight -> damage > 0
     is EnemyMove.Barbs -> damage > 0
     is EnemyMove.Babble -> damage > 0
+    is EnemyMove.Hex -> damage > 0
+    is EnemyMove.Wilt -> damage > 0
+    is EnemyMove.Wildfire -> damage > 0
+    is EnemyMove.Stasis -> damage > 0
+    is EnemyMove.Venom, is EnemyMove.Wound, is EnemyMove.Stun -> true
     else -> false
 }
 

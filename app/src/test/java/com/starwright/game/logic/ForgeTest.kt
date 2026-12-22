@@ -40,8 +40,8 @@ class ForgeTest {
             for (kind in StarKind.entries) assertEquals(plain.forgingWeight, plain.copy(star = kind).forgingWeight)
             for (h in Hazard.entries) {
                 val expected = when (h) {
-                    Hazard.SHADOWED, Hazard.HOLLOWED, Hazard.SMOULDERING -> 0
-                    Hazard.DRIFTING -> 4
+                    Hazard.SHADOWED, Hazard.HOLLOWED, Hazard.SMOULDERING, Hazard.WILDFIRE -> 0
+                    Hazard.DRIFTING, Hazard.WILTED -> 4
                     else -> plain.forgingWeight
                 }
                 assertEquals("$letter with $h", expected, plain.copy(hazard = h).forgingWeight)

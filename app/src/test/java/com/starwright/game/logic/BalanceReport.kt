@@ -77,6 +77,9 @@ class BalanceReport {
                 Hazard.RIMED -> -2
                 Hazard.FROZEN -> -2
                 Hazard.SMOULDERING -> 8
+                Hazard.WILDFIRE -> 9
+                Hazard.WILTED -> 4
+                Hazard.HEXED -> -4
                 else -> 0
             }
         }
@@ -97,8 +100,10 @@ class BalanceReport {
             val tile = s.board[position]
             (if (tile.hazard != null) 3 else 0) - (if (tile.shining != null) 5 else 0)
         }
-        val clearedSources = s.selection.count { s.board[it].hazard in setOf(Hazard.SHADOWED, Hazard.BLIGHTED) }
-        return preview.totalDamage - hpWorth * (preview.cost + BattleEngine.lureBurst(s) + waiting * 0.5) +
+        val clearedSources = s.selection.count { s.board[it].hazard in setOf(Hazard.SHADOWED, Hazard.BLIGHTED, Hazard.WILTED, Hazard.WILDFIRE) }
+        // A hex is paid later, and a shining tile is worth more while a wound is open.
+        val closing = if (s.woundTurns > 0 && s.selectedTiles.any { it.shining != null }) s.wound * s.woundTurns else 0
+        return preview.totalDamage - hpWorth * (preview.cost + preview.hex * 0.9 - closing + BattleEngine.lureBurst(s) + waiting * 0.5) +
             3 * clearedSources + shatterValue + 3 * reach.thawing.size
     }
 
@@ -181,7 +186,7 @@ class BalanceReport {
                             if (BattleEngine.canUse(s, item)) s = BattleEngine.useItem(s, item)
                         }
                         if (s.heroHp * 2 <= s.heroMaxHp) use(Item.DEWDROP)
-                        if (s.board.tiles.count { it.hazard != null } >= 3) use(Item.LANTERN_OIL)
+                        if (s.board.tiles.count { it.hazard != null } >= 3 || s.venomTurns >= 2 || s.hexTurns == 1 || s.stasis > 1) use(Item.LANTERN_OIL)
                         if (turns == 1 && s.enemy.role != Role.REGULAR) use(Item.EMBER_VIAL)
                     }
                     val spelled = chooseWord(s, random, skill(chapter))
@@ -198,7 +203,7 @@ class BalanceReport {
                     val event = next.lastEnemy?.takeIf { it.id != s.lastEnemy?.id }
                     if (event != null && next.phase != Phase.VICTORY) {
                         enemyTurns++
-                        enemyDamage += event.damage + event.scorchTaken
+                        enemyDamage += event.damage + event.scorchTaken + event.venomTaken + event.woundTaken + event.hexTaken
                         if (count > 0 && (s.frozen || s.hushed)) skippedHazards++
                         val actual = BattleEngine.hazardTiles(event.move)
                         if (actual > 0) {

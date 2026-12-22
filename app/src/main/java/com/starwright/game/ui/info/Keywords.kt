@@ -6,6 +6,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import com.starwright.game.logic.Enemies
 import com.starwright.game.logic.Hazard
 import com.starwright.game.logic.Levels
 import com.starwright.game.logic.StarKind
@@ -93,6 +94,9 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     RIMED("Rimed", KeyColors.Cold, Hazard.RIMED.effect, listOf("Rime")),
     SMOULDERING("Smouldering", KeyColors.Hazard, Hazard.SMOULDERING.effect, listOf("Smoulder")),
     FROZEN("Frozen", KeyColors.Cold, Hazard.FROZEN.effect, listOf("Freeze")),
+    HEXED("Hexed", KeyColors.Hazard, Hazard.HEXED.effect, listOf("Hex", "hexes")),
+    WILTED("Wilted", KeyColors.Hold, Hazard.WILTED.effect, listOf("Wilt", "wilts")),
+    WILDFIRE("Wildfire", KeyColors.Hazard, Hazard.WILDFIRE.effect),
     WARD("Ward", KeyColors.Guard, "Blocks damage Wren would take, then fades."),
     BRACE("Brace", KeyColors.Guard, "Your next word deals less {damage}.", listOf("Braced")),
     HEAL("Heal", KeyColors.Heal, aliases = listOf("heal", "heals", "HP")),
@@ -115,6 +119,14 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     DAZED("Dazed", KeyColors.Hold, "Wren's next word deals *40%* less.", listOf("Daze")),
     MUTED("Muted", KeyColors.Hold, "Wren can't use items for a few turns. {Lantern Oil} still works.", listOf("Mute")),
     BARBS("Barbs", KeyColors.Hazard, "Each word Wren casts costs her some HP for a couple of turns. It can't knock her out."),
+    VENOM("Venom", KeyColors.Hazard, "Damage at the start of each of Wren's turns. Another dose adds its turns to the queue, up to *${Enemies.QUEUE_CAP}*. It can't knock her out."),
+    WOUND("Wound", KeyColors.Hazard, "Damage at the start of Wren's turn that grows by *${Enemies.WOUND_GROWTH}* each turn. Spend a shining celestial tile to close it. It can't knock her out."),
+    REFLECT("Reflect", KeyColors.Guard, "Each word that hurts the enemy breaks one mirror pane and returns damage. The finishing word costs nothing.", listOf("Mirror")),
+    STASIS("Stasis", KeyColors.Hold, "Wren's charms and companion do nothing for a few turns. {Lantern Oil}, {Clarity Salt} or a {Halo} wakes them."),
+    STUNNED("Stunned", KeyColors.Hold, "Wren loses her next turn. A {Ward} that takes the whole hit prevents it.", listOf("Stun")),
+    PETRIFIED("Petrified", KeyColors.Hold, "Wren loses *${Enemies.PETRIFY_TURNS}* turns and takes half damage until she wakes.", listOf("Petrify")),
+    STEADY("Steady", KeyColors.Heal, "Wren can't be {Stunned} or {Petrified} for a few turns."),
+    SHIFTING("Shifting weakness", KeyColors.Theme, "The words this enemy fears change as its health falls. The tab on the word bar always shows the current ones."),
     JUMBLE("Jumble", KeyColors.Hold, "Replaces random plain letters once. Celestial tiles and hazards stay intact."),
     BABBLE("Babble", KeyColors.Hold, "Plain tiles swap vowels for consonants, or the reverse when vowels are few."),
     HUSHED("Hushed", KeyColors.Hold, "The enemy skips its next move.", listOf("Hush")),
@@ -169,6 +181,17 @@ val Keyword.glyph: Pair<Glyph, StatusFamily>?
         Keyword.FROZEN -> Glyph.FROZEN to StatusFamily.COLD
         Keyword.THORNED -> Glyph.THORN to StatusFamily.HURT
         Keyword.BLIGHTED -> Glyph.BLIGHTED to StatusFamily.HURT
+        Keyword.HEXED -> Glyph.HEX to StatusFamily.HURT
+        Keyword.WILTED -> Glyph.WILTED to StatusFamily.HOLD
+        Keyword.WILDFIRE -> Glyph.WILDFIRE to StatusFamily.HURT
+        Keyword.VENOM -> Glyph.VENOM to StatusFamily.HURT
+        Keyword.WOUND -> Glyph.WOUND to StatusFamily.HURT
+        Keyword.REFLECT -> Glyph.MIRROR to StatusFamily.GUARD
+        Keyword.STASIS -> Glyph.STASIS to StatusFamily.HOLD
+        Keyword.STUNNED -> Glyph.STUNNED to StatusFamily.HOLD
+        Keyword.PETRIFIED -> Glyph.PETRIFIED to StatusFamily.HOLD
+        Keyword.STEADY -> Glyph.STEADFAST to StatusFamily.MEND
+        Keyword.SHIFTING -> Glyph.SHIFT to StatusFamily.POWER
         Keyword.WARD -> Glyph.WARD to StatusFamily.GUARD
         Keyword.BRACE -> Glyph.BRACE to StatusFamily.GUARD
         Keyword.SCORCHED -> Glyph.SCORCHED to StatusFamily.HURT

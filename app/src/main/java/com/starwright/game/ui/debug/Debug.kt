@@ -114,6 +114,8 @@ internal val SAMPLE_MOVES = listOf(
     EnemyMove.WindUp, EnemyMove.Scorch(6), EnemyMove.Daze(3), EnemyMove.Mend(8), EnemyMove.Harden(2), EnemyMove.Pilfer(),
     EnemyMove.Snuff(1), EnemyMove.Mute(2), EnemyMove.Blight(2), EnemyMove.Barbs(3), EnemyMove.Babble(3), EnemyMove.Babble(3, reroll = true),
     EnemyMove.Pilfer(stars = 1),
+    EnemyMove.Venom(4, 3, 5), EnemyMove.Wound(4, 3, 5), EnemyMove.Hex(2), EnemyMove.Wilt(1), EnemyMove.Wildfire(), EnemyMove.Reflect(3, 6),
+    EnemyMove.Stasis(2, 5), EnemyMove.Stun(6), EnemyMove.Petrify,
 )
 
 /** Word attacks for the animation tools, two for each call-out tier: (word, damage). Index = tier. */

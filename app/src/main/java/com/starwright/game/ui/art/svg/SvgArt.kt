@@ -29,7 +29,13 @@ import kotlin.math.sin
 /** Values for `var(name)` tokens; missing tokens count as 1 (on). */
 fun interface Tokens { operator fun get(name: String): Float }
 
-class SvgDoc internal constructor(val viewBox: RectF, internal val root: SvgNode)
+class SvgDoc internal constructor(val viewBox: RectF, internal val root: SvgNode) {
+    /** The moves this creature has effects drawn for. */
+    internal val gestures: Set<String> by lazy {
+        fun walk(n: SvgNode): List<String> = listOfNotNull(n.part?.gesture) + ((n as? SvgGroup)?.children?.flatMap(::walk) ?: emptyList())
+        walk(root).toSet()
+    }
+}
 
 internal class Anim(val name: String, val durMs: Float, val delayMs: Float, val easing: (Float) -> Float, val reverse: Boolean)
 

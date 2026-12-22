@@ -79,7 +79,7 @@ class ExpeditionRedrawTest {
             board.tiles.forEachIndexed { i, old ->
                 val tile = drawn.board[i]
                 assertNull(tile.hazard)
-                if (old.lit) assertEquals(old.copy(hazard = null, hazardTurns = 0), tile)
+                if (old.lit) assertEquals(old.cleansed(), tile)
                 else assertTrue(tile.id >= board.nextId)
             }
         }

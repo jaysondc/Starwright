@@ -756,7 +756,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val event = after.lastEnemy ?: return
         settle(after)
         playEnemy(event) { setBattle(after) }
-        if (after.phase == Phase.DEFEAT) runEnding() else _stage.update { it.copy(busy = false) }
+        when (after.phase) {
+            Phase.DEFEAT -> runEnding()
+            // Stunned or turned to stone, Wren loses her turn and the enemy moves again.
+            Phase.ENEMY_TURN -> { beat(350); runEnemyTurn() }
+            else -> _stage.update { it.copy(busy = false) }
+        }
     }
 
     /**
@@ -971,6 +976,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val turns = when (hazard) {
             Hazard.ROOTED -> 2
             Hazard.FROZEN -> Board.FREEZE_TURNS
+            Hazard.HEXED -> Board.HEX_TURNS
+            Hazard.WILTED -> Board.WILT_TURNS
             else -> Board.HAZARD_TURNS
         }
         s.copy(board = s.board.withHazard(targets, hazard, turns, resistant), selection = emptyList())

@@ -24,4 +24,4 @@ fun List<Charm>.tier(base: Charm, slots: Int): Int {
 
 val BattleState.healingPct get() = 100 + 25 * tier(Charm.SPRING_SCROLL)
 
-fun BattleState.tier(base: Charm) = charms.tier(base, enhancedCharmSlots)
+fun BattleState.tier(base: Charm) = activeCharms.tier(base, enhancedCharmSlots)

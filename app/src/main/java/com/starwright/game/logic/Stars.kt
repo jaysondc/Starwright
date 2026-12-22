@@ -8,7 +8,7 @@ enum class StarKind(val label: String, val damagePct: Int, val effect: String, v
     STAR(
         label = "Star",
         damagePct = 15,
-        effect = "+15% damage. Poisons for 2–5 damage before each of the next two enemy turns, based on enemy max HP.",
+        effect = "+15% damage. Poisons for 2–5 damage before each of the next two enemy turns, based on enemy max HP. More Stars queue more turns.",
         forgedBy = "Effective word length 6 or overkill.",
         flavor = "A letter that remembers being a star.",
     ),

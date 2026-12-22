@@ -36,7 +36,8 @@ class CreatureArtTest {
             assertTrue("mv" in classes)
             assertTrue(classes.any { it.startsWith("idl idl-") })
             for (move in enemy.pattern + enemy.phases.flatMap { it.pattern }) {
-                if ("fx fx-${move.rigName()}" !in classes) missing += "${enemy.id}/${move.rigName()}"
+                val gesture = move.rigName { "fx fx-$it" in classes }
+                if ("fx fx-$gesture" !in classes) missing += "${enemy.id}/$gesture"
             }
         }
         assertEquals(25, moves.size)

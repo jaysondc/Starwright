@@ -43,6 +43,24 @@ sealed interface EnemyMove {
     data class Barbs(val amount: Int, val damage: Int = 0) : EnemyMove
     /** Turns [tiles] plain vowels into consonants, or consonants into vowels when vowels are few. */
     data class Babble(val tiles: Int, val damage: Int = 0, val reroll: Boolean = false) : EnemyMove
+    /** Venom: [amount] at the start of each of Wren's turns for [turns] turns. Another dose adds its turns to the queue. */
+    data class Venom(val amount: Int, val turns: Int, val damage: Int = 0) : EnemyMove
+    /** An open wound: [amount] at the start of Wren's turn, growing each turn for [turns] turns. A shining tile closes it. */
+    data class Wound(val amount: Int, val turns: Int, val damage: Int = 0) : EnemyMove
+    /** Hexes [tiles] letters: they keep their power, but using one costs Wren dearly a few turns later. */
+    data class Hex(val tiles: Int, val damage: Int = 0) : EnemyMove
+    /** Wilts [tiles] letters: no power, and after a turn's grace the wilt spreads. */
+    data class Wilt(val tiles: Int, val damage: Int = 0) : EnemyMove
+    /** Starts [tiles] wildfires at the top of the board. Ordinary cleansing can't put them out. */
+    data class Wildfire(val tiles: Int = 1, val damage: Int = 0) : EnemyMove
+    /** Raises [panes] mirror panes: each word that hurts it breaks one and returns [amount] damage. */
+    data class Reflect(val panes: Int, val amount: Int) : EnemyMove
+    /** Wren's charms and companion sleep for [turns] of her turns. */
+    data class Stasis(val turns: Int, val damage: Int = 0) : EnemyMove
+    /** Hits, and Wren loses her next turn unless her ward takes the whole blow. */
+    data class Stun(val damage: Int) : EnemyMove
+    /** Turns Wren to stone: she loses two turns, but takes half damage meanwhile. */
+    data object Petrify : EnemyMove
     /** Does nothing: what a hushed enemy does instead of its move. Never in a pattern. */
     data object Rest : EnemyMove
 }
@@ -73,6 +91,15 @@ fun EnemyMove.intent(): String = when (this) {
     is EnemyMove.Blight -> "Blight $tiles tiles" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Barbs -> "Barbs $amount" + if (damage > 0) " · $damage" else ""
     is EnemyMove.Babble -> (if (reroll) "Jumble $tiles" else "Babble $tiles") + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Venom -> "Venom $amount × $turns" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Wound -> "Wound $amount × $turns" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Hex -> "Hex $tiles tile${if (tiles == 1) "" else "s"}" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Wilt -> "Wilt $tiles tile${if (tiles == 1) "" else "s"}" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Wildfire -> "Wildfire $tiles" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Reflect -> "Reflect $amount × $panes"
+    is EnemyMove.Stasis -> "Stasis $turns" + if (damage > 0) " · $damage" else ""
+    is EnemyMove.Stun -> "Stun · $damage"
+    EnemyMove.Petrify -> "Petrify 2"
     EnemyMove.Rest -> "Rest"
 }
 
@@ -119,6 +146,21 @@ fun EnemyMove.explain(): String = when (this) {
     is EnemyMove.Babble -> (if (reroll) "Replaces $tiles plain letters once, leaving stars and hazards untouched"
         else "Babbles: $tiles plain tiles swap vowels for consonants (or the reverse when vowels are few)") +
         if (damage > 0) ", and hits Wren for $damage." else "."
+    is EnemyMove.Venom -> "Envenoms Wren: $amount at the start of each of her next $turns turns. Another dose adds its turns to the queue" +
+        if (damage > 0) ", and this one hits her for $damage." else "."
+    is EnemyMove.Wound -> "Opens a wound: $amount at the start of Wren's turn, and ${Enemies.WOUND_GROWTH} more each turn, for $turns turns. A shining tile closes it" +
+        if (damage > 0) ". Also hits her for $damage." else "."
+    is EnemyMove.Hex -> "Hexes $tiles letter${if (tiles == 1) "" else "s"}: full power, but using one costs ${Enemies.HEX_PCT}% of Wren’s max HP ${Enemies.HEX_DELAY} turns later unless she's purified first" +
+        if (damage > 0) ". Hits Wren for $damage." else "."
+    is EnemyMove.Wilt -> "Wilts $tiles letter${if (tiles == 1) "" else "s"}: no power, and after one turn's grace it spreads to a plain neighbor each turn" +
+        if (damage > 0) ". Hits Wren for $damage." else "."
+    is EnemyMove.Wildfire -> "Starts ${if (tiles == 1) "a wildfire" else "$tiles wildfires"} at the top of the board. Oil can't cleanse it. Spend it, or let a celestial tile hold it for a turn" +
+        if (damage > 0) ". Hits Wren for $damage." else "."
+    is EnemyMove.Reflect -> "Raises $panes mirror pane${if (panes == 1) "" else "s"}: each word that hurts it breaks one and returns $amount damage. A finishing word costs nothing."
+    is EnemyMove.Stasis -> "Puts Wren's charms and companion to sleep for $turns of her turns" +
+        if (damage > 0) ", and hits her for $damage." else "."
+    is EnemyMove.Stun -> "Hits Wren for $damage and stuns her: she loses her next turn. A ward that takes the whole blow prevents it."
+    EnemyMove.Petrify -> "Turns Wren to stone: she loses two turns and takes half damage until she wakes. Freeze or hush the enemy to stop it."
     EnemyMove.Rest -> "No attack this turn."
 }
 
@@ -142,6 +184,13 @@ val EnemyMove.fixedDamage: Int
         is EnemyMove.Blight -> damage
         is EnemyMove.Barbs -> damage
         is EnemyMove.Babble -> damage
+        is EnemyMove.Venom -> damage
+        is EnemyMove.Wound -> damage
+        is EnemyMove.Hex -> damage
+        is EnemyMove.Wilt -> damage
+        is EnemyMove.Wildfire -> damage
+        is EnemyMove.Stasis -> damage
+        is EnemyMove.Stun -> damage
         else -> 0
     }
 
@@ -154,6 +203,16 @@ object Enemies {
     const val HIT_CAP_PCT = 50
     /** How many of Wren's turns Barbs last. */
     const val BARBS_TURNS = 2
+    /** A wound's bite grows by this much each turn. */
+    const val WOUND_GROWTH = 2
+    /** What a hexed letter costs when it comes due, as a share of Wren's max HP, and how many turns later. */
+    const val HEX_PCT = 12
+    const val HEX_DELAY = 3
+    /** The most turns of venom, wound, star poison or bleed that can queue. */
+    const val QUEUE_CAP = 6
+    const val PETRIFY_TURNS = 2
+    /** Turns Wren can't be stunned or petrified again after she recovers. */
+    const val STEADY_TURNS = 2
     /** Thick Hide at high tide (tide rhythm). */
     const val HIGH_TIDE_HIDE = 6
     /** Extra word damage at low tide (tide rhythm). */
@@ -236,7 +295,7 @@ data class EnemyDef(
     val blurb: String,
     val drops: DropTable,
     val role: Role = Role.REGULAR,
-    /** Words of this theme deal double to it (more than its chapter's theme). */
+    /** Words of this theme deal +50% to it (more than its chapter's theme). A phase can change it. */
     val weakness: WordTheme? = null,
     val traits: Traits = Traits(),
     /** A creature you win over rather than defeat: beating it recruits it (it doesn't dissolve). */
@@ -288,6 +347,15 @@ data class EnemyDef(
             is EnemyMove.Blight -> "Rot"
             is EnemyMove.Barbs -> "Hooks"
             is EnemyMove.Babble -> if (move.reroll) "Jumble" else "Riddle"
+            is EnemyMove.Venom -> "Venom"
+            is EnemyMove.Wound -> "Gash"
+            is EnemyMove.Hex -> "Curse"
+            is EnemyMove.Wilt -> "Withering"
+            is EnemyMove.Wildfire -> "Wildfire"
+            is EnemyMove.Reflect -> "Mirror"
+            is EnemyMove.Stasis -> "Stasis"
+            is EnemyMove.Stun -> "Concussion"
+            is EnemyMove.Petrify -> "Petrifaction"
             is EnemyMove.Rest -> "Rest"
         }
         val prefix = attackThemes[id] ?: name
@@ -301,12 +369,21 @@ data class EnemyDef(
 
     fun namedIntent(move: EnemyMove) = "${attackName(move)} · ${move.intent()}"
 
+    /** What it's weak to in [stage]: a phase can open a new weakness, or keep the one before it. */
+    fun weaknessAt(stage: Int): WordTheme? = phases.take(stage).mapNotNull { it.weakness }.lastOrNull() ?: weakness
+
+    /** Its weakness changes during the fight. */
+    val shifts: Boolean get() = phases.any { it.weakness != null }
+
     /** The stage an enemy at [hp] has reached: how many phase thresholds its health is at or below. */
     fun stageAt(hp: Int): Int = phases.count { hp * 100 <= it.atPct * maxHp }
 }
 
-/** A later stage: at or below [atPct]% of max HP it switches to [pattern] and [traits], saying [line]. */
-data class EnemyPhase(val atPct: Int, val pattern: List<EnemyMove>, val traits: Traits, val line: String)
+/**
+ * A later stage: at or below [atPct]% of max HP it switches to [pattern] and [traits], saying [line]. With a [weakness]
+ * its bonus words change too.
+ */
+data class EnemyPhase(val atPct: Int, val pattern: List<EnemyMove>, val traits: Traits, val line: String, val weakness: WordTheme? = null)
 
 /** The three acts of the night. Chapters are numbered across all of them (Act II starts at chapter 11). */
 enum class Act(val number: Int, val title: String) {
@@ -457,6 +534,15 @@ val EnemyMove.sigil: String get() = when (this) {
     is EnemyMove.Blight -> "☣"
     is EnemyMove.Babble -> "↭"
     EnemyMove.WindUp -> "↑"
+    is EnemyMove.Venom -> "∴"
+    is EnemyMove.Wound -> "⫽"
+    is EnemyMove.Hex -> "✴"
+    is EnemyMove.Wilt -> "❧"
+    is EnemyMove.Wildfire -> "♨"
+    is EnemyMove.Reflect -> "◇"
+    is EnemyMove.Stasis -> "⧗"
+    is EnemyMove.Stun -> "✸"
+    EnemyMove.Petrify -> "▣"
     EnemyMove.Rest -> "◌"
 }
 
