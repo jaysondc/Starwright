@@ -100,11 +100,7 @@ internal fun BoxScope.BattleFeedback(
     val act = stage.enemyAct
     val landed = act != null && enemyMs >= EnemyTiming.of(act.move).impactMs
     val words = when {
-        aim != null -> when {
-            aim.tier >= 3 -> "That belongs in the sky."
-            aim.word.length >= 5 -> "A fine find!"
-            else -> "That fits."
-        }
+        aim != null -> WrenCallouts.preview(state.enemy.id, state.turn, aim)
         landed && (state.turn + state.enemy.id.length) % 3 == 0 -> reply(state.enemy, act.move)
         else -> null
     }

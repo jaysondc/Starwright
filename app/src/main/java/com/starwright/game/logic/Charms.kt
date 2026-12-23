@@ -20,7 +20,8 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     WAYFARER_LEDGER("Wayfarer’s Ledger", "Upgrades Painter’s Ledger. A verb powers up the next word by 25%.", "", "Defeat the Chapter 14 guardian."),
     SPRING_SCROLL("Spring Scroll", "Healing is 25% stronger.", "", "Defeat the Chapter 15 guardian."),
     PRISM_STAFF("Prism Staff", "Upgrades Prism Chain. Celestial damage bonuses gain 20 percentage points and their poison and burn last longer.", "", "Defeat the Chapter 16 guardian."),
-    MOSS_FOX("Moss Fox", "Takes a form each battle, granting healing, retaliation, ailment resistance, attack power, or defense.", "", "Defeat the Chapter 17 guardian.", familiar = true),
+    // Shown as Pip, the rooks' gavel. The id stays MOSS_FOX because saves store it; [PIP] is the retired charm.
+    MOSS_FOX("Pip", "Winds up differently each battle, granting healing, retaliation, ailment resistance, attack power, or defense.", "", "Defeat the Chapter 17 guardian.", familiar = true),
     WELL_ATLAS("Well Atlas", "Upgrades Spring Scroll. Healing is 50% stronger.", "", "Defeat the Chapter 18 guardian."),
     TWIN_KEY("Twin Key", "Words with adjacent double letters deal 25% more damage.", "", "Defeat the Chapter 19 guardian."),
     ANCHOR_SCRIPT("Anchor Script", "Upgrades Stone Script. Wren’s tiles resist Hollow and Root. Freeze and Rime still apply.", "", "Defeat the Chapter 20 guardian."),

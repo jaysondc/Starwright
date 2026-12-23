@@ -1405,7 +1405,7 @@ object BattleEngine {
             if (absorbed > 0) append(" ($absorbed warded)")
             if (move is EnemyMove.Brace) append(". Your next word deals ${move.amount} less")
             if (enemyHeal > 0) append(" and heals $enemyHeal")
-            if (retaliation > 0) append(". Moss Fox retaliates for $retaliation")
+            if (retaliation > 0) append(". Pip retaliates for $retaliation")
             append(".")
             if (scorchTaken > 0) append(" Scorch burns for $scorchTaken.")
             if (venomTaken > 0) append(" Venom bites for $venomTaken.")
@@ -1491,7 +1491,7 @@ object BattleEngine {
             lastLightUsed = state.lastLightUsed || lastLight,
         )
         return if (hpAfterMove == 0)
-            indirectVictory(resolved, retaliation, "Moss Fox defeats $name with its retaliation.", random)
+            indirectVictory(resolved, retaliation, "Pip strikes back and defeats $name.", random)
         else if (resolved.phase == Phase.PLAYER_TURN && lostTurns > 0)
             loseTurn(resolved, lostTurns - 1, stony || (controlled && move == EnemyMove.Petrify))
         else resolved
