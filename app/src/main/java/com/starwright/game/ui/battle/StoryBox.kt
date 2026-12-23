@@ -79,9 +79,11 @@ import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.EnemyDef
 import com.starwright.game.logic.Line
 import com.starwright.game.logic.Speaker
+import com.starwright.game.ui.BrassMedallion
 import com.starwright.game.ui.Scene
 import com.starwright.game.ui.SceneKind
 import com.starwright.game.ui.adaptive.SplitMode
+import com.starwright.game.ui.drawChartGround
 import com.starwright.game.ui.art.drawCreature
 import com.starwright.game.ui.art.rememberCreature
 import com.starwright.game.ui.art.rememberFrameClock
@@ -320,23 +322,15 @@ private fun StoryBox(scene: Scene, line: Line, foe: EnemyDef, foeStage: Int, sho
     }
 }
 
-/** The chart behind the words: deepening night, faint orbits about the speaker and a scatter of stars. */
+/** The chart behind the words, its orbits centered on whoever is speaking. */
 private fun DrawScope.drawChart(voice: StoryVoice, medalX: Float, medal: Float, starlit: Float, seed: Int, now: Float) {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF1B2350), Palette.NightHigh, Color(0xFF0F1533))))
+    val y = medal / 2 - OVERHANG.toPx()
     val at = when (voice.side) {
-        StoryVoice.Side.LEFT -> Offset(medalX, medal / 2 - OVERHANG.toPx())
-        StoryVoice.Side.RIGHT -> Offset(size.width - medalX, medal / 2 - OVERHANG.toPx())
+        StoryVoice.Side.LEFT -> Offset(medalX, y)
+        StoryVoice.Side.RIGHT -> Offset(size.width - medalX, y)
         StoryVoice.Side.NONE -> Offset(size.width / 2, 0f)
     }
-    drawCircle(Brush.radialGradient(listOf(voice.color.copy(alpha = 0.16f + 0.12f * starlit), Color.Transparent), at, size.width * 0.5f), size.width * 0.5f, at)
-    for (i in 1..4) drawCircle(voice.color.copy(alpha = 0.13f - 0.02f * i), medal * (0.5f + 0.42f * i), at, style = Stroke(1.dp.toPx()))
-    for (i in 0 until 16) {
-        val x = hash(i, seed) * size.width
-        val y = hash(i, seed + 7) * size.height
-        val tw = 0.5f + 0.5f * sin(now * 0.0021f + i * 1.9f)
-        val r = (0.6f + hash(i, seed + 13) * 0.8f).dp.toPx()
-        drawCircle(Palette.GoldPale.copy(alpha = 0.10f + 0.16f * tw), r, Offset(x, y))
-    }
+    drawChartGround(voice.color, at, medal, seed, now, starlit)
 }
 
 /** The speaker's portrait in a brass rim. A new star shines out from behind its own. */
@@ -344,26 +338,11 @@ private fun DrawScope.drawChart(voice: StoryVoice, medalX: Float, medal: Float, 
 private fun Medallion(speaker: Speaker, who: EnemyDef, foeStage: Int, voice: StoryVoice, kind: SceneKind, talking: Boolean, clock: State<Float>, modifier: Modifier) {
     val pop = remember(voice) { Animatable(0f) }
     LaunchedEffect(voice) { pop.animateTo(1f, tween(180, easing = LinearOutSlowInEasing)) }
-    Box(modifier.graphicsLayer { alpha = pop.value; val k = 0.92f + 0.08f * pop.value; scaleX = k; scaleY = k }) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = size.minDimension / 2
-            if (voice.starlit) {
-                val spin = clock.value * 0.00012f
-                drawCircle(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.55f), Color.Transparent), center, r * 1.5f), r * 1.5f)
-                drawPath(starPath(center.x, center.y, r * 1.2f, r * 0.94f, points = 12, spin = spin), Palette.Gold.copy(alpha = 0.75f))
-            }
-            // Lip, rim, engraved ring, night.
-            drawCircle(Palette.BrassDark, r, center + Offset(0f, 3.dp.toPx()))
-            drawCircle(Brush.verticalGradient(listOf(Palette.IvoryLight, Palette.Brass, Palette.BrassDark)), r)
-            drawCircle(voice.color, r - 3.5.dp.toPx())
-            drawCircle(Brush.radialGradient(listOf(Palette.Dusk, Palette.Night), Offset(center.x, center.y * 0.8f), r), r - 5.5.dp.toPx())
-        }
-        Box(Modifier.fillMaxSize().padding(5.5.dp).clip(CircleShape)) {
-            if (speaker == Speaker.WREN) {
-                WrenFigure(Modifier.fillMaxSize().padding(2.dp), clip = wrenMood(kind), headOnly = true, talking = talking)
-            } else {
-                CreatureBust(who, foeStage, Modifier.fillMaxSize(), hop = { if (talking) abs(sin(clock.value * 0.011f)) * 1.6f else 0f })
-            }
+    BrassMedallion(voice.color, modifier.graphicsLayer { alpha = pop.value; val k = 0.92f + 0.08f * pop.value; scaleX = k; scaleY = k }, voice.starlit) {
+        if (speaker == Speaker.WREN) {
+            WrenFigure(Modifier.fillMaxSize().padding(2.dp), clip = wrenMood(kind), headOnly = true, talking = talking)
+        } else {
+            CreatureBust(who, foeStage, Modifier.fillMaxSize(), hop = { if (talking) abs(sin(clock.value * 0.011f)) * 1.6f else 0f })
         }
     }
 }
@@ -373,7 +352,7 @@ private fun Medallion(speaker: Speaker, who: EnemyDef, foeStage: Int, voice: Sto
  * It matches the battle, so a finale in its second phase shows its second look. [hop] lifts it, in dp.
  */
 @Composable
-private fun CreatureBust(who: EnemyDef, foeStage: Int, modifier: Modifier, whole: Boolean = false, hop: () -> Float = { 0f }) {
+internal fun CreatureBust(who: EnemyDef, foeStage: Int, modifier: Modifier, whole: Boolean = false, hop: () -> Float = { 0f }) {
     val creature = rememberCreature(who)
     val clock = rememberFrameClock()
     val idle = rememberIdlePhase()

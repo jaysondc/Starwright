@@ -60,6 +60,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.EnemyDef
 import com.starwright.game.logic.Role
@@ -159,22 +163,20 @@ private fun AchievementBanner(vm: GameViewModel) {
         Row(
             Modifier
                 .graphicsLayer { translationY = (slide.value - 1f) * 140.dp.toPx(); alpha = slide.value.coerceIn(0f, 1f) }
-                .background(Palette.NightHigh, RoundedCornerShape(18.dp))
-                .border(1.5.dp, Palette.Gold, RoundedCornerShape(18.dp))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .widthIn(max = 460.dp).clip(RoundedCornerShape(24.dp))
+                .drawBehind { drawChartGround(Palette.Gold, Offset(36.dp.toPx(), size.height / 2), 48.dp.toPx(), 9, 0f, 0.6f) }
+                .border(1.5.dp, Palette.Gold.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+                .padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val tierColor = Palette.tier(current.tier, current.achievement.isLadder)
-            Canvas(Modifier.size(30.dp)) {
-                val r = size.minDimension / 2
-                drawPath(starPath(center.x, center.y, r, r * 0.38f), tierColor)
-            }
-            Spacer(Modifier.width(10.dp))
+            BrassMedallion(tierColor, Modifier.size(48.dp), starlit = true) { StarEmblem(tierColor) }
+            Spacer(Modifier.width(14.dp))
             Column {
-                Text("Achievement unlocked", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Text(current.title, color = tierColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(current.achievement.describe(current.tier), color = Palette.Mist, fontSize = 12.sp)
-                current.reward?.let { Text("New charm: ${it.label}", color = Palette.Teal, fontSize = 12.sp) }
+                ChartEyebrow("Achievement unlocked")
+                Text(current.title, color = tierColor, fontFamily = com.starwright.game.ui.theme.Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 21.sp)
+                Text(current.achievement.describe(current.tier), color = Palette.Mist, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 17.sp)
+                current.reward?.let { Text("New charm: ${it.label}", color = Palette.Teal, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
             }
         }
     }

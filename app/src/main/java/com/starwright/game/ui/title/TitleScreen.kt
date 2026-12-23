@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -156,9 +157,11 @@ fun TitleScreen(vm: GameViewModel) {
                     horizon = c.positionInRoot().y + c.size.height * 0.66f
                 })
             }
-            val words: @Composable () -> Unit = { TitleWords(vm, progress, xp) }
+            // A phone on its side is short: a smaller name leaves room for the buttons.
+            val short = wide && screenH < 480.dp
+            val words: @Composable () -> Unit = { TitleWords(vm, progress, xp, when { short -> 210.dp; !wide && screenH < 600.dp -> 230.dp; else -> 340.dp }) }
             val actions: @Composable () -> Unit = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (short) 10.dp else 18.dp)) {
                     NextCard(vm, progress, paused, ready, pulse)
                     Row(horizontalArrangement = Arrangement.spacedBy(if (wide) 22.dp else 28.dp)) {
                         RoundButton("Chart", P_CHART, enabled = ready, onClick = vm::openMap)
@@ -175,8 +178,8 @@ fun TitleScreen(vm: GameViewModel) {
                         camp(Modifier.widthIn(max = minOf(screenH * 1.1f, 520.dp)).fillMaxWidth())
                     }
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = if (short) 6.dp else 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 16.dp, Alignment.CenterVertically),
                     ) {
                         words()
                         actions()
@@ -187,10 +190,13 @@ fun TitleScreen(vm: GameViewModel) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     ChapterArc(progress, Modifier.padding(top = 18.dp).widthIn(max = 420.dp).fillMaxWidth().height(minOf(120.dp, screenH * 0.14f)))
                     Column(
-                        Modifier.weight(1f).widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        Modifier.heightIn(max = screenH * 0.42f).widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) { words() }
-                    camp(Modifier.widthIn(max = minOf(screenH * 0.46f, 520.dp)).fillMaxWidth())
+                    // With little room the camp gives way, never the name or the buttons.
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        if (maxHeight > 56.dp) camp(Modifier.widthIn(max = minOf(screenH * 0.46f, 520.dp, maxHeight * 2f)).fillMaxWidth())
+                    }
                     Box(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)) { actions() }
                     Credits()
                 }
@@ -253,7 +259,7 @@ private fun ChapterArc(p: TitleProgress, modifier: Modifier) {
 /** The logo (a long press opens Debug in debug builds), where the story stands, and three chips. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun TitleWords(vm: GameViewModel, p: TitleProgress, xp: Int) {
+private fun TitleWords(vm: GameViewModel, p: TitleProgress, xp: Int, logo: Dp) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val name = Modifier.then(
             if (BuildConfig.DEBUG) Modifier.combinedClickable(onClickLabel = null, onLongClickLabel = "Open Debug", onLongClick = vm::openDebug, onClick = {})
@@ -261,7 +267,7 @@ private fun TitleWords(vm: GameViewModel, p: TitleProgress, xp: Int) {
         )
         Image(
             painterResource(R.drawable.logo_starwright), contentDescription = "Starwright",
-            modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth().then(name), contentScale = ContentScale.FillWidth,
+            modifier = Modifier.widthIn(max = logo).fillMaxWidth().then(name), contentScale = ContentScale.FillWidth,
         )
     }
     val line = when {
@@ -378,7 +384,7 @@ private fun RoundButton(label: String, icon: String, enabled: Boolean = true, on
 private val BrassShadow = Color(0xFFB0831F)
 private const val P_CHART = "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z M9 3v15 M15 6v15"
 private const val P_CODEX = "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z M4 19V5 M9 8h6"
-private const val P_GEAR = "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+internal const val P_GEAR = "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
 
 private fun roman(n: Int) = listOf("", "I", "II", "III", "IV")[n.coerceIn(0, 4)]
 

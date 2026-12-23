@@ -166,14 +166,16 @@ internal fun BestiaryPage(stats: Stats, beaten: Set<String>, onBack: () -> Unit,
             Act.entries.filter { a -> Campaign.chapters.any { it.act == a } }.forEach { a ->
                 val reachable = Campaign.chapters.any { it.act == a && Campaign.isChapterOpen(it, beaten) }
                 val on = a == act
-                Text(
-                    (if (reachable) "" else "🔒 ") + "Act ${"I".repeat(a.number)} · ${a.title}",
-                    color = if (on) Palette.Ink else if (reachable) Palette.GoldPale else Palette.Mist,
-                    fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.height(34.dp).background(if (on) Palette.Teal else Palette.NightHigh, RoundedCornerShape(17.dp))
-                        .border(1.dp, if (on) Palette.Teal else Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(17.dp))
+                val ink = if (on) Palette.Ink else if (reachable) Palette.GoldPale else Palette.Mist
+                Row(
+                    Modifier.heightIn(min = 36.dp).background(if (on) Palette.Teal else Palette.NightHigh, RoundedCornerShape(50))
+                        .border(1.dp, if (on) Palette.Teal else Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(50))
                         .clickable(enabled = reachable) { act = a }.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (!reachable) Icon24("M6 11V8a6 6 0 0 1 12 0v3 M5 11h14v10H5Z", ink, 15.dp, 2f)
+                    Text("Act ${"I".repeat(a.number)} · ${a.title}", color = ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
         }
         val seals = Campaign.chapters.filter { it.act == act }.flatMap { it.battles }.filter { it.role == Role.ELITE }

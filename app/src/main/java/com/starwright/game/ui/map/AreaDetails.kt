@@ -1,8 +1,6 @@
 package com.starwright.game.ui.map
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -11,6 +9,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.starwright.game.logic.*
+import com.starwright.game.ui.ChartButton
+import com.starwright.game.ui.ChartDialog
+import com.starwright.game.ui.ChartEyebrow
+import com.starwright.game.ui.ChartText
+import com.starwright.game.ui.ChartWell
+import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 
 internal fun Chapter.masteryRule(): String = buildString {
@@ -42,41 +46,42 @@ internal fun AreaDetails(chapter: Chapter, history: ExpeditionHistory, close: ()
     val strip = com.starwright.game.ui.art.svg.StripArt.info(androidx.compose.ui.platform.LocalContext.current, chapter.number)
     val progress = history.progress
     val records = history.areas[chapter.number] ?: AreaRecords()
-    AlertDialog(
-        onDismissRequest = close,
-        containerColor = Palette.NightHigh,
-        title = { Text(chapter.title, color = Palette.GoldPale, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(if (chapter.number in progress.mastered) "◆ Mastered" else "◇ How to master",
-                    color = Palette.Gold, fontWeight = FontWeight.Bold)
-                Text(chapter.masteryRule(), color = Palette.GoldPale)
-                if (strip != null && chapter.number in progress.relit) {
-                    Text("✦ ${strip.constellation} · ${strip.stars} stars", color = Palette.Gold)
-                    chapter.battles.singleOrNull { it.role == Role.ELITE }?.let {
-                        val lit = (history.stats.defeated[it.id] ?: 0) > 0
-                        Text(if (lit) "◆ Hidden star · ${it.name}" else "◇ Hidden star · defeat ${it.name}", color = Palette.Mist)
-                    }
+    val mastered = chapter.number in progress.mastered
+    ChartDialog(
+        chapter.title, close, eyebrow = "Chapter ${chapter.number} records", hue = Palette.Gold, starlit = mastered,
+        emblem = { Text("${chapter.number}", color = Palette.GoldPale, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 30.sp) },
+        actions = { ChartButton("Back to the chart", true, Modifier.fillMaxWidth(), close) },
+    ) {
+        ChartWell {
+            ChartEyebrow(if (mastered) "◆ Mastered" else "◇ How to master")
+            ChartText(chapter.masteryRule())
+            if (strip != null && chapter.number in progress.relit) {
+                ChartText("✦ ${strip.constellation} · ${strip.stars} stars", color = Palette.Gold)
+                chapter.battles.singleOrNull { it.role == Role.ELITE }?.let {
+                    val lit = (history.stats.defeated[it.id] ?: 0) > 0
+                    ChartText(if (lit) "◆ Hidden star · ${it.name}" else "◇ Hidden star · defeat ${it.name}", color = Palette.Mist)
                 }
-                HorizontalDivider(color = Palette.Dusk)
-                Text("Completed expeditions", color = Palette.Mint, fontWeight = FontWeight.Bold)
-                for ((label, value) in records.rows()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(label, Modifier.weight(1.2f), color = Palette.Mist, fontSize = 13.sp)
-                        Text(value, Modifier.weight(1f), color = Palette.GoldPale, textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
-                    }
-                }
-                HorizontalDivider(color = Palette.Dusk)
-                Text("Equipment milestones", color = Palette.Gold, fontWeight = FontWeight.Bold)
-                if (progress.guardianGear && progress.mastered.isNotEmpty()) {
-                    Text("Diamond collection · ${progress.mastered.size}/30", color = Palette.Mint)
-                    for ((count, reward) in com.starwright.game.logic.Mastery.milestones) {
-                        Text("${if (progress.mastered.size >= count) "◆" else "◇"} $count · $reward", color = Palette.GoldPale)
-                    }
-                }
-                for (line in progress.milestones()) Text(line, color = Palette.GoldPale)
             }
-        },
-        confirmButton = { TextButton(onClick = close) { Text("Back to chart", color = Palette.Gold) } },
-    )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChartEyebrow("Completed expeditions")
+            for ((label, value) in records.rows()) {
+                val empty = value == "No record" || value == "Not yet" || value == "0"
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(label, Modifier.weight(1.2f), color = Palette.Mist, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(value, Modifier.weight(1f), color = if (empty) Palette.Mist else Palette.GoldPale, fontSize = 14.sp, textAlign = TextAlign.End, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+        ChartWell {
+            ChartEyebrow("Equipment milestones")
+            if (progress.guardianGear && progress.mastered.isNotEmpty()) {
+                ChartText("Diamond collection · ${progress.mastered.size}/30", color = Palette.Mint)
+                for ((count, reward) in com.starwright.game.logic.Mastery.milestones) {
+                    ChartText("${if (progress.mastered.size >= count) "◆" else "◇"} $count · $reward")
+                }
+            }
+            for (line in progress.milestones()) ChartText(line)
+        }
+    }
 }

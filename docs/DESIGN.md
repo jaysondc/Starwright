@@ -653,6 +653,18 @@ the scene's longest line at the player's text size.
 The title card shows elites, required fights and guardians inside turning orbits. Wren's bubble in battle is a small tag
 in the same style.
 
+**Chart cards** (`ui/ChartCard.kt`). Everything that stops to ask or tell the player something shares the story box's
+look: settings, chapter records, the fork, leaving a battle, giving up mastery, starting a run over, resetting progress,
+a treasure found, defeat. The win recap, the loot strip on the walk and the achievement banner use the same ground.
+
+- A brass medallion over the top edge says what the card is about (a foe, Wren, a charm). On a short screen it sits
+  beside the title.
+- Only the middle scrolls. The title and the buttons always show, with the way on at the bottom right.
+- One gold button, and never for the choice that costs something: "Keep this run" is gold, "Start over" is outlined.
+- The win recap opens under the characters, or over the board when the board is beside them. The defeat card always says
+  what was spent, how many revival stars are left and whether mastery is still possible.
+- On the title screen the camp gives up its space before the logo or the buttons do.
+
 **Story.** The scripts in `docs/ACT_*_CHAPTER_*.md` are the source. After editing one, run `python3 tools/story_script.py`
 to rebuild `StoryDusk.kt`, `StoryMidnight.kt` and `StoryDawn.kt` (`--check` only compares; `StoryTest` also fails on a
 mismatch). Lines shared by every foe are in `Story.kt`, from `STORY_PLAYBACK.md`: one line on a loss or a retreat, never
