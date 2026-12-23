@@ -48,7 +48,7 @@ internal fun WordChime(aim: WordPreview?) {
 @Composable
 internal fun BoxScope.BattleFeedback(
     state: BattleState, stage: Stage, aim: WordPreview?, enemyMs: Float, walk: Float,
-    loot: List<Item>, heroX: Float, enemyX: Float, ground: Float, onSkip: () -> Unit = {},
+    loot: List<Item>, heroX: Float, enemyX: Float, ground: Float, height: Float, onSkip: () -> Unit = {},
 ) {
     val victory = stage.scene?.kind == SceneKind.VICTORY
     val drop = remember(state.enemy.id) { Animatable(0f) }
@@ -74,10 +74,12 @@ internal fun BoxScope.BattleFeedback(
     val warning = remember(state, aim, stage.busy) { if (stage.busy) null else Warnings.of(state, aim) }
     val words = warning ?: aim?.let { WrenCallouts.preview(state.enemy.id, state.turn, it) } ?: stage.remark
     if (words != null && stage.scene == null) {
-        Text(words, color = Palette.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.BottomStart).graphicsLayer {
-                translationX = (heroX - size.width / 2).coerceAtLeast(0f)
-            }.background(if (warning != null) Palette.Rose else Palette.GoldPale, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
+        // Wren's own words. A warning turns the bubble rose.
+        WrenAside(words, Modifier.align(Alignment.TopStart).graphicsLayer {
+            translationX = (heroX - size.width / 2).coerceAtLeast(0f)
+            // Just under her feet. A short stage has less room than that, so it rests on the bottom edge there.
+            translationY = minOf(ground + 18.dp.toPx(), height - 4.dp.toPx() - size.height)
+        }, color = if (warning != null) Palette.Rose else Palette.Teal)
     }
     val speed = LocalTileSettings.current.speed
     stage.strike?.takeIf { it.id == state.lastStrike?.id }?.let { cast ->

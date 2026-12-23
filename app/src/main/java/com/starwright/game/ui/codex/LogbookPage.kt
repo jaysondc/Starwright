@@ -21,9 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +48,9 @@ import com.starwright.game.logic.Levels
 import com.starwright.game.logic.OverkillGrade
 import com.starwright.game.logic.Stats
 import com.starwright.game.logic.WordRecord
+import com.starwright.game.ui.ChartActions
+import com.starwright.game.ui.ChartDialog
+import com.starwright.game.ui.ChartText
 import com.starwright.game.ui.art.wren.WrenFigure
 import com.starwright.game.ui.battle.TierIcon
 import com.starwright.game.ui.battle.TIER_NAMES
@@ -124,13 +125,15 @@ internal fun LogbookPage(
             )
         }
     }
-    if (confirmReset) AlertDialog(
-        onDismissRequest = { confirmReset = false },
-        title = { Text("Reset progress?") },
-        text = { Text("Every battle will be locked again except the first, Wren goes back to level 1, and her items go back to one of each.") },
-        confirmButton = { TextButton(onClick = { onReset(); confirmReset = false }) { Text("Reset", color = Palette.Rose) } },
-        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
-    )
+    if (confirmReset) ChartDialog(
+        "Reset progress?", { confirmReset = false }, hue = Palette.Rose,
+        emblem = { WrenFigure(Modifier.fillMaxSize().padding(2.dp), clip = "strained", headOnly = true) },
+        // Gold is the safe way out here.
+        actions = { ChartActions("Keep my progress", { confirmReset = false }, "Reset") { onReset(); confirmReset = false } },
+    ) {
+        ChartText("Every battle will be locked again except the first, Wren goes back to level 1, and her items go back to one of each.")
+        ChartText("This can't be undone.", color = Palette.Rose)
+    }
 }
 
 @Composable
@@ -173,7 +176,7 @@ private fun WrenCard(xp: Int, beaten: Set<String>) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("♥", Palette.Mint, stats.maxHp.toString(), "Max HP", Modifier.weight(1f))
+            StatTile("♥\uFE0E", Palette.Mint, stats.maxHp.toString(), "Max HP", Modifier.weight(1f))
             StatTile("★", Palette.Gold, "+${stats.focusPct}%", "Focus", Modifier.weight(1f))
             StatTile("◈", Color(0xFF7FB6FF), stats.guard.toString(), "Guard", Modifier.weight(1f))
             StatTile("☾", Palette.Silver, stats.moonlight.toString(), "Moonlight", Modifier.weight(1f))

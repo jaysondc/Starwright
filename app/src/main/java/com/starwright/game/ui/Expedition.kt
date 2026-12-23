@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.starwright.game.logic.*
+import com.starwright.game.ui.codex.drawMedallion
 import com.starwright.game.ui.theme.Palette
 
 @Composable
@@ -21,36 +22,46 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
     val pending by vm.tent.collectAsStateWithLifecycle()
     val replacement by vm.confirmArea.collectAsStateWithLifecycle()
     val fork by vm.atFork.collectAsStateWithLifecycle()
-    if (replacement != null) AlertDialog(
-        onDismissRequest = { vm.confirmArea.value = null },
-        title = { Text("Abandon this expedition?") },
-        text = { Text("Setting out again ends the paused expedition. You’ll restart at fight one. Spent items stay spent. Canceling preparation keeps your current run.") },
-        confirmButton = { TextButton(vm::confirmReplacement) { Text("Prepare another run") } },
-        dismissButton = { TextButton({ vm.confirmArea.value = null }) { Text("Cancel") } },
-    )
+    if (replacement != null) ChartDialog(
+        "Abandon this expedition?", { vm.confirmArea.value = null }, hue = Palette.Rose,
+        emblem = { com.starwright.game.ui.art.wren.WrenFigure(Modifier.fillMaxSize().padding(2.dp), clip = "strained", headOnly = true) },
+        actions = { ChartActions("Keep this run", { vm.confirmArea.value = null }, "Start over", vm::confirmReplacement) },
+    ) {
+        ChartText("Setting out again ends the paused expedition. You’ll restart at fight one, and spent items stay spent.")
+        ChartText("Canceling preparation keeps your current run.", color = Palette.Mist)
+    }
     val status by vm.expeditionStatus.collectAsStateWithLifecycle()
-    if (fork) AlertDialog(
-        onDismissRequest = vm::pauseBattle,
-        title = { Text("Choose your path") },
-        text = {
-            Text("${status?.detour.orEmpty()}\n\nThe elite gives extra XP, a guaranteed supply and a Halo if there’s room. Once chosen, it must be beaten before the guardian. " +
-                "You have ${status?.stars} revival stars left.\n\n" +
-                if (status?.eligible == true) "Going straight to the guardian gives up mastery this run."
-                else status?.mastery.orEmpty(), modifier = Modifier.verticalScroll(rememberScrollState()))
-        },
-        confirmButton = { TextButton({ vm.choosePath(true) }) { Text("Face elite") } },
-        dismissButton = { TextButton({ vm.choosePath(false) }) { Text("Go to guardian") } },
-    )
+    if (fork) ChartDialog(
+        "Choose your path", vm::pauseBattle, eyebrow = "The road splits", hue = Palette.Teal,
+        emblem = { com.starwright.game.ui.art.wren.WrenFigure(Modifier.fillMaxSize().padding(2.dp), headOnly = true) },
+        actions = { ChartButton("Pause and decide later", false, Modifier.fillMaxWidth(), vm::pauseBattle) },
+    ) {
+        ChartChoice(
+            "Face the elite", "${status?.detour.orEmpty()} Win for extra XP, a guaranteed supply and a Halo if there’s room. Once chosen, it must be beaten before the guardian.",
+            Palette.Rose, { drawFourPoint(it) },
+        ) { vm.choosePath(true) }
+        ChartChoice(
+            "Go to the guardian", if (status?.eligible == true) "Straight on. This gives up mastery for this run." else "Straight on. ${status?.mastery.orEmpty()}.",
+            Palette.Teal, { drawOnward(it) },
+        ) { vm.choosePath(false) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            RevivalStars(status?.stars ?: 0)
+            ChartText("Revival stars left: ${status?.stars ?: 0}", color = Palette.Mist)
+        }
+    }
     val treasure by vm.found.collectAsStateWithLifecycle()
     val stage by vm.stage.collectAsStateWithLifecycle()
     val entering = stage.scene?.let { it.kind == SceneKind.INTRO && it.index < 0 } == true
     treasure?.takeUnless { entering }?.let { charm ->
-        AlertDialog(
-            onDismissRequest = { vm.found.value = null },
-            title = { Text("Treasure found · ${charm.label}") },
-            text = { Text("${charm.description}\n\nAvailable when you next prepare for battle.") },
-            confirmButton = { TextButton({ vm.found.value = null }) { Text("Stow away") } },
-        )
+        val stow = { vm.found.value = null }
+        ChartDialog(
+            charm.label, stow, eyebrow = "Treasure found", hue = Palette.Gold, starlit = true,
+            emblem = { Canvas(Modifier.fillMaxSize().padding(8.dp)) { drawMedallion(charm, true) } },
+            actions = { ChartButton("Stow it away", true, Modifier.fillMaxWidth(), stow) },
+        ) {
+            ChartWell { ChartEyebrow("What it does"); ChartText(charm.description) }
+            ChartText("Ready to wear when you next prepare at the tent.", Modifier.fillMaxWidth(), Palette.Mist, androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
     val visit = pending ?: return
     val chapter = requireNotNull(Campaign.chapter(visit.area))
@@ -61,3 +72,18 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         close = { vm.tent.value = null }, depart = vm::depart)
 }
 
+
+/** A four-point star, for the harder road. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFourPoint(color: Color) =
+    drawPath(com.starwright.game.ui.art.starPath(center.x, center.y, size.minDimension * .34f, size.minDimension * .13f), color)
+
+/** An arrow straight on. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOnward(color: Color) {
+    val r = size.minDimension * .24f
+    val cap = androidx.compose.ui.graphics.StrokeCap.Round
+    fun at(x: Float, y: Float) = center + androidx.compose.ui.geometry.Offset(x * r, y * r)
+    val w = size.minDimension * .08f
+    drawLine(color, at(-1f, 0f), at(1f, 0f), w, cap)
+    drawLine(color, at(.3f, -.7f), at(1f, 0f), w, cap)
+    drawLine(color, at(.3f, .7f), at(1f, 0f), w, cap)
+}

@@ -10,14 +10,20 @@ import com.starwright.game.ui.art.rememberFrameClock
 
 /**
  * Wren on her own, outside battle: the whole figure standing on the bottom of the box (title, menus), or just her
- * head and scarf for portraits (dialogue, the logbook). [clip] is any of the rig's clips, looped.
+ * head and scarf for portraits (dialogue, the logbook). [clip] is any of the rig's clips, looped. [talking] moves her mouth.
  */
 @Composable
-fun WrenFigure(modifier: Modifier = Modifier, clip: String = "composed", headOnly: Boolean = false, live: WrenLive? = null, skin: com.starwright.game.logic.StaffSkin? = null) {
+fun WrenFigure(modifier: Modifier = Modifier, clip: String = "composed", headOnly: Boolean = false, live: WrenLive? = null, skin: com.starwright.game.logic.StaffSkin? = null, talking: Boolean = false) {
     val clock = rememberFrameClock()
     val gfx = remember { Gfx() }
     WrenRig.ensure()
-    val src = remember(clip, live) { live?.source ?: loopSource(CLIPS.getValue(clip)) }
+    val src = remember(clip, live, talking) {
+        val base = live?.source ?: loopSource(CLIPS.getValue(clip))
+        if (!talking) base else object : Source {
+            override val cam = base.cam
+            override fun frame(tA: Float): Frame = base.frame(tA).let { f -> Frame(f.pose.copy().apply { mouth = "chant" }, f.layers) }
+        }
+    }
     Canvas(modifier) {
         val w = size.width; val h = size.height
         drawIntoCanvas { c ->

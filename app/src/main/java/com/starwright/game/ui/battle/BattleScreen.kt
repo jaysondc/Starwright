@@ -2,14 +2,7 @@ package com.starwright.game.ui.battle
 
 import com.starwright.game.logic.StarKind
 import androidx.activity.compose.BackHandler
-import com.starwright.game.ui.info.Markup
-import com.starwright.game.ui.info.KeyColors
-import com.starwright.game.ui.codex.drawCharmIcon
 import androidx.compose.runtime.SideEffect
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -18,24 +11,16 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -44,11 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,19 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,28 +56,20 @@ import com.starwright.game.logic.EnemyEvent
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hit
 import com.starwright.game.logic.HitKind
-import com.starwright.game.logic.Items
-import com.starwright.game.logic.Levels
 import com.starwright.game.logic.Phase
 import com.starwright.game.logic.WordPreview
-import com.starwright.game.ui.art.drawFear
-import com.starwright.game.ui.battle.fx.starColor
 import com.starwright.game.logic.intent
 import com.starwright.game.ui.GameViewModel
-import com.starwright.game.ui.Rewards
 import com.starwright.game.ui.SceneKind
-import com.starwright.game.ui.ExpeditionStatus
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.mutableStateOf
 import com.starwright.game.ui.Stage
+import com.starwright.game.ui.drawChartGround
+import com.starwright.game.ui.ChartText
+import com.starwright.game.ui.ChartEyebrow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import com.starwright.game.ui.adaptive.AdaptiveSplit
 import com.starwright.game.ui.adaptive.SplitMode
-import com.starwright.game.ui.art.Starfield
-import com.starwright.game.ui.art.drawEnemy
-import com.starwright.game.ui.art.drawHero
-import com.starwright.game.ui.art.drawWounds
-import com.starwright.game.ui.art.rememberIdlePhase
-import com.starwright.game.ui.art.starPath
 import com.starwright.game.ui.battle.fx.EnemyTiming
 import com.starwright.game.ui.battle.fx.FxAnchors
 import com.starwright.game.ui.battle.fx.FxLayer
@@ -111,8 +80,6 @@ import com.starwright.game.ui.debug.BattleDebugPanel
 import com.starwright.game.logic.wordShieldTurns
 import com.starwright.game.ui.info.InfoCard
 import com.starwright.game.ui.info.InfoText
-import com.starwright.game.ui.info.LocalInfo
-import com.starwright.game.ui.info.holdForInfo
 import com.starwright.game.ui.theme.Palette
 import kotlin.math.exp
 import kotlin.math.sin
@@ -144,13 +111,7 @@ fun BattleScreen(vm: GameViewModel) {
         words?.let { com.starwright.game.logic.BattleEngine.preview(battle, it) } ?: WordPreview(battle.word, false, 0)
     }
     val confirmRedraw = remember(battle.enemy.id) { mutableStateOf(false) }
-    if (confirmRedraw.value) AlertDialog(
-        onDismissRequest = { confirmRedraw.value = false },
-        title = { Text("Give up mastery this run?") },
-        text = { Text("New letters spends your turn and ends your chance at mastery for this expedition. Shuffle is free and keeps mastery possible.") },
-        confirmButton = { TextButton({ confirmRedraw.value = false; vm.newLetters() }) { Text("New letters") } },
-        dismissButton = { TextButton({ confirmRedraw.value = false }) { Text("Cancel") } },
-    )
+    if (confirmRedraw.value) GiveUpMasteryDialog({ confirmRedraw.value = false; vm.newLetters() }) { confirmRedraw.value = false }
     val actions = remember(vm, confirmRedraw, status?.eligible) {
         BoardActions(
             onTile = vm::tapTile,
@@ -230,7 +191,7 @@ fun BattleScreen(vm: GameViewModel) {
                     onNext = vm::continueRoute, onMap = vm::leaveBattle, backLabel = backLabel,
                 )
             } else if (scene.done && scene.kind == SceneKind.DEFEAT) {
-                EndOverlay(
+                DefeatOverlay(
                     state = battle,
                     rewards = stage.rewards,
                     status = status,
@@ -240,16 +201,24 @@ fun BattleScreen(vm: GameViewModel) {
                 )
             } else {
                 if (scene.walk && scene.index < 0 && (trailXp > 0 || trailLoot.isNotEmpty())) {
-                    Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(20.dp)
-                        .widthIn(max = 520.dp).fillMaxWidth().background(Palette.NightHigh, RoundedCornerShape(16.dp)).padding(12.dp)) {
-                        Text((listOf("+$trailXp XP") + trailLoot.map { it.label }).joinToString("   ·   "),
-                            color = Palette.Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    // What the last fight gave, on a scrap of the chart while Wren walks.
+                    val shape = RoundedCornerShape(16.dp)
+                    val under = anchors.sceneMode == SplitMode.STACKED
+                    Column(Modifier.align(if (under) Alignment.TopCenter else Alignment.TopEnd)
+                        .padding(top = if (under) with(density) { anchors.scene.bottom.toDp() } else 0.dp, start = if (under) 0.dp else with(density) { anchors.scene.right.toDp() })
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(if (under) WindowInsetsSides.Horizontal else WindowInsetsSides.Top + WindowInsetsSides.End))
+                        .padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = if (under) 460.dp else 900.dp).fillMaxWidth()
+                        .clip(shape).drawBehind { drawChartGround(Palette.Mint, Offset(size.width / 2, 0f), 60.dp.toPx(), 5, 0f) }
+                        .border(1.5.dp, Palette.Mint.copy(alpha = 0.5f), shape).padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ChartEyebrow("Gathered on the way")
+                        ChartText((listOf("+$trailXp XP") + trailLoot.map { it.label }).joinToString("   ·   "), color = Palette.Mint, align = TextAlign.Center)
                     }
                 }
                 SceneOverlay(scene, battle.enemy, anchors, vm::advanceScene, vm::skipScene, stage = battle.stage, onSkipWalk = vm::skipWalk, onSkipTitle = vm::skipTitle, onCutsceneEnd = vm::endCutscene)
             }
         }
-        if (leaveAsk) LeaveDialog(battle.enemy.name, onPause = vm::pauseBattle, onRunAway = vm::runAway, onStay = vm::cancelLeave)
+        if (leaveAsk) LeaveDialog(battle.enemy, battle.stage, onPause = vm::pauseBattle, onRunAway = vm::runAway, onStay = vm::cancelLeave)
         if (BuildConfig.DEBUG && debug.panelOpen) BattleDebugPanel(vm, battle) { id -> live.play(id, com.starwright.game.ui.art.AnimClock.now()) }
     }
 }
@@ -512,311 +481,6 @@ internal fun HitPopup(hit: Hit?, skipId: Long?, modifier: Modifier = Modifier) {
             scaleY = s
         },
     )
-}
-
-// ---- End of battle -------------------------------------------------------------------------
-
-@Composable
-private fun EndOverlay(state: BattleState, rewards: Rewards, status: ExpeditionStatus?, onRetry: () -> Unit, onMap: () -> Unit, backLabel: String = "Map") {
-    val won = state.phase == Phase.VICTORY
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
-    // Charms from first wins and from achievements, together.
-    val newCharms = if (state.guardianGear) rewards.charms.toList() else (rewards.charms + rewards.achievements.mapNotNull { it.reward }).distinct()
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f * enter.value))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        BoxWithConstraints(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
-            // Landscape phones: two columns, with the buttons always on screen.
-            val short = maxHeight < 520.dp && maxWidth > maxHeight
-            val roomy = maxHeight >= 700.dp
-            val available = maxHeight
-            val card = Modifier
-                .graphicsLayer { scaleX = 0.85f + 0.15f * enter.value; scaleY = scaleX; alpha = enter.value }
-                .background(Palette.NightHigh, RoundedCornerShape(24.dp))
-                .padding(horizontal = 22.dp, vertical = 18.dp)
-            val buttons: @Composable () -> Unit = {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onMap) { Text(when {
-                        status?.ended == true -> "Return to Map"
-                        status != null -> "Pause"
-                        else -> backLabel
-                    }) }
-                    if (status != null || backLabel == "Debug") Button(onClick = onRetry) {
-                        Text(if (status?.ended == true) "Prepare Again" else "Try again")
-                    }
-                }
-            }
-            if (short) {
-                Row(card.widthIn(max = 780.dp).heightIn(max = available), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EndHeader(state, won, compact = true)
-                        Spacer(Modifier.size(2.dp))
-                        buttons()
-                    }
-                    Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        EndSummary(state, won, status)
-                        EndRewards(newCharms, rewards, state, won)
-                    }
-                }
-            } else {
-                Column(card.widthIn(max = 440.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    EndHeader(state, won, compact = !roomy)
-                    Column(
-                        Modifier.weight(1f, fill = false).padding(top = 10.dp).verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        EndRewards(newCharms, rewards, state, won)
-                    }
-                    Spacer(Modifier.size(14.dp))
-                    buttons()
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EndHeader(state: BattleState, won: Boolean, compact: Boolean) {
-    val spin = rememberIdlePhase(6000)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (won) {
-            Canvas(Modifier.size(if (compact) 40.dp else 64.dp)) {
-                val r = size.minDimension / 2
-                drawCircle(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.6f), Color.Transparent)), radius = r)
-                drawPath(starPath(center.x, center.y, r * 0.7f, r * 0.25f, spin = spin * 6.28f / 4), Palette.GoldPale)
-            }
-        }
-        Text(
-            when {
-                won -> "A star relit"
-                state.escaped -> "${state.enemy.name} got away"
-                else -> "The dark holds"
-            },
-            style = MaterialTheme.typography.headlineSmall, color = if (won) Palette.Gold else Palette.Rose,
-        )
-        Text(
-            when {
-                won && state.enemy.companion -> "${state.enemy.name} joins you."
-                won -> "${state.enemy.name} fades back into the night."
-                state.escaped -> "It flies off after ${state.enemy.traits.escapeTurn} turns. Spell fast and long."
-                else -> "${state.enemy.name} was too much this time."
-            },
-            color = Palette.Mist, textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun EndSummary(state: BattleState, won: Boolean, status: ExpeditionStatus?) {
-    status?.defeat?.let {
-        Text(it, color = Palette.GoldPale, textAlign = TextAlign.Center)
-        Text(status.mastery, color = Palette.Mist, textAlign = TextAlign.Center)
-    }
-    state.bestWord?.let { best ->
-        Text("Best word: ${best.word} (${best.damage})", color = Color.White, fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center, modifier = Modifier.holdForInfo({ InfoText.result(best) }))
-    }
-    // A graded finish left a celestial tile on the board for the next battle.
-    if (won) state.finish?.let { grade ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(24.dp)) {
-                drawCircle(starColor(grade.star), radius = size.minDimension / 2)
-                drawStarIcon(grade.star, center, size.minDimension * 0.3f)
-            }
-            Spacer(Modifier.size(6.dp))
-            Text(
-                "${grade.label}! A ${grade.star.label.lowercase()} tile waits on the next board.",
-                color = starColor(grade.star), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = TextAlign.Center,
-            )
-        }
-    }
-    if (won && state.stolen.isNotEmpty()) {
-        Text("Recovered: " + state.stolen.joinToString(", ") { it.label }, color = Palette.GoldPale, fontWeight = FontWeight.SemiBold)
-    }
-    if (won && state.drops.isNotEmpty()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Found:", color = Palette.Mist)
-            state.drops.forEach { item ->
-                Canvas(Modifier.size(22.dp)) { drawItemIcon(item) }
-                Text(item.label, color = Palette.GoldPale, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun EndRewards(newCharms: List<com.starwright.game.logic.Charm>, rewards: Rewards, state: BattleState, won: Boolean) {
-    if (newCharms.isNotEmpty()) {
-        SectionLabel(
-            when {
-                newCharms.all { it.familiar } -> if (newCharms.size == 1) "New familiar" else "New familiars"
-                newCharms.size == 1 -> "New charm"
-                else -> "New charms"
-            },
-        )
-        newCharms.forEach { charm ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Canvas(Modifier.size(22.dp)) { drawCharmIcon(charm, true) }
-                Spacer(Modifier.size(8.dp))
-                Column {
-                    Text(charm.label, color = Palette.Teal, fontWeight = FontWeight.Bold)
-                    Text(Markup.render(InfoText.charmEffect(charm)), fontSize = 13.sp, lineHeight = 17.sp)
-                }
-            }
-        }
-        Text("Choose charms in the tent before departure.", color = Palette.Mist, fontSize = 12.sp)
-    }
-    if (rewards.achievements.isNotEmpty()) {
-        SectionLabel("Achievements")
-        rewards.achievements.forEach { unlock ->
-            val color = Palette.tier(unlock.tier, unlock.achievement.isLadder)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Canvas(Modifier.size(16.dp)) {
-                    val r = size.minDimension / 2
-                    drawPath(starPath(center.x, center.y, r, r * 0.38f), color)
-                }
-                Spacer(Modifier.size(8.dp))
-                Text(unlock.title, color = color, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            }
-        }
-    }
-    if (rewards.xp > 0) {
-        SectionLabel(if (rewards.leveledUp) "Level up" else "Experience")
-        Text("+${rewards.xp} XP", color = Palette.Gold, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        if (rewards.leveledUp) {
-            Text(
-                "Level ${rewards.levelTo} · ${Levels.rank(rewards.levelTo)}",
-                color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-            )
-            (rewards.levelFrom + 1..rewards.levelTo).mapNotNull { Levels.reward(it) }.forEach { reward ->
-                Text(Markup.render("{${reward.label}}: ${reward.describe()}."), fontSize = 13.sp, lineHeight = 17.sp)
-            }
-        }
-    }
-    if (rewards.refunded.isNotEmpty()) {
-        Text(
-            "Items used in this battle are back: " + rewards.refunded.groupingBy { it.label }.eachCount().entries.joinToString(", ") { (l, n) -> if (n > 1) "$l ×$n" else l } + ".",
-            color = Palette.Mist, fontSize = 13.sp, textAlign = TextAlign.Center,
-        )
-    }
-    Spacer(Modifier.size(2.dp))
-    if (won) Text("Wren's health is fully restored.", color = Palette.Mist, fontSize = 13.sp)
-    Text("Words cast: ${state.wordsCast} · Turns: ${state.turn}", color = Palette.Mist, fontSize = 13.sp)
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(text.uppercase(), color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-}
-
-// ---- Leaving mid-battle --------------------------------------------------------------------
-
-/**
- * Asked when leaving a fight that isn't over. Pausing keeps everything for later; running away is spelled
- * out, since it gives the battle up. Tapping outside keeps fighting.
- */
-@Composable
-private fun LeaveDialog(enemyName: String, onPause: () -> Unit, onRunAway: () -> Unit, onStay: () -> Unit) {
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f * enter.value))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onStay)
-            .safeDrawingPadding()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .graphicsLayer { scaleX = 0.9f + 0.1f * enter.value; scaleY = scaleX; alpha = enter.value }
-                .widthIn(max = 400.dp)
-                .background(Palette.NightHigh, RoundedCornerShape(24.dp))
-                .border(1.dp, Palette.Dusk, RoundedCornerShape(24.dp))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("Leave the battle?", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-            LeaveOption(
-                title = "Pause",
-                body = "$enemyName waits right here. Resume from the map.",
-                color = Palette.Teal,
-                icon = { c -> drawPauseIcon(c) },
-                onClick = onPause,
-            )
-            LeaveOption(
-                title = "Run away",
-                body = "End this expedition. You’ll restart at the first fight of this area. Items you used stay spent.",
-                color = Palette.Rose,
-                icon = { c -> drawRunIcon(c) },
-                onClick = onRunAway,
-            )
-            TextButton(onClick = onStay, modifier = Modifier.align(Alignment.End)) {
-                Text("Keep fighting", color = Palette.Mist, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun LeaveOption(title: String, body: String, color: Color, icon: DrawScope.(Color) -> Unit, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(color.copy(alpha = 0.1f), shape)
-            .border(1.5.dp, color.copy(alpha = 0.7f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Canvas(Modifier.size(38.dp).background(color.copy(alpha = 0.18f), RoundedCornerShape(50))) { icon(color) }
-        Spacer(Modifier.size(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(body, color = Palette.Mist, fontSize = 13.sp, lineHeight = 17.sp)
-        }
-    }
-}
-
-private fun DrawScope.drawPauseIcon(color: Color) {
-    val w = size.width * 0.13f
-    val h = size.height * 0.4f
-    val top = center.y - h / 2
-    listOf(-1f, 1f).forEach { side ->
-        drawRoundRect(
-            color,
-            topLeft = Offset(center.x + side * w * 0.95f - w / 2, top),
-            size = androidx.compose.ui.geometry.Size(w, h),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2.5f),
-        )
-    }
-}
-
-/** An arrow dashing left, with speed lines behind it. */
-private fun DrawScope.drawRunIcon(color: Color) {
-    val s = size.minDimension
-    val stroke = s * 0.075f
-    val cap = androidx.compose.ui.graphics.StrokeCap.Round
-    val tip = Offset(center.x - s * 0.2f, center.y)
-    drawLine(color, tip, Offset(center.x + s * 0.14f, center.y), stroke, cap)
-    drawLine(color, tip, tip + Offset(s * 0.13f, -s * 0.13f), stroke, cap)
-    drawLine(color, tip, tip + Offset(s * 0.13f, s * 0.13f), stroke, cap)
-    drawLine(color.copy(alpha = 0.6f), Offset(center.x + s * 0.06f, center.y - s * 0.15f), Offset(center.x + s * 0.24f, center.y - s * 0.15f), stroke * 0.8f, cap)
-    drawLine(color.copy(alpha = 0.6f), Offset(center.x + s * 0.06f, center.y + s * 0.15f), Offset(center.x + s * 0.24f, center.y + s * 0.15f), stroke * 0.8f, cap)
 }
 
 /** Chart marks only publish a whole chapter. Within a run the current enemy implies the cleared prefix. */
