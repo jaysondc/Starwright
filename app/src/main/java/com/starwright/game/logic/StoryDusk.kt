@@ -13,9 +13,11 @@ internal object StoryDusk {
     private fun chapter1() = mapOf(
         "gloomwisp" to EnemyStory(
             opening = listOf(
-                w("All the names are gone from my chart. No wonder the stars fell down."),
-                w("I can't sleep without stars to count."),
-                w("I tried sheep. They keep moving."),
+                w("Ow."),
+                w("Oh, no. All the names are gone from my chart."),
+                w("No wonder the stars fell down."),
+                w("I could start tomorrow."),
+                w("What am I supposed to count?"),
                 w("I suppose I'll have to make some more stars."),
             ),
             intro = listOf(

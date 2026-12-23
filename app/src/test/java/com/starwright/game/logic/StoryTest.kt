@@ -48,8 +48,8 @@ class StoryTest {
         val cue = Regex("""^(Half health|\d+%) · """)
         Campaign.chapters.forEach { chapter ->
             val file = docs.listFiles()!!.single { it.name.matches(Regex("ACT_I+_CHAPTER_%02d.md".format(chapter.number))) }
-            // The drawn opening isn't in the game yet; its battlefield version is.
-            val script = file.readText().replace(Regex("""(?s)## Game opening.*?(?=### Battlefield fallback)"""), "")
+            // The opening is drawn, so its battlefield version isn't in the game.
+            val script = file.readText().replace(Regex("""(?s)### Battlefield fallback.*?(?=\n## )"""), "")
             val written = script.lines().mapNotNull { box.find(it) }.map { it.groupValues[2].replace(cue, "").replace("*", "") }
             val played = chapter.battles.flatMap { spoken(Story.of(it)) }.map { it.text }.toMutableList()
             if (chapter.number == 30) {

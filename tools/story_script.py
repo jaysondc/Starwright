@@ -83,9 +83,9 @@ def chapter(number, ids):
     scenes, foe, part, opening = {}, None, None, []
     for raw in story.splitlines():
         if raw.startswith("## Game opening"):
-            foe, part = None, None
+            foe, part = None, "opening"
         elif raw.startswith("### Battlefield fallback"):
-            part = "opening"
+            part = None  # words for a game without the drawn opening
         elif m := re.match(r"## \d+ · ([^·]+)", raw):
             foe, part = m[1].strip(), None
             scenes[ids[key(foe)]] = {}
@@ -106,7 +106,7 @@ def chapter(number, ids):
                 part = None
         elif raw.startswith(">"):
             if part is None:
-                continue  # the drawn opening's own lines
+                continue
             if part == "opening":
                 opening.append(says(raw, None, path.name))
             else:

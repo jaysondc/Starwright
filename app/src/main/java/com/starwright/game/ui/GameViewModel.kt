@@ -53,9 +53,9 @@ enum class SceneKind { INTRO, VICTORY, DEFEAT, FLEE, PHASE }
  * 0 and up walk through [lines]; [lines].size means the scene is finished and rewards are showing.
  * An intro with [walk] set opens with Wren walking on from the last fight instead of a title card.
  * [once] names a one-time scene among the lines, remembered when they have been read or skipped.
- * [met] shortens the intro of a boss Wren has faced before.
+ * [met] shortens the intro of a boss Wren has faced before. [cutscene] plays the game's opening before anything else.
  */
-data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "", val walk: Boolean = false, val once: String? = null, val met: Boolean = false) {
+data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "", val walk: Boolean = false, val once: String? = null, val met: Boolean = false, val cutscene: Boolean = false) {
     val inDialog: Boolean get() = index in lines.indices
     val done: Boolean get() = index >= lines.size
 }
@@ -426,6 +426,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val scene = entrance(enemy, retry).copy(title = introTitle(index), walk = walking)
         _stage.value = Stage(busy = true, scene = scene)
         settle(state)
+        if (scene.cutscene) return
         job = viewModelScope.launch {
             if (walking) beat(WALK_MS)
             if (!walking || enemy.role != Role.REGULAR) {
@@ -443,7 +444,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         return when {
             retry != null -> Scene(SceneKind.INTRO, Story.retry(retry), met = true)
             !_fromDebug.value && Story.opensWith(enemy, checkpoint.profile.history) ->
-                Scene(SceneKind.INTRO, story.opening + story.intro, once = Story.OPENING)
+                Scene(SceneKind.INTRO, story.intro, once = Story.OPENING, cutscene = true)
             enemy.boss -> Scene(SceneKind.INTRO, story.intro, once = BossIntros.metKey(enemy.id), met = met(enemy))
             else -> Scene(SceneKind.INTRO, story.intro)
         }
@@ -659,8 +660,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             StoryPart.RETREAT -> SceneKind.FLEE
         }
         val met = item.part == StoryPart.RETRY
-        _stage.value = Stage(busy = true, scene = Scene(kind, item.lines, -1, introTitle(index), met = met))
+        _stage.value = Stage(busy = true, scene = Scene(kind, item.lines, -1, introTitle(index), met = met, cutscene = item.part == StoryPart.OPENING))
         _screen.value = Screen.Battle(index)
+        if (item.part == StoryPart.OPENING) return
         job = viewModelScope.launch {
             beat(when (kind) {
                 SceneKind.INTRO -> titleMs(item.enemy, met)
@@ -698,10 +700,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         saveBattle()
     }
 
+    /** The opening has played or been skipped: remember it, then bring on the first foe. */
+    fun endCutscene() {
+        val scene = _stage.value.scene?.takeIf { it.cutscene } ?: return
+        if (viewing != null) { viewNext(); return }
+        val enemy = _battle.value?.enemy ?: return
+        remember(scene)
+        _stage.value = _stage.value.copy(scene = scene.copy(cutscene = false, once = null))
+        job?.cancel()
+        job = viewModelScope.launch {
+            beat(titleMs(enemy))
+            _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
+        }
+    }
+
     /** Tapping a title card moves on to the foe's first line, or into the fight when it has none. */
     fun skipTitle() {
         val scene = _stage.value.scene ?: return
-        if (scene.kind != SceneKind.INTRO || scene.index >= 0 || scene.walk) return
+        if (scene.kind != SceneKind.INTRO || scene.index >= 0 || scene.walk || scene.cutscene) return
         job?.cancel()
         _stage.value = if (scene.lines.isEmpty()) _stage.value.copy(busy = false, scene = null) else _stage.value.copy(scene = scene.copy(index = 0))
         saveBattle()
@@ -1334,7 +1350,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             state.isOver -> job = viewModelScope.launch { runEnding() }
             // Closed or paused partway through the game's opening: start it again.
             untouched(state) && Story.opensWith(state.enemy, checkpoint.profile.history) ->
-                _stage.value = Stage(busy = true, scene = entrance(state.enemy).copy(index = 0))
+                _stage.value = Stage(busy = true, scene = entrance(state.enemy).copy(title = introTitle(index)))
             meta["intro"] != null && story.intro.isNotEmpty() -> {
                 val line = (meta["intro"]?.toIntOrNull() ?: 0).coerceIn(0, story.intro.lastIndex)
                 _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, story.intro, line, introTitle(index), once = BossIntros.metKey(state.enemy.id).takeIf { state.enemy.boss }))

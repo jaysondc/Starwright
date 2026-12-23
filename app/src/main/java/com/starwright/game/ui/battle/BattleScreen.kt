@@ -246,7 +246,7 @@ fun BattleScreen(vm: GameViewModel) {
                             color = Palette.Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
-                SceneOverlay(scene, battle.enemy, anchors, vm::advanceScene, vm::skipScene, stage = battle.stage, onSkipWalk = vm::skipWalk, onSkipTitle = vm::skipTitle)
+                SceneOverlay(scene, battle.enemy, anchors, vm::advanceScene, vm::skipScene, stage = battle.stage, onSkipWalk = vm::skipWalk, onSkipTitle = vm::skipTitle, onCutsceneEnd = vm::endCutscene)
             }
         }
         if (leaveAsk) LeaveDialog(battle.enemy.name, onPause = vm::pauseBattle, onRunAway = vm::runAway, onStay = vm::cancelLeave)

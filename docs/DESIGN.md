@@ -643,12 +643,16 @@ to rebuild `StoryDusk.kt`, `StoryMidnight.kt` and `StoryDawn.kt` (`--check` only
 mismatch). Lines shared by every foe are in `Story.kt`, from `STORY_PLAYBACK.md`: one line on a loss or a retreat, never
 the same twice running, and a short box in place of the entrance on a retry. The opening and each companion's arrival
 play once and are saved as `heard`; replays keep the regular scenes and the ending. The new star stays overhead while it
-talks. The opening and ending are the text-only versions until their cutscenes are drawn.
+talks. The opening is a drawn cutscene; the ending is the text-only version until its own is drawn.
 
 **Wren in battle.** One bubble: a warning, then her thought about the word being spelled, then a reaction. The same tool turns each
 chapter's "Wren in battle" table into `ReactionLines.kt`; a cue it can't match stops it. `Warnings.kt` plays the foe's next turn on a copy
 with the highest rolls to judge danger, and warnings show even when story scenes are skipped. Debug → Story scenes plays any scene without
 a fight and saves nothing.
+
+**The opening.** `ui/cutscene/Opening.kt` holds the shots, camera and captions on one 31-second timeline; the words come from chapter 1's script, in order.
+`Bedroom.kt` draws the room in code around a 360-wide stage, so any screen shape is filled. A tap goes to the next moment, Skip ends it, and it is saved as
+heard only at the end: closing the app partway starts it again. With animations off each moment is a still. Debug → Story scenes plays it too.
 
 **Boss intros and killing blows.** `BossIntros.kt` has a row for each of the 30 bosses: where its eyes are, Wren's pose, the colour and any twist.
 An intro runs 3 seconds at most, and 1 second once the boss has been met (saved as `met:<id>` in `heard`). Test battles always play it in full.

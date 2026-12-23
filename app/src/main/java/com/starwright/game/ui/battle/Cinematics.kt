@@ -76,8 +76,9 @@ internal const val MAJOR_TITLE_HOLD_MS = 3200L
 
 /** The story beats around a battle: title card, dialogue, the dark of defeat, and running away. */
 @Composable
-fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0, onSkipWalk: () -> Unit = {}, onSkipTitle: () -> Unit = {}) {
+fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0, onSkipWalk: () -> Unit = {}, onSkipTitle: () -> Unit = {}, onCutsceneEnd: () -> Unit = {}) {
     when {
+        scene.cutscene -> com.starwright.game.ui.cutscene.OpeningCutscene(onCutsceneEnd)
         // Walking on from the last fight: no title card, the stage stays in view while it pans; a tap skips to the foe.
         scene.kind == SceneKind.INTRO && scene.index < 0 && scene.walk -> Box(
             Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onSkipWalk),

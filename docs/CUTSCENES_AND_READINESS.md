@@ -17,7 +17,8 @@ December 22, 2026. Updated after the final script pass. Based on the 30 chapter 
 | Wren's reactions in battle (231 cues) | **In the game** |
 | Danger warnings, every chapter | **In the game** |
 | Finishing lines | **In the game.** Dusk's 68 foes and the 20 later bosses have their own; the rest share six |
-| Opening and ending cutscenes | **Script only.** The no-cutscene versions are written too |
+| Opening cutscene | **In the game** |
+| Ending cutscene | **Script only.** The no-cutscene version plays for now |
 | Boss intros and killing blows | **In the game** |
 | Sound | **Missing.** The game only has a system beep, and whistles, bells and a trumpet carry jokes |
 
@@ -54,6 +55,9 @@ The finishing lines below are in too. The other 141 foes share six.
 - No sound yet: no slam, "Shh" or ping to hear.
 
 **5. Full cutscenes.** The only part that needs a lot of new art.
+
+- **Opening: done, December 22.** 31 seconds, once, before the first fight. A tap moves on and Skip leaves. `Bedroom.kt` draws the room, bed, vine, gull and Wren in bed, ready for the ending to reuse. `Opening.kt` has the shots and timing. No sound yet.
+- **The catch, the thumb and the ending:** not started.
 
 ## Cutscenes
 
@@ -212,7 +216,7 @@ The other 141 foes in Midnight and Before Dawn can share a few lines until someo
 
 ## Art and sound still to make
 
-- **Bedroom:** Wren in bed in a matching first and last shot, the window, quilt, chart, pea vine and gull. She has no lying-down or sleeping pose.
+- **Bedroom:** drawn for the opening. The ending still needs the three stars over the sill, the names on the chart, and Pip on the bedpost.
 - **Roof** at night with the glow behind it.
 - **The hand**, and the Star-Eater's bite.
 - **The catch:** shell close up, Wren with her arms out, the dent.
