@@ -140,7 +140,7 @@ fun OpeningCutscene(onEnd: () -> Unit) {
                 cue?.let { lines[it.line].text }.orEmpty(),
                 color = Palette.GoldPale, fontFamily = Fonts.body, fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
                 style = androidx.compose.ui.text.TextStyle(shadow = Shadow(Palette.Night, Offset(0f, 3f), 14f)),
-                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 28.dp).padding(bottom = 24.dp).heightIn(min = 76.dp)
+                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 28.dp).padding(bottom = 24.dp).heightIn(min = 76.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
             Text(
@@ -162,7 +162,7 @@ private class OpeningFrame(val d: DrawScope, val t: Float, val g: Gfx, val info:
             g.on(c.nativeCanvas)
             when {
                 t < OpeningCut.CHART -> bed()
-                t < OpeningCut.BEACH -> stage(180f, 320f, 1f + 0.04f * ramp(t, OpeningCut.CHART, OpeningCut.BEACH)) { chart() }
+                t < OpeningCut.BEACH -> chartStage()
                 t < OpeningCut.EDGE -> stage(180f, 320f, 1.04f - 0.04f * ramp(t, OpeningCut.BEACH, OpeningCut.EDGE)) { beach() }
                 t < OpeningCut.TITLE -> bed()
             }
@@ -233,6 +233,14 @@ private class OpeningFrame(val d: DrawScope, val t: Float, val g: Gfx, val info:
 
     // ---- the chart -------------------------------------------------------------------------------
 
+    /** The chart, kept clear of the words below it: on wide screens it sits higher, and shrinks if it has to. */
+    private fun chartStage() {
+        val high = h / unit; val words = 124f * d.density / unit
+        val fit = min(1f, (high - words - 24f) / 416f)
+        val zoom = fit * (1f + 0.04f * ramp(t, OpeningCut.CHART, OpeningCut.BEACH))
+        stage(180f, max(320f, 518f - (high / 2 - words - 8f) / (fit * 1.04f)), zoom) { chart() }
+    }
+
     private fun Gfx.chart() {
         rect(-900f, -900f, 2200f, 2600f, 0xFF231B3A.toInt())
         save(); alpha *= 0.4f; patches(-856f, -420f, 2072f, 1480f, 74f); restore()
@@ -244,7 +252,7 @@ private class OpeningFrame(val d: DrawScope, val t: Float, val g: Gfx, val info:
         val low = 318f + 200f * open.coerceAtMost(1f)
         for (side in intArrayOf(-1, 1)) {
             val x = 180f + side * 158f; val y = low - 26 + 2 * sin(t * 0.002f + side)
-            val a = begin(); a.moveTo(x + side * 90, y + 130); a.quadTo(x + side * 34, y + 60, x + side * 3, y + 12); stroke(a, WC.hood, 40f); stroke(a, WC.robe, 36f)
+            val a = begin(); a.moveTo(x + side * 570, y + 730); a.lineTo(x + side * 90, y + 130); a.quadTo(x + side * 34, y + 60, x + side * 3, y + 12); stroke(a, WC.hood, 40f); stroke(a, WC.robe, 36f)
             fill(circle(x, y, 19f), WC.skin); fill(ellipse(x - side * 11, y - 9, 7f, 9f), WC.skin); stroke(Path().apply { moveTo(x - side * 15, y - 2); quadTo(x - side * 9, y + 2, x - side * 4, y) }, 0xFFD9A988.toInt(), 1.6f)
         }
     }
