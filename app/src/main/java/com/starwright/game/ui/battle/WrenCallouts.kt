@@ -4,7 +4,7 @@ import com.starwright.game.logic.WordPreview
 
 /** The small bubble while spelling. A preview can change or be cancelled, so nothing has landed yet. */
 internal object WrenCallouts {
-    // One finishing thought per Dusk opponent, including the optional routes.
+    // One finishing thought per Dusk opponent, including the optional routes, then one per later boss.
     private val finish = mapOf(
         // The Dimming Shore
         "gloomwisp" to "Hold still, little one.",
@@ -84,20 +84,43 @@ internal object WrenCallouts {
         "dusk_hound" to "Stay.",
         "exiled_warden" to "Let me through.",
         "dusk_warden" to "Open up!",
+        // The bosses of Midnight and Before Dawn
+        "antlered_hush" to "This'll only be loud for a second.",
+        "mycelial_crown" to "Everybody up!",
+        "rime_widow" to "Mind the thread.",
+        "bell_below" to "Just the edge, please.",
+        "briar_duke" to "Up you go, Your Grace.",
+        "moth_abbess" to "They'll follow you anywhere.",
+        "rook_parliament" to "All those in favour?",
+        "foreman_of_rust" to "Going up.",
+        "starless_lake" to "Spit them out.",
+        "night_mother" to "Arms down, love.",
+        "thunderhead" to "Open wide.",
+        "astronomer_engine" to "Look up.",
+        "ash_orchardist" to "Out from under there!",
+        "comet_hound_alpha" to "Drop it!",
+        "falling_star" to "Got you.",
+        "road_warden" to "Last lamp.",
+        "hollow_wren" to "My turn.",
+        "unwritten" to "Here's one you haven't got.",
+        "star-eater" to "Mind the elbows.",
+        "hollow" to "Night night.",
     )
+
+    /** For every later foe without a line of its own. */
+    private val sharedFinish = listOf("One more for the sky.", "Hold still for me.", "Nearly there now.", "Off you pop.", "This ought to do it.", "Then it's bedtime.")
 
     private val short = listOf("That'll do.", "I know this one.", "Let's try it.", "Mm-hm.", "This one?")
     private val long = listOf("Oh, it all fits!", "Got every letter.", "I like this one.", "Ooh, look at that.")
     private val strong = listOf("You ready?", "Ooh, this'll do.", "Give me some room!", "Here goes!")
 
+    /** What she says as she finishes this foe: in the bubble, and over the killing blow's cut-in. */
+    fun finishing(enemyId: String): String = finish[enemyId] ?: sharedFinish[(enemyId.hashCode() and Int.MAX_VALUE) % sharedFinish.size]
+
     fun preview(enemyId: String, turn: Int, aim: WordPreview): String? {
         if (!aim.valid) return null
-        val lastLine = finish[enemyId] ?: return when {
-            aim.tier >= 3 -> "That belongs in the sky."
-            aim.word.length >= 5 -> "A fine find!"
-            else -> "That fits."
-        }
-        if (aim.lethal) return lastLine
+        // Steady for each foe, so changing the word doesn't change the thought.
+        if (aim.lethal) return finishing(enemyId)
         when (aim.word.uppercase()) {
             "NAP", "BED", "SLEEP" -> return "Yes, please."
             "STAR", "STARS" -> return "I make those!"

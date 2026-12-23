@@ -440,6 +440,13 @@ private fun Gfx.eye(x: Float, y: Float, state: String, blink: Float, side: Int, 
             val p = begin(); ellipseArc(0f, 0.3f, 2.9f, 2.9f * open, 0f, PIf); p.close(); fill(p, WC.ink)
             line(-3.4f, -0.1f + side * 0.9f, 3.4f, -0.1f - side * 0.9f, WC.ink, 1.35f)
         }
+        // Narrowed to a slit, the lid pressed flat: she is trying to make something out.
+        "squint" -> {
+            val p = begin(); ellipseArc(0f, 0.2f, 2.9f, 1.5f, 0f, PIf); p.close(); fill(p, WC.ink)
+            line(-3.6f, 0.1f, 3.6f, 0.1f, WC.ink, 1.4f)
+        }
+        // One eye open: she isn't getting up for this.
+        "one" -> { restore(); eye(x, y, if (side < 0) "closed" else "calm", 0f, side, far, tierCol, tA); return }
         "closed" -> { val p = begin(); p.moveTo(-3f, -0.3f); p.quadTo(0f, 2.6f, 3f, -0.3f); stroke(p, WC.ink, 1.4f) }
         "happy" -> { val p = begin(); p.moveTo(-3f, 1.3f); p.quadTo(0f, -2.4f, 3f, 1.3f); stroke(p, WC.ink, 1.4f) }
         "wince" -> {
@@ -468,6 +475,7 @@ private fun Gfx.mouth(state: String, ex: Float, tA: Float) {
         // At rest: level and composed, with the faintest lift at the corners (the real smile is for victory).
         "rest" -> { p.moveTo(-2.3f, -65.5f); p.quadTo(0f, -64.7f, 2.3f, -65.5f); stroke(p, WC.mouth, 1.4f) }
         "o" -> fill(ellipse(0f, -65f, 1.5f, 1.9f), WC.mouth)
+        "yawn" -> fill(ellipse(0f, -63.6f, 3.4f, 4.4f), WC.mouth)
         "chant" -> { val k = 0.55f + 0.6f * abs(sin(tA * 0.012f)); fill(ellipse(0f, -65f, 1.6f, 1.9f * k), WC.mouth) }
         "wince" -> { p.moveTo(-3f, -64.4f); p.quadTo(0f, -66.8f, 3f, -64.4f); stroke(p, WC.mouth, 1.4f) }
         else -> { p.moveTo(-2.3f, -65.3f); p.lineTo(2.3f, -65.3f); stroke(p, WC.mouth, 1.4f) }
@@ -1099,7 +1107,63 @@ private fun castClip(kTier: Int, keys: List<Triple<Float, Map<String, Any>, Stri
 private fun plus(a: Map<String, Any>, vararg kv: Pair<String, Any>) = a + m(*kv)
 private val TAUd = TAU
 
+/** Wren's side of the boss intros and killing blows. */
+private fun buildCutIns() {
+    clip("cutFocus") { cam = CAM; dur = 1000f; base = m("eyes" to "focus", "mouth" to "flat", "look" to 0.4, "bob" to 0); keys = listOf(k(0), k(1000)) }
+    clip("turnAway") { cam = CAM; dur = 950f; keys = listOf(k(0), k(140, "turn" to 0.5, e = "o"), k(950)) }
+    clip("yawn") {
+        cam = CAM; dur = 1500f; base = m("look" to 0.2, "mouth" to "rest")
+        keys = listOf(k(0), k(220, "eyes" to "closed", "mouth" to "yawn", "head" to -0.12, "y" to -2, "bx" to -26, "by" to -50), k(850), k(1050, "head" to 0.05, "y" to 0, "mouth" to "flat"), k(1500))
+    }
+    clip("squint") { cam = CAM; dur = 1500f; base = m("mouth" to "flat"); keys = listOf(k(0), k(250, "eyes" to "squint", "lean" to 0.12, "look" to 0.5, "head" to 0.05), k(1500)) }
+    clip("squintDown") { cam = CAM; dur = 1500f; base = m("mouth" to "flat"); keys = listOf(k(0), k(250, "eyes" to "squint", "lean" to 0.18, "look" to 0.4, "head" to 0.32), k(1500)) }
+    clip("oneEye") { cam = CAM; dur = 1500f; base = m("eyes" to "closed", "mouth" to "flat", "head" to 0.1); keys = listOf(k(0), k(260), k(320, "eyes" to "one", "head" to 0.04, e = "o"), k(1500)) }
+    clip("asleep") {
+        cam = CAM; dur = 2600f; base = m("eyes" to "closed", "mouth" to "soft", "head" to 0.16)
+        keys = listOf(k(0), k(1300, "head" to 0.22), k(2600, "head" to 0.16))
+        fxFront = { g, _, t, _ -> for (i in 0 until 3) { val u = mod(t / 1500f + i / 3f, 1f); g.text("z", -27f - 10 * u, -94f - 22 * u, 7f + 5 * u, rgba(WC.goldPale, 1 - u), WrenFonts.heading, 700) } }
+    }
+    clip("wave") {
+        cam = CAM; dur = 1500f; base = m("eyes" to "calm", "mouth" to "smile", "blush" to 0.5, "bx" to -36, "by" to -78)
+        keys = listOf(k(0), k(1500))
+        proc = { p, t, _ -> p["bx"] = -36f + 5 * sin(t * 0.02f); p["by"] = -78f - 2 * abs(sin(t * 0.02f)) }
+    }
+    clip("counting") {
+        cam = CAM; dur = 1500f; base = m("eyes" to "open", "mouth" to "chant", "look" to 0.5, "bx" to -36, "by" to -74)
+        keys = listOf(k(0), k(1500))
+        fxBack = { g, env, t, _ ->
+            val h = toW(env.sk, env.sk.Hb)
+            for (i in 0 until min(3, 1 + (t / 260).toInt())) { val a = -0.45f + 0.45f * i; g.line(h.x, h.y, h.x + sin(a) * 11, h.y - cos(a) * 11, WC.skin, 3f) }
+        }
+    }
+    // A biscuit at her mouth, or [away] into the satchel, or held in [close] where nobody else can reach it.
+    fun biscuit(id: String, away: Boolean = false, close: Boolean = false) = clip(id) {
+        cam = CAM; dur = 1500f; base = m("mouth" to if (close) "flat" else "smile", "look" to if (close) 0.6 else 0.2, "eyes" to if (close) "focus" else "calm")
+        keys = listOf(k(0), k(1500))
+        fxFront = { g, env, t, _ ->
+            val u = Ease.s(ramp(t, 200f, 620f))
+            val at = if (away) V(lerp(-3f, -22f, u), lerp(-58f, -44f, u)) else if (close) V(lerp(-6f, 2f, u), lerp(-40f, -52f, u)) else V(-2f, -59f)
+            val b = toW(env.sk, at); val s = toW(env.sk, env.sk.Sb)
+            val p = g.begin(); p.moveTo(s.x, s.y); p.quadTo(s.x - 7, s.y + 9, b.x - 4, b.y + 4); g.stroke(p, WC.robe, 8f)
+            val left = if (away) 1 - ramp(t, 560f, 660f) else 1f
+            g.save(); g.alpha *= left
+            g.fill(g.circle(b.x, b.y, 6.5f), 0xFFD9A05B.toInt()); g.stroke(g.circle(b.x, b.y, 6.5f), 0xFFB07A3C.toInt(), 1f)
+            for (i in 0 until 4) g.fill(g.circle(b.x + (hash(i, 41) - 0.5f) * 8, b.y + (hash(i, 42) - 0.5f) * 8, 0.9f), 0xFF6B4423.toInt())
+            g.restore()
+            g.fill(g.circle(b.x - 4, b.y + 4, 4.6f), WC.skin)
+        }
+    }
+    biscuit("biscuit"); biscuit("biscuitAway", away = true); biscuit("biscuitClose", close = true)
+}
+
+/** Plays [c] once from [start] on the caller's clock, holding its first and last poses. */
+fun onceSource(c: Clip, start: Float) = object : Source {
+    override val cam: Cam? = c.cam
+    override fun frame(tA: Float): Frame { val t = clamp(tA - start, 0f, c.end); return Frame(evalClip(c, t, tA), listOf(Layer(c, t))) }
+}
+
 private fun buildClips() {
+    buildCutIns()
     clip("composed") {
         cam = CAM; dur = 5200f; keys = listOf(k(0), k(5200))
         proc = { p, t, _ -> blinkAt(p, t, 1700f); blinkAt(p, t, 4300f); p["look"] += 0.05f * sin(t / 5200 * TAU) }

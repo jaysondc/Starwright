@@ -25,6 +25,13 @@ class StoryTest {
     }
 
     @Test
+    fun theViewerListsEveryWrittenLineOnce() {
+        everyone.forEach { foe -> assertEquals(foe.id, spoken(Story.of(foe)).map { it.text }.sorted(), Story.scenes(foe).flatMap { it.lines }.map { it.text }.sorted()) }
+        assertEquals(Story.losses + Story.retreats + Story.retry(Retry.LOST), Story.shared(everyone.first()).flatMap { it.lines })
+        assertEquals(Story.retry(Retry.ESCAPED), Story.shared(Campaign.byId("wick")!!).last().lines)
+    }
+
+    @Test
     fun noWritersMarksReachThePlayer() {
         val cue = Regex("""^(Half health|\d+%)|\*|_|\]\(""")
         everyone.flatMap { spoken(Story.of(it)) }.plus(Story.losses + Story.retreats).forEach {

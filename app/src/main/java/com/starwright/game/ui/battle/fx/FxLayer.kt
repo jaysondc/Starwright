@@ -634,6 +634,11 @@ private fun DrawScope.drawEnemyAct(e: EnemyEvent, t: Float, anchors: FxAnchors, 
 }
 
 /** A defeated enemy breaks into rising motes of light. */
+/** The new star's 0.6 seconds within the dissolve: when it sets off, how long it climbs, and its ping. */
+private const val STAR_AT_MS = 940f
+private const val STAR_RISE_MS = 300f
+private const val STAR_PING_MS = 300f
+
 private fun DrawScope.drawDissolve(t: Float, anchors: FxAnchors) {
     val q = (t / 1700f).coerceIn(0f, 1f)
     val rnd = Random(7)
@@ -650,13 +655,24 @@ private fun DrawScope.drawDissolve(t: Float, anchors: FxAnchors) {
     }
     if (q < 0.3f) drawCircle(Color.White.copy(alpha = 0.5f * (1 - q / 0.3f)), radius = anchors.enemySize * (0.3f + q), center = anchors.enemy)
     // A new star rises into the sky once the enemy is gone.
-    if (q > 0.55f) {
-        drawNewStar((q - 0.55f) / 0.45f, anchors)
+    // It shoots up, stops dead and pings once.
+    val rise = (t - STAR_AT_MS) / STAR_RISE_MS
+    if (rise > 0f) {
+        val at = drawNewStar(1f - (1f - rise.coerceAtMost(1f)).pow(3), anchors)
+        val ping = (t - STAR_AT_MS - STAR_RISE_MS) / STAR_PING_MS
+        if (ping in 0f..1f) {
+            val r = 16.dp.toPx() * (1.5f + 3f * ping)
+            drawCircle(Palette.GoldPale.copy(alpha = 1f - ping), radius = r, center = at, style = Stroke(width = 3.dp.toPx() * (1f - ping) + 1f))
+            for (k in 0 until 4) {
+                val d = Offset(cos(k * TAU / 4), sin(k * TAU / 4))
+                drawLine(Color.White.copy(alpha = 1f - ping), at + d * (r * 0.7f), at + d * (r * 1.3f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
     }
 }
 
 /** The new star, [p] of the way up from the foe to its place overhead, kept below the names and health bars. */
-private fun DrawScope.drawNewStar(p: Float, anchors: FxAnchors, glow: Float = 1f) {
+private fun DrawScope.drawNewStar(p: Float, anchors: FxAnchors, glow: Float = 1f): Offset {
     val r = 16.dp.toPx() * (0.5f + p)
     val from = anchors.enemy.y - anchors.enemySize * 0.4f
     val top = maxOf(anchors.enemy.y - anchors.enemySize, anchors.stageTop + 46.dp.toPx() + r)
@@ -664,6 +680,7 @@ private fun DrawScope.drawNewStar(p: Float, anchors: FxAnchors, glow: Float = 1f
     val halo = r * 3 * glow
     drawCircle(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.7f * p), Color.Transparent), center = at, radius = halo), radius = halo, center = at)
     drawPath(starPath(at.x, at.y, r * glow, r * glow * 0.35f), Palette.GoldPale.copy(alpha = p))
+    return at
 }
 
 /** The color each star kind is known by, shared by tiles, hints and effects. */

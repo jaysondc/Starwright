@@ -182,6 +182,7 @@ fun BattleScreen(vm: GameViewModel) {
             anchors = anchors,
             modifier = Modifier.fillMaxSize(),
         )
+        stage.kill?.let { KillingBlow(it, anchors, vm::skipAhead) }
         if (scene != null && !atFork) {
             if (scene.done && scene.kind == SceneKind.VICTORY) {
                 WinOverlay(

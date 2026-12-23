@@ -32,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +58,9 @@ import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hazard
 import com.starwright.game.logic.StarKind
+import com.starwright.game.logic.Story
+import com.starwright.game.logic.StoryPart
+import com.starwright.game.logic.StoryScene
 import com.starwright.game.logic.intent
 import com.starwright.game.ui.Collapsible
 import com.starwright.game.ui.GameViewModel
@@ -211,6 +215,28 @@ internal fun EnemyPicker(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+/** Plays any foe's scenes, or a whole chapter's, through the real dialogue box. */
+@Composable
+private fun ScenePicker(selected: Int, onSelect: (Int) -> Unit, onWatch: (List<StoryScene>) -> Unit) {
+    Text("Tap a scene to watch it. Skip moves to the next one. Nothing is saved.", color = Palette.Mist, fontSize = 13.sp)
+    EnemyPicker(selected, onSelect)
+    val enemy = Campaign.battles.getOrNull(selected) ?: return
+    Caption(enemy.name)
+    ButtonFlow {
+        Story.scenes(enemy).forEach { s ->
+            val label = if (s.part == StoryPart.BOSS_LINE && enemy.phases.size > 1) "${s.part.label} ${s.stage}" else s.part.label
+            DebugButton(label, Palette.Vine) { onWatch(listOf(s)) }
+        }
+    }
+    Caption("Shared by every fight")
+    ButtonFlow { Story.shared(enemy).forEach { s -> DebugButton(s.part.label) { onWatch(listOf(s)) } } }
+    val chapter = Campaign.chapterOf(enemy) ?: return
+    Spacer(Modifier.height(10.dp))
+    DebugButton("Watch all of ${enemy.name}", Palette.Teal.copy(alpha = 0.7f), Modifier.fillMaxWidth()) { onWatch(Story.scenes(enemy)) }
+    Spacer(Modifier.height(8.dp))
+    DebugButton("Watch all of chapter ${chapter.number}", Palette.Teal.copy(alpha = 0.7f), Modifier.fillMaxWidth()) { onWatch(chapter.battles.flatMap(Story::scenes)) }
+}
+
 // ---- The debug screen (from the title) -----------------------------------------------------
 
 /** The debug screen from the title: start any battle with custom conditions, the animation tester, and progress tools. */
@@ -218,7 +244,9 @@ internal fun EnemyPicker(selected: Int, onSelect: (Int) -> Unit) {
 fun DebugScreen(vm: GameViewModel) {
     val options by vm.debug.collectAsStateWithLifecycle()
     val shape by vm.boardShape.collectAsStateWithLifecycle()
-    var enemy by rememberSaveable { mutableIntStateOf(0) }
+    var enemy by rememberSaveable { mutableIntStateOf(vm.debugEnemy) }
+    val scroll = rememberScrollState(vm.debugScroll)
+    DisposableEffect(Unit) { onDispose { vm.debugEnemy = enemy; vm.debugScroll = scroll.value } }
     var heroHp by rememberSaveable { mutableFloatStateOf(50f) }
     var enemyPct by rememberSaveable { mutableFloatStateOf(100f) }
     var letters by rememberSaveable { mutableStateOf("") }
@@ -246,7 +274,7 @@ fun DebugScreen(vm: GameViewModel) {
     Box(Modifier.fillMaxSize()) {
         Starfield(Modifier.fillMaxSize(), seed = 11, count = 60)
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -298,6 +326,9 @@ fun DebugScreen(vm: GameViewModel) {
                         "forced enemy moves and animations.",
                     color = Palette.Mist, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp),
                 )
+            }
+            Collapsible("Story scenes", section("story"), { vm.debugToggleSection("story") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Watch any scene without fighting") {
+                ScenePicker(enemy, { enemy = it }, vm::debugWatch)
             }
             Collapsible("Animation tester", section("anim"), { vm.debugToggleSection("anim") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Wren's clips, word attacks and enemy moves on a stage") {
                 Text(

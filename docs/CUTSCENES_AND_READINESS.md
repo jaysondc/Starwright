@@ -14,11 +14,11 @@ December 22, 2026. Updated after the final script pass. Based on the 30 chapter 
 | Wick's escape | **Ready.** Uses the defeat scene |
 | Losing and running away | **Written** in `STORY_PLAYBACK.md`. Needs code to pick from a shared list |
 | Companion arrivals | **Written** in the chapter files. Needs a one-time scene after the first win |
-| Wren's reactions in battle (231 cues) | **Written, no system for it.** The game has generic replies to swap out |
-| Danger warnings, every chapter | **Written, no system for it** |
-| Finishing lines | Dusk only (68 foes, in uncommitted code). Bosses for Midnight and Before Dawn are below |
+| Wren's reactions in battle (231 cues) | **In the game** |
+| Danger warnings, every chapter | **In the game** |
+| Finishing lines | **In the game.** Dusk's 68 foes and the 20 later bosses have their own; the rest share six |
 | Opening and ending cutscenes | **Script only.** The no-cutscene versions are written too |
-| Boss intros and killing blows | **New.** Planned below |
+| Boss intros and killing blows | **In the game** |
 | Sound | **Missing.** The game only has a system beep, and whistles, bells and a trumpet carry jokes |
 
 ## What to build, in order
@@ -35,9 +35,23 @@ December 22, 2026. Updated after the final script pass. Based on the 30 chapter 
 
 **2. Let other people speak.** The ending needs Dottie, Hush and the third star. The box only knows Wren, the current foe and the narrator.
 
-**3. Reactions and warnings.** One bubble at a time, never blocking a tap. Warning of a knockout first, then danger, then reactions. Someone has to set numbers for "heavy hit", "long word" and "low health". Only chapter 1 has one: 30% of Wren's health.
+**3. Reactions and warnings. Done, December 22.** One bubble at a time, never blocking a tap. Warning of a knockout first, then danger, then the word being spelled, then reactions. The numbers, in `Reactions.kt` and `Warnings.kt`:
 
-**4. Killing blows and boss intros.** Mostly reuse what's there.
+- **Dangerous turn:** its worst roll, after protection, takes 30% of Wren's max health or half of what she has left. On 30% alone, several chapter 1 and 2 warnings could never play.
+- **Low health:** 30%. **Narrow escape:** a hit leaves her at 15% or less.
+- **Long word:** 7 letters. **Big hit:** call-out tier 3.
+- **How often:** once in an ordinary fight and half the time in rematches, twice against elites and bosses. Warnings aren't limited.
+
+The finishing lines below are in too. The other 141 foes share six.
+
+**4. Killing blows and boss intros. Done, December 22.** All 30 bosses have an intro, drawn from their existing portraits and new Wren poses. Rules in `BossIntros.kt` and `KillingBlow.kt`. Short of the plan below:
+
+- The Lampless King rocks in answer to Wren's wave. He has no arm to raise.
+- The Night Mother and the Falling Star get the same soft light as the Hollow. Lowered arms and the catch need the art in step 5.
+- The battlefield dims behind the cut-in. Its idle motion keeps going.
+- Wick gets the cut-in but isn't struck down, since he joins Wren.
+- The boss's one-line description is no longer shown on the intro.
+- No sound yet: no slam, "Shh" or ping to hear.
 
 **5. Full cutscenes.** The only part that needs a lot of new art.
 

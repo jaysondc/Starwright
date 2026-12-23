@@ -219,6 +219,8 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
         live.setAilment("muted", state.muted > 0, now)
         live.setAilment("barbs", state.barbTurns > 0, now)
     }
+    // The last hit hasn't landed yet, and she has already turned her back on it.
+    LaunchedEffect(stage.kill?.moment) { if (stage.kill?.moment == KillMoment.SILENCE) live.play("turnAway", AnimClock.now()) }
     val scene = stage.scene
     LaunchedEffect(scene?.kind, scene != null && scene.index < 0) {
         if (scene?.walk != true || scene.index >= 0) live.stopWalk()
