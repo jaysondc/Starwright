@@ -12,7 +12,7 @@ result. Its next departure uses guardian rewards.
 | Chapters | Guardian rewards in order |
 |---|---|
 | 1–10 | Brass Spurs, Painter’s Ledger, Tansy, Vesper Chime, Steady Brooch, Prism Chain, Lantern Moth, Cloud Cap, Clear Mirror, Bottle Rack |
-| 11–20 | Briar Fang, Stone Script, Lark Mentor, Wayfarer’s Ledger, Spring Scroll, Prism Staff, Moss Fox, Well Atlas, Twin Key, Anchor Script |
+| 11–20 | Briar Fang, Stone Script, Lark Mentor, Wayfarer’s Ledger, Spring Scroll, Prism Staff, Pip, Well Atlas, Twin Key, Anchor Script |
 | 21–30 | Clock Engine, Thorn Relic, Lantern Keeper, Sky Helm, Lexicon Seal, Lexicon Case, Glass Crow, Twin Crown, Supply Case, Trail Trophy |
 
 Chapters 21–30 are on the roadmap. The equipment catalog reserves their rewards. Trail
