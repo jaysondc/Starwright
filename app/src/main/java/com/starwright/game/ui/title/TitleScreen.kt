@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,8 +24,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.starwright.game.logic.EnemyDef
@@ -67,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.starwright.game.BuildConfig
+import com.starwright.game.R
 import com.starwright.game.logic.Act
 import com.starwright.game.logic.Campaign
 import com.starwright.game.logic.Chapter
@@ -246,21 +250,19 @@ private fun ChapterArc(p: TitleProgress, modifier: Modifier) {
     }
 }
 
-/** The name (a long press opens Debug in debug builds), where the story stands, and three chips. */
+/** The logo (a long press opens Debug in debug builds), where the story stands, and three chips. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun TitleWords(vm: GameViewModel, p: TitleProgress, xp: Int) {
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val size = minOf(50f, maxWidth.value / 6.4f).sp
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val name = Modifier.then(
             if (BuildConfig.DEBUG) Modifier.combinedClickable(onClickLabel = null, onLongClickLabel = "Open Debug", onLongClick = vm::openDebug, onClick = {})
             else Modifier,
         )
-        Box(name) {
-            Text("Starwright", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = size, color = BrassShadow,
-                modifier = Modifier.offset(y = 3.dp))
-            Text("Starwright", fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = size, color = Palette.Gold)
-        }
+        Image(
+            painterResource(R.drawable.logo_starwright), contentDescription = "Starwright",
+            modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth().then(name), contentScale = ContentScale.FillWidth,
+        )
     }
     val line = when {
         !p.started -> "The Hollow is eating the names of the stars.\nSpell them back into the sky."
