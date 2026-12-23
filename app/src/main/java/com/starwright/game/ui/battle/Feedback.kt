@@ -45,35 +45,6 @@ internal fun WordChime(aim: WordPreview?) {
     }
 }
 
-private fun reply(enemy: EnemyDef, move: EnemyMove) = when (move) {
-    is EnemyMove.Thorn, is EnemyMove.Barbs -> "A pointed remark."
-    is EnemyMove.Daze -> "Which of you said that?"
-    is EnemyMove.Freeze, is EnemyMove.Rime -> "Cold letters!"
-    is EnemyMove.Smoulder, is EnemyMove.Scorch -> "My sleeves!"
-    is EnemyMove.Root -> "Mind the garden."
-    is EnemyMove.Pilfer -> "That pocket was buttoned!"
-    is EnemyMove.Shadow -> "I know where they shine."
-    is EnemyMove.Mute -> "…!"
-    is EnemyMove.Venom -> "That is not ink."
-    is EnemyMove.Wound -> "Only a margin tear."
-    is EnemyMove.Hex -> "I'll read the fine print."
-    is EnemyMove.Wilt -> "Poor thing wanted water."
-    is EnemyMove.Wildfire -> "Not the top shelf!"
-    is EnemyMove.Reflect -> "I look tired in that one."
-    is EnemyMove.Stasis -> "Wake up, you lot."
-    is EnemyMove.Stun -> "Which way is up?"
-    EnemyMove.Petrify -> "Can't… quite… move."
-    else -> when (enemy.id) {
-        "gloomwisp" -> "Quite a spark for a speck."
-        "murk_moth" -> "Off the parchment!"
-        "brine_lurker" -> "Salt in my ink again."
-        "rust_owl" -> "I heard that hinge."
-        "cinder_jackal" -> "Bad dog. Good aim."
-        "lampless_king" -> "Mind your crown."
-        else -> "A blot on my chart."
-    }
-}
-
 @Composable
 internal fun BoxScope.BattleFeedback(
     state: BattleState, stage: Stage, aim: WordPreview?, enemyMs: Float, walk: Float,
@@ -99,17 +70,14 @@ internal fun BoxScope.BattleFeedback(
     }
     val act = stage.enemyAct
     val landed = act != null && enemyMs >= EnemyTiming.of(act.move).impactMs
-    val words = when {
-        aim != null -> WrenCallouts.preview(state.enemy.id, state.turn, aim)
-        landed && (state.turn + state.enemy.id.length) % 3 == 0 -> reply(state.enemy, act.move)
-        else -> null
-    }
+    // One bubble at a time: danger first, then the word being spelled, then what just happened.
+    val warning = remember(state, aim, stage.busy) { if (stage.busy) null else Warnings.of(state, aim) }
+    val words = warning ?: aim?.let { WrenCallouts.preview(state.enemy.id, state.turn, it) } ?: stage.remark
     if (words != null && stage.scene == null) {
-        // These are Wren's reactions, including her replies after a hit.
         Text(words, color = Palette.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.BottomStart).graphicsLayer {
                 translationX = (heroX - size.width / 2).coerceAtLeast(0f)
-            }.background(Palette.GoldPale, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
+            }.background(if (warning != null) Palette.Rose else Palette.GoldPale, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
     }
     val speed = LocalTileSettings.current.speed
     stage.strike?.takeIf { it.id == state.lastStrike?.id }?.let { cast ->

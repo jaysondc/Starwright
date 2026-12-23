@@ -28,6 +28,15 @@ data class EnemyStory(
 /** How Wren's last try at this fight ended. */
 enum class Retry { LOST, ESCAPED }
 
+/** A scene the Debug viewer can play by itself. */
+enum class StoryPart(val label: String) {
+    OPENING("Opening"), ENTRANCE("Entrance"), BOSS_LINE("Boss line"), VICTORY("Victory"), ESCAPE("Escape"),
+    ARRIVAL("Companion arrival"), LOSS("Loss"), RETREAT("Running away"), RETRY("Retry")
+}
+
+/** One viewer scene. [stage] is the phase a [StoryPart.BOSS_LINE] opens, from 1. */
+data class StoryScene(val enemy: EnemyDef, val part: StoryPart, val lines: List<Line>, val stage: Int = 0)
+
 /** Who says what, and when. The lines shared by every foe follow docs/STORY_PLAYBACK.md. */
 object Story {
     /** Marks the opening in [ExpeditionHistory.heard]. Arrivals are marked by their guardian's id. */
@@ -55,6 +64,22 @@ object Story {
         Retry.LOST -> listOf(w("Let me have another go."))
         Retry.ESCAPED -> listOf(e("You're late."), w("Hold still this time."))
     }
+
+    /** Every scene written for [enemy] alone, in the order they play. */
+    fun scenes(enemy: EnemyDef): List<StoryScene> = of(enemy).let { s ->
+        listOf(StoryScene(enemy, StoryPart.OPENING, s.opening), StoryScene(enemy, StoryPart.ENTRANCE, s.intro)) +
+            s.phases.mapIndexed { i, line -> StoryScene(enemy, StoryPart.BOSS_LINE, listOf(line), i + 1) } +
+            listOf(
+                StoryScene(enemy, StoryPart.ESCAPE, s.escape), StoryScene(enemy, StoryPart.VICTORY, s.victory),
+                StoryScene(enemy, StoryPart.ARRIVAL, s.arrival),
+            )
+    }.filter { it.lines.isNotEmpty() }
+
+    /** The scenes any fight can end or start again with. */
+    fun shared(enemy: EnemyDef): List<StoryScene> = listOf(
+        StoryScene(enemy, StoryPart.LOSS, losses), StoryScene(enemy, StoryPart.RETREAT, retreats),
+        StoryScene(enemy, StoryPart.RETRY, retry(if (enemy.traits.escapeTurn > 0) Retry.ESCAPED else Retry.LOST)),
+    )
 
     /** The opening plays once, and never for a player who has already relit the shore. */
     fun opensWith(enemy: EnemyDef, history: ExpeditionHistory): Boolean =

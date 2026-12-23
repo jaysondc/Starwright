@@ -645,6 +645,11 @@ the same twice running, and a short box in place of the entrance on a retry. The
 play once and are saved as `heard`; replays keep the regular scenes and the ending. The new star stays overhead while it
 talks. The opening and ending are the text-only versions until their cutscenes are drawn.
 
+**Wren in battle.** One bubble: a warning, then her thought about the word being spelled, then a reaction. The same tool turns each
+chapter's "Wren in battle" table into `ReactionLines.kt`; a cue it can't match stops it. `Warnings.kt` plays the foe's next turn on a copy
+with the highest rolls to judge danger, and warnings show even when story scenes are skipped. Debug → Story scenes plays any scene without
+a fight and saves nothing.
+
 All 30 chapters use individual painted roads with smoke ahead of the current stop. The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
 stop along it. Every win lights a fishing boat's lamp on the horizon, and beating the Lampless King wakes the
 lighthouse, its beam sweeping the shore. The strip and enemy portraits use the native SVG renderer in `ui/art/svg/SvgArt.kt`.

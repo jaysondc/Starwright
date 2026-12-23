@@ -83,6 +83,8 @@ data class Stage(
     val beatsId: Long = 0,
     val scene: Scene? = null,
     val rewards: Rewards = Rewards(),
+    /** What Wren says about what just happened. It never holds up play. */
+    val remark: String? = null,
     /** An item waiting for the player to pick its tiles (Lantern Oil, Starseed); null when not picking. */
     val pick: ItemPick? = null,
     /** The shuffle preview: which square's tile each place shows. Null while the real board is up. */
@@ -397,6 +399,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         trailLoot.value = if (_walkFrom.value != null) _battle.value?.drops.orEmpty() else emptyList()
         job?.cancel()
         _leaveAsk.value = false
+        allowRemarks(enemy)
         _battle.value = state
         _screen.value = Screen.Battle(index)
         if (_debug.value.skipScenes) {
@@ -495,6 +498,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun askLeave() {
         val scene = _stage.value.scene
+        if (viewing != null) { stopViewing(); return }
         when {
             _leaveAsk.value -> _leaveAsk.value = false
             scene?.kind == SceneKind.VICTORY || scene?.kind == SceneKind.DEFEAT -> leaveBattle()
@@ -567,6 +571,94 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Wren's battle reactions -----------------------------------------------------------
+
+    /** How many more times she'll speak in this fight, and what she has said in it. */
+    private var remarksLeft = 0
+    private val remarked = mutableSetOf<String>()
+    private var remarkJob: Job? = null
+
+    /** One remark in an ordinary fight, and in rematches only half the time; two against anyone bigger. */
+    private fun allowRemarks(enemy: EnemyDef) {
+        remarked.clear()
+        remarksLeft = when {
+            enemy.role != Role.REGULAR -> 2
+            _fromDebug.value || enemy.id !in _beaten.value || random.nextBoolean() -> 1
+            else -> 0
+        }
+    }
+
+    private fun remark(line: String?) {
+        if (line == null || remarksLeft == 0 || !remarked.add(line)) return
+        remarksLeft--
+        remarkJob?.cancel()
+        _stage.update { it.copy(remark = line) }
+        remarkJob = viewModelScope.launch {
+            beat(REMARK_MS)
+            _stage.update { it.copy(remark = null) }
+        }
+    }
+
+    // ---- The Debug scene viewer -----------------------------------------------------------
+
+    /** Where the Debug screen was left: its foe and scroll position. */
+    var debugEnemy = 0
+    var debugScroll = 0
+
+    /** Scenes still to play in the viewer, or null outside it. Nothing here is saved or counted. */
+    private var viewing: ArrayDeque<StoryScene>? = null
+
+    /** Plays [scenes] one after another with no fight between them, then goes back to Debug. */
+    fun debugWatch(scenes: List<StoryScene>) {
+        viewing = ArrayDeque(scenes)
+        viewNext()
+    }
+
+    private fun viewNext() {
+        val item = viewing?.removeFirstOrNull()
+        if (item == null) { stopViewing(); return }
+        job?.cancel()
+        _fromDebug.value = true
+        settled = null
+        _walkFrom.value = null
+        trailLoot.value = emptyList()
+        val fresh = debugOpening(item.enemy)
+        val index = Campaign.indexOf(item.enemy)
+        val won = item.part == StoryPart.VICTORY || item.part == StoryPart.ARRIVAL
+        _battle.value = when {
+            won -> fresh.copy(enemyHp = 0, phase = Phase.VICTORY)
+            item.part == StoryPart.LOSS -> fresh.copy(heroHp = 0, phase = Phase.DEFEAT)
+            item.part == StoryPart.ESCAPE -> fresh.copy(phase = Phase.DEFEAT, escaped = true)
+            item.stage > 0 -> fresh.copy(stage = item.stage, enemyHp = item.enemy.maxHp * item.enemy.phases[item.stage - 1].atPct / 100)
+            else -> fresh
+        }
+        val kind = when (item.part) {
+            StoryPart.OPENING, StoryPart.ENTRANCE, StoryPart.RETRY -> SceneKind.INTRO
+            StoryPart.BOSS_LINE -> SceneKind.PHASE
+            StoryPart.VICTORY, StoryPart.ARRIVAL -> SceneKind.VICTORY
+            StoryPart.LOSS, StoryPart.ESCAPE -> SceneKind.DEFEAT
+            StoryPart.RETREAT -> SceneKind.FLEE
+        }
+        _stage.value = Stage(busy = true, scene = Scene(kind, item.lines, -1, introTitle(index)))
+        _screen.value = Screen.Battle(index)
+        job = viewModelScope.launch {
+            beat(when (kind) {
+                SceneKind.INTRO -> titleMs(item.enemy)
+                SceneKind.PHASE -> 500L
+                SceneKind.VICTORY -> OUTRO_DISSOLVE_MS
+                SceneKind.DEFEAT -> OUTRO_COLLAPSE_MS
+                SceneKind.FLEE -> FLEE_RUN_MS
+            })
+            _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
+        }
+    }
+
+    private fun stopViewing() {
+        viewing = null
+        closeBattle()
+        reflect()
+    }
+
     // ---- Story scenes ---------------------------------------------------------------------
 
     /** Next line of dialogue; past the last line, the scene ends (intro) or the result card shows. */
@@ -575,6 +667,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (scene.index < 0) return
         if (scene.done) return
         val next = scene.copy(index = scene.index + 1)
+        if (next.done && viewing != null) { viewNext(); return }
         if (next.done) remember(scene)
         when {
             next.done && scene.kind == SceneKind.INTRO -> _stage.value = _stage.value.copy(busy = false, scene = null)
@@ -605,6 +698,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun skipScene() {
         val scene = _stage.value.scene ?: return
+        if (viewing != null) { viewNext(); return }
         remember(scene)
         if (scene.kind == SceneKind.FLEE) {
             if (!scene.done) { job?.cancel(); job = viewModelScope.launch { finishFlee() } }
@@ -712,6 +806,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         // Whatever changes tiles is seen happening on the real board.
         if (after.board != before.board) backToBoard()
         setBattle(after)
+        remark(Reactions.toItem(before, after))
     }
 
     fun cast() {
@@ -724,11 +819,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (after === before) return
         val strike = after.lastStrike ?: return
         settle(after)
-        playStrike(strike, before.copy(selection = emptyList()), after)
+        playStrike(strike, before.copy(selection = emptyList()), after, Reactions.toWord(before, after, strike))
     }
 
     /** Plays a word attack: tiles fly, the hit lands at impact, then the enemy (or the ending) follows. */
-    private fun playStrike(strike: StrikeEvent, during: BattleState?, after: BattleState?) {
+    private fun playStrike(strike: StrikeEvent, during: BattleState?, after: BattleState?, reaction: String? = null) {
         job?.cancel()
         _stage.value = _stage.value.copy(busy = true, strike = strike, launched = strike.letters.map { it.tileId }.toSet())
         during?.let { _battle.value = it }
@@ -738,6 +833,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             _stage.update { it.copy(launched = emptySet()) }
             beat((StrikeTiming.totalMs(strike) - StrikeTiming.impactMs(strike)).toLong())
             _stage.update { it.copy(strike = null) }
+            remark(reaction)
             when (after?.phase) {
                 Phase.ENEMY_TURN -> {
                     // A finale that just passed into its second phase says its line before it acts.
@@ -787,7 +883,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             Phase.DEFEAT -> runEnding()
             // Stunned or turned to stone, Wren loses her turn and the enemy moves again.
             Phase.ENEMY_TURN -> { beat(350); runEnemyTurn() }
-            else -> _stage.update { it.copy(busy = false) }
+            else -> {
+                _stage.update { it.copy(busy = false) }
+                // A warning about the next move matters more than a remark about the last one.
+                if (Warnings.of(after) == null) remark(Reactions.toMove(before, after, event))
+            }
         }
     }
 
@@ -1175,6 +1275,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val state = _words.value?.let { BattleEngine.resolveAuroras(saved, it) } ?: saved
         job?.cancel()
         settled = state
+        allowRemarks(state.enemy)
         _battle.value = state
         _screen.value = Screen.Battle(index)
         syncInventory(state)
@@ -1214,6 +1315,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
+        const val REMARK_MS = 2400L
         const val RESUME_ENEMY_MS = 600L
         /** Wren's turn-and-run, then the fade to the map after the last line. */
         const val FLEE_RUN_MS = 1300L
