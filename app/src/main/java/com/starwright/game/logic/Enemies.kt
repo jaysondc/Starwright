@@ -137,7 +137,7 @@ fun EnemyMove.explain(): String = when (this) {
         (if (damage > 0) " and hits Wren for $damage." else ".") + " Win to recover the theft."
     is EnemyMove.Snuff -> "Puts out $stars celestial tile${if (stars == 1) "" else "s"}: they become plain letters" +
         if (damage > 0) ", and hits Wren for $damage." else "."
-    is EnemyMove.Mute -> "Mutes Wren: she can't use items for $turns of her turns (Lantern Oil still works)" +
+    is EnemyMove.Mute -> "Mutes Wren: she can't use items for $turns of her turns (Lantern Oil and Clarity Salt still work)" +
         if (damage > 0) ", and hits her for $damage." else "."
     is EnemyMove.Blight -> "Blights $tiles tiles: each costs ${Board.THORN_PCT}% of Wren’s max HP to use and can infect one plain neighbor per turn" +
         if (damage > 0) ", and hits Wren for $damage." else "."
@@ -167,6 +167,7 @@ fun EnemyMove.explain(): String = when (this) {
 /** The hits a move deals before they're shaped (wind-up, enrage and so on), for moves with a fixed hit. */
 val EnemyMove.fixedDamage: Int
     get() = when (this) {
+        is EnemyMove.Siphon -> amount
         is EnemyMove.Hollow -> damage
         is EnemyMove.Root -> damage
         is EnemyMove.Drift -> damage

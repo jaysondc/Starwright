@@ -192,7 +192,7 @@ class BalanceReport {
         }
     }
 
-    private fun chooseWord(state: BattleState, random: Random, g: Double): BattleState? {
+    private fun chooseWord(state: BattleState, random: Random, g: Double, huntThemes: Boolean = false): BattleState? {
         val (found, weights, total) = options(state.board, g)
         if (found.isEmpty()) return null
         fun sample(): Entry {
@@ -204,7 +204,10 @@ class BalanceReport {
         val lured = state.board.tiles.filter { it.hazard == Hazard.LURING }.map { it.letter }.toSet()
         repeat(6) {
             val picks = List(2) { sample() } + listOfNotNull(if (lured.isEmpty()) null else (1..12).firstNotNullOfOrNull { sample().takeIf { e -> e.tiles.any { c -> c in lured } } })
-            val options = picks.mapNotNull { e ->
+            val bonus = if (!huntThemes) null else (1..8).firstNotNullOfOrNull {
+                sample().takeIf { e -> Themes.boost(state.enemy, words.info(e.word), state.weakness) != null }
+            }
+            val options = (picks + listOfNotNull(bonus)).mapNotNull { e ->
                 val positions = place(state.board, e) ?: return@mapNotNull null
                 val selected = positions.fold(state.copy(selection = emptyList())) { s, p -> BattleEngine.toggleTile(s, p) }
                 val spelled = BattleEngine.resolveAuroras(selected, words)
@@ -235,6 +238,7 @@ class BalanceReport {
         preference: Double = skill(chapter), turnLimit: Int = 40,
         suppressHush: Boolean = false, larkPeriod: Int = Charms.FAMILIAR_TURNS,
         observe: ((BattleState, BattleState) -> Unit)? = null,
+        potionsOnly: Boolean = false, huntThemes: Boolean = false,
     ): Pair<Run, BattleState> {
         var s = opening
         var turns = 0
@@ -257,19 +261,29 @@ class BalanceReport {
                             if (BattleEngine.canUse(s, item)) s = BattleEngine.useItem(s, item)
                         }
                         if (s.heroHp * 2 <= s.heroMaxHp) use(Item.DEWDROP)
+                        if (!potionsOnly) {
+                            val threat = BattleEngine.directForecast(s)?.last ?: 0
+                            if (threat >= s.heroHp || threat * 4 >= s.heroMaxHp ||
+                                s.nextMove is EnemyMove.Stun || s.nextMove == EnemyMove.Petrify) use(Item.QUIET_BELL)
+                            use(Item.CLARITY_SALT)
+                        }
                         if (s.board.tiles.count { it.hazard != null } >= 3 || s.venomTurns >= 2 || s.hexTurns == 1 || s.stasis > 1) use(Item.LANTERN_OIL)
                         if (turns == 1 && s.enemy.role != Role.REGULAR) use(Item.EMBER_VIAL)
                     }
-                    if (supplies && turns == 1 && s.enemy.role in setOf(Role.BOSS, Role.FINALE) &&
+                    if (supplies && !potionsOnly && turns == 1 && s.enemy.role in setOf(Role.BOSS, Role.FINALE) &&
                         BattleEngine.canUse(s, Item.BLANK_PAGE)) {
                         val target = s.board.tiles.indices.firstOrNull { BattleEngine.canPick(s, Item.BLANK_PAGE, it) }
                         if (target != null) s = BattleEngine.useItem(s, Item.BLANK_PAGE, listOf(target))
                     }
-                    val spelled = chooseWord(s, random, preference)
+                    val spelled = chooseWord(s, random, preference, huntThemes)
                     if (spelled == null) BattleEngine.newLetters(s, random) { words.isPlayable(it) }
                     else {
                         val before = s.enemyHp
-                        BattleEngine.cast(spelled, words, random) { words.isPlayable(it) }.also { dealt += (before - it.enemyHp).coerceAtLeast(0) }
+                        val seed = if (supplies && !potionsOnly && BattleEngine.canUse(spelled, Item.STARSEED) &&
+                            !BattleEngine.preview(spelled, words).lethal)
+                            spelled.selection.firstOrNull { BattleEngine.canPick(spelled, Item.STARSEED, it) } else null
+                        val ready = if (seed == null) spelled else BattleEngine.useItem(spelled, Item.STARSEED, listOf(seed))
+                        BattleEngine.cast(ready, words, random) { words.isPlayable(it) }.also { dealt += (before - it.enemyHp).coerceAtLeast(0) }
                     }
                 }
                 Phase.ENEMY_TURN -> {

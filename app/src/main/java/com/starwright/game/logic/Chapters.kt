@@ -189,7 +189,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "cinder_matriarch", name = "The Cinder Matriarch", maxHp = 131, look = EnemyLook.CINDER_MATRIARCH,
-                pattern = listOf(Scorch(5), Flurry(2, 4, 5), Strike(7, 9), Thorn(2, 3), Scorch(4, 3), Strike(6, 8)),
+                pattern = listOf(Scorch(6, 3), Flurry(2, 4, 6), Strike(7, 9), Thorn(2, 3), Scorch(4, 3), Strike(6, 8)),
                 blurb = "Mother of every ember on the heath. Bring salt.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 35, Item.EMBER_VIAL to 30, count = 2),
                 role = Role.BOSS,
@@ -339,7 +339,7 @@ object Chapters {
             ),
             EnemyDef(
                 id = "gorge_choir", name = "The Gorge Choir", maxHp = 166, look = EnemyLook.GORGE_CHOIR,
-                pattern = listOf(Daze(4), Flurry(3, 2, 4), Shadow(1, 3), Strike(6, 8), Drift(2, 3), Siphon(6)),
+                pattern = listOf(Daze(6), Flurry(3, 3, 5), Shadow(1, 5), Strike(8, 10), Drift(2, 5), Siphon(8)),
                 blurb = "Three voices carved into one cliff, singing every word you say right back at you.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.DEWDROP to 35, Item.EMBER_VIAL to 30, count = 2),
                 role = Role.BOSS,

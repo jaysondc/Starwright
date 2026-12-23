@@ -36,6 +36,10 @@ class ActThreeStudy {
         var protected = 0
         var armor = 0
         var starCasts = 0
+        var themes = 0
+        var lingering = 0
+        var ticks = 0
+        var forged = 0
         var casts = 0
         var letters = 0
         var shifts = 0
@@ -48,6 +52,8 @@ class ActThreeStudy {
                 for (tile in before.board.tiles) tile.hazard?.let { hazards[it.ordinal]++ }
                 after.lastStrike?.takeIf { it.id != before.lastStrike?.id }?.let {
                     casts++
+                    forged += it.forged.size
+                    if (it.theme != null) themes++
                     strikeDamage += it.totalDamage
                     if (it.parts.brace > 0 || it.parts.halved || it.parts.muffled) armor++
                     if (it.letters.any { letter -> letter.star != null }) starCasts++
@@ -55,7 +61,11 @@ class ActThreeStudy {
                     letters += it.word.length
                 }
             } else {
+                lingering += minOf(before.enemyHp, before.enemyScorch + before.celestialBurn +
+                    (if (before.starPoisonTurns > 0) before.poisonDamage else 0) +
+                    (if (before.bleedTurns > 0) before.bleedPower else 0))
                 after.lastEnemy?.takeIf { it.id != before.lastEnemy?.id }?.let {
+                    ticks += it.scorchTaken + it.venomTaken + it.woundTaken + it.hexTaken
                     if (it.damage > 0) {
                         connects++
                         direct += it.damage
@@ -114,7 +124,8 @@ class ActThreeStudy {
             val opening = checkNotNull(run.start)
             val initial = if (case.fixedDamage) opening.copy(damageBonusFifths = 0) else opening
             val (stats, end) = bot.fight(initial, area, random, case.useItems,
-                case.g ?: (0.95 + 0.015 * (area - 10)), 120, case.suppressHush, case.larkPeriod, trace?.let { it::observe })
+                case.g ?: (0.95 + 0.015 * (area - 10)), 120, case.suppressHush, case.larkPeriod, trace?.let { it::observe }, potionsOnly = case.name == "three",
+                huntThemes = case.name == "themes")
             check(end.isOver) { "Turn limit at ${end.enemy.id} in $prefix" }
             turns += stats.turns
             peak = maxOf(peak, stats.hpLostPct)
@@ -130,7 +141,7 @@ class ActThreeStudy {
                     trace.stopped, trace.resisted, trace.absorbed, trace.cleansed, trace.protected, trace.armor,
                     trace.starCasts, end.damageTaken, trace.connects, trace.light, trace.direct, trace.hitCount,
                     trace.smallHits, trace.windups, trace.hushAttack, initial.heroMaxHp, initial.guard, initial.ward,
-                    initial.damageBonusFifths / 5.0, moves, trace.hazards.joinToString(",")).joinToString(","))
+                    initial.damageBonusFifths / 5.0, moves, trace.hazards.joinToString(","), trace.themes, trace.forged, trace.lingering, trace.ticks, end.spent.joinToString("|")).joinToString(","))
             }
             run = run.finish(end)
             if (run.cleared || run.stage == ExpeditionStage.DEFEAT) break
@@ -251,9 +262,49 @@ class ActThreeStudy {
         }
     }
 
+    // Fresh profiles. Carry the actual inventory, mastery, earned gear and adaptive history through restarts.
+    private fun campaign(name: String, trial: Int): Log {
+        var map = CampaignSave.MapState().withGuardianGear()
+        val log = Log()
+        for (area in 1..30) {
+            // Stress case for a player who replays until each unlocked stock is full.
+            if (name == "farm") {
+                val available = Campaign.chapters.take(area - 1).flatMap { it.battles }
+                    .flatMap { it.drops.weights }.map { it.first }.toSet()
+                map = map.copy(inventory = available.fold(map.inventory) { bag, item -> bag.add(item, item.cap) })
+            }
+            val owned = map.history.owned
+            val preferred = if (name == "stock") listOf(Charm.SUPPLY_CASE, Charm.BOTTLE_RACK) else emptyList()
+            val charms = (preferred + listOf(Charm.PRISM_STAFF, Charm.PRISM_CHAIN, Charm.CLEAR_MIRROR,
+                Charm.BRASS_SPURS, Charm.PAINTER_LEDGER, Charm.TRAIL_RATION)).filter { it in owned }.take(2)
+            val friends = when (name) {
+                "keeper" -> listOf(Charm.GLASS_CROW, Charm.LANTERN_KEEPER, Charm.MOSS_FOX)
+                "stock" -> listOf(Charm.TANSY)
+                "solo" -> emptyList()
+                else -> listOf(Charm.LARK_MENTOR, Charm.MOTH_GUIDE, Charm.TANSY)
+            }
+            val gear = ExpeditionSetup(charms, companion = friends.firstOrNull { it in owned })
+            val case = Scenario(name, gear, elite = name != "direct", wide = name == "wide",
+                useItems = name != "dry", fixedDamage = name == "fixed",
+                g = when (name) {
+                    "casual" -> .95
+                    "skilled" -> 1.30
+                    else -> if (area <= 10) .65 + (area - 1) / 30.0 else null
+                })
+            for (restart in 0 until 12) {
+                val seed = 7919 * (trial + 1) + area + restart * 100003
+                val run = attempt(map, area, case, seed, trial, restart, log, true)
+                map = CampaignSave.MapState(run.history, run.inventory, run.luck, checkNotNull(run.setup))
+                if (run.cleared) break
+                if (restart == 11) return log
+            }
+        }
+        return log
+    }
+
     @Test fun study() {
         val mode = System.getenv("ACT3_STUDY").orEmpty()
-        assumeTrue(mode in listOf("journeys", "matrix", "controls", "focus", "scaling"))
+        assumeTrue(mode in listOf("campaign", "journeys", "matrix", "controls", "focus", "scaling"))
         val trials = (System.getenv("ACT3_TRIALS") ?: "1").toInt()
         require(trials > 0)
         val cases = personal() + listOf(Scenario("seed", baseline), Scenario("packed", packed),
@@ -263,6 +314,10 @@ class ActThreeStudy {
             Scenario("noCharms", packed.copy(charms = emptyList())),
             Scenario("bare", ExpeditionSetup(belt = Items.potions)))
         val jobs = when (mode) {
+            "campaign" -> (System.getenv("CAMPAIGN_CASES") ?: "full,direct,wide,dry,fixed,casual,skilled,three,stock,keeper,solo,themes,farm")
+                .split(",").asSequence().flatMap { name ->
+                    (0 until trials).asSequence().map { i -> { campaign(name, i) } }
+                }
             "scaling" -> listOf(
                 Scenario("mirror", mirror, useItems = false),
                 Scenario("mirrorSkilled", mirror, g = 1.30, useItems = false),
@@ -293,7 +348,7 @@ class ActThreeStudy {
             File(out, "$mode.csv").printWriter().use { routes ->
                 File(out, "$mode-fights.csv").printWriter().use { fights ->
                     routes.println("case,trial,area,restart,seed,xp,level,slots,charms,companion,belt,clear,mastery,retries,turns,peakLoss,used,placed,surviving,stock,endStock")
-                    fights.println("case,trial,area,restart,enemy,role,win,turns,loss,enemyTurns,damage,hazardMoves,skipped,requested,placed,surviving,casts,letters,shifts,afflicted,unsafe,strikeDamage,larkBoosts,hushed,frozenTurns,resisted,absorbed,cleansed,protected,armor,starCasts,taken,connects,light,direct,hitCount,smallHits,windups,hushAttack,maxHp,guard,ward,bonusPct,moves," + Hazard.entries.joinToString(","))
+                    fights.println("case,trial,area,restart,enemy,role,win,turns,loss,enemyTurns,damage,hazardMoves,skipped,requested,placed,surviving,casts,letters,shifts,afflicted,unsafe,strikeDamage,larkBoosts,hushed,frozenTurns,resisted,absorbed,cleansed,protected,armor,starCasts,taken,connects,light,direct,hitCount,smallHits,windups,hushAttack,maxHp,guard,ward,bonusPct,moves," + Hazard.entries.joinToString(",") + ",themes,forged,indirect,ticks,spent")
                     jobs.chunked(120).forEach { batch ->
                         for (task in batch.map { job -> pool.submit<Log> { job() } }) {
                             val log = task.get()

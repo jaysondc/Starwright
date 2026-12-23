@@ -848,12 +848,12 @@ private fun ClearButton(enabled: Boolean, onClick: () -> Unit, k: Float = 1f) {
  */
 @Composable
 private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null, k: Float = 1f, vertical: Boolean = false) {
-    val shown = state.belt.filter { it != Item.BLANK_PAGE || state.available(it) > 0 }
+    val shown = state.belt.filter { it in Items.potions || state.available(it) > 0 }
     if (shown.isEmpty() && state.familiar == null) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Every chip says the same amount: full names if they all fit, else first words, else just the counts.
         val cells = if (vertical) 1 else shown.size + (if (state.familiar != null) 1 else 0)
-        val gap = 6.dp * k
+        val gap = (if (cells > 5) 3.dp else 6.dp) * k
         val room = (maxWidth - gap * (cells - 1)) / cells - 16.dp * k - 18.dp * k - 5.dp
         val style = androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp * minOf(k, 1.12f), fontWeight = FontWeight.ExtraBold)
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -930,7 +930,12 @@ private fun ItemChip(item: Item, state: BattleState, canAct: Boolean, onItem: (I
             1 -> "${name.substringBefore(' ')} ×$count"
             else -> "×$count"
         }.let { fitText(listOf(it, "×$count"), maxWidth - icon - 5.dp, style) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (maxWidth < 50.dp * k) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Canvas(Modifier.size(17.dp * k).alpha(if (count > 0) 1f else .35f)) { drawItemIcon(item) }
+                Text("$count", style = style, color = if (usable || active) Palette.GoldPale else Palette.Mist, maxLines = 1)
+            }
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(icon).alpha(if (count > 0) 1f else 0.35f)) { drawItemIcon(item) }
             Spacer(Modifier.width(5.dp))
             Text(label, style = style, color = if (usable || active) Palette.GoldPale else Palette.Mist.copy(alpha = 0.55f), maxLines = 1, softWrap = false)
@@ -956,7 +961,9 @@ private fun FamiliarPill(charm: com.starwright.game.logic.Charm, state: BattleSt
         val style = androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp * k, fontWeight = FontWeight.ExtraBold)
         val now = charge.coerceAtMost(turns)
         val label = fitText(if (state.stasis > 0) listOf("${charm.label} · asleep", "Asleep", "zz") else listOf("${charm.label} · $now of $turns", "${charm.label} $now/$turns", "$now/$turns"), maxWidth - ring - 6.dp, style)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (maxWidth < 52.dp * k) {
+            Text(if (state.stasis > 0) "zz" else "$now/$turns", style = style, color = Palette.Teal, maxLines = 1)
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(ring)) {
                 drawCircle(Palette.Dusk, style = Stroke(width = 2.5.dp.toPx()))
                 drawArc(Palette.Teal, -90f, 360f * charge / turns, false, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))

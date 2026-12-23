@@ -340,7 +340,7 @@ private fun ItemCard(item: Item, count: Int) {
             Text("×$count", color = Palette.Gold, fontWeight = FontWeight.Bold)
         }
         Body("Free to use: it doesn't end your turn.")
-        val droppers = Campaign.battles.filter { e -> e.drops.guardianSupplies().weights.any { it.first == item } }.sortedByDescending { e -> e.drops.guardianSupplies().weights.first { it.first == item }.second }
+        val droppers = Campaign.battles.filter { e -> e.drops.weights.any { it.first == item } }.sortedByDescending { e -> e.drops.weights.first { it.first == item }.second }
         if (droppers.isNotEmpty()) Body("Possible drops include " + droppers.take(3).joinToString(", ") { it.name } + ".")
         Text(item.flavor, color = Palette.Mist, fontStyle = FontStyle.Italic, fontSize = 13.sp)
     }

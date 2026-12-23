@@ -28,8 +28,8 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 - **Turn:** Cast → the word's letters lift off the board and become Wren's attack → contact effects resolve, survivors fall in column order, and new tiles fill from above → the enemy takes
   its move.
 - **Enemy intent:** a one-line pill under the enemy's health bar: a 26 dp move badge (a unique icon per move kind,
-  filled in its family colour), the attack name, and a number chip (rose when it hits Wren; "×2" after a Wind Up, "½"
-  under a Moon; Frozen replaces the move). The Compass adds a small badge for the move after next. Enemies repeat
+  filled in its family colour), the attack name, and an estimated direct hit after scaling, Guard and Ward.
+  Selecting a valid cast previews its defense and phase change. Board-dependent attacks can still change on refill. The Compass adds a small badge for the move after next. Enemies repeat
   their moves in order. A hazard move names how many tiles it will hit, not which ones (see Hazards).
 - **Statuses** are round badges in six families, one hue each: hurts over time (rose: Scorched, Barbs, Blighted,
   burning), holds back (lilac: Muted, Dazed, Hushed, Pilfered, Babble), cold (ice: Chilled, Frozen, Rimed), guard
@@ -176,8 +176,8 @@ Selection, casts and refills remain visible in every mode.
 
 Expeditions track battle outcomes across chapters, independently for each campaign save. Chapter 1 is exempt.
 Chapter 2 can build history. Damage changes begin in chapter 3. Existing campaigns and Act-ready seeds
-start at zero with no invented outcomes. Hold the next move to see an active bonus. Move descriptions
-and the compact intent chip still show base values.
+start at zero with no invented outcomes. Hold the next move to see an active bonus. The card separates the base move, estimated direct HP loss and existing ticks.
+The chip uses the same hit calculation as combat.
 
 - Each win records remaining HP as a whole percentage, rounded down. If Wren used Dewdrops, use the
   lower of the finishing HP and the lowest HP immediately before drinking one. A defeat records zero,
@@ -192,7 +192,7 @@ and the compact intent chip still show base values.
   Round down added HP. Each hit has a 50% max-HP ceiling. Echo, tile costs, ongoing damage,
   enemy healing, move timing, hazard counts and durations keep their own rules.
 
-See [the Act III study](ACT3_STUDY.md) for the paired playthrough test.
+See [campaign balance](CAMPAIGN_BALANCE.md) for the full route and [the Act III study](ACT3_STUDY.md) for the paired playthrough test.
 
 ### Hazards
 
@@ -231,7 +231,7 @@ shortens timed hazards other than Lure, whose countdown tracks its price.
 - Chapter 28's Index Golem blocks direct damage from words under five letters on turns 1–3.
   Short words still cycle tiles and trigger celestial effects. Qu counts as two letters.
 
-**Lasting damage queues.** Star poison and bleed add turns when repeated (up to six) instead of refreshing.
+**Lasting damage queues.** Each Star in a cast queues its own dose. Star poison and bleed add turns when repeated (up to six) instead of refreshing.
 Wren has two ailments of her own. **Venom** deals the same damage every turn and queues the same way.
 A **Wound** grows by 2 each turn until she spends a shining tile. Ward soaks both, Lantern Oil cures both,
 and neither can knock her out.
@@ -267,19 +267,22 @@ including zero. Powered hits use a third of that rate.
 
 ### Items
 
-All four campaign supplies travel automatically, including on resumed guardian expeditions.
+All seven campaign supplies travel automatically, including on resumed guardian expeditions.
 The tent shows stock and discovery state. Hold a supply for details. The battle bar shows
-the three potions and adds Blank Page while one is available. Multiple potions can be used
-per turn. A second Ember Vial cannot stack with an active one.
+the three potions and any stocked specials. Multiple potions can be used per turn.
+A second Ember Vial cannot stack with an active one. The four specials share one use per turn.
 
 | Item | Effect | Carry |
 |---|---|---|
 | Dewdrop | Restores 8 HP before healing bonuses | 10 |
 | Ember Vial | Next word +25% damage | 10 |
 | Lantern Oil | Clears Wren's ailments and all unsealed tile hazards | 10 |
-| Blank Page | Forges an Aurora on a plain tile you pick. Can drop from the Night Mother | 2 |
+| Starseed | Forges a Star on an unlit tile. First drops in chapter 4 | 10 |
+| Clarity Salt | Clears ailments and prevents new ones this turn, even during Mute. Chapter 5 | 10 |
+| Quiet Bell | Skips the next move or halves a Steadfast foe’s first hit. Chapter 13 | 10 |
+| Blank Page | Forges an Aurora on an unlit tile. Chapter 20 | 2 |
 
-Starseed, Clarity Salt and Quiet Bell remain for legacy battles. New departures use the campaign drop table.
+In Dawn, regulars can drop Starseed, veterans and mid-bosses Salt, elites Bell, and guardians Bell or Page.
 Drops enter inventory on victory, so skipping
 the walk never loses loot. On the trail the items fall from the foe and move to Wren as she walks.
 
@@ -690,7 +693,7 @@ the loops and shows the current move's effect without tweening.
   Reopening a settled grid places each tile at its saved position, including selected letters.
 - A valid word triggers a chime, a check mark and a line from Wren. HP changes only on impact.
 - **Battle pacing** (`ui/battle/Pacing.kt`): the enemy's turn is a queue. Announce (its badge and attack name, held
-  1.2 s) → the move plays → hits (one number per hit, 380 ms apart, then the total) → statuses (one word and badge at a
+  1.2 s) → the move plays → hits (named protection and net HP loss, then individual ailments) → statuses (one word and badge at a
   time, 600 ms apart) → settle (the next intent fades in only once the queue is empty). Each line holds for
   max(0.9 s, 350 ms + 45 ms per character). Wren's numbers read on the left, the enemy's on the right. Settings →
   Battle pace scales every hold: Relaxed ×1.4, Standard, Brisk ×0.6. A tap on the stage during the enemy's turn skips

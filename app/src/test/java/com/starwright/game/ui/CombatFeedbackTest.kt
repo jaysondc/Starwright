@@ -44,6 +44,40 @@ class CombatFeedbackTest {
         val after = BattleEngine.enemyTurn(start, Random(2))
         assertEquals(start.heroHp, after.heroHp)
         val beats = Pacing.enemy(requireNotNull(after.lastEnemy), BattleSpeed.STANDARD).map { it.text }
-        assertEquals(listOf("21 prevented"), beats)
+        assertEquals(listOf("Halo blocked 21"), beats)
+    }
+
+    @Test fun wardAndAilmentsReportOnlyActualLoss() {
+        val start = ready(EnemyMove.Flurry(3, 4, 4)).copy(ward = 14, scorch = 5, venomTurns = 1, venom = 2)
+        assertEquals(0..0, BattleEngine.directForecast(start))
+        val end = BattleEngine.enemyTurn(start, Random(3))
+        assertEquals(5, start.heroHp - end.heroHp)
+        assertEquals(listOf("Ward blocked 14", "Scorch −3", "Venom −2"),
+            Pacing.enemy(end.lastEnemy!!, BattleSpeed.STANDARD).map { it.text })
+    }
+
+    @Test fun aKeeperShieldCanBlockOnlyTheLingeringDamage() {
+        val start = ready(EnemyMove.Rest).copy(companion = Charm.LANTERN_KEEPER,
+            haloProtection = true, venomTurns = 1, venom = 4)
+        val end = BattleEngine.enemyTurn(start, Random(3))
+        assertEquals(start.heroHp, end.heroHp)
+        assertEquals("Keeper blocked 4", Pacing.enemy(end.lastEnemy!!, BattleSpeed.STANDARD).first().text)
+    }
+
+    @Test fun forecastCoversMovesAcrossAllStagesAndDefenses() {
+        val random = Random(58)
+        Campaign.battles.forEach { enemy ->
+            val base = BattleEngine.start(enemy, random, hero = HeroStats(maxHp = 200))
+            (listOf(enemy.pattern) + enemy.phases.map { it.pattern }).forEachIndexed { stage, moves ->
+                for (i in moves.indices) for (variant in 0..3) {
+                    val before = base.copy(stage = stage, moveIndex = i, phase = Phase.ENEMY_TURN,
+                        guard = 3, ward = 8, damageBonusFifths = 450, windUp = variant == 1,
+                        moonTurns = if (variant == 2) 1 else 0, weakened = variant == 3)
+                    val forecast = BattleEngine.directForecast(before) ?: 0..0
+                    val hit = BattleEngine.enemyTurn(before, random).lastEnemy!!.damage
+                    assertTrue("${enemy.id} ${moves[i]} $hit outside $forecast", hit in forecast)
+                }
+            }
+        }
     }
 }

@@ -141,7 +141,8 @@ object InfoText {
                 if (temporary > 0) add("*$temporary* temporary. Used first and lost when this expedition ends.")
             }
             if (state?.guardianGear != false && item in Items.potions) add("{Free}. You can use multiple potions in a turn.")
-            else add("{Free}. This item has a per-turn limit.")
+            else if (state?.guardianGear != false) add("{Free}. Use one special per turn across Starseed, Clarity Salt, Quiet Bell and Blank Page.")
+            else add("{Free}. One item per turn.")
             if (state != null) BattleEngine.whyNot(state, item)?.let { add("{Can't use}: $it") }
             if (state == null) add("Enemies sometimes drop items. Carry up to *${item.cap}*.")
         },
@@ -304,19 +305,34 @@ object InfoText {
     fun intent(state: BattleState): InfoCard {
         val move = state.nextMove
         val guard = move is EnemyMove.Brace && state.signature != null
+        val forecast = BattleEngine.directForecast(state)
+        val due = buildList {
+            if (state.scorch > 0) add("Scorch ${state.scorch}")
+            if (state.venomTurns > 0) add("Venom ${state.venom}")
+            if (state.woundTurns > 0) add("Wound ${state.wound}")
+            if (state.hexTurns == 1) add("Hex ${state.hex}")
+        }
         return InfoCard(
             title = state.enemy.attackName(move),
             tag = "Next move",
             badge = move.glyph(),
             lines = listOfNotNull(
-                if (guard) "Its guard depends on what remains after your turn: your next word deals less." else move(move),
+                forecast?.let {
+                    val amount = if (it.first == it.last) "${it.first}" else "${it.first}–${it.last}"
+                    "Estimated direct hit *$amount HP* with current defenses (Guard ${state.guard}, Ward ${state.ward}). A cast can change the attack. Hazards and lingering damage are separate."
+                },
+                if (due.isNotEmpty()) "Already due before protection · ${due.joinToString(" + ")}. Ailments stop at 1 HP." else null,
+                if (state.hushed || state.frozen) "Move skipped. Existing ailments and board hazards still advance." else null,
+                if (state.moonTurns > 0) "{Moon} halves incoming hits before Guard." else null,
+                if (state.weakened) "The first hit is weakened." else null,
+                if (guard) "Its guard depends on what remains after your turn: your next word deals less." else if (forecast != null) "Base move · ${move(move)}" else move(move),
                 state.signature?.takeIf { !guard },
                 if (state.damageBonusFifths > 0) {
                     "Adaptive damage · +${com.starwright.game.logic.AdaptiveDamage.percent(state.damageBonusFifths)} after Guard on ordinary hits. Powered hits gain a third of this rate before Guard. Weakened hits are exempt."
                 } else null,
                 state.traits.deafTo?.let { "Words that are only ${it.plural} deal ~half~ this turn." },
                 if (state.echo > 0) "{Echo}: ~+${state.echo}~ on the ${if (state.echoDelayed) "second" else "next"} attack." else null,
-                if (state.windUp) "{Wind Up}: this attack deals ~double~." else null,
+                if (state.windUp) "{Wind Up} doubles the next attack that hits." else null,
             ),
             then = if (state.enemy.id == "hollow_wren") "Your next cast sets its answer."
                 else state.upcomingMoves(4).drop(1).joinToString(" → ") { moveTag(it) },
@@ -338,7 +354,7 @@ object InfoText {
     private fun turns(n: Int) = "$n turn${if (n == 1) "" else "s"}"
 
     fun muted(turns: Int): InfoCard =
-        InfoCard("Muted", listOf("Wren can't use supplies."), subject = Keyword.MUTED, tag = turns(turns), then = "{Lantern Oil} still works, and cures it.")
+        InfoCard("Muted", listOf("Wren can't use supplies."), subject = Keyword.MUTED, tag = turns(turns), then = "{Lantern Oil} and {Clarity Salt} still work and cure it.")
 
     fun barbs(@Suppress("UNUSED_PARAMETER") enemyName: String, amount: Int, turns: Int): InfoCard =
         InfoCard("Barbs", listOf("Each word you cast costs Wren ~$amount~ HP."), subject = Keyword.BARBS, tag = turns(turns), then = "{Ward} soaks it. It can't knock her out.")
@@ -406,7 +422,7 @@ object InfoText {
         val expanded = state?.expandedRoute ?: (Campaign.chapterOf(enemy)?.expanded == true)
         val chance = enemy.supplyChance(expanded, state == null || state.expeditionStats != null,
             state?.tier(Charm.BOTTLE_RACK) ?: 0)
-        val table = if (state?.guardianGear == false) enemy.drops else enemy.drops.guardianSupplies()
+        val table = enemy.drops
         val extra = if (state?.tier(Charm.BOTTLE_RACK) == 3) " Extra supply chance 20%." else ""
         return "Supply drop · $chance% · ${table.describe()}$extra"
     }
