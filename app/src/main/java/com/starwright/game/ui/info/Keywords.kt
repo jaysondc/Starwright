@@ -142,7 +142,7 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     PILFER("Pilfer", KeyColors.Hold, "Steals a supply or celestial tiles. Win to recover them."),
     SNUFF("Snuff", KeyColors.Hold, "Puts out celestial tiles: they become plain letters."),
     ESCAPE("Escape", KeyColors.Power, "The enemy flies off after a set number of turns, and the battle is lost."),
-    FAMILIAR("Familiar", KeyColors.Charm, "A companion has a separate slot. Most act every four turns. Moss Fox chooses a form each battle.", listOf("familiars")),
+    FAMILIAR("Familiar", KeyColors.Charm, "A companion has a separate slot. Most act every four turns. Pip winds up differently each battle.", listOf("familiars")),
     CHARM("Charm", KeyColors.Charm, "Choose up to *2* in the tent. At *3* and *10* mastery diamonds, the left and right slots grant one extra level.", listOf("charms", "charm")),
     QU("Qu", KeyColors.Stat, "One tile that spells QU. Counts as *2* letters."),
     CANT_USE("Can't use", KeyColors.Hazard),

@@ -22,7 +22,7 @@ import kotlin.random.Random
  */
 class BalanceReport {
 
-    private val words: WordList by lazy {
+    internal val words: WordList by lazy {
         WordList.parse(File("src/main/assets/words.txt").readLines().asSequence(), File("src/main/assets/themes.txt").readLines().asSequence())
     }
 
@@ -52,6 +52,20 @@ class BalanceReport {
     }
 
     private val masks by lazy { IntArray(entries.size) { entries[it].mask } }
+
+    // Intersect four letter-presence indexes, keeping original dictionary order and sampling weights.
+    private val allowed by lazy {
+        val index = masks
+        Array(4) { group ->
+            Array(if (group == 3) 32 else 128) { missing ->
+                val forbidden = missing shl (7 * group)
+                val bits = LongArray((index.size + 63) / 64)
+                for (i in index.indices) if (index[i] and forbidden == 0)
+                    bits[i / 64] = bits[i / 64] or (1L shl (i % 64))
+                bits
+            }
+        }
+    }
 
     private fun skill(chapter: Int): Double = if (chapter <= 10) 0.65 + 0.30 * (chapter - 1) / 9 else 0.95 + 0.015 * (chapter - 10)
 
@@ -107,29 +121,80 @@ class BalanceReport {
             3 * clearedSources + shatterValue + 3 * reach.thawing.size
     }
 
-    private fun chooseWord(state: BattleState, random: Random, g: Double): BattleState? {
-        val have = IntArray(26)
-        var wild = 0
-        for (tile in state.board.tiles) if (tile.selectable) {
-            if (tile.shining == StarKind.AURORA) wild++ else have[tile.letter - 'A']++
+    private data class Candidates(val entries: List<Entry>, val weights: DoubleArray, val total: Double)
+
+    // Belt variants often see the same board. Cache only legal words, never a move or combat outcome.
+    private val cache = ThreadLocal.withInitial {
+        object : LinkedHashMap<String, Candidates>(512, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Candidates>?) = size > 512
         }
+    }
+
+    private fun candidates(have: IntArray, wild: Int, g: Double): Candidates {
         val absent = have.indices.filter { have[it] > 0 }.fold(0) { m, k -> m or (1 shl k) }.inv()
-        // Scan compact masks before touching the dictionary objects.
         val found = mutableListOf<Entry>()
-        val index = masks
-        for (i in index.indices) {
-            if ((index[i] and absent).countOneBits() > wild) continue
+        fun checkCounts(i: Int) {
             val e = entries[i]
             var missing = 0
             for (k in have.indices) {
                 missing += (e.counts[k] - have[k]).coerceAtLeast(0)
-                if (missing > wild) break
+                if (missing > wild) return
             }
-            if (missing <= wild) found += e
+            found += e
         }
+        if (wild > 0) {
+            for (i in masks.indices) if ((masks[i] and absent).countOneBits() <= wild) checkCounts(i)
+        } else {
+            val tables = allowed
+            val a = tables[0][absent and 127]
+            val b = tables[1][(absent ushr 7) and 127]
+            val c = tables[2][(absent ushr 14) and 127]
+            val d = tables[3][(absent ushr 21) and 31]
+            for (block in a.indices) {
+                var bits = a[block] and b[block] and c[block] and d[block]
+                while (bits != 0L) {
+                    checkCounts(block * 64 + bits.countTrailingZeroBits())
+                    bits = bits and (bits - 1)
+                }
+            }
+        }
+        val weights = DoubleArray(found.size) { i ->
+            val e = found[i]
+            g.pow(e.word.length - 3) * if (e.tagged) 1.0 else 0.15
+        }
+        return Candidates(found, weights, weights.sum())
+    }
+
+    private fun options(board: Board, g: Double): Candidates {
+        val have = IntArray(26)
+        var wild = 0
+        for (tile in board.tiles) if (tile.selectable) {
+            if (tile.shining == StarKind.AURORA) wild++ else have[tile.letter - 'A']++
+        }
+        val key = buildString {
+            for (count in have) append(count.toChar())
+            append(wild.toChar())
+            append(g)
+        }
+        return checkNotNull(cache.get()).getOrPut(key) { candidates(have, wild, g) }
+    }
+
+    @Test
+    fun indexedCandidatesMatchGameDictionary() {
+        assumeTrue(System.getenv("ACT3_STUDY") != null)
+        val random = Random(2376)
+        for (shape in BoardShape.entries) repeat(8) { i ->
+            var board = Board.generate(random, shape).withLetter(1, 'Q')
+            if (i % 2 == 1) board = board.withStar(0, StarKind.AURORA)
+            if (i % 3 == 0) board = board.withHazard(listOf(3, 4), Hazard.ROOTED)
+            val actual = options(board, 1.15).entries.map { it.word }
+            check(actual.toSet() == words.spellable(board).toSet())
+        }
+    }
+
+    private fun chooseWord(state: BattleState, random: Random, g: Double): BattleState? {
+        val (found, weights, total) = options(state.board, g)
         if (found.isEmpty()) return null
-        val weights = found.map { g.pow(it.word.length - 3) * if (it.tagged) 1.0 else 0.15 }
-        val total = weights.sum()
         fun sample(): Entry {
             var roll = random.nextDouble() * total
             found.forEachIndexed { i, e -> roll -= weights[i]; if (roll < 0) return e }
@@ -151,7 +216,7 @@ class BalanceReport {
         return null
     }
 
-    private data class Run(
+    internal data class Run(
         val won: Boolean,
         val turns: Int,
         val damage: Int,
@@ -165,7 +230,12 @@ class BalanceReport {
         val enemyTurns: Int,
     )
 
-    private fun fight(opening: BattleState, chapter: Int, random: Random, supplies: Boolean): Pair<Run, BattleState> {
+    internal fun fight(
+        opening: BattleState, chapter: Int, random: Random, supplies: Boolean,
+        preference: Double = skill(chapter), turnLimit: Int = 40,
+        suppressHush: Boolean = false, larkPeriod: Int = Charms.FAMILIAR_TURNS,
+        observe: ((BattleState, BattleState) -> Unit)? = null,
+    ): Pair<Run, BattleState> {
         var s = opening
         var turns = 0
         var dealt = 0
@@ -177,7 +247,8 @@ class BalanceReport {
         var surviving = 0
         var enemyDamage = 0
         var enemyTurns = 0
-        while (!s.isOver && turns < 40) {
+        while (!s.isOver && turns < turnLimit) {
+            val previous = s
             s = when (s.phase) {
                 Phase.PLAYER_TURN -> {
                     turns++
@@ -189,7 +260,12 @@ class BalanceReport {
                         if (s.board.tiles.count { it.hazard != null } >= 3 || s.venomTurns >= 2 || s.hexTurns == 1 || s.stasis > 1) use(Item.LANTERN_OIL)
                         if (turns == 1 && s.enemy.role != Role.REGULAR) use(Item.EMBER_VIAL)
                     }
-                    val spelled = chooseWord(s, random, skill(chapter))
+                    if (supplies && turns == 1 && s.enemy.role in setOf(Role.BOSS, Role.FINALE) &&
+                        BattleEngine.canUse(s, Item.BLANK_PAGE)) {
+                        val target = s.board.tiles.indices.firstOrNull { BattleEngine.canPick(s, Item.BLANK_PAGE, it) }
+                        if (target != null) s = BattleEngine.useItem(s, Item.BLANK_PAGE, listOf(target))
+                    }
+                    val spelled = chooseWord(s, random, preference)
                     if (spelled == null) BattleEngine.newLetters(s, random) { words.isPlayable(it) }
                     else {
                         val before = s.enemyHp
@@ -199,7 +275,14 @@ class BalanceReport {
                 Phase.ENEMY_TURN -> {
                     val intended = s.pattern[s.moveIndex % s.pattern.size]
                     val count = BattleEngine.hazardTiles(intended)
-                    val next = BattleEngine.enemyTurn(s, random)
+                    // For cadence experiments hold charge below the trigger until the requested turn.
+                    val acting = if (larkPeriod != Charms.FAMILIAR_TURNS && s.familiar == Charm.LARK_MENTOR &&
+                        turns % larkPeriod != 0 && s.familiarCharge == Charms.FAMILIAR_TURNS)
+                        s.copy(familiarCharge = Charms.FAMILIAR_TURNS - 1) else s
+                    val resolved = BattleEngine.enemyTurn(acting, random)
+                    // Counterfactual for the study only. Keep Lark's charge, boost and all other effects.
+                    val next = if (suppressHush && resolved.familiar == Charm.LARK_MENTOR && resolved.mentorReady)
+                        resolved.copy(hushed = false) else resolved
                     val event = next.lastEnemy?.takeIf { it.id != s.lastEnemy?.id }
                     if (event != null && next.phase != Phase.VICTORY) {
                         enemyTurns++
@@ -217,6 +300,7 @@ class BalanceReport {
                 }
                 else -> s
             }
+            observe?.invoke(previous, s)
             // A win heals Wren, so the low point is what the fight cost.
             if (!s.isOver) lowest = minOf(lowest, s.heroHp)
         }
