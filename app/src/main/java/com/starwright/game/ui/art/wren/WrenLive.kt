@@ -28,7 +28,8 @@ class WrenLive {
 
     private fun <T> MutableList<T>.trim(keep: Int = 6) { while (size > keep) removeAt(0) }
 
-    private fun band(v: Float) = if (v >= 0.6f) 0 else if (v >= 0.3f) 1 else 2
+    /** Fresh until under 35% health, then tired, then worn out under 25%. */
+    private fun band(v: Float) = if (v >= TIRED_AT) 0 else if (v >= SPENT_AT) 1 else 2
 
     fun setHp(v: Float, now: Float) {
         hp = clamp(v, 0f, 1f)
@@ -178,5 +179,9 @@ fun mixPose(a: Pose, b: Pose, w: Float): Pose {
 }
 
 private val SA_INDEX = REST_INDEX("sa")
+/** The health shares under which Wren looks tired, then worn out. */
+internal const val TIRED_AT = 0.35f
+internal const val SPENT_AT = 0.25f
+
 private val TURN_INDEX = REST_INDEX("turn")
 @Suppress("FunctionName") private fun REST_INDEX(k: String): Int { val p = Pose(); p[k] = 1f; return p.f.indexOfFirst { it == 1f } }

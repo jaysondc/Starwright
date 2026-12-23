@@ -720,12 +720,6 @@ internal fun TierIcon(tier: Int, color: Color, size: Dp, modifier: Modifier = Mo
 private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, anchors: FxAnchors, actions: BoardActions, pick: ItemPick? = null, k: Float = 1f) {
     if (pick != null) { Box(Modifier.padding(top = 10.dp)) { PickBar(pick, actions, k) }; return }
     val tier = if (preview.valid) preview.tier else -1
-    val haptics = LocalHapticFeedback.current
-    var lastTier by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(tier) {
-        if (tier > lastTier && tier >= 1) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        lastTier = tier
-    }
     val edge = if (preview.valid) tierColor(tier) else Palette.Mist.copy(alpha = 0.25f)
     val chapterTheme = com.starwright.game.logic.Campaign.chapterOf(state.enemy)?.theme
     Box(Modifier.fillMaxWidth().padding(top = if (chapterTheme != null) 11.dp else 0.dp)) {
@@ -776,7 +770,6 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
                 else -> Text("not a word", color = Palette.Rose, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             if (state.selection.isNotEmpty()) ClearButton(canAct, actions.onClear, k)
-            if (preview.valid) Text("✓", color = Palette.Mint, fontSize = 22.sp)
         }
         // An enemy whose weakness moves shows that instead; a word that hits either theme shows the one it hit.
         val shown = preview.theme?.takeIf { preview.valid } ?: state.weakness?.takeIf { state.enemy.shifts } ?: chapterTheme

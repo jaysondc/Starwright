@@ -57,7 +57,8 @@ data class KillPlan(val cutInMs: Int = 0, val silenceMs: Int = 0, val landing: K
 }
 
 object KillingBlows {
-    const val CUT_IN_MS = 500
+    /** Long enough to take her in and read her line. A tap moves on. */
+    const val CUT_IN_MS = 3000
     const val SILENCE_MS = 400
 
     /** These three aren't blasted: the light comes up softly instead of flashing. */
@@ -136,7 +137,7 @@ internal fun KillingBlow(beat: KillBeat, anchors: FxAnchors, onSkip: () -> Unit)
 
 private fun DrawScope.cutIn(line: String, t: Float, scene: Rect, gfx: Gfx, measurer: androidx.compose.ui.text.TextMeasurer) {
     val w = size.width
-    val inP = (t / 90f).coerceIn(0f, 1f); val outP = ((t - 430f) / 70f).coerceIn(0f, 1f)
+    val inP = (t / 90f).coerceIn(0f, 1f); val outP = ((t - (KillingBlows.CUT_IN_MS - 90)) / 90f).coerceIn(0f, 1f)
     drawRect(Color.Black.copy(alpha = 0.55f * inP * (1 - outP)))
     val h = minOf(scene.height * 0.42f, w * 0.34f).coerceAtLeast(96.dp.toPx())
     val slant = minOf(w * 0.035f, h * 0.2f)
@@ -148,7 +149,7 @@ private fun DrawScope.cutIn(line: String, t: Float, scene: Rect, gfx: Gfx, measu
         speedLines(Rect(0f, cy - h / 2 - slant, w, cy + h / 2 + slant), t * w / 260f, slant, 0.55f, Palette.GoldPale)
         // Her eyes, close: they sit about 73 units over her feet.
         val s = h / 34f
-        val ex = minOf(w * 0.27f, h * 1.1f) + dx + t * 0.02f * density
+        val ex = minOf(w * 0.27f, h * 1.1f) + dx + t * 0.004f * density
         drawIntoCanvas { c -> WrenRig.draw(gfx.on(c.nativeCanvas), ex, cy + 72f * s, s, loopSource(CLIPS.getValue("cutFocus")), t, 200f, headOnly = true) }
         val left = ex + 25f * s
         val room = (w - left - 16.dp.toPx()).toInt().coerceAtLeast(1)

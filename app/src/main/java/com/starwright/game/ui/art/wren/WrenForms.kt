@@ -58,7 +58,7 @@ private fun hitAt(env: Env) = V(env.edgeX + 18, -62f)
 /** Release gaps for letters that leave one after another: no more than [most] apart, and no more than [share] of [r]. */
 private fun stagger(n: Int, r: Float, most: Float, share: Float) = if (n > 1) min(most, r * share / (n - 1)) else 0f
 
-/** Scoop: the letters settle at Wren's feet, and she scoops them up one at a time, last letter first, in rising arcs. */
+/** Scoop: the letters settle at Wren's feet, and she scoops them up one at a time, the farthest first, in rising arcs. */
 internal fun Gfx.scoop(env: Env, c: CastShape, t: Float, layer: String, word: String) {
     if (layer != "front") return
     val n = word.length; val g0 = c.ph[0]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
@@ -68,7 +68,7 @@ internal fun Gfx.scoop(env: Env, c: CastShape, t: Float, layer: String, word: St
     val st = stagger(n, r, 110f, 0.55f); val fl = r - (n - 1) * st
     val settle = Ease.io(ramp(t, g0, tR))
     for (i in 0 until n) {
-        val rs = tR + i * st
+        val rs = tR + (n - 1 - i) * st
         if (t < rs) {
             val home = V(rx + 20 + i * step, -16 + 5 * settle - abs(sin(t * 0.007f + i)) * 3)
             val g = gatherAt(i, n, g0, t, home)
@@ -86,21 +86,24 @@ internal fun Gfx.scoop(env: Env, c: CastShape, t: Float, layer: String, word: St
     zapIfZ(env, word, t - tI)
 }
 
-/** Bat: the letters pop up beside the staff, and Wren bats each one away on a straight line drive at an even speed. */
+/** Bat: the letters pop up in a row by the staff, and Wren bats each away on a straight line drive, the farthest first. */
 internal fun Gfx.bat(env: Env, c: CastShape, t: Float, layer: String, word: String) {
     if (layer != "front") return
     val n = word.length; val g0 = c.ph[0]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
     val col = TIERS[c.tierIdx].color; val rx = env.sk.rx; val e = hitAt(env)
     val st = stagger(n, r, 100f, 0.55f); val fl = r - (n - 1) * st
-    fun spot(i: Int, tt: Float) = V(rx + 46 + cos(i * 2.4f) * 16, -96 + sin(i * 2.4f) * 13 + sin(tt * 0.01f + i) * 2)
+    // A row in reading order, tossed up in a shallow arch: it ends short of the foe, and long words reach back over Wren.
+    val xb = env.edgeX - 14f; val step = if (n > 1) min(19f, (xb - (rx - 40f)) / (n - 1)) else 0f
+    val x0 = min(rx + 30f, xb - (n - 1) * step); val size = if (n > 1) min(.8f, step / 23f) else .8f
+    fun spot(i: Int, tt: Float) = V(x0 + i * step, -112 - (if (n > 1) sin(PIf * i / (n - 1)) * 10 else 0f) + sin(tt * 0.01f + i) * 2)
     for (i in 0 until n) {
-        val rs = tR + i * st; val a = spot(i, rs); val d = t - rs
+        val rs = tR + (n - 1 - i) * st; val a = spot(i, rs); val d = t - rs
         if (t < rs) {
             val g = gatherAt(i, n, g0, t, spot(i, t))
-            tile(g[0], g[1], face(word, i), 0.8f, g[3], g[2], col, 0.1f + 0.5f * ramp(t, g0, tR))
+            tile(g[0], g[1], face(word, i), size, g[3], g[2], col, 0.1f + 0.5f * ramp(t, g0, tR))
         } else {
             val p = ramp(t, rs, rs + fl)
-            if (p < 1) tile(lerp(a.x, e.x, p), lerp(a.y, e.y, p), face(word, i), 0.85f, p * 10.5f, 1f, col, 0.5f)
+            if (p < 1) tile(lerp(a.x, e.x, p), lerp(a.y, e.y, p), face(word, i), size, p * 10.5f, 1f, col, 0.5f)
             env.fx.hit(t, rs + fl)
         }
         if (d in 0f..160f) ringA(a.x, a.y, 5 + d / 9, WC.goldPale, 1 - d / 160, 2.2f)
@@ -108,7 +111,8 @@ internal fun Gfx.bat(env: Env, c: CastShape, t: Float, layer: String, word: Stri
     zapIfZ(env, word, t - tI)
 }
 
-/** Ribbon: the letters ripple behind the staff, then whip across as one ribbon that speeds up all the way to the hit. */
+/** Ribbon: the letters ripple behind the staff, then whip across as one ribbon that speeds up all the way to the hit,
+ * the end nearest the foe leading. */
 internal fun Gfx.ribbon(env: Env, c: CastShape, t: Float, layer: String, word: String) {
     if (layer != "front") return
     val n = word.length; val g0 = c.ph[0]; val r = c.ph[2]; val tR = c.tR; val tI = c.tI
@@ -119,7 +123,7 @@ internal fun Gfx.ribbon(env: Env, c: CastShape, t: Float, layer: String, word: S
         -98f + sin(tt * 0.012f - i * 0.9f) * (2 + 6 * Ease.io(ramp(tt, g0, tR))))
     val shown = ArrayList<FloatArray>()
     for (i in 0 until n) {
-        val rs = tR + i * st
+        val rs = tR + (n - 1 - i) * st
         if (t < rs) {
             val g = gatherAt(i, n, g0, t, home(i, t))
             shown += floatArrayOf(g[0], g[1], g[3], g[2], i.toFloat())
@@ -639,13 +643,15 @@ internal fun Gfx.nameTheSky(env: Env, c: CastShape, t: Float, layer: String, wor
     }
     // Wren chants the word, a letter at a time.
     val fadeOut = ramp(t, tR + 200, tR + 600)
+    val gap = min(17f, 165f / n); val glyph = min(21f, gap * 1.35f)
+    val x0 = max(rx - (n - 1) * gap / 2, rx - 64f)
     if (fadeOut < 1) for (i in 0 until n) {
         val d = t - (g0 + ch * (0.34f + 0.52f * (if (n > 1) i / (n - 1f) else 0f)))
         if (d < 0) continue
-        val a = cl01(d / 140) * (1 - fadeOut); val s = 1 + 0.5f * (1 - cl01(d / 260)); val x = rx - (n - 1) * 4.5f + i * 9
-        glow(x, -124f, 8f, col, 0.5f * a)
-        save(); translate(x, -124f); scale(s); alpha *= a
-        text(face(word, i), 0f, 0f, 9f, if (d < 400) WC.white else WC.goldPale, WrenFonts.heading, 700)
+        val a = cl01(d / 140) * (1 - fadeOut); val s = 1 + 0.5f * (1 - cl01(d / 260)); val x = x0 + i * gap
+        glow(x, -126f, glyph * 0.9f, col, 0.45f * a)
+        save(); translate(x, -126f); scale(s); alpha *= a
+        text(face(word, i), 0f, 0f, glyph, if (d < 400) WC.white else WC.goldPale, WrenFonts.heading, 700, outline = WC.night, outlineWidth = glyph * 0.22f)
         restore()
     }
     // A star overhead pulses faster and faster.

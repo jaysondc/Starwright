@@ -138,6 +138,10 @@ internal sealed interface Mark {
     }
 }
 
+/** A status in one line, for the cards that list what's in effect: its name, its count and what it does. */
+internal fun Mark.Status.line(): String =
+    (card.subject?.let { "{${it.label}|$name}" } ?: "*$name*") + (count?.let { " *$it*" } ?: "") + card.lines.firstOrNull()?.let { ": $it" }.orEmpty()
+
 /** A round status badge: the family's colour, the status's icon in ink, and turns or stacks in a bubble. */
 @Composable
 internal fun StatusBadge(glyph: Glyph, family: StatusFamily, count: String?, size: Dp = 24.dp, modifier: Modifier = Modifier) {
@@ -195,7 +199,12 @@ internal fun MarkRow(marks: List<Mark>, modifier: Modifier = Modifier, alignEnd:
         val shown: List<Mark>
         val hidden: List<Mark>
         if (marks.size <= fit) { shown = marks; hidden = emptyList() }
-        else { shown = marks.take(fit - 1); hidden = marks.drop(fit - 1) }
+        else {
+            // Statuses change by the turn, so they keep their place and the charms fold away first.
+            val kept = statuses.take(fit - 1)
+            shown = charms.take(fit - 1 - kept.size) + kept
+            hidden = statuses.drop(kept.size) + charms.drop(fit - 1 - kept.size)
+        }
         val info = LocalInfo.current
         Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(bottom = 4.dp, end = 4.dp)) {
@@ -217,7 +226,7 @@ internal fun MarkRow(marks: List<Mark>, modifier: Modifier = Modifier, alignEnd:
                 }
             }
             if (hidden.isNotEmpty()) {
-                val card = InfoCard("More", hidden.map { m -> "{${m.name}}" + ((m as? Mark.Status)?.count?.let { " · *$it*" } ?: "") })
+                val card = InfoCard("More", hidden.map { m -> if (m is Mark.Status) m.line() else "{${m.name}}" })
                 Text("+${hidden.size}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.background(Palette.Dusk, RoundedCornerShape(50))
                         .holdForInfo(card = { card }, onTap = { info.show(card, 0f, sticky = true) }, tapLabel = "Show ${hidden.size} more")
@@ -296,3 +305,22 @@ internal fun EnemyMove.hurts(): Boolean = when (this) {
 /** The move's numbers without its kind: "2 × 10–12", "3 tiles · 4", "4". Empty for moves with none. */
 internal fun EnemyMove.numbers(): String =
     intent().substringAfter(' ', "").removePrefix("· ").trim().replace(Regex("""\b1 tiles\b"""), "1 tile")
+
+/** The same, with the damage as it would land now ([incoming]) in place of the move's own numbers. */
+internal fun EnemyMove.numbers(incoming: com.starwright.game.logic.IncomingHits?): String {
+    val hits = incoming?.text() ?: return numbers()
+    return when (this) {
+        is EnemyMove.Strike, is EnemyMove.Flurry, is EnemyMove.Siphon, is EnemyMove.Daze, is EnemyMove.Stun -> hits
+        else -> numbers().substringBeforeLast(" · ", "").let { if (it.isEmpty()) hits else "$it · $hits" }
+    }
+}
+
+/** "24", "20–24", "3 × 10–12", or the total when the hits differ: "3 hits · 34–40". */
+internal fun com.starwright.game.logic.IncomingHits.text(): String {
+    fun range(a: Int, b: Int) = if (a == b) "$a" else "$a–$b"
+    return when {
+        high.size == 1 -> range(low[0], high[0])
+        low.distinct().size == 1 && high.distinct().size == 1 -> "${high.size} × ${range(low[0], high[0])}"
+        else -> "${high.size} hits · ${range(low.sum(), high.sum())}"
+    }
+}

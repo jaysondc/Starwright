@@ -141,7 +141,8 @@ fun BattleScreen(vm: GameViewModel) {
     val aim = preview.takeIf { it.valid && battle.phase == Phase.PLAYER_TURN && !stage.busy && !leaveAsk }
     val trailXp by vm.trailXp.collectAsStateWithLifecycle()
     val trailLoot by vm.trailLoot.collectAsStateWithLifecycle()
-    WordChime(aim)
+    WordHaptics(aim)
+    StrikeHaptics(stage.strike, strikeClock)
     DriveWren(live, battle, stage, aim)
     val chapter = remember(battle.enemy.id) { com.starwright.game.logic.Campaign.chapterOf(battle.enemy) }
     val cleared = chapter?.let { routeLights(it, battle, beaten) } ?: 0
@@ -174,6 +175,7 @@ fun BattleScreen(vm: GameViewModel) {
         FxLayer(
             strike = stage.strike,
             enemyAct = stage.enemyAct,
+            aid = stage.aid,
             // A companion is won over, not destroyed: it doesn't dissolve.
             dissolveKey = scene?.takeIf { it.kind == SceneKind.VICTORY && it.index < 0 && !battle.enemy.companion }?.kind,
             // The new star stays up while it talks and through the recap.
@@ -352,6 +354,18 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
     }
 }
 
+/** What's on either side now, a line each, for its card. The stage and what the card already says are left out. */
+private fun inEffect(state: BattleState, enemy: Boolean): List<String> = marks(state, enemy).filterIsInstance<Mark.Status>()
+    .filter { it.key !in setOf("stage", "shift", "hide", "deaf", "tide", "escape") }.map { it.line() }
+
+/** Wren's card in battle: every status on her, then her standing numbers. */
+internal fun heroCard(state: BattleState): InfoCard =
+    InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct).let { it.copy(lines = inEffect(state, enemy = false) + it.lines) }
+
+/** The foe's card in battle: every status on it, then what it is and does. */
+internal fun foeCard(state: BattleState): InfoCard =
+    InfoText.enemy(state.enemy, state.enemyHp, state).let { it.copy(lines = inEffect(state, enemy = true) + it.lines) }
+
 /**
  * Charms, the familiar, and everything that's in effect right now, on either side, as badge marks: each status gets
  * its family's colour and its own icon, with turns or stacks in a bubble; charms are medallions.
@@ -369,6 +383,8 @@ internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = bui
         if (state.haloProtection) status("halo", "Halo", Glyph.HALO, StatusFamily.GUARD, null, InfoCard("Halo", listOf("Blocks all damage through this enemy turn."), tag = "This turn"))
         if (state.ward > 0) status("ward", "Ward", Glyph.WARD, StatusFamily.GUARD, state.ward, InfoText.ward(state.ward))
         if (state.emberReady) status("ember", "Ember Vial", Glyph.CHARGED, StatusFamily.POWER, null, InfoText.ember())
+        if (state.mentorReady) status("mentor", "Lark's lesson", Glyph.CHARGED, StatusFamily.POWER, null, InfoCard("Lark's lesson", listOf("Wren's next word deals ^+25%^."), tag = "1 word"))
+        if (state.salted) status("salted", "Clarity Salt", Glyph.HALO, StatusFamily.MEND, null, InfoCard("Clarity Salt", listOf("No ailment can stick to Wren through this enemy turn."), tag = "This turn"))
         if (state.scorch > 0) status("scorched", "Scorched", Glyph.SCORCHED, StatusFamily.HURT, state.scorch, InfoText.scorched(state.scorch))
         if (state.dazed) status("dazed", "Dazed", Glyph.DAZED, StatusFamily.HOLD, null, InfoText.dazed())
         if (state.muted > 0) status("muted", "Muted", Glyph.MUTED, StatusFamily.HOLD, state.muted, InfoText.muted(state.muted))
@@ -386,7 +402,7 @@ internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = bui
     if (state.enemy.shifts && !state.isOver) status("shift", "Shifting weakness", Glyph.SHIFT, StatusFamily.POWER,
         state.enemy.phases.drop(state.stage).firstOrNull { it.weakness != null }?.atPct, InfoText.shift(state))
     if (state.panes > 0) status("panes", "Mirror", Glyph.MIRROR, StatusFamily.GUARD, state.panes, InfoText.panes(state))
-    if (state.windUp) status("windup", "Wind Up", Glyph.WIND_UP, StatusFamily.POWER, "×2", InfoText.intent(state))
+    if (state.windUp) status("windup", "Wind Up", Glyph.WIND_UP, StatusFamily.POWER, null, InfoText.windUp())
     if (state.echo > 0) status("echo", "Echo", Glyph.ECHO, StatusFamily.POWER, state.echo, InfoText.echo(state))
     if (state.brace > 0) status("brace", "Brace", Glyph.BRACE, StatusFamily.GUARD, state.brace, InfoText.braced(state.enemy.name, state.brace))
     if (state.wordShieldTurns > 0) status("wordShield", "Word shield", Glyph.THICK_HIDE, StatusFamily.GUARD, "5+",

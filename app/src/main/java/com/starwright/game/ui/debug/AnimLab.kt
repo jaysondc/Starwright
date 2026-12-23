@@ -183,6 +183,7 @@ fun AnimLabScreen(vm: GameViewModel) {
                                     DebugButton(FORM_NAMES[form] ?: form, if (forms[tier] == form) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) {
                                         com.starwright.game.ui.art.wren.FORM_OVERRIDE[tier] = form
                                         forms = com.starwright.game.ui.art.wren.FORM_OVERRIDE.toMap()
+                                        SAMPLE_STRIKES[tier].last().let { (w, d) -> strike(w, d) }
                                     }
                                 }
                             }

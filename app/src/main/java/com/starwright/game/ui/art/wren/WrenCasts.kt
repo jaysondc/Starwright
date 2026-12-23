@@ -56,7 +56,8 @@ internal fun Gfx.zapIfZ(env: Env, word: String, d: Float) {
 
 // ---- Plain -------------------------------------------------------------------------------------------------------
 
-/** Flick: the letters line up over Wren's head and she flicks them at the foe one after another, each spinning in. */
+/** Flick: the letters line up over Wren's head and she flicks them at the foe one after another,
+ * the one nearest the foe first, each spinning in. */
 internal fun Gfx.flick(env: Env, c: CastShape, t: Float, layer: String, word: String) {
     if (layer != "front") return
     val P = Ph(c, t); val n = word.length; val col = TIERS[c.tierIdx].color
@@ -69,7 +70,7 @@ internal fun Gfx.flick(env: Env, c: CastShape, t: Float, layer: String, word: St
     val s0 = min(step / 23f, 1f)
     fun F(i: Int, tt: Float) = V(xa + i * step - 12 * PX * Q.io((tt - P.GT) / P.CT), near(0f, 150f).y + sin(tt * 0.008f + i) * 3 * PX)
     for (i in 0 until n) {
-        val rs = P.rs + i * ST
+        val rs = P.rs + (n - 1 - i) * ST
         if (t < rs) {
             val g = rise(i, n, P.GT, t, F(i, t))
             tile(g[0], g[1], face(word, i), g[2] * s0, g[3], 1f, col, 0.1f + 0.5f * P.cp)
@@ -106,7 +107,8 @@ internal fun Gfx.orbit(env: Env, c: CastShape, t: Float, layer: String, word: St
     zapIfZ(env, word, t - P.re)
 }
 
-/** Volley: the letters fan out in an arch over Wren and lob at the foe in spelling order, spinning both ways. */
+/** Volley: the letters fan out in an arch over Wren and lob at the foe one by one, the one nearest
+ * the foe first, spinning both ways. */
 internal fun Gfx.volley(env: Env, c: CastShape, t: Float, layer: String, word: String) {
     if (layer != "front") return
     val P = Ph(c, t); val n = word.length; val col = TIERS[c.tierIdx].color
@@ -119,7 +121,7 @@ internal fun Gfx.volley(env: Env, c: CastShape, t: Float, layer: String, word: S
         return V(O.x + cos(a) * rx, O.y + sin(a) * ry - lift + sin(tt * 0.009f + i) * 2 * PX)
     }
     for (i in 0 until n) {
-        val rs = P.rs + i * ST
+        val rs = P.rs + (n - 1 - i) * ST
         if (t < rs) { val g = rise(i, n, P.GT, t, F(i, t)); tile(g[0], g[1], face(word, i), g[2], g[3], 1f, col, 0.1f + 0.4f * P.cp) }
         else {
             val p = clamp((t - rs) / fl, 0f, 1f); val A = F(i, rs)

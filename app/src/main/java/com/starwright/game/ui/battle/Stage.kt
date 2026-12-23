@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -219,8 +221,6 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
         live.setAilment("muted", state.muted > 0, now)
         live.setAilment("barbs", state.barbTurns > 0, now)
     }
-    // The last hit hasn't landed yet, and she has already turned her back on it.
-    LaunchedEffect(stage.kill?.moment) { if (stage.kill?.moment == KillMoment.SILENCE) live.play("turnAway", AnimClock.now()) }
     val scene = stage.scene
     LaunchedEffect(scene?.kind, scene != null && scene.index < 0) {
         if (scene?.walk != true || scene.index >= 0) live.stopWalk()
@@ -235,6 +235,9 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
         }
     }
 }
+
+/** How far past the foe's box its drawing layer reaches on every side, in lengths of the box: room for Galaxy's stretch. */
+private const val FOE_SPILL = 1.3f
 
 /** How long the camera takes to pan from one fight's stop to the next (matches the view model's walk beat). */
 internal const val WALK_PAN_MS = 3100
@@ -398,46 +401,57 @@ internal fun BattleStage(
                     val s = 1f - 0.07f * tell.dread
                     scaleX = s * (1 + (1 - sfx.squash) * 0.6f); scaleY = s * sfx.squash
                     transformOrigin = TransformOrigin(0.5f, 1f)
-                    alpha = base.enemyAlpha * flick * sfx.foeAlpha
                 },
         ) {
+            // A faded or scorched foe is drawn on a layer of its own, and a layer cuts off whatever leaves it. So the layer
+            // is much larger than the creature: Galaxy stretches it, and its mirror panes and limbs swing past its box.
+            val spill = maxOf(enemyWidth, enemySize) * FOE_SPILL
+            val roomy = with(density) { Modifier.requiredSize((enemyWidth + 2 * spill).toDp(), (enemySize + 2 * spill).toDp()) }
+            fun faded() = base.enemyAlpha * flick * sfx.foeAlpha
+            Box(Modifier.fillMaxSize().holdForInfo(card = { foeCard(state) }))
             Canvas(
-                Modifier.fillMaxSize()
-                    // Scorching darkens only the creature itself, so it is drawn on its own layer while it shows.
-                    .graphicsLayer { clock.value; compositingStrategy = if (sfx.char > 0.005f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-                    .holdForInfo(card = { InfoText.enemy(state.enemy, state.enemyHp, state) }),
+                roomy.graphicsLayer {
+                    clock.value
+                    alpha = faded()
+                    // Scorching darkens only the creature itself.
+                    compositingStrategy = if (sfx.char > 0.005f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                },
             ) {
-                fun body() {
-                    drawCreature(creature, state.enemy, clock.value, idle, state.stage, action, battleScale = unit)
-                    if (creature == null && !state.enemy.companion) drawWounds(state.enemyVitality, idle)
-                    drawFear(tell.dread, idle)
-                }
-                val ang = Math.toDegrees(sfx.stretchAng.toDouble()).toFloat()
-                withTransform({
-                    // Galaxy stretches it toward the hole, then twists it in.
-                    if (sfx.stretchA != 1f || sfx.stretchE != 1f || sfx.twist != 0f) {
-                        rotate(ang + Math.toDegrees(sfx.twist.toDouble()).toFloat(), center)
-                        scale(sfx.stretchA, sfx.stretchE, center)
-                        rotate(-ang, center)
+                inset(spill, spill, spill, spill) {
+                    fun body() {
+                        drawCreature(creature, state.enemy, clock.value, idle, state.stage, action, battleScale = unit)
+                        if (creature == null && !state.enemy.companion) drawWounds(state.enemyVitality, idle)
+                        drawFear(tell.dread, idle)
                     }
-                }) {
-                    val cut = sfx.cut * com.starwright.game.ui.art.wren.PX * rigScale
-                    if (cut > 0.05f) {
-                        // Quickdraw's cut: the two halves slide apart along it, then knit back.
-                        val ux = 0.764f; val uy = -0.645f; val r = size.maxDimension * 2
-                        fun half(sign: Float) = Path().apply {
-                            moveTo(center.x - ux * r, center.y - uy * r); lineTo(center.x + ux * r, center.y + uy * r)
-                            lineTo(center.x + ux * r - uy * r * sign, center.y + uy * r + ux * r * sign); lineTo(center.x - ux * r - uy * r * sign, center.y - uy * r + ux * r * sign); close()
+                    val ang = Math.toDegrees(sfx.stretchAng.toDouble()).toFloat()
+                    withTransform({
+                        // Galaxy stretches it toward the hole, then twists it in.
+                        if (sfx.stretchA != 1f || sfx.stretchE != 1f || sfx.twist != 0f) {
+                            rotate(ang + Math.toDegrees(sfx.twist.toDouble()).toFloat(), center)
+                            scale(sfx.stretchA, sfx.stretchE, center)
+                            rotate(-ang, center)
                         }
-                        clipPath(half(1f)) { translate(-ux * cut, -uy * cut) { body() } }
-                        clipPath(half(-1f)) { translate(ux * cut * 0.33f, uy * cut * 0.33f) { body() } }
-                    } else body()
+                    }) {
+                        val cut = sfx.cut * com.starwright.game.ui.art.wren.PX * rigScale
+                        if (cut > 0.05f) {
+                            // Quickdraw's cut: the two halves slide apart along it, then knit back.
+                            val ux = 0.764f; val uy = -0.645f; val r = size.maxDimension * 2
+                            fun half(sign: Float) = Path().apply {
+                                moveTo(center.x - ux * r, center.y - uy * r); lineTo(center.x + ux * r, center.y + uy * r)
+                                lineTo(center.x + ux * r - uy * r * sign, center.y + uy * r + ux * r * sign); lineTo(center.x - ux * r - uy * r * sign, center.y - uy * r + ux * r * sign); close()
+                            }
+                            clipPath(half(1f)) { translate(-ux * cut, -uy * cut) { body() } }
+                            clipPath(half(-1f)) { translate(ux * cut * 0.33f, uy * cut * 0.33f) { body() } }
+                        } else body()
+                    }
                 }
                 if (sfx.char > 0.005f) drawRect(Color(0xFF260A02).copy(alpha = 0.55f * sfx.char), blendMode = BlendMode.SrcAtop)
                 val fl = maxOf(base.enemyFlash, sfx.foeFlash)
-                if (fl > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.6f * fl), Color.Transparent), center = center, radius = size.minDimension / 2))
+                if (fl > 0f) minOf(enemyWidth, enemySize).let { drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.6f * fl), Color.Transparent), center = center, radius = it / 2), it / 2) }
             }
-            if (state.panes > 0 && !state.isOver) Canvas(Modifier.fillMaxSize()) { drawPanes(state.panes, clock.value / 1000f) }
+            if (state.panes > 0 && !state.isOver) Canvas(roomy.graphicsLayer { clock.value; alpha = faded() }) {
+                inset(spill, spill, spill, spill) { drawPanes(state.panes, clock.value / 1000f) }
+            }
             HitPopup(state.enemyHit, skipId = if (stage.enemyAct != null) state.enemyHit?.id else remember(state.enemy.id) { state.enemyHit?.id }, modifier = Modifier.align(Alignment.Center))
 
         }
@@ -478,7 +492,7 @@ internal fun BattleStage(
                 .offset { IntOffset((heroX - 40 * rigScale).roundToInt(), (ground - 112 * rigScale).roundToInt()) }
                 .size(heroW, heroH)
                 .onGloballyPositioned { val b = it.boundsInRoot(); anchors.hero = b.center; anchors.heroSize = b.height }
-                .holdForInfo(card = { InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct) }),
+                .holdForInfo(card = { heroCard(state) }),
         ) {
             HitPopup(state.heroHit, skipId = if (stage.enemyAct != null || stage.strike != null) state.heroHit?.id else remember(state.enemy.id) { state.heroHit?.id }, modifier = Modifier.align(Alignment.Center))
         }
@@ -516,7 +530,7 @@ private fun HealthOverlay(state: BattleState, stage: Stage, enemyMs: Float, aim:
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 HealthBarBox(Modifier.weight(1f).widthIn(max = 200.dp)) {
                     HealthBar(status?.let { "Wren ${it.marks}" } ?: "Wren", state.heroHp, state.heroMaxHp, Palette.Mint, info = {
-                        val hero = InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct)
+                        val hero = heroCard(state)
                         if (status == null) hero else hero.copy(lines = hero.lines + listOf(
                             "★ ${status.stars} revival stars left this expedition.",
                             status.mastery,
@@ -530,7 +544,7 @@ private fun HealthOverlay(state: BattleState, stage: Stage, enemyMs: Float, aim:
                     HealthBar(
                         state.enemy.name, state.enemyHp, state.enemy.maxHp, Palette.Rose,
                         marks = state.enemy.phases.map { it.atPct },
-                        info = { InfoText.enemy(state.enemy, state.enemyHp, state) },
+                        info = { foeCard(state) },
                     )
                 }
             }
@@ -586,7 +600,7 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
 
 /**
  * The enemy's next move on one line: its badge (a unique icon in the move's family colour), its name, and a chip with
- * its numbers (rose when it hits Wren). Freezing it, the Moon's half and the Compass's look-ahead show on the same line.
+ * its numbers as they would land now (rose when it hits Wren). Freezing it and the Compass's look-ahead show on the same line.
  * It fades in only once the enemy's turn has settled.
  */
 @Composable
@@ -594,16 +608,15 @@ private fun IntentLine(state: BattleState, aim: WordPreview?, settled: Boolean) 
     val move = state.nextMove
     val (glyph, family) = move.glyph()
     val freeze = state.frozen || aim?.freezes == true
-    val half = state.moonTurns > 0 || (aim?.valid == true && state.selectedTiles.any { it.shining == StarKind.MOON })
     val compass = com.starwright.game.logic.Charm.COMPASS in state.activeCharms && state.enemy.id != "hollow_wren"
     val name = state.enemy.attackName(move).removePrefix("The ")
-    val numbers = if (state.signature != null && move is EnemyMove.Brace) "" else move.numbers()
+    val numbers = if (state.signature != null && move is EnemyMove.Brace) "" else move.numbers(remember(state, aim) { com.starwright.game.logic.Warnings.incoming(state, aim?.takeIf { it.valid }) })
     val fade = remember { Animatable(if (settled) 1f else 0f) }
     LaunchedEffect(settled, move, state.turn) { if (settled) fade.animateTo(1f, tween(320)) else fade.snapTo(0f) }
     Row(
         Modifier.padding(top = 6.dp).graphicsLayer { alpha = fade.value }
             .background(Palette.Night.copy(alpha = 0.72f), RoundedCornerShape(50))
-            .holdForInfo(card = { InfoText.intent(state) })
+            .holdForInfo(card = { InfoText.intent(state, aim?.takeIf { it.valid }) })
             .padding(start = 3.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -621,9 +634,9 @@ private fun IntentLine(state: BattleState, aim: WordPreview?, settled: Boolean) 
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(10.sp, 14.sp, 0.5.sp),
         )
         if (!freeze || !state.frozen) {
-            val chip = numbers + (if (state.windUp) " ×2" else "") + (if (half) " · ½" else "")
-            if (chip.isNotBlank()) Text(
-                chip.trim(), color = if (move.hurts() || state.windUp) Palette.Rose else family.color, fontSize = 12.sp,
+            // The numbers already count everything in play; holding the line says what.
+            if (numbers.isNotBlank()) Text(
+                numbers, color = if (move.hurts()) Palette.Rose else family.color, fontSize = 12.sp,
                 fontWeight = FontWeight.Black, maxLines = 1,
                 modifier = Modifier.background(Palette.NightHigh, RoundedCornerShape(50)).padding(horizontal = 7.dp, vertical = 2.dp),
             )

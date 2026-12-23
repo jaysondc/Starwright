@@ -60,13 +60,13 @@ object Pacing {
             val start = list.lastOrNull()?.let { it.startMs + (gap * f).toInt() } ?: 0
             list += Beat(text, color, if (list === hero) Lane.HERO else Lane.ENEMY, start, (readMs(text) * f).toInt(), badge)
         }
-        // Each hit gets its own number, then the total after the ward.
+        // What her defences stopped comes first, then a number for each hit, then the total after the ward.
+        if (event.absorbed > 0) add(hero, "${event.absorbed} blocked", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
+        if (event.protectedDamage > 0) add(hero, "${event.protectedDamage} prevented", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
         val multi = event.protectedDamage == 0 && event.hits.size > 1 && event.hits.any { it > 0 }
         if (multi) event.hits.forEach { add(hero, "−$it", Palette.Rose, gap = HIT_GAP_MS) }
         val hurt = event.damage + event.scorchTaken
         if (hurt > 0) add(hero, "♥ −$hurt" + if (multi) " total" else "", Palette.Rose)
-        if (event.absorbed > 0) add(hero, "${event.absorbed} blocked", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
-        if (event.protectedDamage > 0) add(hero, "${event.protectedDamage} prevented", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
         status(event)?.let { (word, badge) ->
             if (self(move)) add(foe, word, badge.second.color, badge) else add(hero, word, badge.second.color, badge)
         }
@@ -76,7 +76,6 @@ object Pacing {
         if (event.woundTaken > 0) add(hero, "Wound −${event.woundTaken}", Palette.Rose, Glyph.WOUND to StatusFamily.HURT)
         if (event.hexTaken > 0) add(hero, "Hex due −${event.hexTaken}", Palette.Rose, Glyph.HEX to StatusFamily.HURT)
         if (event.fireHeld) add(hero, "Star holds the fire", StatusFamily.MEND.color, Glyph.WILDFIRE to StatusFamily.MEND)
-        if (event.cleansedHazards > 0) add(hero, "Cleansed ×${event.cleansedHazards}", StatusFamily.MEND.color, Glyph.WARD to StatusFamily.MEND)
         if (event.burned > 0) add(foe, "−${event.burned}", Palette.Rose, Glyph.SCORCHED to StatusFamily.HURT)
         if (event.healed > 0) add(foe, "♥ +${event.healed}", Palette.Mint)
         return hero + foe
@@ -119,7 +118,7 @@ object Pacing {
             is EnemyMove.Barbs -> "Barbs" to (Glyph.BARBS to StatusFamily.HURT)
             is EnemyMove.Brace -> "Braced" to (Glyph.BRACE to StatusFamily.GUARD)
             is EnemyMove.Harden -> "Thick Hide" to (Glyph.THICK_HIDE to StatusFamily.GUARD)
-            EnemyMove.WindUp -> "Wind Up ×2" to (Glyph.WIND_UP to StatusFamily.POWER)
+            EnemyMove.WindUp -> "Wind Up" to (Glyph.WIND_UP to StatusFamily.POWER)
             EnemyMove.Rest -> if (event.frozen) "Frozen" to (Glyph.FROZEN to StatusFamily.COLD) else "Hushed" to (Glyph.HUSHED to StatusFamily.HOLD)
             is EnemyMove.Venom -> "Envenomed" to (Glyph.VENOM to StatusFamily.HURT)
             is EnemyMove.Wound -> "Wounded" to (Glyph.WOUND to StatusFamily.HURT)

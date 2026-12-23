@@ -29,6 +29,9 @@ import com.starwright.game.logic.WordPreview
 import com.starwright.game.logic.intent
 import com.starwright.game.logic.sigil
 import com.starwright.game.ui.battle.glyph
+import com.starwright.game.ui.battle.numbers
+import com.starwright.game.ui.battle.text
+import com.starwright.game.logic.Warnings
 
 /**
  * Hints shown when the player holds (or hovers over) something. Kept short: one idea per line, key terms
@@ -301,27 +304,40 @@ object InfoText {
         else -> move(action)
     }
 
-    fun intent(state: BattleState): InfoCard {
+    /** The foe's next move: what it would do now, what it does by itself, and what changes it. [aim] is the word being spelled. */
+    fun intent(state: BattleState, aim: WordPreview? = null): InfoCard {
         val move = state.nextMove
+        val now = Warnings.incoming(state, aim)
+        val moon = state.moonTurns > 0 || (aim != null && state.selectedTiles.any { it.shining == StarKind.MOON })
         val guard = move is EnemyMove.Brace && state.signature != null
+        val changed = now?.takeIf { move.numbers(it) != move.numbers() }
         return InfoCard(
             title = state.enemy.attackName(move),
             tag = "Next move",
             badge = move.glyph(),
             lines = listOfNotNull(
-                if (guard) "Its guard depends on what remains after your turn: your next word deals less." else move(move),
+                changed?.let { "Would hit Wren for ~${it.text()}~ now, with everything in play counted." },
+                if (guard) "Its guard depends on what remains after your turn: your next word deals less."
+                else if (changed != null) "On its own: ${move(move)}" else move(move),
                 state.signature?.takeIf { !guard },
                 if (state.damageBonusFifths > 0) {
                     "Adaptive damage · +${com.starwright.game.logic.AdaptiveDamage.percent(state.damageBonusFifths)} after Guard on ordinary hits. Powered hits gain a third of this rate before Guard. Weakened hits are exempt."
                 } else null,
                 state.traits.deafTo?.let { "Words that are only ${it.plural} deal ~half~ this turn." },
                 if (state.echo > 0) "{Echo}: ~+${state.echo}~ on the ${if (state.echoDelayed) "second" else "next"} attack." else null,
-                if (state.windUp) "{Wind Up}: this attack deals ~double~." else null,
+                if (state.windUp && move != EnemyMove.WindUp) "{Wind Up}: this attack deals ~double~." else null,
+                if (state.enraged) "Enraged: ~+${Enemies.ENRAGE_PCT}%~." else null,
+                if (state.weakened) "{Chilled}: the first hit deals ^half^." else null,
+                if (moon) "{Moon}: its hits deal ^half^." else null,
+                if (state.guard > 0) "{Guard}: each hit loses ^${state.guard}^." else null,
             ),
             then = if (state.enemy.id == "hollow_wren") "Your next cast sets its answer."
                 else state.upcomingMoves(4).drop(1).joinToString(" → ") { moveTag(it) },
         )
     }
+
+    fun windUp(): InfoCard =
+        InfoCard("Wind Up", listOf("Its next attack deals ~double~. The number by its next move already counts it."), subject = Keyword.WIND_UP, tag = "1 attack")
 
     /** The enemy's current stage of a multi-stage fight, for the chip in the top bar. */
     fun stage(state: BattleState): InfoCard = InfoCard(

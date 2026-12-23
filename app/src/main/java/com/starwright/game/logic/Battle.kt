@@ -109,6 +109,16 @@ data class EnemyEvent(
     val fireHeld: Boolean = false,
 )
 
+/**
+ * What a companion did once it was fully charged: a turn of its own, after the foe's move has landed. [tiles] are the
+ * squares it changed: hazards it cleared, or tiles Glass Crow raised.
+ */
+data class FamiliarEvent(val id: Long, val charm: Charm, val tiles: List<Int> = emptyList(), val note: String = "",
+    val ward: Int = 0, val dewdrop: Boolean = false)
+
+/** The foe's turn in the order it plays: [moved] once its move has landed, then [familiar] if a companion acted, then [after]. */
+data class EnemyTurn(val after: BattleState, val moved: BattleState = after, val familiar: FamiliarEvent? = null)
+
 data class BattleState(
     val enemy: EnemyDef,
     val enemyHp: Int,
@@ -1013,8 +1023,11 @@ object BattleEngine {
         )
     }
 
-    fun enemyTurn(start: BattleState, random: Random): BattleState {
-        if (start.phase != Phase.ENEMY_TURN) return start
+    fun enemyTurn(start: BattleState, random: Random): BattleState = enemyTurnSteps(start, random).after
+
+    /** The foe's turn, with the board as it stands between its move and the companion's answer. */
+    fun enemyTurnSteps(start: BattleState, random: Random): EnemyTurn {
+        if (start.phase != Phase.ENEMY_TURN) return EnemyTurn(start)
         // A burning enemy takes its burn before it moves, then the burn halves. Burning out ends the battle.
         val poison = if (start.starPoisonTurns > 0) start.poisonDamage else 0
         val burn = minOf(start.enemyScorch + start.celestialBurn + poison +
@@ -1028,7 +1041,7 @@ object BattleEngine {
             starPoisonTurns = (start.starPoisonTurns - 1).coerceAtLeast(0),
         ) else start
         if (burn > 0 && state.enemyHp == 0)
-            return indirectVictory(state, burn, "${state.enemy.name} falls to lingering damage.", random)
+            return EnemyTurn(indirectVictory(state, burn, "${state.enemy.name} falls to lingering damage.", random))
         val name = state.enemy.name
         val traits = state.traits
         val move = state.nextMove
@@ -1316,84 +1329,7 @@ object BattleEngine {
         val retaliation = if (!defeated && hits.isNotEmpty() && state.activeFox == FoxForm.EMBER) 1 else 0
         val hpAfterMove = state.enemyHp + enemyHeal - retaliation
         val escaping = hpAfterMove > 0 && !defeated && traits.escapeTurn > 0 && state.turn >= traits.escapeTurn
-        var finalBoard = if (defeated || escaping) board else board.drift(random)
-
-        // A full familiar acts at the start of Wren's turn, if it has something to do; otherwise it waits, full.
-        var familiarCharge = state.familiarCharge
-        var familiarNote = ""
-        var cleansedHazards = 0
-        var hushed = false
-        var weakenedAfter = weakened
-        var mentorReady = state.mentorReady
-        var protection = false
-        if (hpAfterMove > 0 && !defeated && !escaping && familiarCharge >= Charms.FAMILIAR_TURNS) {
-            when (state.activeFamiliar) {
-                Charm.TANSY -> {
-                    val shield = Charms.tansyWard(state.enemy)
-                    val room = inventory[Item.DEWDROP] < Item.DEWDROP.cap
-                    if (room) inventory = inventory.add(Item.DEWDROP)
-                    ward += shield
-                    familiarCharge = 0
-                    familiarNote = " Tansy grants $shield Ward" + if (room) " and a Dewdrop." else ". Dewdrops full."
-                }
-                Charm.MOTH_GUIDE -> if (scorch > 0 || venomTurns > 0 || woundTurns > 0 || hexTurns > 0 || stasis > 0 || dazed || muted > 0 || barbTurns > 0 || finalBoard.cleanable.isNotEmpty()) {
-                    cleansedHazards = finalBoard.cleanable.size
-                    finalBoard = finalBoard.clearHazards(finalBoard.cleanable)
-                    scorch = 0; dazed = false; muted = 0; barbs = 0; barbTurns = 0
-                    venom = 0; venomTurns = 0; wound = 0; woundTurns = 0; hex = 0; hexTurns = 0; stasis = 0
-                    familiarCharge = 0
-                    familiarNote = " Wick purifies Wren and the board."
-                }
-                Charm.LARK_MENTOR -> {
-                    if (traits.steadfast) weakenedAfter = true else hushed = true
-                    mentorReady = true
-                    familiarCharge = 0
-                    familiarNote = " Lark Mentor interrupts the enemy and empowers your next word."
-                }
-                Charm.LANTERN_KEEPER -> {
-                    scorch = 0; dazed = false; muted = 0; barbs = 0; barbTurns = 0
-                    venom = 0; venomTurns = 0; wound = 0; woundTurns = 0; hex = 0; hexTurns = 0; stasis = 0
-                    protection = true
-                    familiarCharge = 0
-                    familiarNote = " Lantern Keeper purifies and shields Wren."
-                }
-                Charm.GLASS_CROW -> {
-                    val eligible = finalBoard.tiles.indices.filter {
-                        finalBoard[it].star !in setOf(StarKind.METEOR, StarKind.AURORA)
-                    }.sortedByDescending { Stars.tierOf(finalBoard[it].star) }.take(2)
-                    if (eligible.isNotEmpty()) {
-                        finalBoard = eligible.fold(finalBoard) { board, at ->
-                            board.withStar(at, Stars.nextTier(board[at].star))
-                        }
-                        familiarCharge = 0
-                        familiarNote = " Glass Crow upgrades celestial tiles."
-                    }
-                }
-                Charm.PIP -> when {
-                    traits.steadfast && !weakenedAfter -> {
-                        weakenedAfter = true
-                        familiarCharge = 0
-                        familiarNote = " Pip hoots: ${name}'s next hit deals half."
-                    }
-                    !traits.steadfast -> {
-                        hushed = true
-                        familiarCharge = 0
-                        familiarNote = " Pip hoots: $name will let its next move pass."
-                    }
-                    else -> Unit
-                }
-                Charm.WICK -> {
-                    val hazards = finalBoard.cleanable.sortedBy { if (finalBoard[it].hazard == Hazard.ROOTED) 0 else 1 }.take(Charms.WICK_CLEANSE)
-                    if (hazards.isNotEmpty()) {
-                        cleansedHazards = hazards.size
-                        finalBoard = finalBoard.clearHazards(hazards)
-                        familiarCharge = 0
-                        familiarNote = " Wick cleanses ${hazards.size} tile${if (hazards.size == 1) "" else "s"}."
-                    }
-                }
-                else -> Unit
-            }
-        }
+        val finalBoard = if (defeated || escaping) board else board.drift(random)
 
         val message = buildString {
             if (burn > 0) {
@@ -1419,7 +1355,6 @@ object BattleEngine {
             }
             if (lastLight) append(" Last Light flares: Wren stands at 1 HP!")
             if (escaping) append(" $name escapes into the night!")
-            append(familiarNote)
         }
 
         var counter = state.eventCounter
@@ -1440,10 +1375,10 @@ object BattleEngine {
                 is EnemyMove.Stun, EnemyMove.Petrify -> !controlled
                 is EnemyMove.Daze -> !dazed
                 else -> hazardResisted
-            }, frozen = state.frozen, protectedDamage = hits.sum() - incoming, cleansedHazards = cleansedHazards,
+            }, frozen = state.frozen, protectedDamage = hits.sum() - incoming,
             venomTaken = venomTaken, woundTaken = woundTaken, hexTaken = hexTaken, stunned = if (controlled) controlTurns else 0, fireHeld = fireHeld)
 
-        val resolved = state.copy(
+        val moved = state.copy(
             anchorUsed = anchorUsed, broochUsed = state.broochUsed || block,
             heroHp = heroHp,
             enemyHp = hpAfterMove,
@@ -1456,7 +1391,6 @@ object BattleEngine {
             phase = if (defeated || escaping) Phase.DEFEAT else Phase.PLAYER_TURN,
             turn = if (defeated || escaping) state.turn else state.turn + 1,
             escaped = escaping,
-            familiarCharge = familiarCharge,
             itemUsed = false,
             message = message,
             heroHit = heroHit,
@@ -1472,10 +1406,9 @@ object BattleEngine {
             echo = echo,
             echoDelayed = state.echoDelayed && shaped.isEmpty(),
             antlerInterrupted = false,
-            weakened = weakenedAfter,
+            weakened = weakened,
             moonTurns = (state.moonTurns - 1).coerceAtLeast(0),
-            haloProtection = protection,
-            mentorReady = mentorReady,
+            haloProtection = false,
             inventory = inventory,
             stolen = stolen,
             muted = muted,
@@ -1486,15 +1419,72 @@ object BattleEngine {
             panes = panes, paneDamage = paneDamage, stasis = stasis, steady = steady,
             stunned = 0, petrified = false,
             frozen = false,
-            hushed = hushed,
+            hushed = false,
             highTide = if (traits.tideRhythm) !state.highTide else state.highTide,
             lastLightUsed = state.lastLightUsed || lastLight,
         )
-        return if (hpAfterMove == 0)
-            indirectVictory(resolved, retaliation, "Pip strikes back and defeats $name.", random)
-        else if (resolved.phase == Phase.PLAYER_TURN && lostTurns > 0)
+        if (hpAfterMove == 0) return EnemyTurn(indirectVictory(moved, retaliation, "Pip strikes back and defeats $name.", random))
+        // Stasis that has just landed doesn't stop a companion that was already awake.
+        val (resolved, familiar) = familiarTurn(moved, state.activeFamiliar)
+        val after = if (resolved.phase == Phase.PLAYER_TURN && lostTurns > 0)
             loseTurn(resolved, lostTurns - 1, stony || (controlled && move == EnemyMove.Petrify))
         else resolved
+        return if (familiar == null) EnemyTurn(after) else EnemyTurn(after, moved, familiar)
+    }
+
+    /** Everything that ails Wren, gone: what Moth Guide and Lantern Keeper do. */
+    private fun BattleState.purified() = copy(scorch = 0, dazed = false, muted = 0, barbs = 0, barbTurns = 0,
+        venom = 0, venomTurns = 0, wound = 0, woundTurns = 0, hex = 0, hexTurns = 0, stasis = 0)
+
+    /** A full familiar acts at the start of Wren's turn, if it has something to do; otherwise it waits, full. */
+    private fun familiarTurn(state: BattleState, familiar: Charm?): Pair<BattleState, FamiliarEvent?> {
+        if (familiar == null || state.phase != Phase.PLAYER_TURN || state.familiarCharge < Charms.FAMILIAR_TURNS) return state to null
+        val id = state.eventCounter + 1
+        val steadfast = state.traits.steadfast
+        val hazards = state.board.cleanable
+        fun acted(next: BattleState, event: FamiliarEvent, message: String) = next.copy(
+            familiarCharge = 0, eventCounter = id, message = state.message + " " + message,
+            lastEnemy = if (hazards.isNotEmpty() && next.board !== state.board && familiar != Charm.GLASS_CROW)
+                state.lastEnemy?.copy(cleansedHazards = event.tiles.size) else state.lastEnemy,
+        ) to event
+        return when (familiar) {
+            Charm.TANSY -> {
+                val shield = Charms.tansyWard(state.enemy)
+                val room = state.inventory[Item.DEWDROP] < Item.DEWDROP.cap
+                acted(state.copy(ward = state.ward + shield, inventory = if (room) state.inventory.add(Item.DEWDROP) else state.inventory),
+                    FamiliarEvent(id, familiar, note = "+$shield ward" + if (room) " and a Dewdrop" else "", ward = shield, dewdrop = room),
+                    "Tansy grants $shield Ward" + if (room) " and a Dewdrop." else ". Dewdrops full.")
+            }
+            Charm.MOTH_GUIDE -> if (state.hasAilments || state.barbTurns > 0 || hazards.isNotEmpty())
+                acted(state.purified().copy(board = state.board.clearHazards(hazards)),
+                    FamiliarEvent(id, familiar, hazards, "Purifies Wren" + if (hazards.isEmpty()) "" else " and the board"), "Wick purifies Wren and the board.")
+            else state to null
+            Charm.LARK_MENTOR -> acted(state.copy(mentorReady = true, hushed = !steadfast, weakened = state.weakened || steadfast),
+                FamiliarEvent(id, familiar, note = "Next word +25%"), "Lark Mentor interrupts the enemy and empowers your next word.")
+            Charm.LANTERN_KEEPER -> acted(state.purified().copy(haloProtection = true),
+                FamiliarEvent(id, familiar, note = "Purifies and shields Wren"), "Lantern Keeper purifies and shields Wren.")
+            Charm.GLASS_CROW -> {
+                val eligible = state.board.tiles.indices.filter { state.board[it].star !in setOf(StarKind.METEOR, StarKind.AURORA) }
+                    .sortedByDescending { Stars.tierOf(state.board[it].star) }.take(2)
+                if (eligible.isEmpty()) state to null
+                else acted(state.copy(board = eligible.fold(state.board) { board, at -> board.withStar(at, Stars.nextTier(board[at].star)) }),
+                    FamiliarEvent(id, familiar, eligible, "Upgrades ${eligible.size} tile${if (eligible.size == 1) "" else "s"}"), "Glass Crow upgrades celestial tiles.")
+            }
+            Charm.PIP -> when {
+                steadfast && !state.weakened -> acted(state.copy(weakened = true), FamiliarEvent(id, familiar, note = "Next hit halved"),
+                    "Pip hoots: ${state.enemy.name}'s next hit deals half.")
+                !steadfast -> acted(state.copy(hushed = true), FamiliarEvent(id, familiar, note = "Next move skipped"),
+                    "Pip hoots: ${state.enemy.name} will let its next move pass.")
+                else -> state to null
+            }
+            Charm.WICK -> {
+                val picked = hazards.sortedBy { if (state.board[it].hazard == Hazard.ROOTED) 0 else 1 }.take(Charms.WICK_CLEANSE)
+                val tiles = "${picked.size} tile${if (picked.size == 1) "" else "s"}"
+                if (picked.isEmpty()) state to null
+                else acted(state.copy(board = state.board.clearHazards(picked)), FamiliarEvent(id, familiar, picked, "Cleanses $tiles"), "Wick cleanses $tiles.")
+            }
+            else -> state to null
+        }
     }
 
     /**

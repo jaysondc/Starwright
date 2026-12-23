@@ -198,7 +198,7 @@ Try 30% of maximum HP for a heavy action, using the projected upper end after pr
 
 | Cue | Wren |
 |---|---|
-| Long word | “Wait, I can fit the whole thing?” |
+| Long word | “That was a long one.” |
 | Big hit | “Ooh!” |
 | Healed at low HP | “I needed that.” |
 | Narrow escape | “I'm okay. I'm okay.” |

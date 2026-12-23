@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.starwright.game.logic.Charm
 import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.BoardShape
 import com.starwright.game.logic.Board
@@ -493,6 +494,12 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                         DebugButton("Fill items") { vm.debugFillItems() }
                         DebugButton("All charms") { vm.debugGiveAllCharms() }
                         DebugButton("Unlock achievements") { vm.debugUnlockAchievements() }
+                    }
+                    Caption("Companion, ready to act after the enemy's next move")
+                    ButtonFlow {
+                        listOf(Charm.WICK, Charm.MOTH_GUIDE, Charm.PIP, Charm.TANSY, Charm.GLASS_CROW, Charm.LANTERN_KEEPER, Charm.LARK_MENTOR).forEach { c ->
+                            DebugButton(c.label) { vm.debugCompanion(c) }
+                        }
                     }
                 }
                 Spacer(Modifier.height(16.dp))

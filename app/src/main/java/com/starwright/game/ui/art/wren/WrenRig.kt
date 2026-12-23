@@ -1059,13 +1059,34 @@ fun castImpact(tier: Int, form: String): Float {
     }
 }
 
+/** The choreography rolled for each recent strike, by its id, and the last one each tier played. */
+private val rolled = LinkedHashMap<Long, String>()
+private val lastForm = HashMap<Int, String>()
+
 /**
- * The choreography a cast plays: one of the tier's three, picked from the strike's [id] so it stays put for the whole
- * strike (and the view model times the turn by the same one). The animation tester can fix it with [FORM_OVERRIDE].
+ * Rolls the choreography for a new strike: any of its tier's three, though the one the tier played last is half as likely
+ * as each of the others. Strike ids start over with every battle, so each strike must be rolled as it starts; from then on
+ * [pickForm] gives the same answer to everything that times or draws it.
+ */
+fun rollForm(tier: Int, id: Long, random: kotlin.random.Random = kotlin.random.Random): String {
+    val k = tier.coerceIn(0, 5)
+    val pool = FORMS[k].flatMap { f -> if (f == lastForm[k]) listOf(f) else listOf(f, f) }
+    val form = pool[random.nextInt(pool.size)]
+    lastForm[k] = form
+    rolled.remove(id); rolled[id] = form
+    if (rolled.size > 32) rolled.remove(rolled.keys.first())
+    return form
+}
+
+/**
+ * The choreography a cast plays: the one [rollForm] picked for the strike [id], so it stays put for the whole strike (and
+ * the view model times the turn by the same one). The animation tester can fix it with [FORM_OVERRIDE]; a strike that was
+ * never rolled gets one from its id.
  */
 fun pickForm(tier: Int, id: Long): String {
     val k = tier.coerceIn(0, 5)
     FORM_OVERRIDE[k]?.let { return it }
+    rolled[id]?.takeIf { it in FORMS[k] }?.let { return it }
     val h = (id * -7046029254386353131L) ushr 33
     return FORMS[k][(h % FORMS[k].size).toInt()]
 }
@@ -1110,7 +1131,6 @@ private val TAUd = TAU
 /** Wren's side of the boss intros and killing blows. */
 private fun buildCutIns() {
     clip("cutFocus") { cam = CAM; dur = 1000f; base = m("eyes" to "focus", "mouth" to "flat", "look" to 0.4, "bob" to 0); keys = listOf(k(0), k(1000)) }
-    clip("turnAway") { cam = CAM; dur = 950f; keys = listOf(k(0), k(140, "turn" to 0.5, e = "o"), k(950)) }
     clip("yawn") {
         cam = CAM; dur = 1500f; base = m("look" to 0.2, "mouth" to "rest")
         keys = listOf(k(0), k(220, "eyes" to "closed", "mouth" to "yawn", "head" to -0.12, "y" to -2, "bx" to -26, "by" to -50), k(850), k(1050, "head" to 0.05, "y" to 0, "mouth" to "flat"), k(1500))
