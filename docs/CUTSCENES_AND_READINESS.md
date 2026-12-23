@@ -23,7 +23,7 @@ December 22, 2026. Updated after the final script pass. Based on the 30 chapter 
 
 ## What to build, in order
 
-**1. Put the script in.** Everything here works with today's dialogue box.
+**1. Put the script in. Done, December 22.** Everything here works with today's dialogue box. Dottie and Hush can also speak now, for the text-only ending.
 
 - Replace `Story.kt` and `StoryActTwo.kt`. Work from the chapter files, not `Revised.md`, which leaves out the battle lines.
 - Replace the old mid-fight lines for the Dusk Warden, Rook Parliament, Night Mother, Fractured Saint and Hollow. They live in the chapter and route code, not in the story files.

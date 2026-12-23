@@ -193,7 +193,7 @@ class ExtrasTest {
     fun originalShoreEnemiesKeepLegacyRewards() {
         Campaign.required(Campaign.chapter1).forEach { e ->
             val story = Story.of(e)
-            assertTrue(story.intro.isNotEmpty() && story.victory.isNotEmpty() && story.defeat.isNotEmpty())
+            assertTrue(story.intro.isNotEmpty() && story.victory.isNotEmpty())
             assertNotNull(Charms.firstClearReward[e.id])
         }
     }

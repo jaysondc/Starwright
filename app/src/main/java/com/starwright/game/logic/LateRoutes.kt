@@ -320,7 +320,7 @@ object LateRoutes {
                 foe("fractured_saint", "The Fractured Saint", EnemyLook.BARROWWIGHT, Role.ELITE,
                     listOf(Harden(2), Flurry(2, h - 3, h)),
                     "At half health it clears poison, bleed and burns, then switches to a volley and a heavy strike.",
-                    phases = listOf(EnemyPhase(50, listOf(Flurry(3, k + 4, k + 7), Strike(h + 4, h + 8)), Traits(steadfast = true), "The last shard falls. My wounds are gone."))),
+                    phases = listOf(EnemyPhase(50, listOf(Flurry(3, k + 4, k + 7), Strike(h + 4, h + 8)), Traits(steadfast = true)))),
                 foe("falling_star", "The Falling Star", EnemyLook.BOG_LANTERN, Role.BOSS,
                     listOf(strike, Scorch(8, h), strike),
                     "The first three words meet 18, 12 and 6 armor. Every word after that gains 10 damage against the exposed core."),
@@ -436,8 +436,8 @@ object LateRoutes {
                     listOf(Root(3, 2, h), Hollow(3, h), strike),
                     "Each part of the night fears different words. Watch its weakness change at 66% and 33% health, and spend stars before the final volley.",
                     phases = listOf(
-                        EnemyPhase(66, listOf(Blight(2, h), Mute(2, h), strike), Traits(), "Midnight. Even your voice belongs to me.", WordTheme.SPEAKING),
-                        EnemyPhase(33, listOf(Shadow(2, h), Snuff(1, h), Flurry(3, k, k + 4)), Traits(steadfast = true), "No more stars. No more dawn.", WordTheme.SKY_AND_SHORE),
+                        EnemyPhase(66, listOf(Blight(2, h), Mute(2, h), strike), Traits(), WordTheme.SPEAKING),
+                        EnemyPhase(33, listOf(Shadow(2, h), Snuff(1, h), Flurry(3, k, k + 4)), Traits(steadfast = true), WordTheme.SKY_AND_SHORE),
                     )).copy(weakness = WordTheme.MADE_THINGS),
             )
         },

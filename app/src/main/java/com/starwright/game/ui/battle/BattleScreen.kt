@@ -215,6 +215,8 @@ fun BattleScreen(vm: GameViewModel) {
             enemyAct = stage.enemyAct,
             // A companion is won over, not destroyed: it doesn't dissolve.
             dissolveKey = scene?.takeIf { it.kind == SceneKind.VICTORY && it.index < 0 && !battle.enemy.companion }?.kind,
+            // The new star stays up while it talks and through the recap.
+            starUp = scene?.kind == SceneKind.VICTORY && scene.index >= 0 && !battle.enemy.companion,
             enemyLook = battle.enemy.look,
             anchors = anchors,
             modifier = Modifier.fillMaxSize(),

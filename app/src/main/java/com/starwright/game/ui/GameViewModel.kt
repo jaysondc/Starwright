@@ -46,8 +46,9 @@ enum class SceneKind { INTRO, VICTORY, DEFEAT, FLEE, PHASE }
  * A story scene around a battle. [index] -1 is the opening beat (title card, dissolve or collapse);
  * 0 and up walk through [lines]; [lines].size means the scene is finished and rewards are showing.
  * An intro with [walk] set opens with Wren walking on from the last fight instead of a title card.
+ * [once] names a one-time scene among the lines, remembered when they have been read or skipped.
  */
-data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "", val walk: Boolean = false) {
+data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "", val walk: Boolean = false, val once: String? = null) {
     val inDialog: Boolean get() = index in lines.indices
     val done: Boolean get() = index >= lines.size
 }
@@ -349,12 +350,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         launchEncounter(visit.depart(random, _boardShape.value, playable))
     }
 
-    private fun launchEncounter(save: CampaignSave.Active) {
+    private fun launchEncounter(save: CampaignSave.Active, retry: Retry? = null) {
         val state = checkNotNull(save.run.start)
         found.value = (save.run.history.owned - checkpoint.profile.history.owned).firstOrNull()
         publish(save)
         reflect()
-        begin(state)
+        begin(state, retry)
     }
 
     fun continueRoute() {
@@ -385,7 +386,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         launchEncounter(CampaignSave.Active(next, next.start))
     }
 
-    private fun begin(state: BattleState) {
+    private fun begin(state: BattleState, retry: Retry? = null) {
         val enemy = state.enemy
         val index = Campaign.indexOf(enemy)
         // Straight on from a won fight in the same chapter: the stage pans along the strip instead of cutting.
@@ -405,8 +406,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Major encounters get their own title after the walk.
         val walking = _walkFrom.value != null
-        val lines = Story.of(enemy).intro
-        _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, lines, -1, introTitle(index), walk = walking))
+        val scene = entrance(enemy, retry).copy(title = introTitle(index), walk = walking)
+        _stage.value = Stage(busy = true, scene = scene)
         settle(state)
         job = viewModelScope.launch {
             if (walking) beat(WALK_MS)
@@ -414,9 +415,31 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 if (walking) _stage.update { it.copy(scene = it.scene?.copy(walk = false)) }
                 beat(titleMs(enemy))
             }
-            if (lines.isEmpty()) _stage.update { it.copy(busy = false, scene = null) }
+            if (scene.lines.isEmpty()) _stage.update { it.copy(busy = false, scene = null) }
             else _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
         }
+    }
+
+    /** The foe's entrance, behind the game's opening the first time, or the short box when Wren is trying again. */
+    private fun entrance(enemy: EnemyDef, retry: Retry? = null): Scene {
+        val story = Story.of(enemy)
+        return when {
+            retry != null -> Scene(SceneKind.INTRO, Story.retry(retry))
+            !_fromDebug.value && Story.opensWith(enemy, checkpoint.profile.history) ->
+                Scene(SceneKind.INTRO, story.opening + story.intro, once = Story.OPENING)
+            else -> Scene(SceneKind.INTRO, story.intro)
+        }
+    }
+
+    /** The last line said from each shared pool, so it isn't said twice running. */
+    private var lastLoss: Line? = null
+    private var lastRetreat: Line? = null
+
+    /** Remembers a one-time scene once it has been read or skipped. */
+    private fun remember(scene: Scene) {
+        val once = scene.once ?: return
+        val save = active ?: return
+        publish(save.copy(run = save.run.hear(once)))
     }
 
     /** "Chapter 2 · Battle 3", "Chapter 2 · Elite" or "Chapter 2 · Boss". */
@@ -509,11 +532,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (!_fromDebug.value) publish(checkpoint.giveUp())
         settled = null
         _battle.value = state.copy(selection = emptyList(), message = "Wren runs for it!")
-        val lines = Story.of(state.enemy).flee
-        _stage.value = Stage(busy = true, scene = Scene(SceneKind.FLEE, lines, -1))
+        val line = (Story.retreats - setOfNotNull(lastRetreat)).random(random)
+        lastRetreat = line
+        _stage.value = Stage(busy = true, scene = Scene(SceneKind.FLEE, listOf(line), -1))
         job = viewModelScope.launch {
             beat(FLEE_RUN_MS)
-            if (_debug.value.skipScenes || lines.isEmpty()) finishFlee()
+            if (_debug.value.skipScenes) finishFlee()
             else _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
         }
     }
@@ -526,15 +550,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun retry() {
+        val how = if (_battle.value?.escaped == true) Retry.ESCAPED else Retry.LOST
         if (_fromDebug.value) {
             val enemy = _battle.value?.enemy ?: return
-            begin(debugOpening(enemy))
+            begin(debugOpening(enemy), how)
             return
         }
         val run = active?.run
         if (run?.stage == ExpeditionStage.RETRY) {
             val next = run.retry()
-            launchEncounter(CampaignSave.Active(next, next.start))
+            launchEncounter(CampaignSave.Active(next, next.start), how)
         } else {
             val area = _battle.value?.enemy?.let(Campaign::chapterOf)?.number ?: return
             leaveBattle()
@@ -550,6 +575,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (scene.index < 0) return
         if (scene.done) return
         val next = scene.copy(index = scene.index + 1)
+        if (next.done) remember(scene)
         when {
             next.done && scene.kind == SceneKind.INTRO -> _stage.value = _stage.value.copy(busy = false, scene = null)
             next.done && scene.kind == SceneKind.PHASE -> _stage.value = _stage.value.copy(scene = null)
@@ -579,6 +605,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun skipScene() {
         val scene = _stage.value.scene ?: return
+        remember(scene)
         if (scene.kind == SceneKind.FLEE) {
             if (!scene.done) { job?.cancel(); job = viewModelScope.launch { finishFlee() } }
             return
@@ -714,8 +741,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             when (after?.phase) {
                 Phase.ENEMY_TURN -> {
                     // A finale that just passed into its second phase says its line before it acts.
-                    if (strike.phaseShift) after.currentPhase?.let { phase ->
-                        _stage.update { it.copy(scene = Scene(SceneKind.PHASE, listOf(Line(Speaker.ENEMY, phase.line)), 0)) }
+                    if (strike.phaseShift) Story.of(after.enemy).phases.getOrNull(after.stage - 1)?.let { line ->
+                        _stage.update { it.copy(scene = Scene(SceneKind.PHASE, listOf(line), 0)) }
                         _stage.first { it.scene == null }
                     }
                     runEnemyTurn()
@@ -809,13 +836,28 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val state = _battle.value ?: return
         val won = state.phase == Phase.VICTORY
         val rewards = resultRewards()
-        val story = Story.of(state.enemy)
-        val scene = Scene(if (won) SceneKind.VICTORY else SceneKind.DEFEAT, if (won) story.victory else story.defeat, -1)
+        val scene = if (won) victoryScene(state.enemy, rewards) else defeatScene(state)
         _stage.value = _stage.value.copy(busy = true, scene = scene, rewards = rewards)
         saveBattle()
         beat(if (won) OUTRO_DISSOLVE_MS else OUTRO_COLLAPSE_MS)
+        if (_debug.value.skipScenes) remember(scene)
         _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = if (_debug.value.skipScenes) it.lines.size else 0)) } ?: s }
         saveBattle()
+    }
+
+    /** The new star's lines and any chapter close, then a new companion's arrival the first time. */
+    private fun victoryScene(enemy: EnemyDef, rewards: Rewards): Scene {
+        val story = Story.of(enemy)
+        val joins = Story.arrivesWith(enemy, checkpoint.profile.history, rewards.charms.toSet())
+        return Scene(SceneKind.VICTORY, if (joins) story.victory + story.arrival else story.victory, once = enemy.id.takeIf { joins })
+    }
+
+    private fun defeatScene(state: BattleState): Scene {
+        val away = Story.of(state.enemy).escape
+        if (state.escaped && away.isNotEmpty()) return Scene(SceneKind.DEFEAT, away)
+        val line = (Story.losses - setOfNotNull(lastLoss)).random(random)
+        lastLoss = line
+        return Scene(SceneKind.DEFEAT, listOf(line))
     }
 
     private fun resultRewards(): Rewards {
@@ -840,7 +882,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetProgress() {
         val previous = checkpoint.profile.history
-        publish(CampaignSave.MapState(previous.copy(xp = 0, progress = ExpeditionProgress())))
+        publish(CampaignSave.MapState(previous.copy(xp = 0, progress = ExpeditionProgress(), heard = emptySet())))
         reflect()
         _mapChapter.value = 1
         settled = null
@@ -1107,8 +1149,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             _battle.value = state
             _screen.value = Screen.Battle(index)
             val win = state.phase == Phase.VICTORY
+            val rewards = resultRewards()
+            // The recap comes straight back, but a companion still has to arrive if Wren hasn't met them yet.
+            val joins = win && Story.arrivesWith(state.enemy, save.run.history, rewards.charms.toSet())
             _stage.value = Stage(scene = Scene(if (win) SceneKind.VICTORY else SceneKind.DEFEAT,
-                emptyList(), 0), rewards = resultRewards())
+                if (joins) Story.of(state.enemy).arrival else emptyList(), 0, once = state.enemy.id.takeIf { joins }), rewards = rewards)
             atFork.value = save.run.stage == ExpeditionStage.FORK
         } else {
             if (state.isOver) {
@@ -1120,6 +1165,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (resuming) saveBattle()
     }
+
+    /** True while an expedition's fight stands exactly where it started. */
+    private fun untouched(state: BattleState): Boolean =
+        active?.run?.start?.let { it.turn == state.turn && it.enemyHp == state.enemyHp } == true
 
     /** Puts a saved battle on screen: same board, health, turn and scene; a pending enemy turn plays out. */
     private fun enterSaved(saved: BattleState, index: Int, meta: Map<String, String>) {
@@ -1133,7 +1182,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val ended = meta["ended"]?.let { k -> listOf(SceneKind.VICTORY, SceneKind.DEFEAT).firstOrNull { it.name == k } }
         when {
             ended != null -> {
-                val lines = if (ended == SceneKind.VICTORY) story.victory else story.defeat
                 val rewards = Rewards(
                     charms = meta["charms"].orEmpty().split(",").mapNotNull { n -> Charm.entries.firstOrNull { it.name == n } },
                     achievements = meta["unlocks"].orEmpty().split(",").mapNotNull { u ->
@@ -1146,10 +1194,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                     levelTo = meta["levels"]?.substringAfter(":")?.toIntOrNull() ?: 0,
                     refunded = meta["refunded"].orEmpty().split(",").mapNotNull { n -> Item.entries.firstOrNull { it.name == n } },
                 )
-                _stage.value = Stage(scene = Scene(ended, lines, lines.size), rewards = rewards)
+                _stage.value = Stage(scene = Scene(ended, emptyList(), 0), rewards = rewards)
             }
             // The deciding word landed but the result wasn't recorded yet: play the ending now.
             state.isOver -> job = viewModelScope.launch { runEnding() }
+            // Closed or paused partway through the game's opening: start it again.
+            untouched(state) && Story.opensWith(state.enemy, checkpoint.profile.history) ->
+                _stage.value = Stage(busy = true, scene = entrance(state.enemy).copy(index = 0))
             meta["intro"] != null && story.intro.isNotEmpty() -> {
                 val line = (meta["intro"]?.toIntOrNull() ?: 0).coerceIn(0, story.intro.lastIndex)
                 _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, story.intro, line, introTitle(index)))

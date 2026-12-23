@@ -90,16 +90,20 @@ fun FxLayer(
     enemyLook: EnemyLook,
     anchors: FxAnchors,
     modifier: Modifier = Modifier,
+    /** The beaten foe is a star now, and stays where the dissolve left it. */
+    starUp: Boolean = false,
 ) {
     val measurer = rememberTextMeasurer()
     val strikeClock = rememberFxClock(strike?.id, strike?.let { StrikeTiming.totalMs(it) } ?: 0, strike?.let { StrikeTiming.impactMs(it) } ?: 0, strike?.let { StrikeTiming.slowMs(it) } ?: 0)
     val enemyClock = rememberFxClock(enemyAct?.id, enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0, enemy = enemyAct?.let { EnemyTiming.of(it.move) })
     val dissolveClock = rememberFxClock(dissolveKey, 1700)
+    val twinkle = if (starUp) com.starwright.game.ui.art.rememberIdlePhase() else 0f
 
     Canvas(modifier) {
         strike?.let { drawStrike(it, strikeClock.value, anchors, measurer) }
         enemyAct?.let { drawEnemyAct(it, enemyClock.value, anchors, enemyLook) }
         if (dissolveKey != null) drawDissolve(dissolveClock.value, anchors)
+        else if (starUp && anchors.enemySize > 0f) drawNewStar(1f, anchors, 1f + 0.08f * sin(twinkle * TAU))
     }
 }
 
@@ -647,13 +651,19 @@ private fun DrawScope.drawDissolve(t: Float, anchors: FxAnchors) {
     if (q < 0.3f) drawCircle(Color.White.copy(alpha = 0.5f * (1 - q / 0.3f)), radius = anchors.enemySize * (0.3f + q), center = anchors.enemy)
     // A new star rises into the sky once the enemy is gone.
     if (q > 0.55f) {
-        val p = (q - 0.55f) / 0.45f
-        val at = anchors.enemy + Offset(0f, -anchors.enemySize * 0.4f - p * anchors.enemySize * 0.6f)
-        val r = 16.dp.toPx() * (0.5f + p)
-        drawCircle(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.7f * p), Color.Transparent), center = at, radius = r * 3), radius = r * 3, center = at)
-        drawPath(starPath(at.x, at.y, r, r * 0.35f), Palette.GoldPale.copy(alpha = p))
+        drawNewStar((q - 0.55f) / 0.45f, anchors)
     }
-    if (abs(q - 1f) < 0.001f) Unit
+}
+
+/** The new star, [p] of the way up from the foe to its place overhead, kept below the names and health bars. */
+private fun DrawScope.drawNewStar(p: Float, anchors: FxAnchors, glow: Float = 1f) {
+    val r = 16.dp.toPx() * (0.5f + p)
+    val from = anchors.enemy.y - anchors.enemySize * 0.4f
+    val top = maxOf(anchors.enemy.y - anchors.enemySize, anchors.stageTop + 46.dp.toPx() + r)
+    val at = Offset(anchors.enemy.x, from + (top - from) * p)
+    val halo = r * 3 * glow
+    drawCircle(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.7f * p), Color.Transparent), center = at, radius = halo), radius = halo, center = at)
+    drawPath(starPath(at.x, at.y, r * glow, r * glow * 0.35f), Palette.GoldPale.copy(alpha = p))
 }
 
 /** The color each star kind is known by, shared by tiles, hints and effects. */

@@ -1342,7 +1342,7 @@ object BattleEngine {
                     scorch = 0; dazed = false; muted = 0; barbs = 0; barbTurns = 0
                     venom = 0; venomTurns = 0; wound = 0; woundTurns = 0; hex = 0; hexTurns = 0; stasis = 0
                     familiarCharge = 0
-                    familiarNote = " Lantern Moth purifies Wren and the board."
+                    familiarNote = " Wick purifies Wren and the board."
                 }
                 Charm.LARK_MENTOR -> {
                     if (traits.steadfast) weakenedAfter = true else hushed = true

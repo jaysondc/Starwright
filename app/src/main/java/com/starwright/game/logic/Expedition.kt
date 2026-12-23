@@ -231,6 +231,9 @@ data class Expedition private constructor(
         require(!battle.temporaryDewdrop || temporaryDewdrop)
     }
 
+    /** Remembers a one-time story scene. */
+    fun hear(scene: String): Expedition = copy(history = history.copy(heard = history.heard + scene))
+
     fun abandon(current: BattleState? = null): Expedition {
         check(!cleared && stage != ExpeditionStage.ABANDONED && stage != ExpeditionStage.DEFEAT)
         if (stage == ExpeditionStage.ENCOUNTER) {

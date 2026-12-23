@@ -383,7 +383,7 @@ data class EnemyDef(
  * A later stage: at or below [atPct]% of max HP it switches to [pattern] and [traits], saying [line]. With a [weakness]
  * its bonus words change too.
  */
-data class EnemyPhase(val atPct: Int, val pattern: List<EnemyMove>, val traits: Traits, val line: String, val weakness: WordTheme? = null)
+data class EnemyPhase(val atPct: Int, val pattern: List<EnemyMove>, val traits: Traits, val weakness: WordTheme? = null)
 
 /** The three acts of the night. Chapters are numbered across all of them (Act II starts at chapter 11). */
 enum class Act(val number: Int, val title: String) {

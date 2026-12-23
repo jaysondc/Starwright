@@ -45,6 +45,8 @@ data class ExpeditionHistory(
     val eliteClaims: Map<String, Charm> = emptyMap(),
     val discovered: Set<Item> = Inventory.STARTING.counts.keys,
     val adaptive: AdaptiveDamage = AdaptiveDamage(),
+    /** One-time story scenes already played: [Story.OPENING], and companion arrivals by guardian id. */
+    val heard: Set<String> = emptySet(),
 ) {
     val hero get() = Levels.stats(Levels.levelFor(xp))
 

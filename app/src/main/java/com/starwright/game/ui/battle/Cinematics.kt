@@ -179,7 +179,7 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
         val speakerX = when (line.speaker) {
             Speaker.WREN -> anchors.hero.x + anchors.heroDx
             Speaker.ENEMY -> anchors.enemy.x + anchors.speakerDx
-            Speaker.NARRATOR -> null
+            Speaker.NARRATOR, Speaker.GUEST -> null
         }?.takeIf { it > 0f }
         when {
             !anchored -> Unit
@@ -209,12 +209,17 @@ private fun Dialogue(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvanc
 }
 
 @Composable
-private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onSkip: () -> Unit, pointerX: Float?, modifier: Modifier) {
+private fun DialogueBox(line: Line, foe: EnemyDef, foeStage: Int, shown: Int, onSkip: () -> Unit, pointerX: Float?, modifier: Modifier) {
+    // A guest brings their own portrait and the name Wren gave them.
+    val visitor = line.guest?.let { com.starwright.game.logic.Campaign.byId(it.enemyId) }
+    val enemy = visitor ?: foe
+    val stage = if (visitor == null) foeStage else 0
     val t = rememberIdlePhase()
     val blink by rememberInfiniteTransition(label = "more").animateFloat(0.3f, 1f, infiniteRepeatable(tween(600, easing = LinearEasing), RepeatMode.Reverse), label = "blink")
     val nameColor = when (line.speaker) {
         Speaker.WREN -> Palette.Teal
         Speaker.ENEMY -> if (enemy.boss) Palette.Gold else Palette.Rose
+        Speaker.GUEST -> Palette.Gold
         Speaker.NARRATOR -> Palette.Mist
     }
     var left by remember { mutableFloatStateOf(0f) }
@@ -248,7 +253,7 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
         ) {
             when (line.speaker) {
                 // The portrait matches the battle: a finale in its second phase shows its second look.
-                Speaker.ENEMY -> if (creature != null) {
+                Speaker.ENEMY, Speaker.GUEST -> if (creature != null) {
                     val pad = size.minDimension * 0.08f
                     inset(pad) { drawCreature(creature, enemy, clock.value, t, stage) }
                 } else drawEnemy(enemy.look, t, enemy.role == com.starwright.game.logic.Role.ELITE, stage)
@@ -262,7 +267,7 @@ private fun DialogueBox(line: Line, enemy: EnemyDef, stage: Int, shown: Int, onS
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    when (line.speaker) { Speaker.WREN -> "Wren"; Speaker.ENEMY -> enemy.name; Speaker.NARRATOR -> "" },
+                    when (line.speaker) { Speaker.WREN -> "Wren"; Speaker.ENEMY -> enemy.name; Speaker.GUEST -> line.guest?.label.orEmpty(); Speaker.NARRATOR -> "" },
                     color = nameColor, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f),
                 )
                 Text(

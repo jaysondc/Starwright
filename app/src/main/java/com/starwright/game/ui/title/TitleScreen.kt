@@ -263,8 +263,8 @@ private fun TitleWords(vm: GameViewModel, p: TitleProgress, xp: Int) {
         }
     }
     val line = when {
-        !p.started -> "The Hollow is eating the names of the stars.\nSpell them back into the sky."
-        p.finished -> "Every star has its name back.\nMorning has come at last."
+        !p.started -> "Wren can't sleep without stars to count.\nShe'll have to make some more."
+        p.finished -> "Every star has its name back.\nWren is fast asleep."
         else -> "${p.current.title} · ${p.current.subtitle.replaceFirstChar { it.lowercase() }}"
     }
     Text(line, color = Palette.GoldPale, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.ExtraBold)

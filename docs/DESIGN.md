@@ -217,7 +217,7 @@ player turns, with move-specific timers for Root and a six-turn timer for Freeze
 | Wildfire | Burns down its column. Lantern Oil can't clear it. A celestial tile below holds it for a turn and goes out. Spend the burning letter to stop it. If it lands, it hollows the bottom row's plain letters and Scorches Wren for 8. |
 
 Tile damage rounds up, goes through ward, and cannot take Wren below 1 HP. Lantern Oil
-and Lantern Moth clear unsealed hazards, including Frozen. Halo can clear sealed hazards.
+and Wick clear unsealed hazards, including Frozen. Halo can clear sealed hazards.
 New letters clears all hazards at the cost of a turn. Rime can replace a sealed neighbor.
 Stone Script prevents direct Hollow. Anchor Script also prevents Root. Clear Mirror
 shortens timed hazards other than Lure, whose countdown tracks its price.
@@ -439,7 +439,7 @@ A saved skin that is no longer owned falls back to the Willow Staff.
 
 ### Familiars
 
-A familiar travels in a separate companion slot unlocked at the Lighthouse. It charges one step for each of Wren's turns (a word or New
+A familiar travels in a separate companion slot, opened by Tansy in chapter 3. It charges one step for each of Wren's turns (a word or New
 letters) and acts at the start of her turn once it has charged **4**, if it has something to do; otherwise it waits,
 full. Its chip in the top bar shows a ring filling a quarter per turn and pulses when full. **Wick** cleanses 2 hazard
 tiles, rooted ones first. **Pip** hushes the enemy, so it lets its next move pass.
@@ -637,6 +637,13 @@ Each battle opens with a title card (a guardian's or elite's holds 3.2 seconds a
 closes with a victory or defeat scene. The dialogue box is always the same size (room for four lines) and in the same
 place, hung from the foot of the stage and pointing at whoever is speaking. The top bar stays live under it, so Map,
 debug and help work mid-scene.
+
+**Story.** The scripts in `docs/ACT_*_CHAPTER_*.md` are the source. After editing one, run `python3 tools/story_script.py`
+to rebuild `StoryDusk.kt`, `StoryMidnight.kt` and `StoryDawn.kt` (`--check` only compares; `StoryTest` also fails on a
+mismatch). Lines shared by every foe are in `Story.kt`, from `STORY_PLAYBACK.md`: one line on a loss or a retreat, never
+the same twice running, and a short box in place of the entrance on a retry. The opening and each companion's arrival
+play once and are saved as `heard`; replays keep the regular scenes and the ending. The new star stays overhead while it
+talks. The opening and ending are the text-only versions until their cutscenes are drawn.
 
 All 30 chapters use individual painted roads with smoke ahead of the current stop. The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
 stop along it. Every win lights a fishing boat's lamp on the horizon, and beating the Lampless King wakes the
