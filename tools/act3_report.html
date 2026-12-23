@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Before Dawn · Difficulty study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ee;color:#192d32;font:15px/1.5 system-ui,sans-serif}
+header{background:#123338;color:white;padding:38px max(5vw,calc(50% - 560px)) 32px}main{width:min(90%,1120px);margin:auto;padding:25px 0 80px}
+h1,h2{font:normal 40px Georgia,serif;margin:5px 0 10px}h2{font-size:29px;margin-top:36px}p{max-width:85ch;margin:8px 0 16px}
+small,label{font-weight:650;letter-spacing:.08em;text-transform:uppercase;font-size:11px}small{color:#edcb8e}
+button{font:inherit;color:#155c58;background:transparent;border:none;border-bottom:1px dotted;cursor:pointer;padding:0}
+select{display:block;padding:9px 28px 9px 10px;margin:4px 0;border:1px solid #aab9b4;border-radius:6px;background:white;color:inherit;font:15px system-ui;max-width:100%}
+.filters,.stats{display:flex;gap:14px;flex-wrap:wrap;align-items:end}.filters label{max-width:100%}
+.stats{background:#fff;border-radius:12px;margin:18px 0;gap:0}.stats div{padding:16px 20px;flex:1;min-width:138px;color:#526765}
+b{color:#123338}.stats b{display:block;font-size:28px;letter-spacing:-.04em}
+.scroller{overflow:auto}table{border-collapse:collapse;white-space:nowrap;text-align:right;width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:8px 10px;border-bottom:1px solid #d6dbd4}th{font-size:12px;color:#526765}th:first-child,td:first-child{text-align:left}
+.meter{display:inline-block;width:92px;height:9px;background:#dce3df;border-radius:2px;overflow:hidden;margin-right:10px}
+i{display:block;background:#15736c;height:100%}.selected{background:#e0ebe4}summary{cursor:pointer;color:#12625e;font-weight:600}
+.note{font-size:14px;color:#536763}details{padding:12px 0;border-top:1px solid #ced8cf}
+@media(max-width:600px){h1{font-size:32px}.meter{width:40px}.stats div{padding:11px 15px}}
+</style>
+<header><small>Starwright &nbsp; / &nbsp; Act III ready &nbsp; / &nbsp; 21–30</small><h1>How hard is Before Dawn?</h1>
+<p>Your 4×4 build starts with tier-3 Prism Staff and Clear Mirror, Lark Mentor and three packed potions. The default simulation uses no items. Then inspect the enemy turns, hazards and equipment behind each result.</p></header>
+<main>
+<div class="filters"><label>Chapter<select id="chapter"></select></label>
+<label>Experiment<select id="mode"><option value="controls">Matched chapter starts</option><option value="journeys">Continuous playthroughs</option></select></label>
+<label>Player and build<select id="player"></select></label></div>
+<div class="stats" id="stats"></div>
+<p id="foot" class="note"></p><div class="scroller" id="compare"></div>
+<h2>Lark’s timing in chapter 21</h2>
+<p>Same gear, no item use, elite route. Each row covers 512 starts. Five and six turns delay both Lark powers. Boost only keeps the four-turn damage bonus and turns off hush. These changes exist only in the simulator.</p>
+<div class="scroller" id="timing"></div><h2>Chapter curve</h2><p class="note">The selected profile across Before Dawn. Matched curves use 64 starts per chapter. The chapter 21 comparison above adds a dedicated 512-start sample for your build and its variants. Choose a chapter to inspect its fights.</p>
+<div id="curve" class="scroller"></div>
+<h2>Encounter pressure</h2>
+<p>Matched starts only. Each fight attempt counts, including retries. HP hits count enemy responses that actually lowered HP through direct damage. Light hits deal 1–9 HP per response, combining flurries. Select an enemy to see its actions and the tiles present when the player took a turn.</p>
+<div class="scroller" id="foes"></div><div id="detail"></div>
+<h2>Equipment explorer</h2>
+<p>Full route on 4×4. Each distinct combination gets one run per chapter here with item use enabled, independent of the player selection above. Filter to inspect outcomes or compare groups. A single win cannot establish a build’s win rate.</p>
+<div class="filters" id="gear"></div><p id="stock" class="note"></p><div id="results"></div>
+<details><summary>How the simulations work</summary>
+<p>The JVM tests use the game’s battle and expedition rules. The player samples two words with a length preference, considers an extra option for lures, and evaluates damage and hazard costs. Reference skill increases from chapter 21 to 30. Casual and Skilled use fixed preferences. The bot heals at half HP, cleanses three or more hazards, boosts opening attacks against tougher foes and uses a packed Blank Page against guardians when possible.</p>
+<p>Your setup uses tier-3 Prism Staff and Clear Mirror, Lark Mentor and the three potions packed but unused, unless the variant allows items. The boost-only scenario suppresses Lark’s hush in test memory. The seed has Brass Spurs, Prism Staff and Lark Mentor. Both charm slots are enhanced. Clock Engine replaces Brass Spurs after chapter 21. Packed adds Dewdrop, Ember Vial and Lantern Oil. The remaining general controls use Packed as their reference. The direct path skips elites.</p>
+<p>Every control uses the same chapter checkpoint from one packed playthrough. Journeys carry XP, equipment, loot and spent supplies through the act, allowing up to 12 departures per chapter. Only first departures enter the comparison. Each restart may earn additional XP. The equipment sweep holds the checkpoint fixed, enumerating unordered sets and using a fixed belt order for theft ties. Open slots are allowed.</p>
+</details></main>
+<script>
+const data=/*STUDY*/;
+const $=id=>document.getElementById(id), labels={mirror:'Your setup · no items',mirrorDirect:'Your setup · skip elite',mirrorBoost:'Lark boost only · no hush',mirrorSolo:'Your setup · no Lark',mirrorCasual:'Your setup · Casual',mirrorSkilled:'Your setup · Skilled',mirrorItems:'Your setup · use items',noMirror:'Your setup · no Mirror',packed:'Packed · 4×4',seed:'Seed · empty belt',direct:'Skip elites',wide:'Packed · 5×4',casual:'Casual',skilled:'Skilled',baseSlots:'No enhancements',noCompanion:'No companion',noEngine:'Remove Spurs / Engine',noPrism:'Remove Prism Staff',noCharms:'No charms',bare:'Potions only'};
+const pretty=s=>s?s.toLowerCase().replace(/[|]/g,' + ').replace(/[_-]/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'None';
+const pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—',num=(a,b)=>b?(a/b).toFixed(1):'—';
+const options=(o)=>Object.entries(o).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
+const table=(cols,rows)=>'<table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([key,...cells])=>'<tr class="'+(key===current()?'selected':'')+'">'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const cards=arr=>arr.map(([label,value])=>'<div><b>'+value+'</b>'+label+'</div>').join('');
+const current=()=>$('player').value, area=()=>$('chapter').value, mode=()=>$('mode').value;
+$('chapter').innerHTML=options(Object.fromEntries(Object.entries(data.titles).map(([n,v])=>[n,n+' · '+v])));
+$('timing').innerHTML=table(['Profile','Clear','No retry','HP hits / turn','Light hits','Turns on wins'],Object.entries({
+mirror:'Reference · 4 turns', five:'Reference · 5 turns', six:'Reference · 6 turns', mirrorBoost:'Reference · boost only', mirrorSolo:'Reference · solo',
+mirrorSkilled:'Skilled · 4 turns',fiveSkilled:'Skilled · 5 turns',sixSkilled:'Skilled · 6 turns',soloSkilled:'Skilled · solo'
+}).map(([key,name])=>{
+ const [n,w,f,m,t]=data.focus[key]['21'],total=k=>data.personal[key].reduce((s,r)=>s+r[k],0);
+ return ['timing',name,pct(w,n),pct(f,n),pct(total('connects'),total('turns')),pct(total('light'),total('connects')),t]
+}));
+function players(){
+ const old=current();$('player').innerHTML=options(Object.fromEntries(Object.entries(labels).filter(([k])=>data[mode()][k])));
+ $('player').value=data[mode()][old]?old:'mirror';render()
+}
+function render(){
+ const a=area(), key=current(), focus=a==='21'&&mode()==='controls';
+ const groups=data[mode()], results=k=>focus&&data.focus[k]?data.focus[k][a]:groups[k][a];
+ const r=results(key)||[0,0,0,0];
+ $('stats').innerHTML=cards([['Chapter starts',r[0]],['Clear with retries',pct(r[1],r[0])],['No retry',pct(r[2],r[0])],['Mastery',pct(r[3],r[0])],['Turns on wins',r[4]??'—']]);
+ $('foot').textContent=mode()==='controls'?'Same XP, inventory and starting random seeds within this chapter. Two retries are available.':'First departures among players reaching this chapter. Some weaker builds stall earlier. Two retries are available.';
+ $('compare').innerHTML=table(['Setup','Starts','Clear','No retry','Mastery','Turns on wins','Items / start'],Object.keys(labels).filter(k=>groups[k]?.[a]).map(k=>{
+ const [n,w,f,m,t,u]=results(k);return [k,labels[k],n,pct(w,n),'<span class="meter"><i style="width:'+pct(f,n)+'"></i></span>'+pct(f,n),pct(m,n),t??'—',u]}));
+ const route=groups[key];
+ $('curve').innerHTML=table(['Chapter','Starts','Clear','No retry','Mastery','Turns on wins','Items / start'],Object.entries(route).map(([id,[n,w,f,m,t,u]])=>[id===a?key:'',id==='all'?'All starts':'<button type="button" data-area="'+id+'">'+id+' · '+data.titles[id]+'</button>',n,pct(w,n),'<span class="meter"><i style="width:'+pct(f,n)+'"></i></span>'+pct(f,n),pct(m,n),t??'—',u]));
+ $('curve').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('chapter').value=b.dataset.area;render();equipment()});
+ const list=((focus&&data.personal[key])||data.enemies[key]||[]).filter(e=>e.area===a);
+ $('foes').innerHTML=list.length?table(['Enemy','Attempts','Defeats','Turns','HP hits / turn','Light hits','Letters / cast','Damage / cast','Hazard turns','HP taken / fight'],list.map((e,i)=>['','<button type="button" data-foe="'+i+'">'+pretty(e.enemy)+'</button>',e.n,pct(e.defeats,e.n),num(e.turns,e.n),pct(e.connects,e.turns),pct(e.light,e.connects),num(e.letters,e.casts),num(e.strikeDamage,e.casts),pct(e.unsafe,e.turns),num(e.taken,e.n)])):'Choose a matched setup above to inspect encounters.';
+ function inspect(e){
+ const counts=o=>Object.entries(o).map(([k,v])=>pretty(k)+' '+v).join(' · ')||'None';
+ $('detail').innerHTML='<p><b>'+pretty(e.enemy)+' · '+pretty(e.role)+'</b></p><p>Enemy moves &nbsp; '+counts(e.moves)+'</p><p>Tile appearances &nbsp; '+counts(e.tiles)+'</p><p class="note">'+e.placed+' tiles placed from '+e.requested+' requested · '+e.surviving+' still hazardous after resolution · '+e.afflicted+' player turns with ailments · '+e.shifts+' phase changes · '+e.hushed+' hushed responses · '+e.frozenTurns+' frozen responses · '+e.larkBoosts+' Lark boosts · '+e.starCasts+' celestial casts · '+e.absorbed+' damage absorbed · '+e.armor+' casts facing guard, hide or type resistance</p>';
+ }
+ $('detail').innerHTML='';if(list.length)inspect(list[0]);
+ $('foes').querySelectorAll('button').forEach(b=>b.onclick=()=>inspect(list[Number(b.dataset.foe)]))
+}
+function equipment(){
+ const {axes,rows,stock,level}=data.matrix[area()];
+ $('stock').textContent='Level '+level+' · Starting inventory in order of Dewdrop, Ember, Oil and Page · '+stock.split('|').join(' / ');
+ $('gear').innerHTML=axes.map((axis,i)=>'<label>'+['Charm set','Companion','Belt'][i]+'<select id="axis'+i+'"><option value="-1">Any</option>'+options(axis.map(pretty))+'</select></label>').join('');
+ function filter(){
+ const ids=axes.map((_,i)=>Number($('axis'+i).value));
+ const group=rows.filter(r=>ids.every((id,i)=>id===-1||r[i]===id));
+ const wins=group.filter(r=>r[3]), clean=wins.filter(r=>!r[4]);
+ const avg=(g,k)=>num(g.reduce((s,r)=>s+r[k],0),g.length);
+ $('results').innerHTML='<div class="stats">'+cards([['Runs',group.length],['Clears',wins.length],['No retry',clean.length],['Turns on wins',avg(wins,5)],['Peak HP loss (%)',avg(group,6)],['Items used',avg(group,7)],['Hazards placed',avg(group,8)]])+'</div>';
+ }
+ axes.forEach((_,i)=>$('axis'+i).onchange=filter);filter()
+}
+$('mode').onchange=players;$('chapter').onchange=()=>{render();equipment()};$('player').onchange=render;players();equipment()
+</script></html>
