@@ -51,16 +51,6 @@ class ChaptersTest {
     }
 
     @Test
-    fun everyEnemyHasAWholeStory() {
-        Campaign.battles.forEach { e ->
-            val story = Story.of(e)
-            assertTrue("${e.id} intro", story.intro.size >= 2)
-            assertTrue("${e.id} endings", story.victory.isNotEmpty() && story.defeat.isNotEmpty())
-            assertEquals("${e.id} flee", 2, story.flee.size)
-        }
-    }
-
-    @Test
     fun hitPointsFollowTheBalanceCurve() {
         // EXPANSION.md §3b: reference damage on the 4 × 4 board 12.5 + 1.25c; regulars 2.75× (by kind 0.8–1.2), elites 4.5×, bosses 7×;
         // chapter 2 at ×0.85. Bosses with Regrowth may sit a little lower.

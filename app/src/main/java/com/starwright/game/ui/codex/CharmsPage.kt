@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -157,6 +158,10 @@ internal fun Cord(
     Box(
         Modifier.fillMaxWidth().height(204.dp)
             .background(Brush.verticalGradient(listOf(Color(0xFF151B3D), Color(0xFF1D2552))), RoundedCornerShape(18.dp))
+            .drawBehind {
+                // The ground runs the card's whole width, however wide the card is.
+                drawRoundRect(Brush.verticalGradient(0.7f to Color.Transparent, 1f to Palette.Dusk.copy(alpha = 0.5f)), cornerRadius = CornerRadius(18.dp.toPx()))
+            }
             .border(1.dp, Palette.Mist.copy(alpha = 0.15f), RoundedCornerShape(18.dp)),
     ) {
         Text("ON WREN'S CORD", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = Modifier.padding(start = 14.dp, top = 12.dp))
@@ -186,7 +191,6 @@ internal fun Cord(
                     drawLine(thread, Offset(x - 4*u, y), Offset(x + 4*u, y), 2*u)
                 }
                 listOf(160f to 86f, 250f to 84f, 320f to 70f).forEach { (x, y) -> drawCircle(Palette.Gold.copy(alpha = 0.6f), radius = 1.6f * u, center = Offset(x * u, y * u)) }
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Palette.Dusk.copy(alpha = 0.5f))), topLeft = Offset(0f, size.height * 0.7f))
             }
             WrenFigure(Modifier.offset(x = 6.dp, y = 50.dp).size(96.dp, 140.dp))
             val anchors = when (slots) {

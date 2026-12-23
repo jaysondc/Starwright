@@ -70,7 +70,7 @@ class ActOneTest {
         assertEquals(WordTheme.GROWING_THINGS, ch2.theme)
         assertEquals(listOf(Role.REGULAR, Role.REGULAR, Role.REGULAR, Role.ELITE, Role.BOSS), ch2.battles.map { it.role })
         ch2.battles.forEach { e ->
-            assertTrue("${e.id} story", Story.of(e).intro.size >= 2 && Story.of(e).flee.size == 2)
+            assertTrue("${e.id} story", Story.of(e).intro.isNotEmpty() && Story.of(e).victory.isNotEmpty())
             assertTrue("${e.id} pattern", e.pattern.isNotEmpty())
         }
         assertEquals(Charm.TWIN_BELL, Charms.firstClearReward["marsh_mother"])

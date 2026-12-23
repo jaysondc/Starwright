@@ -1022,10 +1022,12 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
         // A long word in a narrow button (a phone, a margin column) shrinks a little before it would be cut off.
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
         val room = with(LocalDensity.current) { (maxWidth - 16.dp).roundToPx() }
-        val fit = remember(label, room, k) {
-            val w = measurer.measure(label, androidx.compose.ui.text.TextStyle(fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 19.sp * k),
-                maxLines = 1, softWrap = false).size.width
-            if (w <= room) 1f else (room.toFloat() / w).coerceAtLeast(0.72f)
+        // Measured in the style it is drawn in: the theme's letter spacing doesn't shrink with the letters.
+        val style = androidx.compose.material3.LocalTextStyle.current.merge(fontFamily = Fonts.heading, fontWeight = FontWeight.Bold)
+        val fit = remember(label, room, k, style) {
+            generateSequence(1f) { it - 0.04f }.first {
+                it < 0.65f || measurer.measure(label, style.copy(fontSize = 19.sp * k * it), maxLines = 1, softWrap = false).size.width <= room
+            }
         }
         Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, color = Palette.Ink, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold,

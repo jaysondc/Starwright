@@ -217,7 +217,7 @@ player turns, with move-specific timers for Root and a six-turn timer for Freeze
 | Wildfire | Burns down its column. Lantern Oil can't clear it. A celestial tile below holds it for a turn and goes out. Spend the burning letter to stop it. If it lands, it hollows the bottom row's plain letters and Scorches Wren for 8. |
 
 Tile damage rounds up, goes through ward, and cannot take Wren below 1 HP. Lantern Oil
-and Lantern Moth clear unsealed hazards, including Frozen. Halo can clear sealed hazards.
+and Wick clear unsealed hazards, including Frozen. Halo can clear sealed hazards.
 New letters clears all hazards at the cost of a turn. Rime can replace a sealed neighbor.
 Stone Script prevents direct Hollow. Anchor Script also prevents Root. Clear Mirror
 shortens timed hazards other than Lure, whose countdown tracks its price.
@@ -439,7 +439,7 @@ A saved skin that is no longer owned falls back to the Willow Staff.
 
 ### Familiars
 
-A familiar travels in a separate companion slot unlocked at the Lighthouse. It charges one step for each of Wren's turns (a word or New
+A familiar travels in a separate companion slot, opened by Tansy in chapter 3. It charges one step for each of Wren's turns (a word or New
 letters) and acts at the start of her turn once it has charged **4**, if it has something to do; otherwise it waits,
 full. Its chip in the top bar shows a ring filling a quarter per turn and pulses when full. **Wick** cleanses 2 hazard
 tiles, rooted ones first. **Pip** hushes the enemy, so it lets its next move pass.
@@ -633,10 +633,58 @@ enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble 
 ailments (Scorch, Daze, Mute), Barbs, the enemy's stage, tide, deafness, Thick Hide, Echo, a hush or chill on its
 next move, and anything it has stolen show as chips in the top bar, which scrolls sideways when they don't all fit.
 
-Each battle opens with a title card (a guardian's or elite's holds 3.2 seconds and can be tapped through; or, walking on along the same strip, the walk) and a short dialogue scene, and
-closes with a victory or defeat scene. The dialogue box is always the same size (room for four lines) and in the same
-place, hung from the foot of the stage and pointing at whoever is speaking. The top bar stays live under it, so Map,
-debug and help work mid-scene.
+Each battle opens with a title card (an elite's holds 3.2 seconds and can be tapped through; a boss gets an intro instead; or, walking on along the same strip, the walk) and a short dialogue scene, and
+closes with a victory or defeat scene. The top bar stays live under the dialogue, so Map, debug and help work mid-scene.
+
+**Story box** (`ui/battle/StoryBox.kt`). A scrap of Wren's star chart, hung from the foot of the stage. On a phone on its
+side it opens over the dimmed board so the characters stay in view. It keeps one size for a whole scene, measured from
+the scene's longest line at the player's text size.
+
+- The speaker looks out of a brass medallion on their own side: Wren on the left in teal, everyone else on the right.
+  Their nameplate points up at them. Narration has no medallion and is centered under a star.
+- A foe is rose until it's beaten. In its victory scene it's a new star: pale gold, with light behind the medallion.
+  Guests (Dottie, Hush) always speak as stars. A foe who joins Wren is mint.
+- Each line read lights the next star of a small constellation in the foot of the box. The current star pulses once its
+  line is out. Tap anywhere to finish a line, then to go on.
+- Skip sits alone at the bottom right. On the last line it becomes a gold button that says what's next ("To battle",
+  "Fight on", "Go on", "Get up", "Slip away").
+- The typewriter pauses at commas and sentence ends. With tile motion on Still, lines appear whole.
+
+The title card shows elites and required fights inside turning orbits. Wren's bubble in battle is a small tag in the
+same style: teal for what she says, rose for a warning.
+
+**Chart cards** (`ui/ChartCard.kt`). Everything that stops to ask or tell the player something shares the story box's
+look: settings, chapter records, the fork, leaving a battle, giving up mastery, starting a run over, resetting progress,
+a treasure found, defeat. The win recap, the loot strip on the walk and the achievement banner use the same ground.
+
+- A brass medallion over the top edge says what the card is about (a foe, Wren, a charm). On a short screen it sits
+  beside the title.
+- Only the middle scrolls. The title and the buttons always show, with the way on at the bottom right.
+- One gold button, and never for the choice that costs something: "Keep this run" is gold, "Start over" is outlined.
+- The win recap opens under the characters, or over the board when the board is beside them. The defeat card always says
+  what was spent, how many revival stars are left and whether mastery is still possible.
+- On the title screen the camp gives up its space before the logo or the buttons do.
+
+**Story.** The scripts in `docs/ACT_*_CHAPTER_*.md` are the source. After editing one, run `python3 tools/story_script.py`
+to rebuild `StoryDusk.kt`, `StoryMidnight.kt` and `StoryDawn.kt` (`--check` only compares; `StoryTest` also fails on a
+mismatch). Lines shared by every foe are in `Story.kt`, from `STORY_PLAYBACK.md`: one line on a loss or a retreat, never
+the same twice running, and a short box in place of the entrance on a retry. The opening and each companion's arrival
+play once and are saved as `heard`; replays keep the regular scenes and the ending. The new star stays overhead while it
+talks. The opening is a drawn cutscene; the ending is the text-only version until its own is drawn.
+
+**Wren in battle.** One bubble: a warning, then her thought about the word being spelled, then a reaction. The same tool turns each
+chapter's "Wren in battle" table into `ReactionLines.kt`; a cue it can't match stops it. `Warnings.kt` plays the foe's next turn on a copy
+with the highest rolls to judge danger, and warnings show even when story scenes are skipped. Debug → Story scenes plays any scene without
+a fight and saves nothing.
+
+**The opening.** `ui/cutscene/Opening.kt` holds the shots, camera and captions on one 31-second timeline; the words come from chapter 1's script, in order.
+`Bedroom.kt` draws the room in code around a 360-wide stage, so any screen shape is filled. A tap goes to the next moment, Skip ends it, and it is saved as
+heard only at the end: closing the app partway starts it again. With animations off each moment is a still. Debug → Story scenes plays it too.
+
+**Boss intros and killing blows.** `BossIntros.kt` has a row for each of the 30 bosses: where its eyes are, Wren's pose, the colour and any twist.
+An intro runs 3 seconds at most, and 1 second once the boss has been met (saved as `met:<id>` in `heard`). Test battles always play it in full.
+`KillingBlows.plan` in `KillingBlow.kt` decides what a finishing word gets: a cut-in with Wren's eyes and her line, a silence with her back turned, then
+a white hit, or soft light for the Night Mother, Falling Star and Hollow. It adds 1.5 seconds at most and a tap skips it. With animations off, both show still frames.
 
 All 30 chapters use individual painted roads with smoke ahead of the current stop. The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
 stop along it. Every win lights a fishing boat's lamp on the horizon, and beating the Lampless King wakes the
@@ -679,6 +727,10 @@ the loops and shows the current move's effect without tweening.
   chapter's creatures (met or not), and a page for each with its moves in order and Wren's note. **Logbook**: Wren's
   level, rank and stats, her strongest and longest words, the night's totals, what she spells, how she wins, her top
   10 words, achievements, the satchel and Reset progress. The **?** opens the guide: items, celestial tiles and hazards.
+
+**Wide screens.** From 740 dp (an open Fold, a tablet) the tent puts the cord and supplies beside the satchel, and the
+Bestiary shows four to seven creatures a row. The gloom at the edge of a battle always hangs past the foe, even where
+the painted strip runs out and the foe no longer stands at its stop.
 
 ## Feel
 

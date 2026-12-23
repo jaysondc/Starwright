@@ -392,7 +392,6 @@ object Chapters {
                         atPct = 50,
                         pattern = listOf(Daze(7), Flurry(3, 5, 6), Harden(2), Strike(13, 15), Scorch(6), Root(2, 2, 5)),
                         traits = Traits(thickHide = 4),
-                        line = "The sun is gone, little scribe. Now you face the night itself.",
                     ),
                 ),
             ),

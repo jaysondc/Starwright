@@ -219,6 +219,8 @@ internal fun DriveWren(live: WrenLive, state: BattleState, stage: Stage, aim: Wo
         live.setAilment("muted", state.muted > 0, now)
         live.setAilment("barbs", state.barbTurns > 0, now)
     }
+    // The last hit hasn't landed yet, and she has already turned her back on it.
+    LaunchedEffect(stage.kill?.moment) { if (stage.kill?.moment == KillMoment.SILENCE) live.play("turnAway", AnimClock.now()) }
     val scene = stage.scene
     LaunchedEffect(scene?.kind, scene != null && scene.index < 0) {
         if (scene?.walk != true || scene.index >= 0) live.stopWalk()
@@ -448,7 +450,7 @@ internal fun BattleStage(
                 if (opacity > 0f) drawIntoCanvas { c ->
                     val canvas = c.nativeCanvas
                     val save = canvas.save()
-                    canvas.translate(cam.toScreenX(smoke.value + 52f), cam.ty)
+                    canvas.translate(StripArt.gloomX(info, cam, place, smoke.value, enemyX), cam.ty)
                     canvas.scale(cam.scale, cam.scale)
                     SvgArt.draw(canvas, art.second, clock.value, alpha = opacity)
                     canvas.restoreToCount(save)
@@ -482,7 +484,7 @@ internal fun BattleStage(
         }
 
         // Health across the top; the enemy's next move under its bar.
-        BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground, onSkip)
+        BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground, h, onSkip)
         HealthOverlay(state, stage, enemyMs, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }

@@ -305,7 +305,7 @@ Sir Thistle and the Spire Warden take the "Barbs 4" and "Harden + Regrowth" kits
 | 14 | Sunken Bellhall | Sense words (verb.perception) | tide rhythm boss | Drowned Bellringer, Lamp-eater Eel, Rimeling | The Deep Ringer (Bellringer, Mute + Brace) | **The Bell Below** → Wayfarer’s Ledger |
 | 15 | Thicket of Thorns | Touch words (verb.contact) | Barbs (reflect) | Bramble Knight, Thorn Sow, Glowcap Shambler | Sir Thistle (Bramble Knight, Barbs 4) | **The Briar Duke** → Spring Scroll |
 | 16 | Moth Cathedral | Feelings (noun.feeling) | Deaf to (a word type) | Moth Acolyte, Hush Bat, Spire Gargoyle | The Censer Moth (Acolyte, Mend 10) | **The Moth Abbess** → Prism Staff |
-| 17 | The Rookery | set piece | sequence boss | — | — | **The Rook Parliament** (5 rooks in a row) → Moss Fox |
+| 17 | The Rookery | set piece | sequence boss | — | — | **The Rook Parliament** (5 rooks in a row) → Pip |
 | 18 | The Weeping Mines | Making words (verb.creation) | Pilfer (star theft) | Mine Wight, Rook, Lamp-eater Eel | The Ore Wight (Mine Wight, Thick Hide 5) | **The Foreman of Rust** → Well Atlas |
 | 19 | The Starless Lake | Places (noun.location) | Babble (vowel swap) | Still Water, Lamp-eater Eel, Night Heron | The Undertow (Still Water, Siphon ×2) | **The Lake That Drinks Stars** → Twin Key |
 | 20 | Midnight Spire | Shapes (noun.shape) | Deaf-to that switches by phase, Blank Page drop | Spire Gargoyle, Moth Acolyte, Bramble Knight | The Spire Warden (Gargoyle, Harden + Regrowth) | **The Night Mother** (2 phases) → Anchor Script |
@@ -548,7 +548,7 @@ new catalog. Achievements and elite seals remain records.
 | Chapters | Guardian rewards in order |
 |---|---|
 | 1–10 | Brass Spurs, Painter’s Ledger, Tansy, Vesper Chime, Steady Brooch, Prism Chain, Lantern Moth, Cloud Cap, Clear Mirror, Bottle Rack |
-| 11–20 | Briar Fang, Stone Script, Lark Mentor, Wayfarer’s Ledger, Spring Scroll, Prism Staff, Moss Fox, Well Atlas, Twin Key, Anchor Script |
+| 11–20 | Briar Fang, Stone Script, Lark Mentor, Wayfarer’s Ledger, Spring Scroll, Prism Staff, Pip, Well Atlas, Twin Key, Anchor Script |
 | 21–30 (planned chapters) | Clock Engine, Thorn Relic, Lantern Keeper, Sky Helm, Lexicon Seal, Lexicon Case, Glass Crow, Twin Crown, Supply Case, Trail Trophy |
 
 Act III's entries are in the catalog. The final reward, Trail Trophy, still needs a scored

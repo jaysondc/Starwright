@@ -10,7 +10,7 @@ enum class Charm(val label: String, val effect: String, val flavor: String, val 
     VESPER_CHIME("Vesper Chime", "Timed hero ailments last one fewer turn.", "", "Defeat the Chapter 4 guardian."),
     STEADY_BROOCH("Steady Brooch", "Wren always resists Daze.", "", "Defeat the Chapter 5 guardian."),
     PRISM_CHAIN("Prism Chain", "Celestial tiles add 10 more percentage points of damage and prolong poison and burn.", "", "Defeat the Chapter 6 guardian."),
-    MOTH_GUIDE("Lantern Moth", "Every four turns, clears Wren’s ailments and the board’s unsealed hazards when needed.", "", "Defeat the Chapter 7 guardian.", familiar = true),
+    MOTH_GUIDE("Wick", "Every four turns, clears Wren’s ailments and the board’s unsealed hazards when needed.", "", "Defeat the Chapter 7 guardian.", familiar = true),
     CLOUD_CAP("Cloud Cap", "Start with a Star. New letters grants a random celestial tile reward.", "", "Defeat the Chapter 8 guardian."),
     CLEAR_MIRROR("Clear Mirror", "Upgrades Vesper Chime. Timed ailments and tile hazards last one fewer turn. Lure keeps its countdown.", "", "Defeat the Chapter 9 guardian."),
     BOTTLE_RACK("Bottle Rack", "Raises the chance an enemy drops a supply by 25 percentage points.", "", "Defeat the Chapter 10 guardian."),
