@@ -114,10 +114,13 @@ internal object WrenCallouts {
     private val long = listOf("Oh, it all fits!", "Got every letter.", "I like this one.", "Ooh, look at that.")
     private val strong = listOf("You ready?", "Ooh, this'll do.", "Give me some room!", "Here goes!")
 
+    /** What she says as she finishes this foe: in the bubble, and over the killing blow's cut-in. */
+    fun finishing(enemyId: String): String = finish[enemyId] ?: sharedFinish[(enemyId.hashCode() and Int.MAX_VALUE) % sharedFinish.size]
+
     fun preview(enemyId: String, turn: Int, aim: WordPreview): String? {
         if (!aim.valid) return null
         // Steady for each foe, so changing the word doesn't change the thought.
-        if (aim.lethal) return finish[enemyId] ?: sharedFinish[(enemyId.hashCode() and Int.MAX_VALUE) % sharedFinish.size]
+        if (aim.lethal) return finishing(enemyId)
         when (aim.word.uppercase()) {
             "NAP", "BED", "SLEEP" -> return "Yes, please."
             "STAR", "STARS" -> return "I make those!"

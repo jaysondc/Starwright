@@ -82,6 +82,9 @@ fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: (
         scene.kind == SceneKind.INTRO && scene.index < 0 && scene.walk -> Box(
             Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onSkipWalk),
         )
+        // A boss has an intro of its own in place of the card.
+        scene.kind == SceneKind.INTRO && scene.index < 0 && BossIntros.of(enemy) != null ->
+            BossIntroCard(scene.title, enemy, BossIntros.of(enemy)!!, scene.met, onSkipTitle)
         scene.kind == SceneKind.INTRO && scene.index < 0 -> TitleCard(scene.title, enemy, onSkipTitle)
         scene.kind == SceneKind.DEFEAT && scene.index < 0 -> Darken(to = 0.55f, ms = 1200)
         // Wren dashes off (drawn by the battle scene) while the edges dim.

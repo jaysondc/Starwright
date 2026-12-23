@@ -18,7 +18,7 @@ December 22, 2026. Updated after the final script pass. Based on the 30 chapter 
 | Danger warnings, every chapter | **In the game** |
 | Finishing lines | **In the game.** Dusk's 68 foes and the 20 later bosses have their own; the rest share six |
 | Opening and ending cutscenes | **Script only.** The no-cutscene versions are written too |
-| Boss intros and killing blows | **New.** Planned below |
+| Boss intros and killing blows | **In the game** |
 | Sound | **Missing.** The game only has a system beep, and whistles, bells and a trumpet carry jokes |
 
 ## What to build, in order
@@ -44,7 +44,14 @@ December 22, 2026. Updated after the final script pass. Based on the 30 chapter 
 
 The finishing lines below are in too. The other 141 foes share six.
 
-**4. Killing blows and boss intros.** Mostly reuse what's there.
+**4. Killing blows and boss intros. Done, December 22.** All 30 bosses have an intro, drawn from their existing portraits and new Wren poses. Rules in `BossIntros.kt` and `KillingBlow.kt`. Short of the plan below:
+
+- The Lampless King rocks in answer to Wren's wave. He has no arm to raise.
+- The Night Mother and the Falling Star get the same soft light as the Hollow. Lowered arms and the catch need the art in step 5.
+- The battlefield dims behind the cut-in. Its idle motion keeps going.
+- Wick gets the cut-in but isn't struck down, since he joins Wren.
+- The boss's one-line description is no longer shown on the intro.
+- No sound yet: no slam, "Shh" or ping to hear.
 
 **5. Full cutscenes.** The only part that needs a lot of new art.
 

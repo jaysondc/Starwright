@@ -11,6 +11,12 @@ import com.starwright.game.logic.*
 import com.starwright.game.ui.art.wren.WrenRig
 import kotlinx.coroutines.channels.Channel
 import com.starwright.game.ui.battle.fx.EnemyTiming
+import com.starwright.game.ui.battle.BossIntros
+import com.starwright.game.ui.battle.KillBeat
+import com.starwright.game.ui.battle.KillMoment
+import com.starwright.game.ui.battle.KillPlan
+import com.starwright.game.ui.battle.KillingBlows
+import com.starwright.game.ui.battle.WrenCallouts
 import com.starwright.game.ui.battle.fx.StrikeTiming
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,8 +53,9 @@ enum class SceneKind { INTRO, VICTORY, DEFEAT, FLEE, PHASE }
  * 0 and up walk through [lines]; [lines].size means the scene is finished and rewards are showing.
  * An intro with [walk] set opens with Wren walking on from the last fight instead of a title card.
  * [once] names a one-time scene among the lines, remembered when they have been read or skipped.
+ * [met] shortens the intro of a boss Wren has faced before.
  */
-data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "", val walk: Boolean = false, val once: String? = null) {
+data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "", val walk: Boolean = false, val once: String? = null, val met: Boolean = false) {
     val inDialog: Boolean get() = index in lines.indices
     val done: Boolean get() = index >= lines.size
 }
@@ -85,6 +92,8 @@ data class Stage(
     val rewards: Rewards = Rewards(),
     /** What Wren says about what just happened. It never holds up play. */
     val remark: String? = null,
+    /** The moment of a killing blow on screen now. */
+    val kill: com.starwright.game.ui.battle.KillBeat? = null,
     /** An item waiting for the player to pick its tiles (Lantern Oil, Starseed); null when not picking. */
     val pick: ItemPick? = null,
     /** The shuffle preview: which square's tile each place shows. Null while the real board is up. */
@@ -249,10 +258,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         var left = ms
         while (left > 0) {
             if (!visible.value) visible.first { it }
-            val step = minOf(left, 40L)
-            delay(step)
-            left -= step
+            left -= step(left)
         }
+    }
+
+    /** Waits a moment and returns how long really passed: on a busy phone a wait runs over, and the animations don't wait for it. */
+    private suspend fun step(left: Long): Long {
+        val start = android.os.SystemClock.uptimeMillis()
+        delay(minOf(left, 40L))
+        return (android.os.SystemClock.uptimeMillis() - start).coerceAtLeast(1L)
     }
 
     init {
@@ -416,7 +430,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             if (walking) beat(WALK_MS)
             if (!walking || enemy.role != Role.REGULAR) {
                 if (walking) _stage.update { it.copy(scene = it.scene?.copy(walk = false)) }
-                beat(titleMs(enemy))
+                beat(titleMs(enemy, scene.met))
             }
             if (scene.lines.isEmpty()) _stage.update { it.copy(busy = false, scene = null) }
             else _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
@@ -427,12 +441,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun entrance(enemy: EnemyDef, retry: Retry? = null): Scene {
         val story = Story.of(enemy)
         return when {
-            retry != null -> Scene(SceneKind.INTRO, Story.retry(retry))
+            retry != null -> Scene(SceneKind.INTRO, Story.retry(retry), met = true)
             !_fromDebug.value && Story.opensWith(enemy, checkpoint.profile.history) ->
                 Scene(SceneKind.INTRO, story.opening + story.intro, once = Story.OPENING)
+            enemy.boss -> Scene(SceneKind.INTRO, story.intro, once = BossIntros.metKey(enemy.id), met = met(enemy))
             else -> Scene(SceneKind.INTRO, story.intro)
         }
     }
+
+    /** Whether Wren has faced this boss before; test battles always show the whole intro. */
+    private fun met(enemy: EnemyDef): Boolean = !_fromDebug.value &&
+        (BossIntros.metKey(enemy.id) in checkpoint.profile.history.heard || enemy.id in _beaten.value)
 
     /** The last line said from each shared pool, so it isn't said twice running. */
     private var lastLoss: Line? = null
@@ -639,11 +658,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             StoryPart.LOSS, StoryPart.ESCAPE -> SceneKind.DEFEAT
             StoryPart.RETREAT -> SceneKind.FLEE
         }
-        _stage.value = Stage(busy = true, scene = Scene(kind, item.lines, -1, introTitle(index)))
+        val met = item.part == StoryPart.RETRY
+        _stage.value = Stage(busy = true, scene = Scene(kind, item.lines, -1, introTitle(index), met = met))
         _screen.value = Screen.Battle(index)
         job = viewModelScope.launch {
             beat(when (kind) {
-                SceneKind.INTRO -> titleMs(item.enemy)
+                SceneKind.INTRO -> titleMs(item.enemy, met)
                 SceneKind.PHASE -> 500L
                 SceneKind.VICTORY -> OUTRO_DISSOLVE_MS
                 SceneKind.DEFEAT -> OUTRO_COLLAPSE_MS
@@ -825,14 +845,22 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** Plays a word attack: tiles fly, the hit lands at impact, then the enemy (or the ending) follows. */
     private fun playStrike(strike: StrikeEvent, during: BattleState?, after: BattleState?, reaction: String? = null) {
         job?.cancel()
-        _stage.value = _stage.value.copy(busy = true, strike = strike, launched = strike.letters.map { it.tileId }.toSet())
-        during?.let { _battle.value = it }
+        val finish = after?.takeIf { it.phase == Phase.VICTORY }?.let { KillingBlows.plan(it.enemy, strike) } ?: KillPlan()
+        _stage.update { it.copy(busy = true) }
         job = viewModelScope.launch {
+            skipping = false
+            if (finish.cutInMs > 0 && after != null) killMoment(KillBeat(KillMoment.CUT_IN, WrenCallouts.finishing(after.enemy.id)), finish.cutInMs)
+            _stage.update { it.copy(strike = strike, launched = strike.letters.map { l -> l.tileId }.toSet()) }
+            during?.let { _battle.value = it }
             beat(StrikeTiming.impactMs(strike).toLong())
             after?.let { setBattle(it) }
             _stage.update { it.copy(launched = emptySet()) }
             beat((StrikeTiming.totalMs(strike) - StrikeTiming.impactMs(strike)).toLong())
             _stage.update { it.copy(strike = null) }
+            skipping = false
+            if (finish.silenceMs > 0) killMoment(KillBeat(KillMoment.SILENCE), finish.silenceMs)
+            finish.landing?.let { killMoment(KillBeat(it), finish.landingMs) }
+            skipping = false
             remark(reaction)
             when (after?.phase) {
                 Phase.ENEMY_TURN -> {
@@ -847,6 +875,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 else -> _stage.update { it.copy(busy = false) }
             }
         }
+    }
+
+    /** One moment of a killing blow; a tap ([skipAhead]) cuts it short. */
+    private suspend fun killMoment(beat: KillBeat, ms: Int) {
+        _stage.update { it.copy(kill = beat) }
+        pace(ms.toLong())
+        _stage.update { it.copy(kill = null) }
     }
 
     fun newLetters() {
@@ -917,7 +952,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** A tap during the enemy's turn: skip to the settled board. */
     fun skipAhead() {
         val s = _stage.value
-        if (s.announce != null || s.enemyAct != null) skipping = true
+        if (s.announce != null || s.enemyAct != null || s.kill != null) skipping = true
     }
 
     /** Like [beat], but a skip ends it at once. */
@@ -925,9 +960,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         var left = ms
         while (left > 0 && !skipping) {
             if (!visible.value) visible.first { it }
-            val step = minOf(left, 40L)
-            delay(step)
-            left -= step
+            left -= step(left)
         }
     }
 
@@ -1304,7 +1337,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 _stage.value = Stage(busy = true, scene = entrance(state.enemy).copy(index = 0))
             meta["intro"] != null && story.intro.isNotEmpty() -> {
                 val line = (meta["intro"]?.toIntOrNull() ?: 0).coerceIn(0, story.intro.lastIndex)
-                _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, story.intro, line, introTitle(index)))
+                _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, story.intro, line, introTitle(index), once = BossIntros.metKey(state.enemy.id).takeIf { state.enemy.boss }))
             }
             state.phase == Phase.ENEMY_TURN -> {
                 _stage.value = Stage(busy = true)
@@ -1326,7 +1359,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val INTRO_TITLE_MS = 2200L
         /** Elites, required fights and guardians get time to read their card: tap to move on sooner. */
         const val MAJOR_TITLE_MS = 700 + com.starwright.game.ui.battle.MAJOR_TITLE_HOLD_MS + 700
-        fun titleMs(enemy: EnemyDef) = if (enemy.role == Role.REGULAR) INTRO_TITLE_MS else MAJOR_TITLE_MS
+        fun titleMs(enemy: EnemyDef, met: Boolean = false): Long =
+            BossIntros.lengthMs(enemy, met)?.toLong() ?: if (enemy.role == Role.REGULAR) INTRO_TITLE_MS else MAJOR_TITLE_MS
         const val WALK_MS = 3400L
         const val OUTRO_DISSOLVE_MS = 1700L
         const val OUTRO_COLLAPSE_MS = 1400L

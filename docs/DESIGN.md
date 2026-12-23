@@ -633,7 +633,7 @@ enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble 
 ailments (Scorch, Daze, Mute), Barbs, the enemy's stage, tide, deafness, Thick Hide, Echo, a hush or chill on its
 next move, and anything it has stolen show as chips in the top bar, which scrolls sideways when they don't all fit.
 
-Each battle opens with a title card (a guardian's or elite's holds 3.2 seconds and can be tapped through; or, walking on along the same strip, the walk) and a short dialogue scene, and
+Each battle opens with a title card (an elite's holds 3.2 seconds and can be tapped through; a boss gets an intro instead; or, walking on along the same strip, the walk) and a short dialogue scene, and
 closes with a victory or defeat scene. The dialogue box is always the same size (room for four lines) and in the same
 place, hung from the foot of the stage and pointing at whoever is speaking. The top bar stays live under it, so Map,
 debug and help work mid-scene.
@@ -649,6 +649,11 @@ talks. The opening and ending are the text-only versions until their cutscenes a
 chapter's "Wren in battle" table into `ReactionLines.kt`; a cue it can't match stops it. `Warnings.kt` plays the foe's next turn on a copy
 with the highest rolls to judge danger, and warnings show even when story scenes are skipped. Debug → Story scenes plays any scene without
 a fight and saves nothing.
+
+**Boss intros and killing blows.** `BossIntros.kt` has a row for each of the 30 bosses: where its eyes are, Wren's pose, the colour and any twist.
+An intro runs 3 seconds at most, and 1 second once the boss has been met (saved as `met:<id>` in `heard`). Test battles always play it in full.
+`KillingBlows.plan` in `KillingBlow.kt` decides what a finishing word gets: a cut-in with Wren's eyes and her line, a silence with her back turned, then
+a white hit, or soft light for the Night Mother, Falling Star and Hollow. It adds 1.5 seconds at most and a tap skips it. With animations off, both show still frames.
 
 All 30 chapters use individual painted roads with smoke ahead of the current stop. The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
 stop along it. Every win lights a fishing boat's lamp on the horizon, and beating the Lampless King wakes the
