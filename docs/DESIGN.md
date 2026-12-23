@@ -634,9 +634,24 @@ ailments (Scorch, Daze, Mute), Barbs, the enemy's stage, tide, deafness, Thick H
 next move, and anything it has stolen show as chips in the top bar, which scrolls sideways when they don't all fit.
 
 Each battle opens with a title card (a guardian's or elite's holds 3.2 seconds and can be tapped through; or, walking on along the same strip, the walk) and a short dialogue scene, and
-closes with a victory or defeat scene. The dialogue box is always the same size (room for four lines) and in the same
-place, hung from the foot of the stage and pointing at whoever is speaking. The top bar stays live under it, so Map,
-debug and help work mid-scene.
+closes with a victory or defeat scene. The top bar stays live under the dialogue, so Map, debug and help work mid-scene.
+
+**Story box** (`ui/battle/StoryBox.kt`). A scrap of Wren's star chart, hung from the foot of the stage. On a phone on its
+side it opens over the dimmed board so the characters stay in view. It keeps one size for a whole scene, measured from
+the scene's longest line at the player's text size.
+
+- The speaker looks out of a brass medallion on their own side: Wren on the left in teal, everyone else on the right.
+  Their nameplate points up at them. Narration has no medallion and is centered under a star.
+- A foe is rose until it's beaten. In its victory scene it's a new star: pale gold, with light behind the medallion.
+  Guests (Dottie, Hush) always speak as stars. A foe who joins Wren is mint.
+- Each line read lights the next star of a small constellation in the foot of the box. The current star pulses once its
+  line is out. Tap anywhere to finish a line, then to go on.
+- Skip sits alone at the bottom right. On the last line it becomes a gold button that says what's next ("To battle",
+  "Fight on", "Go on", "Get up", "Slip away").
+- The typewriter pauses at commas and sentence ends. With tile motion on Still, lines appear whole.
+
+The title card shows elites, required fights and guardians inside turning orbits. Wren's bubble in battle is a small tag
+in the same style.
 
 **Story.** The scripts in `docs/ACT_*_CHAPTER_*.md` are the source. After editing one, run `python3 tools/story_script.py`
 to rebuild `StoryDusk.kt`, `StoryMidnight.kt` and `StoryDawn.kt` (`--check` only compares; `StoryTest` also fails on a

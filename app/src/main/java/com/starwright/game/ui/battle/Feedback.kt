@@ -106,10 +106,9 @@ internal fun BoxScope.BattleFeedback(
     }
     if (words != null && stage.scene == null) {
         // These are Wren's reactions, including her replies after a hit.
-        Text(words, color = Palette.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.BottomStart).graphicsLayer {
-                translationX = (heroX - size.width / 2).coerceAtLeast(0f)
-            }.background(Palette.GoldPale, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
+        WrenAside(words, Modifier.align(Alignment.BottomStart).padding(bottom = 4.dp).graphicsLayer {
+            translationX = (heroX - size.width / 2).coerceAtLeast(0f)
+        })
     }
     val speed = LocalTileSettings.current.speed
     stage.strike?.takeIf { it.id == state.lastStrike?.id }?.let { cast ->
