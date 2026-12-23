@@ -223,9 +223,13 @@ private fun ChapterSection(c: Chapter, stats: Stats, beaten: Set<String>, open: 
             }
             com.starwright.game.ui.ExpandChevron(open = !folded)
         }
-        if (!folded) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
-            c.battles.forEachIndexed { i, e -> CreatureCard(c, i, e, stats, Modifier.weight(1f), onPick) }
-            repeat((3 - c.battles.size % 3) % 3) { Spacer(Modifier.weight(1f)) }
+        if (!folded) androidx.compose.foundation.layout.BoxWithConstraints {
+            // Three across on a phone. A wider screen fits more rather than blowing the portraits up.
+            val across = (maxWidth / 170.dp).toInt().coerceIn(3, 7)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = across) {
+                c.battles.forEachIndexed { i, e -> CreatureCard(c, i, e, stats, Modifier.weight(1f), onPick) }
+                repeat((across - c.battles.size % across) % across) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }

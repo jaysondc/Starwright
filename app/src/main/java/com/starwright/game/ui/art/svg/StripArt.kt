@@ -99,6 +99,16 @@ object StripArt {
         return Camera(s, w / 2 - cx * s, h - info.height * s)
     }
 
+    /**
+     * Where the gloom's near edge falls on screen. It hangs just past the foe's stop on the strip. A wide stage runs
+     * out of strip and the foe no longer stands over its stop, so the gloom never comes closer than the foe itself.
+     * [edge] is the strip position it is gliding through.
+     */
+    fun gloomX(info: StripInfo, cam: Camera, place: Int, edge: Float, foeX: Float): Float =
+        max(cam.toScreenX(edge + GLOOM_GAP), foeX + (edge - info.stop(place) + GLOOM_GAP) * cam.scale)
+
+    private const val GLOOM_GAP = 52f
+
     fun draw(canvas: Canvas, doc: SvgDoc, cam: Camera, timeMs: Float, tokens: Tokens) {
         val save = canvas.save()
         canvas.translate(cam.tx, cam.ty)

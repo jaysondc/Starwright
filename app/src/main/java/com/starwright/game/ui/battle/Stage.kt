@@ -450,7 +450,7 @@ internal fun BattleStage(
                 if (opacity > 0f) drawIntoCanvas { c ->
                     val canvas = c.nativeCanvas
                     val save = canvas.save()
-                    canvas.translate(cam.toScreenX(smoke.value + 52f), cam.ty)
+                    canvas.translate(StripArt.gloomX(info, cam, place, smoke.value, enemyX), cam.ty)
                     canvas.scale(cam.scale, cam.scale)
                     SvgArt.draw(canvas, art.second, clock.value, alpha = opacity)
                     canvas.restoreToCount(save)
@@ -484,7 +484,7 @@ internal fun BattleStage(
         }
 
         // Health across the top; the enemy's next move under its bar.
-        BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground, onSkip)
+        BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground, h, onSkip)
         HealthOverlay(state, stage, enemyMs, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }

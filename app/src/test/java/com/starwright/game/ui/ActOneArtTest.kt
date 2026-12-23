@@ -34,7 +34,7 @@ class ActOneArtTest {
             val after = StripArt.tokens(info, stops.size.toFloat())
             assertEquals(1f, after["full"])
             if (n == 7) assertEquals(1f, after["c5"], .001f)
-            for (w in listOf(600f, 1080f, 2800f)) {
+            for (w in listOf(600f, 1080f, 2076f, 2800f)) {
                 val h = 650f
                 val span = w / StripArt.camera(info, w, h, 0f).scale
                 var last = info.focus(0, span)
@@ -46,6 +46,9 @@ class ActOneArtTest {
                         assertTrue(cam.tx <= .01f && cam.toScreenX(info.width) >= w - .01f)
                     }
                     last = next
+                    // The gloom hangs past the foe, never over it, however far the camera is clamped.
+                    val cam = StripArt.camera(info, w, h, next)
+                    assertTrue(StripArt.gloomX(info, cam, index, info.stop(index), w * .72f) >= w * .72f + 52f * cam.scale - .01f)
                 }
             }
         }

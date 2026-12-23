@@ -724,6 +724,10 @@ the loops and shows the current move's effect without tweening.
   level, rank and stats, her strongest and longest words, the night's totals, what she spells, how she wins, her top
   10 words, achievements, the satchel and Reset progress. The **?** opens the guide: items, celestial tiles and hazards.
 
+**Wide screens.** From 740 dp (an open Fold, a tablet) the tent puts the cord and supplies beside the satchel, and the
+Bestiary shows four to seven creatures a row. The gloom at the edge of a battle always hangs past the foe, even where
+the painted strip runs out and the foe no longer stands at its stop.
+
 ## Feel
 
 - Tile art uses brass-edged squares with a material wash and inset celestial emblem. Gold rays mark

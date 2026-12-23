@@ -57,7 +57,7 @@ internal fun TentScreen(
         CompositionLocalProvider(LocalInfo provides info) {
             BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Palette.Night, Color(0xFF151B3D), Palette.Dusk)))
                 .onSizeChanged { info.screenHeight = it.height.toFloat() }) {
-                val wide = maxWidth > maxHeight && maxWidth >= 600.dp
+                val wide = maxWidth >= 740.dp || (maxWidth > maxHeight && maxWidth >= 600.dp)
                 Column(Modifier.fillMaxSize()) {
                     val chapter = requireNotNull(Campaign.chapter(visit.area))
                     val diamonds = visit.profile.history.progress.mastered.size

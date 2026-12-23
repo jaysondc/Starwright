@@ -244,9 +244,10 @@ internal fun ResultWords(words: List<com.starwright.game.logic.BestWord>) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
                 if (best.faces.isEmpty()) Text(best.word, color = Palette.GoldPale)
                 else {
-                    val side = minOf(36.dp, maxWidth / minOf(9, best.faces.size) - 3.dp)
+                    val perRow = tilesPerRow(best.faces.size, maxWidth.value)
+                    val side = minOf(36.dp, maxWidth / perRow - 3.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        best.faces.chunked(9).forEach { line ->
+                        best.faces.chunked(perRow).forEach { line ->
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 line.forEach { LetterTile(it, side, recap = true) }
                             }
@@ -258,4 +259,11 @@ internal fun ResultWords(words: List<com.starwright.game.logic.BestWord>) {
             Text("✦ ${best.damage}", color = Palette.GoldPale, fontWeight = FontWeight.Bold)
         }
     }
+}
+
+/** One row while the tiles stay readable in [width] dp, then rows of even length, so no letter is left on its own. */
+internal fun tilesPerRow(letters: Int, width: Float): Int {
+    val most = (width / 27f).toInt().coerceAtLeast(1)
+    val rows = (letters + most - 1) / most
+    return if (rows <= 1) letters.coerceAtLeast(1) else (letters + rows - 1) / rows
 }

@@ -66,7 +66,7 @@ internal fun TileSettingsDialog(save: (TileSettings) -> Unit, dismiss: () -> Uni
         Setting("Tile motion", "Calm keeps hazard warnings. Still pauses tile effects, and story lines appear whole.") {
             ChartToggle(TileMotion.entries, draft.motion, { it.label }) { draft = draft.copy(motion = it) }
         }
-        Setting("Battle pace", "How long numbers and status words stay up. Tap the battle to skip ahead.") {
+        Setting("Battle pace", "How long battle text stays up. Tap the battle to skip it.") {
             ChartToggle(BattleSpeed.entries, draft.speed, { it.label }) { draft = draft.copy(speed = it) }
         }
         Text("Restore defaults", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
