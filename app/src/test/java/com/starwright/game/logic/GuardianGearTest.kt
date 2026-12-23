@@ -105,4 +105,22 @@ class GuardianGearTest {
         assertTrue(restored.guardianGear)
         assertEquals(Charm.TANSY, restored.companion)
     }
+
+    @Test fun campaignDropsReachTheAutomaticBeltAndSpecialsShareOneAction() {
+        val rng = Random(48)
+        val profile = CampaignSave.MapState().withGuardianGear()
+        val opening = profile.prepare(1).depart(profile.preselect(), rng).start!!
+        val drops = Campaign.battles.flatMap { enemy ->
+            val state = opening.copy(enemy = enemy)
+            List(100) { BattleEngine.rollDrops(state, rng).first }.flatten()
+        }.toSet()
+        assertEquals(Item.entries.toSet(), drops)
+        val stock = opening.copy(inventory = Inventory().addAll(drops.toList()), heroHp = 1)
+        val seeded = BattleEngine.useItem(stock, Item.STARSEED, listOf(0))
+        assertEquals(StarKind.STAR, seeded.board[0].star)
+        assertFalse(BattleEngine.canUse(seeded, Item.QUIET_BELL))
+        assertTrue(BattleEngine.canUse(seeded, Item.DEWDROP))
+        val again = BattleEngine.enemyTurn(seeded.copy(phase = Phase.ENEMY_TURN, forcedMove = EnemyMove.Rest), rng)
+        assertTrue(BattleEngine.canUse(again, Item.QUIET_BELL))
+    }
 }

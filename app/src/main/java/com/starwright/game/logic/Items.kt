@@ -4,7 +4,7 @@ import kotlin.random.Random
 
 /**
  * Consumable items. Enemies sometimes drop them when defeated, and they are kept between battles.
- * Using one doesn't end the turn, but only one item can be used per turn. [cap] is how many Wren can carry.
+ * Using one doesn't end the turn, but campaign specials share one use per turn. [cap] is how many Wren can carry.
  */
 enum class Item(val label: String, val effect: String, val flavor: String, val cap: Int) {
     DEWDROP(
@@ -33,7 +33,7 @@ enum class Item(val label: String, val effect: String, val flavor: String, val c
     ),
     CLARITY_SALT(
         label = "Clarity Salt",
-        effect = "Cures Wren's ailments (scorch, daze, mute), and the enemy can't give her new ones this turn.",
+        effect = "Cures all of Wren’s ailments, and the enemy can't give her new ones this turn.",
         flavor = "Sharp enough to clear any head.",
         cap = 10,
     ),
@@ -56,7 +56,7 @@ object Items {
     const val DEWDROP_HEAL_PCT = 30
     const val LEGACY_EMBER_PCT = 40
     val potions = listOf(Item.DEWDROP, Item.EMBER_VIAL, Item.LANTERN_OIL)
-    val campaignItems = potions + Item.BLANK_PAGE
+    val campaignItems = Item.entries.toList()
     const val EMBER_BOOST_PCT = 25
     const val LANTERN_TILES = 3
     /** The largest carry limit of any item. */
@@ -109,14 +109,6 @@ data class Inventory(val counts: Map<Item, Int> = emptyMap()) {
  * depends on its role (see [Role.dropChance]).
  */
 data class DropTable(val weights: List<Pair<Item, Int>>, val count: Int = 1) {
-    fun guardianSupplies(): DropTable = copy(weights = weights.groupingBy { (item, _) ->
-        when (item) {
-            Item.STARSEED -> Item.EMBER_VIAL
-            Item.CLARITY_SALT, Item.QUIET_BELL -> Item.LANTERN_OIL
-            else -> item
-        }
-    }.fold(0) { total, (_, weight) -> total + weight }.toList())
-
     fun roll(random: Random): List<Item> = List(count) {
         val total = weights.sumOf { it.second }
         var r = random.nextInt(total)

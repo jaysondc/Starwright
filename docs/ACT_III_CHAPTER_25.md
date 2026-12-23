@@ -158,7 +158,7 @@ Use her existing enemy portrait for the victory exchange, then only Wren and the
 | Burning Page | Scorch | “Read faster!” |
 | Shardling | Freeze | “Come on, fingers.” |
 | Ash Hound | Wound | “Find me a shining one.” |
-| Star Husk | Rime | “It's icing over.” |
+| Star Husk | Scorch | “Oh. Still hot inside.” |
 | Fractured Saint | Volley | “Easy, you'll fall apart.” |
 | Falling Star | Shell opens after three casts | “I can hear you now.” |
 

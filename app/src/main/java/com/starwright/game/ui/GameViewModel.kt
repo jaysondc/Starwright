@@ -880,7 +880,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             beat(StrikeTiming.impactMs(strike).toLong())
             after?.let { setBattle(it) }
             _stage.update { it.copy(launched = emptySet()) }
-            beat((StrikeTiming.totalMs(strike) - StrikeTiming.impactMs(strike)).toLong())
+            val feedback = com.starwright.game.ui.battle.Pacing.strike(strike, _tileSettings.value.speed)
+            val readMs = com.starwright.game.ui.battle.Pacing.endMs(feedback)
+            beat(maxOf(readMs, StrikeTiming.totalMs(strike) - StrikeTiming.impactMs(strike)).toLong())
             _stage.update { it.copy(strike = null) }
             skipping = false
             if (finish.silenceMs > 0) killMoment(KillBeat(KillMoment.SILENCE), finish.silenceMs)

@@ -52,7 +52,9 @@ class CombatFeedbackTest {
     @Test fun thePreviewIsTheDamageThatLandsWindUpIncluded() {
         for (windUp in listOf(false, true)) {
             val start = ready(EnemyMove.Strike(7, 7)).copy(windUp = windUp, phase = Phase.PLAYER_TURN)
-            val shown = requireNotNull(Warnings.incoming(start))
+            val shown = requireNotNull(BattleEngine.incoming(start))
+            // Ward is left for the player to set against it.
+            assertEquals(shown, BattleEngine.incoming(start.copy(ward = 5)))
             val after = BattleEngine.enemyTurn(start.copy(phase = Phase.ENEMY_TURN), Random(4))
             assertEquals(listOf(start.heroHp - after.heroHp), shown.low)
             assertEquals(shown.low, shown.high)
@@ -73,5 +75,39 @@ class CombatFeedbackTest {
         assertEquals(start.heroHp, after.heroHp)
         val beats = Pacing.enemy(requireNotNull(after.lastEnemy), BattleSpeed.STANDARD).map { it.text }
         assertEquals(listOf("21 prevented"), beats)
+    }
+
+    @Test fun wardAndAilmentsReportOnlyActualLoss() {
+        val start = ready(EnemyMove.Flurry(3, 4, 4)).copy(ward = 14, scorch = 5, venomTurns = 1, venom = 2)
+        assertEquals(0..0, BattleEngine.directForecast(start))
+        val end = BattleEngine.enemyTurn(start, Random(3))
+        assertEquals(5, start.heroHp - end.heroHp)
+        assertEquals(listOf("14 blocked", "Scorch −3", "Venom −2"),
+            Pacing.enemy(end.lastEnemy!!, BattleSpeed.STANDARD).map { it.text })
+    }
+
+    @Test fun aKeeperShieldCanBlockOnlyTheLingeringDamage() {
+        val start = ready(EnemyMove.Rest).copy(companion = Charm.LANTERN_KEEPER,
+            haloProtection = true, venomTurns = 1, venom = 4)
+        val end = BattleEngine.enemyTurn(start, Random(3))
+        assertEquals(start.heroHp, end.heroHp)
+        assertEquals("4 prevented", Pacing.enemy(end.lastEnemy!!, BattleSpeed.STANDARD).first().text)
+    }
+
+    @Test fun forecastCoversMovesAcrossAllStagesAndDefenses() {
+        val random = Random(58)
+        Campaign.battles.forEach { enemy ->
+            val base = BattleEngine.start(enemy, random, hero = HeroStats(maxHp = 200))
+            (listOf(enemy.pattern) + enemy.phases.map { it.pattern }).forEachIndexed { stage, moves ->
+                for (i in moves.indices) for (variant in 0..3) {
+                    val before = base.copy(stage = stage, moveIndex = i, phase = Phase.ENEMY_TURN,
+                        guard = 3, ward = 8, damageBonusFifths = 450, windUp = variant == 1,
+                        moonTurns = if (variant == 2) 1 else 0, weakened = variant == 3)
+                    val forecast = BattleEngine.directForecast(before) ?: 0..0
+                    val hit = BattleEngine.enemyTurn(before, random).lastEnemy!!.damage
+                    assertTrue("${enemy.id} ${moves[i]} $hit outside $forecast", hit in forecast)
+                }
+            }
+        }
     }
 }

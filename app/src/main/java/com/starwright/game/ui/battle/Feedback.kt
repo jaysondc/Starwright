@@ -95,7 +95,11 @@ internal fun MoveBanner(state: BattleState, event: EnemyEvent) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         StatusBadge(glyph, family, null, 30.dp)
-        Text(if (event.frozen) "Frozen" else state.enemy.attackName(event.move).removePrefix("The "), color = Palette.GoldPale,
+        Text(when {
+            event.frozen -> "Comet · Frozen"
+            event.move == EnemyMove.Rest -> "Hushed · Skipped"
+            else -> state.enemy.attackName(event.move).removePrefix("The ")
+        }, color = Palette.GoldPale,
             fontFamily = com.starwright.game.ui.theme.Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
     }
 }

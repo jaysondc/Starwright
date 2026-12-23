@@ -1,6 +1,7 @@
 package com.starwright.game.ui.battle
 
 import com.starwright.game.logic.signature
+import com.starwright.game.logic.fixedDamage
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -605,18 +606,21 @@ private fun HealthBar(name: String, hp: Int, maxHp: Int, color: Color, info: () 
  */
 @Composable
 private fun IntentLine(state: BattleState, aim: WordPreview?, settled: Boolean) {
-    val move = state.nextMove
+    val cast = aim?.takeIf { it.valid }
+    val forecast = remember(state, cast) { BattleEngine.forecastState(state, cast) }
+    val move = if (cast?.freezes == true) state.nextMove else forecast.nextMove
     val (glyph, family) = move.glyph()
-    val freeze = state.frozen || aim?.freezes == true
+    val freeze = state.frozen || cast?.freezes == true
+    val incoming = remember(forecast) { BattleEngine.incoming(forecast) }
     val compass = com.starwright.game.logic.Charm.COMPASS in state.activeCharms && state.enemy.id != "hollow_wren"
     val name = state.enemy.attackName(move).removePrefix("The ")
-    val numbers = if (state.signature != null && move is EnemyMove.Brace) "" else move.numbers(remember(state, aim) { com.starwright.game.logic.Warnings.incoming(state, aim?.takeIf { it.valid }) })
+    val numbers = if (state.signature != null && move is EnemyMove.Brace) "" else move.numbers(incoming)
     val fade = remember { Animatable(if (settled) 1f else 0f) }
     LaunchedEffect(settled, move, state.turn) { if (settled) fade.animateTo(1f, tween(320)) else fade.snapTo(0f) }
     Row(
         Modifier.padding(top = 6.dp).graphicsLayer { alpha = fade.value }
             .background(Palette.Night.copy(alpha = 0.72f), RoundedCornerShape(50))
-            .holdForInfo(card = { InfoText.intent(state, aim?.takeIf { it.valid }) })
+            .holdForInfo(card = { InfoText.intent(forecast) })
             .padding(start = 3.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -634,15 +638,22 @@ private fun IntentLine(state: BattleState, aim: WordPreview?, settled: Boolean) 
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(10.sp, 14.sp, 0.5.sp),
         )
         if (!freeze || !state.frozen) {
-            // The numbers already count everything in play; holding the line says what.
-            if (numbers.isNotBlank()) Text(
-                numbers, color = if (move.hurts()) Palette.Rose else family.color, fontSize = 12.sp,
+            // The numbers already count everything but Ward; holding the line says what.
+            val safe = cast?.lethal == true || freeze || state.hushed || (incoming != null && (forecast.haloProtection || forecast.invincible))
+            val chip = when {
+                cast?.lethal == true -> "Finisher"
+                freeze || state.hushed -> "Skipped"
+                safe -> "Protected"
+                else -> numbers
+            }
+            if (chip.isNotBlank()) Text(
+                chip, color = if (safe) Palette.Mint else if (move.hurts()) Palette.Rose else family.color, fontSize = 12.sp,
                 fontWeight = FontWeight.Black, maxLines = 1,
                 modifier = Modifier.background(Palette.NightHigh, RoundedCornerShape(50)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
         }
         if (compass) {
-            val after = state.upcomingMoves(2).last().glyph()
+            val after = forecast.upcomingMoves(2).last().glyph()
             Text("›", color = Palette.Mist, fontSize = 13.sp, fontWeight = FontWeight.Black)
             StatusBadge(after.first, after.second, null, 18.dp, Modifier.graphicsLayer { alpha = 0.8f })
         }

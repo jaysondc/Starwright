@@ -1,5 +1,7 @@
 package com.starwright.game.logic
 
+import com.starwright.game.logic.EnemyMove.Venom
+import com.starwright.game.logic.EnemyMove.Wound
 import com.starwright.game.logic.EnemyMove.Babble
 import com.starwright.game.logic.EnemyMove.Barbs
 import com.starwright.game.logic.EnemyMove.Blight
@@ -108,7 +110,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "mycelial_crown", name = "The Mycelial Crown", maxHp = 187, look = EnemyLook.MYCELIAL_CROWN,
-                pattern = listOf(Blight(1, 6), Strike(13, 16), Mute(2, 6), Siphon(11), Shadow(1, 7), Strike(15, 17)),
+                pattern = listOf(Blight(2, 9), Strike(14, 17), Venom(4, 3, 8), Siphon(14), Shadow(1, 7), Strike(15, 17)),
                 blurb = "A crown of mushrooms on a body of threads that runs under the whole hollows. Use the blight before it spreads.",
                 drops = drops(Item.LANTERN_OIL to 35, Item.DEWDROP to 35, Item.CLARITY_SALT to 30, count = 2),
                 role = Role.BOSS,
@@ -194,7 +196,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "bell_below", name = "The Bell Below", maxHp = 193, look = EnemyLook.BELL_BELOW,
-                pattern = listOf(Strike(15, 17), Drift(2, 6), Mute(2, 6), Strike(16, 19), Siphon(14)),
+                pattern = listOf(Strike(16, 19), Drift(2, 11), Mute(2, 10), Strike(18, 21), Siphon(16)),
                 blurb = "A great bell at the bottom of the hall. At high tide it's armored in water; at low tide it rings hollow.",
                 drops = drops(Item.DEWDROP to 35, Item.QUIET_BELL to 30, Item.CLARITY_SALT to 35, count = 2),
                 role = Role.BOSS,
@@ -237,7 +239,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "briar_duke", name = "The Briar Duke", maxHp = 219, look = EnemyLook.BRIAR_DUKE,
-                pattern = listOf(Barbs(4), Strike(17, 19), Thorn(2, 8), Root(2, 2, 6), Barbs(5, 6), Strike(17, 21)),
+                pattern = listOf(Barbs(4, 9), Strike(17, 19), Thorn(2, 10), Wound(4, 3, 9), Barbs(5, 6), Strike(17, 21)),
                 blurb = "Lord of the thicket, robed in rose-briars. Every word you throw at him costs you a little blood.",
                 drops = drops(Item.DEWDROP to 40, Item.QUIET_BELL to 30, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,
@@ -282,7 +284,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "moth_abbess", name = "The Moth Abbess", maxHp = 227, look = EnemyLook.MOTH_ABBESS,
-                pattern = listOf(Shadow(1, 8), Strike(18, 21), Mend(11), Mute(2, 7), Daze(11), Strike(18, 21)),
+                pattern = listOf(Shadow(1, 8), Strike(18, 21), Venom(4, 3, 9), Mute(2, 10), Daze(13), Strike(18, 21)),
                 blurb = "Keeper of the cold candle. She hears feelings, but not a single deed.",
                 drops = drops(Item.CLARITY_SALT to 35, Item.LANTERN_OIL to 30, Item.DEWDROP to 35, count = 2),
                 role = Role.BOSS,
@@ -307,16 +309,16 @@ object ActTwo {
         battles = listOf(
             EnemyDef(
                 id = "rook_parliament", name = "The Rook Parliament", maxHp = 320, look = EnemyLook.ROOK_PARLIAMENT,
-                pattern = listOf(Strike(11, 13), Shadow(1, 5)),
+                pattern = listOf(Strike(14, 16), Shadow(2, 9)),
                 blurb = "Five rooks on one long perch, keeping a clockwork owlet as their gavel. Each takes the floor in turn.",
                 drops = drops(Item.QUIET_BELL to 35, Item.STARSEED to 35, Item.CLARITY_SALT to 30, count = 2),
                 role = Role.BOSS,
                 traits = Traits(deafTo = WordType.NOUN),
                 phases = listOf(
-                    EnemyPhase(80, listOf(Flurry(2, 5, 8), Pilfer(5)), Traits(deafTo = WordType.VERB)),
-                    EnemyPhase(60, listOf(Strike(12, 15), Mute(2, 5)), Traits(deafTo = WordType.ADJECTIVE)),
-                    EnemyPhase(40, listOf(Brace(5), Strike(13, 16)), Traits(thickHide = 5)),
-                    EnemyPhase(20, listOf(Daze(9), Strike(13, 16), Shadow(1, 7)), Traits(deafTo = WordType.NOUN, regrowth = 2)),
+                    EnemyPhase(80, listOf(Flurry(2, 8, 10), Pilfer(10)), Traits(deafTo = WordType.VERB)),
+                    EnemyPhase(60, listOf(Strike(16, 19), Mute(2, 10)), Traits(deafTo = WordType.ADJECTIVE)),
+                    EnemyPhase(40, listOf(Brace(9), Strike(18, 21)), Traits(thickHide = 5)),
+                    EnemyPhase(20, listOf(Daze(13), Strike(18, 21), Shadow(2, 11)), Traits(deafTo = WordType.NOUN, regrowth = 2)),
                 ),
             ),
         ),
@@ -399,7 +401,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "starless_lake", name = "The Lake That Drinks Stars", maxHp = 254, look = EnemyLook.STARLESS_LAKE,
-                pattern = listOf(Snuff(2, 8), Babble(2, 8), Siphon(16), Strike(17, 20), Pilfer(8, stars = 1), Flurry(2, 9, 11)),
+                pattern = listOf(Snuff(2, 13), Babble(2, 12), Siphon(18), Strike(19, 22), Pilfer(12, stars = 1), Flurry(2, 9, 11)),
                 blurb = "The whole lake, rising. Every star that fell tonight is somewhere in its depths.",
                 drops = drops(Item.STARSEED to 35, Item.DEWDROP to 35, Item.LANTERN_OIL to 30, count = 2),
                 role = Role.BOSS,
@@ -444,7 +446,7 @@ object ActTwo {
             ),
             EnemyDef(
                 id = "night_mother", name = "The Night Mother", maxHp = 338, look = EnemyLook.NIGHT_MOTHER,
-                pattern = listOf(Mute(2, 7), Strike(18, 20), Blight(2, 7), Siphon(15), Lure(9), Strike(19, 21)),
+                pattern = listOf(Mute(2, 12), Strike(20, 23), Blight(2, 12), Siphon(18), Lure(12), Strike(19, 21)),
                 blurb = "The midnight itself, wearing a crown of dead stars. She won't hear deeds; at half her strength, she stops hearing names, and her weakness changes with her.",
                 drops = drops(Item.DEWDROP to 30, Item.CLARITY_SALT to 30, Item.QUIET_BELL to 25, Item.BLANK_PAGE to 15, count = 2),
                 role = Role.FINALE,
@@ -453,7 +455,7 @@ object ActTwo {
                 phases = listOf(
                     EnemyPhase(
                         atPct = 50,
-                        pattern = listOf(Babble(2, 7), Flurry(2, 8, 11), Barbs(5), Strike(19, 21), Pilfer(7, stars = 1), Daze(10)),
+                        pattern = listOf(Babble(2, 12), Flurry(2, 11, 14), Barbs(5, 10), Strike(20, 23), Pilfer(12, stars = 1), Daze(14)),
                         traits = Traits(deafTo = WordType.NOUN),
                         weakness = WordTheme.FEELINGS,
                     ),

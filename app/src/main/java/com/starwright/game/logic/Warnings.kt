@@ -21,31 +21,6 @@ object Warnings {
         override fun nextInt(from: Int, until: Int) = until - 1
     }
 
-    /** Rolls the bottom of every damage range, for the least a move can do. */
-    private class LowRolls : Random() {
-        private val plain = Random(1)
-        override fun nextBits(bitCount: Int) = plain.nextBits(bitCount)
-        override fun nextInt(from: Int, until: Int) = from
-    }
-
-    /**
-     * What the hits of the foe's next move would really take, played out on a copy of [state]: Wind Up, rage, echoes, the
-     * Moon, Guard and the rest are all counted, only Ward isn't. A Moon in [aim], the word being spelled, counts too, and
-     * so does what an echoing foe would send back. Null when the move doesn't hit, or the foe would fall before it moves.
-     */
-    fun incoming(state: BattleState, aim: WordPreview? = null): IncomingHits? {
-        if (state.isOver) return null
-        val moon = aim != null && state.selectedTiles.any { it.shining == StarKind.MOON }
-        val turn = state.copy(
-            phase = Phase.ENEMY_TURN,
-            moonTurns = if (moon) maxOf(1, state.moonTurns) else state.moonTurns,
-            echo = if (aim != null && state.traits.echoPct > 0) aim.totalDamage * state.traits.echoPct / 100 else state.echo,
-        )
-        fun hits(random: Random) = BattleEngine.enemyTurn(turn, random).lastEnemy?.takeIf { it.id != state.lastEnemy?.id }?.hits.orEmpty()
-        val low = hits(LowRolls()); val high = hits(HighRolls())
-        return if (high.isEmpty() || low.size != high.size) null else IncomingHits(low, high)
-    }
-
     /**
      * Plays the foe's next turn on a copy of [state]. [aim] is the word being spelled: its costs, its guard against the
      * blow, and what an echoing foe would send back are counted. Without one, a lure about to burst still is.

@@ -178,8 +178,10 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("SUPPLIES")
             Text("All supplies travel with you. Hold one for details.", color = Palette.Mist, fontSize = 12.sp)
-            Row(Modifier.fillMaxWidth()) {
-                options.items.forEach { item -> Box(Modifier.weight(1f)) { SupplyCell(item) } }
+            options.items.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { item -> Box(Modifier.weight(1f)) { SupplyCell(item) } }
+                }
             }
         }
     }

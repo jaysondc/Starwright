@@ -127,6 +127,6 @@ The Needle Finch works for the Briar Duke. He takes an interest in every stitch.
 | Sap Leech | Siphon | “I'm not a tree!” |
 | Briar Shambler | Blight | “I remember this bit.” |
 | Rose Knight | Wound | “A shining letter, quick.” |
-| Briar Duke | Root | “The hedge is growing back.” |
+| Briar Duke | Thorn | “The hedge is growing back.” |
 
 **Before danger** · Before the Rose Knight's powered attack, “Look out for the point!” For a wound that will worsen, “Need a shining tile.”
