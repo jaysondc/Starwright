@@ -694,7 +694,8 @@ heard only at the end: closing the app partway starts it again. With animations 
 **Boss intros and killing blows.** `BossIntros.kt` has a row for each of the 30 bosses: where its eyes are, Wren's pose, the colour and any twist.
 An intro comes in over 3 seconds at most, or 1 second once the boss has been met (saved as `met:<id>` in `heard`), then stays until it is tapped away. Test battles always play it in full.
 `KillingBlows.plan` in `KillingBlow.kt` decides what a finishing word gets: a three-second cut-in with Wren's eyes and her line, a silence, then
-a white hit, or soft light for the Night Mother, Falling Star and Hollow. It adds 4 seconds at most and a tap skips it. With animations off, both show still frames.
+a white hit, or soft light for the Night Mother, Falling Star and Hollow. It adds 4 seconds at most and a tap skips it. The cut-in rotates three lines (`WrenCallouts.killing`),
+never the same twice running; the Hollow keeps its own. Each foe's own finishing line shows in her bubble while the word is spelled. With animations off, both show still frames.
 
 Landmarks on the roads stand well over the fighters, who are drawn about 110 strip units tall.
 All 30 chapters use individual painted roads with smoke ahead of the current stop. The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a

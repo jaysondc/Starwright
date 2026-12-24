@@ -904,6 +904,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         playStrike(strike, before.copy(selection = emptyList()), after, Reactions.toWord(before, after, strike))
     }
 
+    private var lastKilling: String? = null
+    private fun killingLine(enemyId: String) = WrenCallouts.killingBlow(enemyId, lastKilling, random).also { lastKilling = it }
+
     /** Plays a word attack: tiles fly, the hit lands at impact, then the enemy (or the ending) follows. */
     private fun playStrike(strike: StrikeEvent, during: BattleState?, after: BattleState?, reaction: String? = null, plan: KillPlan? = null) {
         job?.cancel()
@@ -913,7 +916,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             skipping = false
             val foe = (after ?: _battle.value)?.enemy
-            if (finish.cutInMs > 0 && foe != null) killMoment(KillBeat(KillMoment.CUT_IN, WrenCallouts.finishing(foe.id)), finish.cutInMs)
+            if (finish.cutInMs > 0 && foe != null) killMoment(KillBeat(KillMoment.CUT_IN, killingLine(foe.id)), finish.cutInMs)
             _stage.update { it.copy(strike = strike, launched = strike.letters.map { l -> l.tileId }.toSet()) }
             during?.let { _battle.value = it }
             beat(StrikeTiming.impactMs(strike).toLong())
@@ -1291,7 +1294,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Plays one moment of a finishing blow by itself. */
     fun debugKillMoment(moment: KillMoment) = debugPlay { state ->
-        val line = if (moment == KillMoment.CUT_IN) WrenCallouts.finishing(state.enemy.id) else ""
+        val line = if (moment == KillMoment.CUT_IN) killingLine(state.enemy.id) else ""
         val ms = if (moment == KillMoment.CUT_IN) KillingBlows.CUT_IN_MS else if (moment == KillMoment.SILENCE) KillingBlows.SILENCE_MS else KillPlan(landing = moment).landingMs
         killMoment(KillBeat(moment, line), ms)
     }

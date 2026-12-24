@@ -46,4 +46,18 @@ class WrenCalloutsTest {
         assertEquals(6, shared.distinct().size)
         assertTrue(shared.none { it in written })
     }
+
+    @Test
+    fun theKillingBlowRotatesItsLines() {
+        val random = kotlin.random.Random(7)
+        var last: String? = null
+        val seen = mutableSetOf<String>()
+        repeat(60) {
+            val line = WrenCallouts.killingBlow("lampless_king", last, random)
+            org.junit.Assert.assertNotEquals("never the same twice running", last, line)
+            seen += line; last = line
+        }
+        org.junit.Assert.assertEquals(WrenCallouts.killing.toSet(), seen)
+        org.junit.Assert.assertEquals("Night night.", WrenCallouts.killingBlow("hollow", null, random))
+    }
 }
