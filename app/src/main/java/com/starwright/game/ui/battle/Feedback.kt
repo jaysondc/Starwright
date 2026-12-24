@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.animation.core.FastOutSlowInEasing
 import com.starwright.game.logic.EnemyEvent
-import android.media.AudioManager
-import android.media.ToneGenerator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -32,18 +30,6 @@ import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 internal fun Int.burnTurns() = Int.SIZE_BITS - countLeadingZeroBits()
-
-@Composable
-internal fun WordChime(aim: WordPreview?) {
-    val tone = remember { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 26) }.getOrNull() }
-    DisposableEffect(tone) { onDispose { tone?.release() } }
-    LaunchedEffect(aim?.word) {
-        if (aim != null) {
-            delay(100)
-            tone?.startTone(if (aim.tier >= 2) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP, 135)
-        }
-    }
-}
 
 @Composable
 internal fun BoxScope.BattleFeedback(
@@ -86,7 +72,7 @@ internal fun BoxScope.BattleFeedback(
         Beats(remember(cast.id, speed) { Pacing.strike(cast, speed) }, cast.id)
     }
     // A tap on the stage during the enemy's turn skips ahead to the settled board.
-    if (stage.announce != null || stage.enemyAct != null) {
+    if (stage.announce != null || stage.enemyAct != null || stage.aid != null) {
         Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onSkip))
     }
     if (stage.announce != null || (act != null && !landed)) return
@@ -109,7 +95,11 @@ internal fun MoveBanner(state: BattleState, event: EnemyEvent) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         StatusBadge(glyph, family, null, 30.dp)
-        Text(if (event.frozen) "Frozen" else state.enemy.attackName(event.move).removePrefix("The "), color = Palette.GoldPale,
+        Text(when {
+            event.frozen -> "Comet · Frozen"
+            event.move == EnemyMove.Rest -> "Hushed · Skipped"
+            else -> state.enemy.attackName(event.move).removePrefix("The ")
+        }, color = Palette.GoldPale,
             fontFamily = com.starwright.game.ui.theme.Fonts.heading, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
     }
 }

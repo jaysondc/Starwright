@@ -111,7 +111,7 @@ internal object WrenCallouts {
     private val sharedFinish = listOf("One more for the sky.", "Hold still for me.", "Nearly there now.", "Off you pop.", "This ought to do it.", "Then it's bedtime.")
 
     private val short = listOf("That'll do.", "I know this one.", "Let's try it.", "Mm-hm.", "This one?")
-    private val long = listOf("Oh, it all fits!", "Got every letter.", "I like this one.", "Ooh, look at that.")
+    private val long = listOf("That's a nice long one.", "All of those, please.", "I like this one.", "Ooh, look at that.")
     private val strong = listOf("You ready?", "Ooh, this'll do.", "Give me some room!", "Here goes!")
 
     /** What she says as she finishes this foe: in the bubble, and over the killing blow's cut-in. */

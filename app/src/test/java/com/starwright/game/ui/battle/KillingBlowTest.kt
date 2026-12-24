@@ -38,7 +38,11 @@ class KillingBlowTest {
 
     @Test fun theLongestAttacksGetNoCutIn() = foes.forEach { assertEquals(it.id, 0, plan(it, tier = 5, grade = OverkillGrade.SUPERNOVA).cutInMs) }
 
-    @Test fun aKillingBlowNeverAddsMoreThanASecondAndAHalf() = foes.forEach { assertTrue(it.id, plan(it, grade = OverkillGrade.SUPERNOVA).totalMs <= 1500) }
+    @Test fun theFreezeHoldsForThreeSecondsAndLittleElseIsAdded() = foes.filterNot { it.companion }.forEach {
+        val plan = plan(it, grade = OverkillGrade.SUPERNOVA)
+        assertTrue(it.id, plan.cutInMs == 0 || plan.cutInMs == 3000)
+        assertTrue(it.id, plan.totalMs - plan.cutInMs <= 1000)
+    }
 
     @Test fun aCompanionIsNeverStruckDown() = foes.filter { it.companion }.forEach { assertNull(it.id, plan(it).landing); assertEquals(0, plan(it).silenceMs) }
 

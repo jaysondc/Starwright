@@ -56,6 +56,8 @@ import com.starwright.game.logic.EnemyEvent
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.Hit
 import com.starwright.game.logic.HitKind
+import com.starwright.game.logic.Charm
+import com.starwright.game.logic.Item
 import com.starwright.game.logic.Phase
 import com.starwright.game.logic.WordPreview
 import com.starwright.game.logic.intent
@@ -107,7 +109,7 @@ fun BattleScreen(vm: GameViewModel) {
     BackHandler { if (stage.shuffled != null) vm.backToBoard() else vm.askLeave() }
 
     // Lethal and overkill depend on the enemy's health, so it's part of the key too.
-    val preview = remember(battle.board, battle.selection, battle.auroraLetters, battle.emberReady, battle.brace, battle.charms, battle.wordsCast, battle.enemyHp, battle.panes, battle.stasis, battle.stage, words) {
+    val preview = remember(battle, words) {
         words?.let { com.starwright.game.logic.BattleEngine.preview(battle, it) } ?: WordPreview(battle.word, false, 0)
     }
     val confirmRedraw = remember(battle.enemy.id) { mutableStateOf(false) }
@@ -133,7 +135,7 @@ fun BattleScreen(vm: GameViewModel) {
     val shake = with(density) {
         val s = stage.strike?.let { com.starwright.game.ui.battle.fx.StarBeats.shakeOffset(it, strikeClock.value, 1.dp.toPx()) } ?: Offset.Zero
         val e = stage.enemyAct?.let { ev ->
-            EnemyTiming.hitTimes(ev.move, EnemyTiming.of(ev.move)).fold(Offset.Zero) { acc, h -> acc + if (ev.hits.isNotEmpty()) shakeAt(enemyClock.value, h, 4.dp.toPx()) else Offset.Zero }
+            EnemyTiming.hitTimes(ev.move, EnemyTiming.of(ev.move)).fold(Offset.Zero) { acc, h -> acc + if (ev.damage > 0) shakeAt(enemyClock.value, h, 4.dp.toPx()) else Offset.Zero }
         } ?: Offset.Zero
         s + e
     }
@@ -141,7 +143,8 @@ fun BattleScreen(vm: GameViewModel) {
     val aim = preview.takeIf { it.valid && battle.phase == Phase.PLAYER_TURN && !stage.busy && !leaveAsk }
     val trailXp by vm.trailXp.collectAsStateWithLifecycle()
     val trailLoot by vm.trailLoot.collectAsStateWithLifecycle()
-    WordChime(aim)
+    WordHaptics(aim)
+    StrikeHaptics(stage.strike, strikeClock)
     DriveWren(live, battle, stage, aim)
     val chapter = remember(battle.enemy.id) { com.starwright.game.logic.Campaign.chapterOf(battle.enemy) }
     val cleared = chapter?.let { routeLights(it, battle, beaten) } ?: 0
@@ -174,6 +177,7 @@ fun BattleScreen(vm: GameViewModel) {
         FxLayer(
             strike = stage.strike,
             enemyAct = stage.enemyAct,
+            aid = stage.aid,
             // A companion is won over, not destroyed: it doesn't dissolve.
             dissolveKey = scene?.takeIf { it.kind == SceneKind.VICTORY && it.index < 0 && !battle.enemy.companion }?.kind,
             // The new star stays up while it talks and through the recap.
@@ -337,7 +341,7 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
                     t in h..(h + 200f) -> dx = -distance * 0.55f * (1 - (t - h) / 200f)
                 }
                 val d = t - h
-                if (d in 0f..300f && e.hits.isNotEmpty()) {
+                if (d in 0f..300f && e.damage > 0) {
                     heroDx -= 16.dp.toPx() * exp(-d / 90f)
                     heroFlash = maxOf(heroFlash, 1 - d / 300f)
                 }
@@ -346,11 +350,23 @@ private fun androidx.compose.ui.unit.Density.enemyActPose(p: Poses, e: EnemyEven
         }
         is EnemyMove.Siphon -> {
             val pull = if (t in 250f..timing.impactMs.toFloat()) sin((t - 250) / 60f) * 3.dp.toPx() else 0f
-            p.copy(heroDx = p.heroDx + pull, heroFlash = if (t > timing.impactMs) 0.6f else 0f)
+            p.copy(heroDx = p.heroDx + pull, heroFlash = if (e.damage > 0 && t > timing.impactMs) 0.6f else 0f)
         }
         else -> p // The creature rig owns the cast and recovery.
     }
 }
+
+/** What's on either side now, a line each, for its card. The stage and what the card already says are left out. */
+private fun inEffect(state: BattleState, enemy: Boolean): List<String> = marks(state, enemy).filterIsInstance<Mark.Status>()
+    .filter { it.key !in setOf("stage", "shift", "hide", "deaf", "tide", "escape") }.map { it.line() }
+
+/** Wren's card in battle: every status on her, then her standing numbers. */
+internal fun heroCard(state: BattleState): InfoCard =
+    InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct).let { it.copy(lines = inEffect(state, enemy = false) + it.lines) }
+
+/** The foe's card in battle: every status on it, then what it is and does. */
+internal fun foeCard(state: BattleState): InfoCard =
+    InfoText.enemy(state.enemy, state.enemyHp, state).let { it.copy(lines = inEffect(state, enemy = true) + it.lines) }
 
 /**
  * Charms, the familiar, and everything that's in effect right now, on either side, as badge marks: each status gets
@@ -366,9 +382,17 @@ internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = bui
             add(Mark.Charm(it, false, if (state.foxForm != null) InfoText.charm(it) else InfoText.familiar(it, state), charge?.coerceIn(0f, 1f), asleep = state.stasis > 0))
         }
         state.turnsToEscape?.takeIf { !state.isOver }?.let { left -> status("escape", "Escape", Glyph.ESCAPE, StatusFamily.POWER, left, InfoText.escape(state.enemy.name, left)) }
-        if (state.haloProtection) status("halo", "Halo", Glyph.HALO, StatusFamily.GUARD, null, InfoCard("Halo", listOf("Blocks all damage through this enemy turn."), tag = "This turn"))
+        if (state.haloProtection) {
+            val source = if (state.familiar == Charm.LANTERN_KEEPER && state.phase == Phase.PLAYER_TURN) "Lantern Keeper" else "Halo"
+            status("halo", source, Glyph.HALO, StatusFamily.GUARD, null, InfoCard(source,
+                listOf("Blocks direct hits and lingering damage on the enemy’s turn."), tag = "This turn"))
+        }
+        if (state.salted && state.phase == Phase.PLAYER_TURN)
+            status("salt", "Clarity Salt", Glyph.WARD, StatusFamily.GUARD, 1, InfoText.item(Item.CLARITY_SALT, state.available(Item.CLARITY_SALT), state))
         if (state.ward > 0) status("ward", "Ward", Glyph.WARD, StatusFamily.GUARD, state.ward, InfoText.ward(state.ward))
         if (state.emberReady) status("ember", "Ember Vial", Glyph.CHARGED, StatusFamily.POWER, null, InfoText.ember())
+        if (state.mentorReady) status("mentor", "Lark's lesson", Glyph.CHARGED, StatusFamily.POWER, null, InfoCard("Lark's lesson", listOf("Wren's next word deals ^+25%^."), tag = "1 word"))
+        if (state.salted) status("salted", "Clarity Salt", Glyph.HALO, StatusFamily.MEND, null, InfoCard("Clarity Salt", listOf("No ailment can stick to Wren through this enemy turn."), tag = "This turn"))
         if (state.scorch > 0) status("scorched", "Scorched", Glyph.SCORCHED, StatusFamily.HURT, state.scorch, InfoText.scorched(state.scorch))
         if (state.dazed) status("dazed", "Dazed", Glyph.DAZED, StatusFamily.HOLD, null, InfoText.dazed())
         if (state.muted > 0) status("muted", "Muted", Glyph.MUTED, StatusFamily.HOLD, state.muted, InfoText.muted(state.muted))
@@ -386,7 +410,7 @@ internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = bui
     if (state.enemy.shifts && !state.isOver) status("shift", "Shifting weakness", Glyph.SHIFT, StatusFamily.POWER,
         state.enemy.phases.drop(state.stage).firstOrNull { it.weakness != null }?.atPct, InfoText.shift(state))
     if (state.panes > 0) status("panes", "Mirror", Glyph.MIRROR, StatusFamily.GUARD, state.panes, InfoText.panes(state))
-    if (state.windUp) status("windup", "Wind Up", Glyph.WIND_UP, StatusFamily.POWER, "×2", InfoText.intent(state))
+    if (state.windUp) status("windup", "Wind Up", Glyph.WIND_UP, StatusFamily.POWER, null, InfoText.windUp())
     if (state.echo > 0) status("echo", "Echo", Glyph.ECHO, StatusFamily.POWER, state.echo, InfoText.echo(state))
     if (state.brace > 0) status("brace", "Brace", Glyph.BRACE, StatusFamily.GUARD, state.brace, InfoText.braced(state.enemy.name, state.brace))
     if (state.wordShieldTurns > 0) status("wordShield", "Word shield", Glyph.THICK_HIDE, StatusFamily.GUARD, "5+",

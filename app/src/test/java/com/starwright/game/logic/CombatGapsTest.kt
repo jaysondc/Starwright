@@ -209,4 +209,41 @@ class CombatGapsTest {
         assertEquals(listOf("milestone_golem"), users { it == EnemyMove.Petrify })
         assertEquals(listOf("night_mother", "hollow"), Campaign.battles.filter { it.shifts }.map { it.id })
     }
+
+    @Test fun twoStarsQueueTwoDosesAndTheWardPaysForThorns() {
+        val board = clean.light(0).light(1).withHazard(listOf(2), Hazard.THORNED)
+        val state = battle(EnemyMove.Rest, board = board).copy(ward = 10)
+        val result = cast(state, *star)
+        assertEquals(4, result.starPoisonTurns)
+        assertEquals(state.heroHp, result.heroHp)
+        assertEquals(4, result.lastStrike!!.wardSpent)
+        assertEquals(listOf("Thorns"), result.lastStrike!!.costSources)
+    }
+
+    @Test fun aBellSkipsTheMoveButDoesNotPauseTheWoundOrPoison() {
+        val start = battle(EnemyMove.Strike(12, 12), EnemyMove.WindUp).copy(
+            inventory = Inventory().add(Item.QUIET_BELL), guardianGear = true,
+            wound = 3, woundTurns = 2, starPoisonTurns = 2)
+        val quiet = BattleEngine.useItem(start, Item.QUIET_BELL)
+        assertEquals(EnemyMove.Rest, quiet.nextMove)
+        val end = act(quiet)
+        assertEquals(EnemyMove.WindUp, end.nextMove)
+        assertEquals(3, start.heroHp - end.heroHp)
+        assertEquals(start.poisonDamage, start.enemyHp - end.enemyHp)
+    }
+
+    @Test fun forecastFollowsTheSelectedWordWithoutSpendingIt() {
+        for (kind in listOf(StarKind.HALO, StarKind.MOON, StarKind.COMET, StarKind.STAR)) {
+            val start = battle(EnemyMove.Strike(18, 18), board = clean.withStar(0, kind)
+                .withHazard(listOf(1), Hazard.THORNED)).copy(ward = 6, wound = 4, woundTurns = 2)
+            val selected = spell(start, *star)
+            val forecast = BattleEngine.forecastState(selected, BattleEngine.preview(selected, words))
+            val actual = BattleEngine.cast(selected, words, Random(1))
+            assertEquals(actual.ward, forecast.ward)
+            assertEquals(actual.woundTurns, forecast.woundTurns)
+            assertEquals(actual.nextMove, forecast.nextMove)
+            assertEquals(BattleEngine.directForecast(actual), BattleEngine.directForecast(forecast))
+            assertEquals(6, start.ward)
+        }
+    }
 }

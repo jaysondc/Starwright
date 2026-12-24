@@ -27,7 +27,6 @@ internal fun EnemyMove.rigName(has: (String) -> Boolean = { true }): String = bo
     is EnemyMove.Brace -> "brace"
     is EnemyMove.Siphon -> "siphon"
     is EnemyMove.WindUp -> "windup"
-    is EnemyMove.Scorch -> "scorch"
     is EnemyMove.Daze -> "daze"
     is EnemyMove.Mend -> "mend"
     is EnemyMove.Harden -> "harden"
@@ -42,6 +41,7 @@ internal fun EnemyMove.rigName(has: (String) -> Boolean = { true }): String = bo
 }
 
 private fun EnemyMove.borrowed(): List<String>? = when (this) {
+    is EnemyMove.Scorch -> listOf("scorch", "smoulder")
     is EnemyMove.Venom, is EnemyMove.Wound -> listOf("strike")
     is EnemyMove.Hex -> listOf("mute", "shadow", "blight", "babble", "pilfer")
     is EnemyMove.Wilt -> listOf("blight", "root")

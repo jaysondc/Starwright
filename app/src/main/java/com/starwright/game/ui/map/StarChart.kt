@@ -97,7 +97,8 @@ fun StarChart(
                         .collect { focus = it.coerceIn(1, current) }
                 }
                 World(current, progress.relit, reveal, { scroll.value / unit }, height, scale, onRevealed)
-                Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                // The world behind follows the scroll, not the stretch at its ends, so the markers mustn't stretch either.
+                Box(Modifier.fillMaxSize().verticalScroll(scroll, overscrollEffect = null)) {
                     Box(Modifier.fillMaxWidth().height((5020 * scale).dp)) {
                         Campaign.chapters.take(current + 1).forEach { c ->
                             Marker(c, c.number > current, c.number in progress.relit, c.number in progress.mastered, scale) { pick(c.number) }

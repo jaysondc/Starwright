@@ -92,16 +92,20 @@ fun FxLayer(
     modifier: Modifier = Modifier,
     /** The beaten foe is a star now, and stays where the dissolve left it. */
     starUp: Boolean = false,
+    /** A companion's turn, or Lantern Oil at work. */
+    aid: AidEvent? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val strikeClock = rememberFxClock(strike?.id, strike?.let { StrikeTiming.totalMs(it) } ?: 0, strike?.let { StrikeTiming.impactMs(it) } ?: 0, strike?.let { StrikeTiming.slowMs(it) } ?: 0)
     val enemyClock = rememberFxClock(enemyAct?.id, enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0, enemy = enemyAct?.let { EnemyTiming.of(it.move) })
+    val aidClock = rememberFxClock(aid?.id, AidTiming.TOTAL_MS)
     val dissolveClock = rememberFxClock(dissolveKey, 1700)
     val twinkle = if (starUp) com.starwright.game.ui.art.rememberIdlePhase() else 0f
 
     Canvas(modifier) {
         strike?.let { drawStrike(it, strikeClock.value, anchors, measurer) }
         enemyAct?.let { drawEnemyAct(it, enemyClock.value, anchors, enemyLook) }
+        aid?.let { drawAid(it, aidClock.value, anchors, measurer) }
         if (dissolveKey != null) drawDissolve(dissolveClock.value, anchors)
         else if (starUp && anchors.enemySize > 0f) drawNewStar(1f, anchors, 1f + 0.08f * sin(twinkle * TAU))
     }

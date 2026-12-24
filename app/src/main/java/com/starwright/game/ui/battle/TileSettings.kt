@@ -34,7 +34,7 @@ data class TileSettings(
     val diameter: Int = 58,
     val motion: TileMotion = TileMotion.FULL,
     /** How long battle numbers and status words stay up (see [Pacing]). */
-    val speed: BattleSpeed = BattleSpeed.STANDARD,
+    val speed: BattleSpeed = BattleSpeed.RELAXED,
 )
 
 internal val LocalTileSettings = compositionLocalOf { TileSettings() }

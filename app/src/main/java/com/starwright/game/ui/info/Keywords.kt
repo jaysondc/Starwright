@@ -117,7 +117,7 @@ enum class Keyword(val label: String, val color: Color, val definition: String? 
     QUIET_BELL("Quiet Bell", KeyColors.Guard),
     SCORCHED("Scorched", KeyColors.Hazard, "Wren takes this much at the start of her turn, then it halves. It can't knock her out.", listOf("Scorch")),
     DAZED("Dazed", KeyColors.Hold, "Wren's next word deals *40%* less.", listOf("Daze")),
-    MUTED("Muted", KeyColors.Hold, "Wren can't use items for a few turns. {Lantern Oil} still works.", listOf("Mute")),
+    MUTED("Muted", KeyColors.Hold, "Wren can't use items for a few turns. {Lantern Oil} and {Clarity Salt} still work.", listOf("Mute")),
     BARBS("Barbs", KeyColors.Hazard, "Each word Wren casts costs her some HP for a couple of turns. It can't knock her out."),
     VENOM("Venom", KeyColors.Hazard, "Damage at the start of each of Wren's turns. Another dose adds its turns to the queue, up to *${Enemies.QUEUE_CAP}*. It can't knock her out."),
     WOUND("Wound", KeyColors.Hazard, "Damage at the start of Wren's turn that grows by *${Enemies.WOUND_GROWTH}* each turn. Spend a shining celestial tile to close it. It can't knock her out."),

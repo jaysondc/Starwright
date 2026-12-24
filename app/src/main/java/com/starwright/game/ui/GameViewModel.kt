@@ -17,6 +17,8 @@ import com.starwright.game.ui.battle.KillMoment
 import com.starwright.game.ui.battle.KillPlan
 import com.starwright.game.ui.battle.KillingBlows
 import com.starwright.game.ui.battle.WrenCallouts
+import com.starwright.game.ui.battle.fx.AidEvent
+import com.starwright.game.ui.battle.fx.AidTiming
 import com.starwright.game.ui.battle.fx.StrikeTiming
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -88,6 +90,8 @@ data class Stage(
     /** What the move just did, read one beat at a time; [beatsId] restarts them. */
     val beats: List<com.starwright.game.ui.battle.Beat> = emptyList(),
     val beatsId: Long = 0,
+    /** A companion taking its turn, or Lantern Oil being poured. */
+    val aid: AidEvent? = null,
     val scene: Scene? = null,
     val rewards: Rewards = Rewards(),
     /** What Wren says about what just happened. It never holds up play. */
@@ -210,7 +214,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         prefs.getInt("tileDiameter", 58).coerceIn(50, 72),
         TileMotion.entries.find { it.name == prefs.getString("tileMotion", null) } ?: TileMotion.FULL,
         com.starwright.game.ui.battle.BattleSpeed.entries.find { it.name == prefs.getString("battleSpeed", null) }
-            ?: com.starwright.game.ui.battle.BattleSpeed.STANDARD,
+            ?: com.starwright.game.ui.battle.BattleSpeed.RELAXED,
     ))
     val tileSettings = _tileSettings.asStateFlow()
 
@@ -431,7 +435,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             if (walking) beat(WALK_MS)
             if (!walking || enemy.role != Role.REGULAR) {
                 if (walking) _stage.update { it.copy(scene = it.scene?.copy(walk = false)) }
-                beat(titleMs(enemy, scene.met))
+                // A major foe's card stays until it's tapped away: skipTitle goes on from here.
+                if (enemy.role != Role.REGULAR) return@launch
+                beat(INTRO_TITLE_MS)
             }
             if (scene.lines.isEmpty()) _stage.update { it.copy(busy = false, scene = null) }
             else _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
@@ -662,10 +668,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val met = item.part == StoryPart.RETRY
         _stage.value = Stage(busy = true, scene = Scene(kind, item.lines, -1, introTitle(index), met = met, cutscene = item.part == StoryPart.OPENING))
         _screen.value = Screen.Battle(index)
-        if (item.part == StoryPart.OPENING) return
+        if (item.part == StoryPart.OPENING || (kind == SceneKind.INTRO && item.enemy.role != Role.REGULAR)) return
         job = viewModelScope.launch {
             beat(when (kind) {
-                SceneKind.INTRO -> titleMs(item.enemy, met)
+                SceneKind.INTRO -> INTRO_TITLE_MS
                 SceneKind.PHASE -> 500L
                 SceneKind.VICTORY -> OUTRO_DISSOLVE_MS
                 SceneKind.DEFEAT -> OUTRO_COLLAPSE_MS
@@ -708,8 +714,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         remember(scene)
         _stage.value = _stage.value.copy(scene = scene.copy(cutscene = false, once = null))
         job?.cancel()
+        if (enemy.role != Role.REGULAR) return
         job = viewModelScope.launch {
-            beat(titleMs(enemy))
+            beat(INTRO_TITLE_MS)
             _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
         }
     }
@@ -803,7 +810,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val before = _battle.value ?: return
         val after = BattleEngine.useItem(before, pick.item, pick.picked)
         if (after === before) return
-        setBattle(after)
+        if (pick.item == Item.LANTERN_OIL) pourOil(before, after) else setBattle(after)
     }
 
     fun cancelPick() { _stage.update { it.copy(pick = null) } }
@@ -841,6 +848,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (after === before) return
         // Whatever changes tiles is seen happening on the real board.
         if (after.board != before.board) backToBoard()
+        if (item == Item.LANTERN_OIL) { pourOil(before, after); return }
         setBattle(after)
         remark(Reactions.toItem(before, after))
     }
@@ -861,6 +869,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** Plays a word attack: tiles fly, the hit lands at impact, then the enemy (or the ending) follows. */
     private fun playStrike(strike: StrikeEvent, during: BattleState?, after: BattleState?, reaction: String? = null) {
         job?.cancel()
+        com.starwright.game.ui.art.wren.rollForm(strike.tier, strike.id)
         val finish = after?.takeIf { it.phase == Phase.VICTORY }?.let { KillingBlows.plan(it.enemy, strike) } ?: KillPlan()
         _stage.update { it.copy(busy = true) }
         job = viewModelScope.launch {
@@ -871,7 +880,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             beat(StrikeTiming.impactMs(strike).toLong())
             after?.let { setBattle(it) }
             _stage.update { it.copy(launched = emptySet()) }
-            beat((StrikeTiming.totalMs(strike) - StrikeTiming.impactMs(strike)).toLong())
+            val feedback = com.starwright.game.ui.battle.Pacing.strike(strike, _tileSettings.value.speed)
+            val readMs = com.starwright.game.ui.battle.Pacing.endMs(feedback)
+            beat(maxOf(readMs, StrikeTiming.totalMs(strike) - StrikeTiming.impactMs(strike)).toLong())
             _stage.update { it.copy(strike = null) }
             skipping = false
             if (finish.silenceMs > 0) killMoment(KillBeat(KillMoment.SILENCE), finish.silenceMs)
@@ -918,7 +929,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (_leaveAsk.value) _leaveAsk.first { !it }
         val before = _battle.value ?: return
         if (before.phase != Phase.ENEMY_TURN) { _stage.update { it.copy(busy = false) }; return }
-        val after = BattleEngine.enemyTurn(before, random)
+        val turn = BattleEngine.enemyTurnSteps(before, random)
+        val after = turn.after
         // It burned out before it could move: the win plays without an attack.
         if (after.phase == Phase.VICTORY) {
             settle(after)
@@ -929,7 +941,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
         val event = after.lastEnemy ?: return
         settle(after)
-        playEnemy(event) { setBattle(after) }
+        // A companion waits its turn: first the move and what it did, then the help, each on the board as it stood.
+        val familiar = turn.familiar
+        playEnemy(event) { if (familiar == null) setBattle(after) else _battle.value = turn.moved }
+        if (familiar != null) playAid(AidEvent.of(familiar, turn.moved)) { setBattle(after) }
         when (after.phase) {
             Phase.DEFEAT -> runEnding()
             // Stunned or turned to stone, Wren loses her turn and the enemy moves again.
@@ -963,12 +978,40 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         skipping = false
     }
 
+    /** Help arriving, with the change to the board held back until it has been pointed out. A tap skips to the end. */
+    private suspend fun playAid(aid: AidEvent, atImpact: () -> Unit) {
+        skipping = false
+        _stage.update { it.copy(busy = true, aid = aid) }
+        pace(AidTiming.IMPACT_MS.toLong())
+        atImpact()
+        pace((AidTiming.TOTAL_MS - AidTiming.IMPACT_MS).toLong())
+        _stage.update { it.copy(aid = null) }
+        skipping = false
+    }
+
+    /** Lantern Oil is seen lighting each tile before the hazards burn away. The use is saved at once. */
+    private fun pourOil(before: BattleState, after: BattleState) {
+        val cleared = before.board.tiles.indices.filter { before.board[it].hazard != null && after.board[it].hazard == null }
+        val cured = before.guardianGear && (before.hasAilments || before.barbTurns > 0)
+        val note = listOfNotNull(
+            "Clears ${cleared.size} tile${if (cleared.size == 1) "" else "s"}".takeIf { cleared.isNotEmpty() },
+            "purifies Wren".takeIf { cured },
+        ).joinToString(" and ").replaceFirstChar { it.uppercase() }
+        settle(after)
+        _stage.update { it.copy(busy = true) }
+        job?.cancel()
+        job = viewModelScope.launch {
+            playAid(AidEvent(System.nanoTime(), Item.LANTERN_OIL.label, note, item = Item.LANTERN_OIL, tiles = cleared.map { before.board[it].id }, onHero = cured)) { setBattle(after) }
+            _stage.update { it.copy(busy = false) }
+        }
+    }
+
     @Volatile private var skipping = false
 
     /** A tap during the enemy's turn: skip to the settled board. */
     fun skipAhead() {
         val s = _stage.value
-        if (s.announce != null || s.enemyAct != null || s.kill != null) skipping = true
+        if (s.announce != null || s.enemyAct != null || s.kill != null || s.aid != null) skipping = true
     }
 
     /** Like [beat], but a skip ends it at once. */
@@ -1149,6 +1192,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun debugEnemyHp(hp: Int) = debugEdit { it.copy(enemyHp = hp.coerceIn(1, it.enemy.maxHp)) }
     fun debugToggleInvincible() = debugEdit { it.copy(invincible = !it.invincible) }
     fun debugForceMove(move: EnemyMove) = debugEdit { it.copy(forcedMove = move) }
+    fun debugCompanion(charm: Charm) = debugEdit { it.copy(companion = charm, familiarCharge = Charms.FAMILIAR_TURNS) }
     fun debugClearHazards() = debugEdit { it.copy(board = it.board.clearHazards()) }
 
     /** Applies a star to the selected tiles, or to a random plain tile when nothing is selected. */
@@ -1216,8 +1260,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val index = (_screen.value as? Screen.Battle)?.index ?: 0
         _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, Story.of(s.enemy).intro, -1, introTitle(index)))
         job?.cancel()
+        if (s.enemy.role != Role.REGULAR) return
         job = viewModelScope.launch {
-            beat(titleMs(s.enemy))
+            beat(INTRO_TITLE_MS)
             _stage.update { st -> st.scene?.let { st.copy(scene = it.copy(index = 0)) } ?: st }
         }
     }
@@ -1373,10 +1418,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_STAFF = "staffSkin"
         const val KEY_BOARD_SHAPE = "board_shape"
         const val INTRO_TITLE_MS = 2200L
-        /** Elites, required fights and guardians get time to read their card: tap to move on sooner. */
-        const val MAJOR_TITLE_MS = 700 + com.starwright.game.ui.battle.MAJOR_TITLE_HOLD_MS + 700
-        fun titleMs(enemy: EnemyDef, met: Boolean = false): Long =
-            BossIntros.lengthMs(enemy, met)?.toLong() ?: if (enemy.role == Role.REGULAR) INTRO_TITLE_MS else MAJOR_TITLE_MS
         const val WALK_MS = 3400L
         const val OUTRO_DISSOLVE_MS = 1700L
         const val OUTRO_COLLAPSE_MS = 1400L

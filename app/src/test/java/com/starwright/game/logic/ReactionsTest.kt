@@ -178,7 +178,7 @@ class ReactionsTest {
         fun strike(word: String, tier: Int = 0, healed: Int = 0, killed: Boolean = false) = StrikeEvent(1, word, emptyList(), 5, emptyList(), DamageParts(0, 100), WordInfo(true), 0, healed, 0, emptyList(), killed, 0, tier = tier)
         assertEquals("I needed that.", Reactions.toWord(before, before, strike("CAT", healed = 4)))
         assertNull(Reactions.toWord(before.copy(heroHp = 31), before, strike("CAT", healed = 4)))
-        assertEquals("Wait, I can fit the whole thing?", Reactions.toWord(before, before, strike("LANTERN")))
+        assertEquals("That was a long one.", Reactions.toWord(before, before, strike("LANTERN")))
         assertNull(Reactions.toWord(before, before, strike("CANDLE")))
         assertEquals("Ooh!", Reactions.toWord(before, before, strike("CAT", tier = 3)))
         assertNull(Reactions.toWord(before, before, strike("LANTERN", tier = 5, killed = true)))

@@ -30,7 +30,7 @@ object Reactions {
         if (strike.killed) return null
         return ReactionLines.of(before.enemy.id).firstOrNull { (cue, _) -> cue.byWord(before, after, strike) }?.second ?: when {
             before.below(LOW_HP_PCT) && strike.healed > 0 -> HEALED
-            strike.word.length >= LONG_WORD -> "Wait, I can fit the whole thing?"
+            strike.word.length >= LONG_WORD -> "That was a long one."
             strike.tier >= BIG_HIT_TIER -> "Ooh!"
             else -> null
         }

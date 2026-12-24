@@ -6,7 +6,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -50,7 +58,8 @@ import kotlin.math.sin
 
 /**
  * A boss's title card: its eyes, then all of it as its name slams in, then Wren, who doesn't join in. [short] is the
- * one-second version for a boss already met. With animations off it shows three still frames. A tap skips it.
+ * quick version for a boss already met. With animations off it shows three still frames. It stays up until it's tapped away;
+ * a tap before it has all come in brings in the rest.
  */
 @Composable
 internal fun BossIntroCard(title: String, enemy: EnemyDef, intro: BossIntro, short: Boolean, onSkip: () -> Unit) {
@@ -61,14 +70,26 @@ internal fun BossIntroCard(title: String, enemy: EnemyDef, intro: BossIntro, sho
     val measurer = rememberTextMeasurer()
     val gfx = remember { Gfx() }
     val wren = remember(intro.clip) { WrenRig.ensure(); intro.clip?.let { onceSource(CLIPS.getValue(it), BossIntros.WREN_AT.toFloat()) } }
-    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onSkip)) {
+    val total = if (short) BossIntros.SHORT_MS else intro.fullMs
+    val leave = if (short) BossIntros.SHORT_OUT_MS else BossIntros.OUT_MS
+    val hold = (total - leave).toFloat()
+    /** How far a tap has run the card forward, and when the last one sent it away. */
+    var ahead by remember { mutableFloatStateOf(0f) }
+    var leftAt by remember { mutableStateOf<Float?>(null) }
+    val done by rememberUpdatedState(onSkip)
+    LaunchedEffect(leftAt != null) { if (leftAt != null) { if (moving) delay(leave.toLong()); done() } }
+    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Go on") {
+        val now = clock.value + ahead
+        if (now < hold) ahead += hold - now else if (leftAt == null) leftAt = clock.value
+    }) {
         Canvas(Modifier.fillMaxSize()) {
-            // The last frame holds until the view model moves on, so nothing flickers back.
-            val total = if (short) BossIntros.SHORT_MS else intro.fullMs
-            val real = clock.value.coerceAtMost(total.toFloat())
+            // Everything in, it holds there, still breathing, until the tap that sends it away.
+            val live = clock.value + ahead
+            val real = leftAt?.let { (hold + clock.value - it).coerceAtMost(total.toFloat()) } ?: live.coerceAtMost(hold)
             val t = if (moving) real else stillAt(real, short, total)
-            IntroFrame(this, t, total, title, enemy, intro, short, creature, idle, measurer, gfx, wren, clock.value).draw()
+            IntroFrame(this, t, if (moving) live else t, total, title, enemy, intro, short, creature, idle, measurer, gfx, wren, clock.value).draw()
         }
+        if (leftAt == null) TapCue(hold.toInt(), Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -81,13 +102,14 @@ internal fun stillAt(t: Float, short: Boolean, total: Int): Float = when {
 }
 
 private class IntroFrame(
-    val d: DrawScope, val t: Float, val total: Int, val title: String, val enemy: EnemyDef, val intro: BossIntro, val short: Boolean,
+    /** [t] stops while the card holds; [live] runs on, for what Wren is doing. */
+    val d: DrawScope, val t: Float, val live: Float, val total: Int, val title: String, val enemy: EnemyDef, val intro: BossIntro, val short: Boolean,
     val creature: SvgDoc?, val idle: Float, val measurer: TextMeasurer, val gfx: Gfx, val wren: Source?, val now: Float,
 ) {
     val w = d.size.width; val h = d.size.height
     val slant = minOf(w * 0.05f, h * 0.05f)
     /** 0 while the card plays, just past 1 once it has snapped away, so no panel's edge is left on screen. */
-    val out = Ease.i(ramp(t, (total - (if (short) 250 else BossIntros.OUT_MS)).toFloat(), total.toFloat())) * 1.05f
+    val out = Ease.i(ramp(t, (total - (if (short) BossIntros.SHORT_OUT_MS else BossIntros.OUT_MS)).toFloat(), total.toFloat())) * 1.05f
     val twist = intro.twist
     val calm = twist == IntroTwist.SILENT || twist == IntroTwist.STREAK || twist == IntroTwist.DARK
     val nameAt = when { short -> 0f; twist == IntroTwist.PARLIAMENT -> 1000f; twist == IntroTwist.DARK -> 500f; twist == IntroTwist.STREAK -> 1500f; else -> BossIntros.NAME_AT.toFloat() }
@@ -256,7 +278,7 @@ private class IntroFrame(
     }
 
     private fun DrawScope.wrenPanel() {
-        val at = t - BossIntros.WREN_AT
+        val at = live - BossIntros.WREN_AT
         if (at < 0f) return
         val top = h * 0.71f; val bottom = h * 0.93f; val ph = bottom - top
         val dx = -(1 - Ease.o(ramp(at, 0f, 220f))) * w - out * w
@@ -270,10 +292,10 @@ private class IntroFrame(
                 if (intro.extra == PanelExtra.REFLECTION) {
                     // The lake answers a beat late.
                     g.save(); g.translate(0f, 2 * feet + 6 * s); g.scale(1f, -1f); g.alpha = 0.4f
-                    WrenRig.draw(g, x, feet, s, wren!!, t - 320f, 200f, shadow = false)
+                    WrenRig.draw(g, x, feet, s, wren!!, live - 320f, 200f, shadow = false)
                     g.restore()
                 }
-                WrenRig.draw(g, x, feet, s, wren!!, t, 200f)
+                WrenRig.draw(g, x, feet, s, wren!!, live, 200f)
             }
             when (intro.extra) {
                 PanelExtra.MUD -> {

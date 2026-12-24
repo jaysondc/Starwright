@@ -43,10 +43,11 @@ data class BossIntro(val eyes: Eyes, val clip: String?, val color: Long, val twi
 
 object BossIntros {
     const val FULL_MS = 3000
-    /** Once a boss has been met, its intro is only this long. */
+    /** Once a boss has been met, its intro comes in this fast. Either version then stays until it's tapped away. */
     const val SHORT_MS = 1000
     /** The panels snap away over the last of it. */
     const val OUT_MS = 400
+    const val SHORT_OUT_MS = 250
 
     // When each part of the full version starts.
     const val WHOLE_AT = 800
@@ -93,6 +94,4 @@ object BossIntros {
 
     /** Marks a boss as met among the scenes remembered in a save. */
     fun metKey(enemyId: String) = "met:$enemyId"
-
-    fun lengthMs(enemy: EnemyDef, short: Boolean): Int? = of(enemy)?.let { if (short) SHORT_MS else it.fullMs }
 }

@@ -1,6 +1,14 @@
 package com.starwright.game.ui.battle
 
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.core.Animatable
 import com.starwright.game.ui.battle.fx.FxAnchors
 import androidx.compose.animation.core.LinearEasing
@@ -28,8 +36,19 @@ import com.starwright.game.ui.Scene
 import com.starwright.game.ui.SceneKind
 import com.starwright.game.ui.theme.Palette
 
-/** How long an elite, required fight or guardian's title card holds once it is in, before it fades. */
-internal const val MAJOR_TITLE_HOLD_MS = 3200L
+/** "Tap to go on", fading in [afterMs] after a card that waits for the player appears. */
+@Composable
+internal fun TapCue(afterMs: Int, modifier: Modifier = Modifier) {
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(afterMs.toLong()); shown.animateTo(1f, tween(400)) }
+    val pulse by rememberInfiniteTransition(label = "cue").animateFloat(0.65f, 1f, infiniteRepeatable(tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "p")
+    androidx.compose.material3.Text(
+        "Tap to go on", color = Palette.GoldPale, fontFamily = com.starwright.game.ui.theme.Fonts.heading,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 15.sp,
+        modifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 14.dp).graphicsLayer { alpha = shown.value * pulse }
+            .background(Palette.Night.copy(alpha = 0.7f), CircleShape).padding(horizontal = 16.dp, vertical = 6.dp),
+    )
+}
 
 /** The story beats around a battle: title card, dialogue, the dark of defeat, and running away. */
 @Composable

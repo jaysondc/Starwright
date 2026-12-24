@@ -5,6 +5,9 @@ import kotlin.random.Random
 /** The worst the foe's next move can do, after everything protecting Wren. */
 data class Forecast(val move: EnemyMove, val hits: Int, val damage: Int, val knockout: Boolean, val heavy: Boolean, val powered: Boolean)
 
+/** The least and most each hit of a move can take, after everything that scales it and everything on Wren but her Ward. */
+data class IncomingHits(val low: List<Int>, val high: List<Int>)
+
 /** Wren's call before a dangerous turn. The intent badge keeps the numbers; this only says to look at it. */
 object Warnings {
     /** A turn is heavy when it could take this share of Wren's max HP, or this share of the HP she has left. */

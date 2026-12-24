@@ -8,8 +8,8 @@ import org.junit.Test
 class ChestTest {
     @Test fun oneHomeForEachPiece() {
         val charms = tentCharms(emptySet())
-        assertEquals(Items.potions.toSet() + Item.BLANK_PAGE, Items.campaignItems.toSet())
-        assertEquals(4, Items.campaignItems.size)
+        assertEquals(Item.entries.toSet(), Items.campaignItems.toSet())
+        assertEquals(Item.entries.size, Items.campaignItems.size)
         assertEquals(Charms.campaignGear.filterNot { it.familiar || it in Charms.upgrades.values }.toSet(), charms.toSet())
         assertEquals(charms.size, charms.distinct().size)
     }

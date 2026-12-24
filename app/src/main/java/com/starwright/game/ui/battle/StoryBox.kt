@@ -1,5 +1,9 @@
 package com.starwright.game.ui.battle
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -465,7 +469,7 @@ private fun WayOn(scene: Scene, onClick: () -> Unit) {
 
 /**
  * The card before a fight: night closes in, the foe's name is written across it, and the stage opens. Elites, required
- * fights and guardians also show themselves, ringed by orbits, for long enough to read.
+ * fights and guardians also show themselves, ringed by orbits, and stay until they're tapped away.
  */
 @Composable
 internal fun TitleCard(title: String, enemy: EnemyDef, onSkip: () -> Unit) {
@@ -474,13 +478,15 @@ internal fun TitleCard(title: String, enemy: EnemyDef, onSkip: () -> Unit) {
     val card = remember { Animatable(0f) }
     val clock = rememberFrameClock()
     val full = LocalTileSettings.current.motion == TileMotion.FULL
+    var leaving by remember { mutableStateOf(false) }
+    val done by rememberUpdatedState(onSkip)
     LaunchedEffect(Unit) {
         card.animateTo(1f, tween(700, easing = LinearOutSlowInEasing))
         if (major) {
-            // Held long enough to read the name and blurb; the view model's beat ends the card.
-            delay(MAJOR_TITLE_HOLD_MS)
-            card.animateTo(0f, tween(300))
-            curtain.animateTo(0f, tween(400))
+            snapshotFlow { leaving }.first { it }
+            card.animateTo(0f, tween(180))
+            curtain.animateTo(0f, tween(220))
+            done()
         } else curtain.animateTo(0.45f, tween(900))
     }
     val hue = if (major) Palette.Rose else Palette.Teal
@@ -492,9 +498,10 @@ internal fun TitleCard(title: String, enemy: EnemyDef, onSkip: () -> Unit) {
                 val tw = 0.5f + 0.5f * sin((if (full) clock.value else 0f) * 0.002f + i * 1.7f)
                 drawCircle(Palette.GoldPale.copy(alpha = a * (0.15f + 0.45f * tw)), (0.6f + hash(i, 31)).dp.toPx(), Offset(hash(i, 11) * size.width, hash(i, 23) * size.height))
             }
-        }.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Go on", onClick = onSkip),
+        }.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Go on") { if (major) leaving = true else onSkip() },
         contentAlignment = Alignment.Center,
     ) {
+        if (major && !leaving) TapCue(900, Modifier.align(Alignment.BottomCenter))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(horizontal = 28.dp).widthIn(max = 520.dp).graphicsLayer { alpha = card.value; translationY = (1 - card.value) * 28.dp.toPx() },

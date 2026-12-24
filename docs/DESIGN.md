@@ -28,8 +28,9 @@ star-cartographer. Every word Wren spells strikes the Hollow-touched creatures g
 - **Turn:** Cast → the word's letters lift off the board and become Wren's attack → contact effects resolve, survivors fall in column order, and new tiles fill from above → the enemy takes
   its move.
 - **Enemy intent:** a one-line pill under the enemy's health bar: a 26 dp move badge (a unique icon per move kind,
-  filled in its family colour), the attack name, and a number chip (rose when it hits Wren; "×2" after a Wind Up, "½"
-  under a Moon; Frozen replaces the move). The Compass adds a small badge for the move after next. Enemies repeat
+  filled in its family colour), the attack name, and a number chip (rose when it hits Wren; the
+  damage as it would land now, Wind Up, Moon and Guard included, Ward aside; Frozen replaces the move). Selecting a valid word
+  previews its defense and phase change. The Compass adds a small badge for the move after next. Enemies repeat
   their moves in order. A hazard move names how many tiles it will hit, not which ones (see Hazards).
 - **Statuses** are round badges in six families, one hue each: hurts over time (rose: Scorched, Barbs, Blighted,
   burning), holds back (lilac: Muted, Dazed, Hushed, Pilfered, Babble), cold (ice: Chilled, Frozen, Rimed), guard
@@ -176,8 +177,8 @@ Selection, casts and refills remain visible in every mode.
 
 Expeditions track battle outcomes across chapters, independently for each campaign save. Chapter 1 is exempt.
 Chapter 2 can build history. Damage changes begin in chapter 3. Existing campaigns and Act-ready seeds
-start at zero with no invented outcomes. Hold the next move to see an active bonus. Move descriptions
-and the compact intent chip still show base values.
+start at zero with no invented outcomes. Hold the next move to see an active bonus. The card separates the base move, the hit as it would land before Ward, and existing ticks.
+The chip uses the same hit calculation as combat.
 
 - Each win records remaining HP as a whole percentage, rounded down. If Wren used Dewdrops, use the
   lower of the finishing HP and the lowest HP immediately before drinking one. A defeat records zero,
@@ -192,7 +193,7 @@ and the compact intent chip still show base values.
   Round down added HP. Each hit has a 50% max-HP ceiling. Echo, tile costs, ongoing damage,
   enemy healing, move timing, hazard counts and durations keep their own rules.
 
-See [the Act III study](ACT3_STUDY.md) for the paired playthrough test.
+See [campaign balance](CAMPAIGN_BALANCE.md) for the full route and [the Act III study](ACT3_STUDY.md) for the paired playthrough test.
 
 ### Hazards
 
@@ -231,7 +232,7 @@ shortens timed hazards other than Lure, whose countdown tracks its price.
 - Chapter 28's Index Golem blocks direct damage from words under five letters on turns 1–3.
   Short words still cycle tiles and trigger celestial effects. Qu counts as two letters.
 
-**Lasting damage queues.** Star poison and bleed add turns when repeated (up to six) instead of refreshing.
+**Lasting damage queues.** Each Star in a cast queues its own dose. Star poison and bleed add turns when repeated (up to six) instead of refreshing.
 Wren has two ailments of her own. **Venom** deals the same damage every turn and queues the same way.
 A **Wound** grows by 2 each turn until she spends a shining tile. Ward soaks both, Lantern Oil cures both,
 and neither can knock her out.
@@ -267,19 +268,22 @@ including zero. Powered hits use a third of that rate.
 
 ### Items
 
-All four campaign supplies travel automatically, including on resumed guardian expeditions.
+All seven campaign supplies travel automatically, including on resumed guardian expeditions.
 The tent shows stock and discovery state. Hold a supply for details. The battle bar shows
-the three potions and adds Blank Page while one is available. Multiple potions can be used
-per turn. A second Ember Vial cannot stack with an active one.
+the three potions and any stocked specials. Multiple potions can be used per turn.
+A second Ember Vial cannot stack with an active one. The four specials share one use per turn.
 
 | Item | Effect | Carry |
 |---|---|---|
 | Dewdrop | Restores 8 HP before healing bonuses | 10 |
 | Ember Vial | Next word +25% damage | 10 |
 | Lantern Oil | Clears Wren's ailments and all unsealed tile hazards | 10 |
-| Blank Page | Forges an Aurora on a plain tile you pick. Can drop from the Night Mother | 2 |
+| Starseed | Forges a Star on an unlit tile. First drops in chapter 4 | 10 |
+| Clarity Salt | Clears ailments and prevents new ones this turn, even during Mute. Chapter 5 | 10 |
+| Quiet Bell | Skips the next move or halves a Steadfast foe’s first hit. Chapter 13 | 10 |
+| Blank Page | Forges an Aurora on an unlit tile. Chapter 20 | 2 |
 
-Starseed, Clarity Salt and Quiet Bell remain for legacy battles. New departures use the campaign drop table.
+In Dawn, regulars can drop Starseed, veterans and mid-bosses Salt, elites Bell, and guardians Bell or Page.
 Drops enter inventory on victory, so skipping
 the walk never loses loot. On the trail the items fall from the foe and move to Wren as she walks.
 
@@ -611,7 +615,7 @@ Dialogue points to the current speaker, including during major encounters.
 
 | Move | Effect |
 |---|---|
-| Wind Up | Nothing now; its next attack deals double (the intent shows "×2") |
+| Wind Up | Nothing now; its next attack deals double (the intent shows the doubled damage) |
 | Scorch N (+dmg) | Wren is Scorched: N at the start of her turn, then it halves. Ward soaks it; it can't knock her out |
 | Daze · dmg | Hits, and Wren's next word deals 40% less |
 | Mend N | Heals itself N |
@@ -633,7 +637,7 @@ enrage +50%, echo added, a shrugged-off skip halves the first hit, then Thimble 
 ailments (Scorch, Daze, Mute), Barbs, the enemy's stage, tide, deafness, Thick Hide, Echo, a hush or chill on its
 next move, and anything it has stolen show as chips in the top bar, which scrolls sideways when they don't all fit.
 
-Each battle opens with a title card (an elite's holds 3.2 seconds and can be tapped through; a boss gets an intro instead; or, walking on along the same strip, the walk) and a short dialogue scene, and
+Each battle opens with a title card (an elite's stays until it's tapped away; a boss gets an intro instead, which stays too; or, walking on along the same strip, the walk) and a short dialogue scene, and
 closes with a victory or defeat scene. The top bar stays live under the dialogue, so Map, debug and help work mid-scene.
 
 **Story box** (`ui/battle/StoryBox.kt`). A scrap of Wren's star chart, hung from the foot of the stage. On a phone on its
@@ -682,10 +686,11 @@ a fight and saves nothing.
 heard only at the end: closing the app partway starts it again. With animations off each moment is a still. Debug → Story scenes plays it too.
 
 **Boss intros and killing blows.** `BossIntros.kt` has a row for each of the 30 bosses: where its eyes are, Wren's pose, the colour and any twist.
-An intro runs 3 seconds at most, and 1 second once the boss has been met (saved as `met:<id>` in `heard`). Test battles always play it in full.
-`KillingBlows.plan` in `KillingBlow.kt` decides what a finishing word gets: a cut-in with Wren's eyes and her line, a silence with her back turned, then
-a white hit, or soft light for the Night Mother, Falling Star and Hollow. It adds 1.5 seconds at most and a tap skips it. With animations off, both show still frames.
+An intro comes in over 3 seconds at most, or 1 second once the boss has been met (saved as `met:<id>` in `heard`), then stays until it is tapped away. Test battles always play it in full.
+`KillingBlows.plan` in `KillingBlow.kt` decides what a finishing word gets: a three-second cut-in with Wren's eyes and her line, a silence, then
+a white hit, or soft light for the Night Mother, Falling Star and Hollow. It adds 4 seconds at most and a tap skips it. With animations off, both show still frames.
 
+Landmarks on the roads stand well over the fighters, who are drawn about 110 strip units tall.
 All 30 chapters use individual painted roads with smoke ahead of the current stop. The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
 stop along it. Every win lights a fishing boat's lamp on the horizon, and beating the Lampless King wakes the
 lighthouse, its beam sweeping the shore. The strip and enemy portraits use the native SVG renderer in `ui/art/svg/SvgArt.kt`.
@@ -740,17 +745,22 @@ the painted strip runs out and the foe no longer stands at its stop.
 - Tiles: spring pop, ring of light and a haptic tick on select; slide to their places in a shuffle preview and home again (the preview is a sketch:
   dashed tiles on a darker sheet, a little smaller, labelled "Preview"); only new tile identities drop in when refilled.
   Reopening a settled grid places each tile at its saved position, including selected letters.
-- A valid word triggers a chime, a check mark and a line from Wren. HP changes only on impact.
+- A valid word triggers a firm vibration (a double one from Brilliant up), its highlight and a line from Wren. HP changes only on impact.
+- **Haptics** (`ui/battle/Haptics.kt`): every cast is felt, timed from the same phases it is drawn by. Letters that land one by one each
+  tap, the last hardest; a single hit is one long push; the drill, the beam, the falling sun and the black hole rumble until their blow.
+- **Attack variety**: `rollForm` picks one of a tier's three attacks at random; the one that tier played last is half as likely.
+- **Companions take their own turn** (`BattleEngine.enemyTurnSteps`, `fx/AidFx.kt`): the enemy's move lands and is read out first, then the
+  companion appears, marks the tiles it will change, and changes them. Lantern Oil plays the same way, lighting each tile in turn.
 - **Battle pacing** (`ui/battle/Pacing.kt`): the enemy's turn is a queue. Announce (its badge and attack name, held
-  1.2 s) → the move plays → hits (one number per hit, 380 ms apart, then the total) → statuses (one word and badge at a
-  time, 600 ms apart) → settle (the next intent fades in only once the queue is empty). Each line holds for
+  1.2 s) → the move plays → hits (what was blocked or prevented first, then the HP lost, then each ailment by name) → statuses (one word and badge at a
+  time, 600 ms apart) → settle (the companion's turn if it has one, then the next intent fades in only once the queue is empty). Each line holds for
   max(0.9 s, 350 ms + 45 ms per character). Wren's numbers read on the left, the enemy's on the right. Settings →
-  Battle pace scales every hold: Relaxed ×1.4, Standard, Brisk ×0.6. A tap on the stage during the enemy's turn skips
+  Battle pace scales every hold: Relaxed ×1.4 (the default), Standard, Brisk ×0.6. A tap on the stage during the enemy's turn skips
   to the settled board.
   Graded finishes slow the impact and display VANQUISHED or DECIMATED.
 - **Wren** is drawn by a rig (`ui/art/wren/`, ported from the Wren animation sheet): composed at rest (open, bright
   eyes and a level mouth; the real smile is saved for victory), she dances when she casts strong words. Her idle
-  follows her health (Composed above 60%, Strained, then Fading under 30%, crossfading) until the fight is won, when
+  follows her health (Composed, Strained under 35%, then Fading under 25%, crossfading) until the fight is won, when
   she settles into a pleased idle however low she got, and a word being spelled gathers light by its tier. Casts end
   with her standing tall and smiling, never sinking to a knee. Each tier has its own cast, in gather, charge, release and impact phases the game waits
   on: Glance (Plain), Bearing (Bright), Meridian (Brilliant), Solstice (Radiant), Ecliptic (Stellar) and Zenith
@@ -806,7 +816,7 @@ the painted strip runs out and the foe no longer stands at its stop.
   above it when there's room.
 - Enemies wind up and lunge for strikes, send hazard motes to the tiles they target, shield up to brace, and
   drain Wren with a stream for siphons.
-- Health states: Wren slumps and her star dims below 60%, with a heartbeat vignette below 30%. Enemies crack and leak
+- Health states: Wren slumps and her star dims below 35%, with a heartbeat vignette below 30%. Enemies crack and leak
   light below 60%, and flicker and shed motes below 30%. Defeated enemies dissolve into a rising star.
 
 ## Debug (debug builds only)

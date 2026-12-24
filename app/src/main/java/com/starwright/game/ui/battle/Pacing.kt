@@ -6,6 +6,7 @@ import com.starwright.game.logic.Enemies
 import com.starwright.game.logic.EnemyEvent
 import com.starwright.game.logic.EnemyMove
 import com.starwright.game.logic.StrikeEvent
+import com.starwright.game.logic.StarKind
 import com.starwright.game.ui.theme.Palette
 
 /** How fast a battle reads. Every hold and gap in [Pacing] is multiplied by [factor]; animations keep their speed. */
@@ -34,14 +35,13 @@ data class Beat(
 /**
  * A turn's events as a queue, so they're read one at a time instead of landing together:
  * 1. Announce: the enemy's move banner (icon and name) shows before anything lands.
- * 2. Hit: one number per hit, then the total.
+ * 2. Hit: what was blocked, then the HP actually lost.
  * 3. Afflict: each status word in turn.
  * 4. Settle: the next intent fades in only once the queue is empty.
  * Inside a lane each beat starts [STAGGER_MS] after the one before, and holds for its read time.
  */
 object Pacing {
     const val ANNOUNCE_MS = 1200
-    const val HIT_GAP_MS = 380
     const val STAGGER_MS = 600
     const val FADE_MS = 150
 
@@ -56,28 +56,41 @@ object Pacing {
         val f = speed.factor
         val hero = mutableListOf<Beat>()
         val foe = mutableListOf<Beat>()
-        fun add(list: MutableList<Beat>, text: String, color: Color, badge: Pair<Glyph, StatusFamily>? = null, gap: Int = STAGGER_MS) {
-            val start = list.lastOrNull()?.let { it.startMs + (gap * f).toInt() } ?: 0
+        fun add(list: MutableList<Beat>, text: String, color: Color, badge: Pair<Glyph, StatusFamily>? = null) {
+            val start = list.lastOrNull()?.let { it.startMs + (STAGGER_MS * f).toInt() } ?: 0
             list += Beat(text, color, if (list === hero) Lane.HERO else Lane.ENEMY, start, (readMs(text) * f).toInt(), badge)
         }
-        // Each hit gets its own number, then the total after the ward.
-        val multi = event.protectedDamage == 0 && event.hits.size > 1 && event.hits.any { it > 0 }
-        if (multi) event.hits.forEach { add(hero, "−$it", Palette.Rose, gap = HIT_GAP_MS) }
-        val hurt = event.damage + event.scorchTaken
-        if (hurt > 0) add(hero, "♥ −$hurt" + if (multi) " total" else "", Palette.Rose)
-        if (event.absorbed > 0) add(hero, "${event.absorbed} blocked", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
-        if (event.protectedDamage > 0) add(hero, "${event.protectedDamage} prevented", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
+        // What her defences stopped comes first, and a blocked blow never flashes red.
+        val shield = StatusFamily.GUARD.color
+        val wardBadge = Glyph.WARD to StatusFamily.GUARD
+        val blocked = event.absorbed + event.wardOnTicks
+        if (blocked > 0) add(hero, "$blocked blocked", shield, wardBadge)
+        val prevented = event.protectedDamage + event.protectedTicks
+        if (prevented > 0) add(hero, "$prevented prevented", shield, wardBadge)
+        if (event.damage > 0) {
+            val label = when {
+                event.moonlit && event.weakenedHit -> "Moon + weak"
+                event.moonlit -> "Moon"
+                event.weakenedHit -> "Weakened"
+                event.hits.size > 1 -> "Flurry"
+                else -> "♥"
+            }
+            add(hero, "$label −${event.damage}", Palette.Rose)
+        }
+        if (event.bloomHeal > 0) add(hero, "Pip +${event.bloomHeal}", Palette.Mint)
         status(event)?.let { (word, badge) ->
             if (self(move)) add(foe, word, badge.second.color, badge) else add(hero, word, badge.second.color, badge)
         }
         // Lost turns are said outright: the enemy is about to move again.
         if (event.stunned > 0) add(hero, if (event.stunned > 1) "${event.stunned} turns lost" else "Turn lost", StatusFamily.HOLD.color)
+        if (event.scorchTaken > 0) add(hero, "Scorch −${event.scorchTaken}", Palette.Rose, Glyph.SCORCHED to StatusFamily.HURT)
         if (event.venomTaken > 0) add(hero, "Venom −${event.venomTaken}", Palette.Rose, Glyph.VENOM to StatusFamily.HURT)
         if (event.woundTaken > 0) add(hero, "Wound −${event.woundTaken}", Palette.Rose, Glyph.WOUND to StatusFamily.HURT)
         if (event.hexTaken > 0) add(hero, "Hex due −${event.hexTaken}", Palette.Rose, Glyph.HEX to StatusFamily.HURT)
+        if (event.spared) add(hero, "Ailments stop at 1 HP", shield)
         if (event.fireHeld) add(hero, "Star holds the fire", StatusFamily.MEND.color, Glyph.WILDFIRE to StatusFamily.MEND)
-        if (event.cleansedHazards > 0) add(hero, "Cleansed ×${event.cleansedHazards}", StatusFamily.MEND.color, Glyph.WARD to StatusFamily.MEND)
-        if (event.burned > 0) add(foe, "−${event.burned}", Palette.Rose, Glyph.SCORCHED to StatusFamily.HURT)
+        if (event.burned > 0) add(foe, "${event.lingeringSources.joinToString(" + ")} −${event.burned}", Palette.Rose)
+        if (event.retaliation > 0) add(foe, "Pip −${event.retaliation}", Palette.Rose)
         if (event.healed > 0) add(foe, "♥ +${event.healed}", Palette.Mint)
         return hero + foe
     }
@@ -90,7 +103,11 @@ object Pacing {
             val start = out.lastOrNull { it.lane == lane }?.let { it.startMs + (STAGGER_MS * f).toInt() } ?: 0
             out += Beat(text, color, lane, start, (readMs(text) * f).toInt(), badge)
         }
-        if (event.thornDamage > 0) add("♥ −${event.thornDamage}", Palette.Rose)
+        val source = event.costSources.joinToString(" + ").ifEmpty { "♥" }
+        if (event.wardSpent > 0) add("${event.wardSpent} blocked", StatusFamily.GUARD.color)
+        if (event.thornDamage > 0) add("$source −${event.thornDamage}", Palette.Rose)
+        else if (event.costSources.isNotEmpty() && event.wardSpent == 0)
+            add(if (event.letters.any { it.star == StarKind.HALO }) "$source prevented" else "$source · 0 HP lost", StatusFamily.GUARD.color)
         if (event.healed > 0) add("♥ +${event.healed}", Palette.Mint)
         if (event.wardGained > 0) add("+${event.wardGained} ward", StatusFamily.GUARD.color, Glyph.WARD to StatusFamily.GUARD)
         if (event.woundClosed) add("Wound closed", StatusFamily.MEND.color, Glyph.WOUND to StatusFamily.MEND)
@@ -119,7 +136,7 @@ object Pacing {
             is EnemyMove.Barbs -> "Barbs" to (Glyph.BARBS to StatusFamily.HURT)
             is EnemyMove.Brace -> "Braced" to (Glyph.BRACE to StatusFamily.GUARD)
             is EnemyMove.Harden -> "Thick Hide" to (Glyph.THICK_HIDE to StatusFamily.GUARD)
-            EnemyMove.WindUp -> "Wind Up ×2" to (Glyph.WIND_UP to StatusFamily.POWER)
+            EnemyMove.WindUp -> "Wind Up" to (Glyph.WIND_UP to StatusFamily.POWER)
             EnemyMove.Rest -> if (event.frozen) "Frozen" to (Glyph.FROZEN to StatusFamily.COLD) else "Hushed" to (Glyph.HUSHED to StatusFamily.HOLD)
             is EnemyMove.Venom -> "Envenomed" to (Glyph.VENOM to StatusFamily.HURT)
             is EnemyMove.Wound -> "Wounded" to (Glyph.WOUND to StatusFamily.HURT)
