@@ -132,12 +132,16 @@ Peach is close enough to recognise home. She isn't prepared to come out of Wren'
 > **Narrator**  Peach wriggles out of Wren's sleeve and takes her place, third from the end.  
 > **Narrator**  A small voice from the third light asks if Wren can stay till she falls asleep.  
 > **Wren**  Only if I can lie down.  
-> **Narrator**  For a while, nobody says anything.  
-> **Star-Eater**  There's a hand coming down over Peach.  
+> **Narrator**  For a while, nobody says anything.
+
+**Cutscene · The thumb** · *After the last victory box. Peach blinks, third from the end. The stars at the edge of the sky go out one by one. An enormous hand, very gently, reaches for Peach with finger and thumb. One of Wren's eyes opens.*
+
 > **Wren**  Get your mouth open.  
 > **Star-Eater**  What for?  
-> **Wren**  Bite the thumb.  
-> **Narrator**  CHOMP. Something yelps. The hand pulls back into the dark.  
+> **Wren**  Bite the thumb.
+
+*CHOMP. Something yelps, a long way off. The hand shoots back into the dark. Wren is already up.*
+
 > **Wren**  Oh no you don't. I'm coming after you.
 
 ## Wren in battle

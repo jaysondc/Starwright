@@ -90,20 +90,14 @@ def chapter(number, ids):
             foe, part = m[1].strip(), None
             scenes[ids[key(foe)]] = {}
         elif raw.startswith("## Ending"):
-            part = "ending"
+            part = "cutscene"
         elif raw.startswith("**"):
             label = raw.strip("*")
             starts = {"Entrance": "intro", "Victory": "victory", "Chapter close": "victory", "During battle": "phases",
-                      "Escape": "escape", "Companion arrival": "arrival"}
+                      "Escape": "escape", "Companion arrival": "arrival", "Cutscene": "cutscene"}
             found = next((v for k, v in starts.items() if label.startswith(k)), None)
             if found:
                 part = found
-            elif raw.startswith("**Battlefield-only ending**"):
-                # The words that stand in for the pictures: "Later, at home…" and "Wren is fast asleep…".
-                home, asleep = [t for t in re.findall("“(.+?)”", raw) if t.endswith(".")]
-                lines = scenes[ids[key(foe)]].pop("ending")
-                scenes[ids[key(foe)]]["victory"] += [f"n({quote(home)})"] + lines[:-1] + [f"n({quote(asleep)})", lines[-1]]
-                part = None
         elif raw.startswith(">"):
             if part is None:
                 continue
@@ -114,7 +108,7 @@ def chapter(number, ids):
     if opening:
         next(iter(scenes.values()))["opening"] = opening
     for i, s in scenes.items():
-        assert s.get("intro") and s.get("victory") and "ending" not in s, f"{path.name}: {i} is missing a scene"
+        assert s.get("intro") and s.get("victory"), f"{path.name}: {i} is missing a scene"
     return title, scenes
 
 
@@ -134,7 +128,7 @@ def kotlin(name, label, first, ids):
         for foe, parts in scenes.items():
             seen.add(foe)
             out.append(f'        "{foe}" to EnemyStory(')
-            for part in ("opening", "intro", "phases", "victory", "escape", "arrival"):
+            for part in ("opening", "intro", "phases", "victory", "cutscene", "escape", "arrival"):
                 if part in parts:
                     out += [f"            {part} = listOf("] + [f"                {l}," for l in parts[part]] + ["            ),"]
             out.append("        ),")

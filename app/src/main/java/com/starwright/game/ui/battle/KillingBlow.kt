@@ -52,7 +52,7 @@ data class KillBeat(val moment: KillMoment, val line: String = "")
 
 /** What a finishing word adds around its attack, in ms. The attack itself plays as it always does. */
 data class KillPlan(val cutInMs: Int = 0, val silenceMs: Int = 0, val landing: KillMoment? = null) {
-    val landingMs get() = when (landing) { KillMoment.WHITE -> 70; KillMoment.SOFT_LIGHT -> 500; else -> 0 }
+    val landingMs get() = when (landing) { KillMoment.WHITE -> KillingBlows.WHITE_MS; KillMoment.SOFT_LIGHT -> 500; else -> 0 }
     val totalMs get() = cutInMs + silenceMs + landingMs
 }
 
@@ -60,6 +60,8 @@ object KillingBlows {
     /** Long enough to take her in and read her line. A tap moves on. */
     const val CUT_IN_MS = 3000
     const val SILENCE_MS = 400
+    /** Full white for a third of it, then out. Any shorter and it's gone before the eye has it. */
+    const val WHITE_MS = 300
 
     /** These three aren't blasted: the light comes up softly instead of flashing. */
     val gentle = setOf("night_mother", "falling_star", "hollow")
@@ -117,6 +119,8 @@ internal fun KillingBlow(beat: KillBeat, anchors: FxAnchors, onSkip: () -> Unit)
     val clock = rememberSceneClock(beat, still = if (beat.moment == KillMoment.CUT_IN) 250f else 0f)
     val measurer = rememberTextMeasurer()
     val gfx = remember { Gfx() }
+    val buzzer = rememberBuzzer()
+    LaunchedEffect(beat) { if (beat.moment == KillMoment.WHITE) buzzer.play(HitHaptics.FINISH) }
     Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onSkip)) {
         Canvas(Modifier.fillMaxSize()) {
             val t = clock.value
@@ -124,7 +128,7 @@ internal fun KillingBlow(beat: KillBeat, anchors: FxAnchors, onSkip: () -> Unit)
             when (beat.moment) {
                 KillMoment.CUT_IN -> cutIn(beat.line, t, scene, gfx, measurer)
                 KillMoment.SILENCE -> Unit
-                KillMoment.WHITE -> drawRect(Color.White.copy(alpha = 0.9f), scene.topLeft, scene.size)
+                KillMoment.WHITE -> drawRect(Color.White.copy(alpha = ((KillingBlows.WHITE_MS - t) / (KillingBlows.WHITE_MS * 2f / 3f)).coerceIn(0f, 1f)), scene.topLeft, scene.size)
                 KillMoment.SOFT_LIGHT -> {
                     val p = (t / 500f).coerceIn(0f, 1f)
                     val r = anchors.enemySize * (0.5f + 0.7f * p)

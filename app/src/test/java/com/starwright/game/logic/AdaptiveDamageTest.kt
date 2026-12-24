@@ -133,4 +133,37 @@ class AdaptiveDamageTest {
         val abandoned = retry.abandon(retry.start)
         assertEquals(retry.history.adaptive, abandoned.history.adaptive)
     }
+
+    @Test fun switchedOffItAddsNothingAndKeepsWhatItLearned() {
+        val on = history(100, 40); val off = on.copy(enabled = false)
+        assertEquals(200, on.active(21)); assertEquals(0, off.active(21))
+        assertEquals(off, off.record(21, won(1)))
+        assertEquals(on, off.copy(enabled = true))
+    }
+
+    @Test fun theSettingReachesAPausedFightAndIsSaved() {
+        val start = Playtest.ready(3)
+        val map = start.copy(history = start.history.copy(adaptive = history(100, 40)))
+        val run = map.prepare(21).depart(map.preselect(), random)
+        val live = CampaignSave.Active(run, run.start!!, paused = true)
+        assertEquals(200, live.battle!!.damageBonusFifths)
+        val off = live.withAdaptive(false) as CampaignSave.Active
+        assertEquals(0, off.battle!!.damageBonusFifths)
+        val saved = ExpeditionSave.decode(ExpeditionSave.encode(off)) as CampaignSave.Active
+        assertEquals(false, saved.run.history.adaptive.enabled)
+        assertEquals(200, (saved.withAdaptive(true) as CampaignSave.Active).battle!!.damageBonusFifths)
+        // Every save from before the setting has it on.
+        val old = ExpeditionSave.encode(map)
+        assertEquals(false, old.contains("adaptiveOff"))
+        assertEquals(true, (ExpeditionSave.decode(old) as CampaignSave.MapState).history.adaptive.enabled)
+    }
+
+    @Test fun forecastsCountTheBonusAndGiveOneOffsToTheAttackTheyLandOn() {
+        val bare = base.copy(guard = 0)
+        assertEquals(listOf(10), BattleEngine.incoming(bare, EnemyMove.Strike(10, 10))!!.low)
+        assertEquals(listOf(20), BattleEngine.incoming(bare.copy(damageBonusFifths = 500), EnemyMove.Strike(10, 10))!!.low)
+        val strike = EnemyMove.Strike(10, 10)
+        val ahead = BattleEngine.incoming(bare, listOf(strike, EnemyMove.WindUp, strike, strike)).map { it?.low }
+        assertEquals(listOf(listOf(10), null, listOf(20), listOf(10)), ahead)
+    }
 }

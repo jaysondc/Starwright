@@ -86,9 +86,17 @@ data class InfoCard(
     val badge: Pair<com.starwright.game.ui.battle.Glyph, com.starwright.game.ui.battle.StatusFamily>? = null,
 ) {
     val glossary: List<Keyword>
-        get() = (lines + listOfNotNull(then)).flatMap { Markup.keywords(it) }.distinct().filter { it != subject && it.definition != null }
+        get() = (lines + listOfNotNull(then)).flatMap { Markup.keywords(it) }.distinct()
+            .filter { it != subject && it.definition != null && !explained(it) }
             // The most specific terms first; Power, the most basic, last.
             .sortedBy { it == Keyword.POWER }.take(MAX_GLOSSARY)
+
+    /** A line that opens with a term and a colon already says what it means here, so the glossary leaves it out. */
+    private fun explained(keyword: Keyword) = lines.any { line ->
+        line.startsWith("{") && Markup.keywords(line).firstOrNull() == keyword && line.substringAfter('}').trimStart().let { rest ->
+            ':' in rest && rest.substringBefore(':').length <= 14
+        }
+    }
 
     val icon get() = badge ?: subject?.glyph
 

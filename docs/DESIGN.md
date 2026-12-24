@@ -177,8 +177,9 @@ Selection, casts and refills remain visible in every mode.
 
 Expeditions track battle outcomes across chapters, independently for each campaign save. Chapter 1 is exempt.
 Chapter 2 can build history. Damage changes begin in chapter 3. Existing campaigns and Act-ready seeds
-start at zero with no invented outcomes. Hold the next move to see an active bonus. The card separates the base move, the hit as it would land before Ward, and existing ticks.
-The chip uses the same hit calculation as combat.
+start at zero with no invented outcomes. Attack hints show one number, the hit as it would land before Ward, with the bonus already in it;
+they never mention scaling. Only the battle debug panel shows the rate. The chip uses the same hit calculation as combat.
+Settings → Adaptive difficulty turns it off: hits go back to their base numbers at once, and new results stop counting until it is on again.
 
 - Each win records remaining HP as a whole percentage, rounded down. If Wren used Dewdrops, use the
   lower of the finishing HP and the lowest HP immediately before drinking one. A defeat records zero,
@@ -674,7 +675,8 @@ to rebuild `StoryDusk.kt`, `StoryMidnight.kt` and `StoryDawn.kt` (`--check` only
 mismatch). Lines shared by every foe are in `Story.kt`, from `STORY_PLAYBACK.md`: one line on a loss or a retreat, never
 the same twice running, and a short box in place of the entrance on a retry. The opening and each companion's arrival
 play once and are saved as `heard`; replays keep the regular scenes and the ending. The new star stays overhead while it
-talks. The opening is a drawn cutscene; the ending is the text-only version until its own is drawn.
+talks. A boss's `cutscene` lines are
+shown only by its drawn cutscene; skipping the dialogue never skips the cutscene.
 
 **Wren in battle.** One bubble: a warning, then her thought about the word being spelled, then a reaction. The same tool turns each
 chapter's "Wren in battle" table into `ReactionLines.kt`; a cue it can't match stops it. `Warnings.kt` plays the foe's next turn on a copy
@@ -684,6 +686,10 @@ a fight and saves nothing.
 **The opening.** `ui/cutscene/Opening.kt` holds the shots, camera and captions on one 31-second timeline; the words come from chapter 1's script, in order.
 `Bedroom.kt` draws the room in code around a 360-wide stage, so any screen shape is filled. A tap goes to the next moment, Skip ends it, and it is saved as
 heard only at the end: closing the app partway starts it again. With animations off each moment is a still. Debug → Story scenes plays it too.
+
+**The other cutscenes.** `Player.kt` plays all four: one clock, captions that name the speaker, taps, Skip, vibration cues and stills. `Cutscene` in
+`logic/Story.kt` says which boss each follows. `Catch.kt` (chapter 25, 13 s) comes before the victory lines; `Thumb.kt` (29, 16 s) and `Ending.kt`
+(30, 38 s) come after them. Every shot keeps what matters inside a 360 × 520 middle, so it fits any screen. They play on every win.
 
 **Boss intros and killing blows.** `BossIntros.kt` has a row for each of the 30 bosses: where its eyes are, Wren's pose, the colour and any twist.
 An intro comes in over 3 seconds at most, or 1 second once the boss has been met (saved as `met:<id>` in `heard`), then stays until it is tapped away. Test battles always play it in full.
@@ -748,6 +754,9 @@ the painted strip runs out and the foe no longer stands at its stop.
 - A valid word triggers a firm vibration (a double one from Brilliant up), its highlight and a line from Wren. HP changes only on impact.
 - **Haptics** (`ui/battle/Haptics.kt`): every cast is felt, timed from the same phases it is drawn by. Letters that land one by one each
   tap, the last hardest; a single hit is one long push; the drill, the beam, the falling sun and the black hole rumble until their blow.
+  Enemy hits push harder the more of Wren's health they take, and a fully blocked one is a dull knock. Hazards crackle as they land and sting
+  when they cost health. The killing blow's flash has its own. They play as media vibration, so the phone's touch feedback setting doesn't
+  silence them; Settings → Vibration does, along with every tap.
 - **Attack variety**: `rollForm` picks one of a tier's three attacks at random; the one that tier played last is half as likely.
 - **Companions take their own turn** (`BattleEngine.enemyTurnSteps`, `fx/AidFx.kt`): the enemy's move lands and is read out first, then the
   companion appears, marks the tiles it will change, and changes them. Lantern Oil plays the same way, lighting each tile in turn.
@@ -824,11 +833,14 @@ the painted strip runs out and the foe no longer stands at its stop.
 The title's **Debug** screen is in sections that fold away: **Test battle** (any enemy, picked by act and chapter,
 custom health and boards of 16 or 20 letters, the board size for new battles, story scenes on or off), the
 **Animation tester**, **Progress** and **Reset** (which asks first). Leaving a test battle comes back to it.
+**Cutscenes & vibration** plays each cutscene and each vibration by itself.
 
-In battle, the 🐞 panel has Win, Lose and Invincible up top, then folding sections: **Words by strength** (finds a
+Test battles always have the 🐞 button. Campaign battles have it only after turning on its switch on the Debug screen (off at first).
+
+The 🐞 panel has Win, Lose and Invincible up top, then folding sections: **Words by strength** (finds a
 word on the board for each attack tier, Plain to Supernova, and spells it for you), health, the enemy's next move,
-celestial tiles and hazards (on selected tiles), the board, animations (attacks by tier and celestial tile, enemy moves and
-Wren's clips, none affecting the battle), and scenes, items and charms.
+celestial tiles and hazards (on selected tiles), the board, the adaptive damage rate, finishing blows (each moment, or the whole sequence at any strength), each vibration, animations (attacks by tier and celestial tile, enemy moves and
+Wren's clips, none affecting the battle), and scenes, cutscenes, boss title cards, companion turns, items and charms.
 
 The **Animation tester** runs on a throwaway battle against any enemy: every attack strength, any of the three
 choreographies for each strength (or the battle's random pick), every celestial tile, every star
@@ -838,6 +850,6 @@ fight, and the win and loss. Nothing in it is saved.
 
 ## Later
 
-Act III, sound and music, an offensive-word filter, settings. The full plan (three acts, 135
+Sound and music, an offensive-word filter. The full plan (three acts, 135
 battles, items rework, 40 charms, levels, Run mode and more characters) is in [EXPANSION.md](EXPANSION.md);
 `python3 -I tools/balance_sim.py` re-derives its damage model from the real board rules and word list.

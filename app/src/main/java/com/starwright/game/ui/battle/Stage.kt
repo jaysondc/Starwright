@@ -132,7 +132,7 @@ internal fun placeLine(state: BattleState): String {
 
 /** The battle's top bar: back to the chart (or the debug screen a test battle came from), where you are, and help. */
 @Composable
-internal fun BattleHeader(state: BattleState, onBack: () -> Unit, onDebug: () -> Unit, backLabel: String = "Map") {
+internal fun BattleHeader(state: BattleState, onBack: () -> Unit, onDebug: (() -> Unit)?, backLabel: String = "Map") {
     val info = LocalInfo.current
     Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         // A big pill, easy to hit: the whole 48dp-tall shape is the button.
@@ -158,7 +158,7 @@ internal fun BattleHeader(state: BattleState, onBack: () -> Unit, onDebug: () ->
             Text(placeLine(state) + " · turn ${state.turn}", fontSize = 11.sp, color = Palette.Mist, fontWeight = FontWeight.Bold, maxLines = 1)
         }
         Row(Modifier.widthIn(min = 96.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (BuildConfig.DEBUG) Box(
+            if (BuildConfig.DEBUG && onDebug != null) Box(
                 Modifier.padding(end = 6.dp).size(44.dp).background(Palette.Dusk, CircleShape).clickable(onClick = onDebug),
                 contentAlignment = Alignment.Center,
             ) { Text("🐞", fontSize = 17.sp) }

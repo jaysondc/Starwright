@@ -1089,13 +1089,37 @@ object BattleEngine {
     }
 
     /** What each hit of the current intent would land for, everything counted except Ward, which the player sets against it. */
-    fun incoming(state: BattleState): IncomingHits? {
-        val move = state.nextMove
+    fun incoming(state: BattleState, move: EnemyMove = state.nextMove): IncomingHits? {
         val low = move.rawHits { min, _ -> min }
         if (low.isEmpty()) return null
         val echo = if (state.enemy.id == "black_beacon" && move is EnemyMove.Snuff)
             6 * minOf(move.stars, state.board.tiles.count { it.lit }) else state.echo
         return IncomingHits(defendedHits(state, low, echo), defendedHits(state, move.rawHits { _, max -> max }, echo))
+    }
+
+    /**
+     * [incoming] for each of [moves] in turn, the first being the enemy's next. What lasts one attack (Wind Up, an echo,
+     * a chill) goes to the attack it lands on; a Wind Up along the way doubles the attack after it.
+     */
+    fun incoming(state: BattleState, moves: List<EnemyMove>): List<IncomingHits?> {
+        var at = state
+        return moves.map { move ->
+            incoming(at, move).also { hits ->
+                at = at.copy(
+                    windUp = if (hits != null) false else at.windUp || move == EnemyMove.WindUp,
+                    weakened = at.weakened && hits == null, echo = if (hits != null) 0 else at.echo, echoDelayed = false,
+                    broochUsed = at.broochUsed || hits != null,
+                    moonTurns = (at.moonTurns - 1).coerceAtLeast(0), petrified = false, turn = at.turn + 1,
+                )
+            }
+        }
+    }
+
+    /** What the attacks in [pattern] would each do the next time round, in the pattern's order. */
+    fun patternForecast(state: BattleState, pattern: List<EnemyMove> = state.pattern, from: Int = state.moveIndex % pattern.size): List<IncomingHits?> {
+        val order = pattern.indices.map { (from + it) % pattern.size }
+        val hits = incoming(state, order.map { pattern[it] })
+        return pattern.indices.map { hits[order.indexOf(it)] }
     }
 
     /** The HP the current intent would cost after Ward and protection. The balance bot plans with it; the screen shows [incoming]. */

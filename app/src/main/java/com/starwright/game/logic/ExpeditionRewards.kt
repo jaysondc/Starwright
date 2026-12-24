@@ -50,6 +50,8 @@ data class ExpeditionHistory(
 ) {
     val hero get() = Levels.stats(Levels.levelFor(xp))
 
+    internal fun withAdaptive(on: Boolean) = if (adaptive.enabled == on) this else copy(adaptive = adaptive.copy(enabled = on))
+
     private fun give(charm: Charm?): ExpeditionHistory {
         if (charm == null || charm in owned || Charms.upgrades[charm] in owned) return this
         return copy(owned = Loadout(owned).give(charm).owned)

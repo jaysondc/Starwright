@@ -117,7 +117,7 @@ Wren follows the hand that reached for Peach. Use the Echo portraits and ordinar
 
 ## Ending · The first good night
 
-*Cut from the new constellation to the roof of Wren's house. A faint glow behind the ridge lights the edge of a tile. At the open window below, Wren is pulling the quilt up to her chin.*
+*Plays straight after the last victory box. The lighthouse in the distance, lit, with a moth asleep on the rail. Then the roof of Wren's house. A faint glow behind the ridge lights the edge of a tile. At the open window below, Wren is pulling the quilt up to her chin.*
 
 > **Dottie**  The boat people went to bed hours ago.  
 > **Wren**  And now me. That's two wishes.  
@@ -130,7 +130,7 @@ Wren follows the hand that reached for Peach. Use the Echo portraits and ordinar
 > **Hush**  She's asking if I'm going to eat her wings.  
 > **Wren**  Dottie used to nibble them. Nobody eats anybody till I'm up.
 
-*Inside, the pea vine winds round the window frame. The flowerpot still sits on Growing Sweet Peas. On the chart beside the bed, the three blank spaces now have names.*
+*Inside, the pea vine winds round the window frame. The flowerpot still sits on Growing Sweet Peas. On the chart beside the bed, the three blank spaces now have names. Pip is on the bedpost, eyes shut.*
 
 > **Narrator**  From the rookery, two high notes and one low. Then a very small cheep.  
 > **Hush**  Wren?  
@@ -146,8 +146,6 @@ Wren follows the hand that reached for Peach. Use the Echo portraits and ordinar
 > **Third Star**  Three.
 
 *Fade out.*
-
-**Battlefield-only ending** · After “Most of the time,” use a narrator box reading “Later, at home. Wren is in bed. Hush is tucked behind the roof.” Keep the dialogue above. Before “Three,” add “Wren is fast asleep. The next star finishes for her.” Use the Gloomwisp and Hollow portraits with their new names and a narrator box for the last word.
 
 ## Wren in battle
 

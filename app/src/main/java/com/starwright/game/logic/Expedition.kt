@@ -231,6 +231,8 @@ data class Expedition private constructor(
         require(!battle.temporaryDewdrop || temporaryDewdrop)
     }
 
+    internal fun withAdaptive(on: Boolean): Expedition = copy(history = history.withAdaptive(on))
+
     /** Remembers a one-time story scene. */
     fun hear(scene: String): Expedition = copy(history = history.copy(heard = history.heard + scene))
 

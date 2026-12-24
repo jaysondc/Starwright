@@ -129,6 +129,8 @@ Wren can hear a little voice inside the falling shell. Each fight knocks loose s
 > **Falling Star**  You're so little.  
 > **Wren**  So are you, love. We'll manage.
 
+**Cutscene · The catch** · *Before the victory boxes, in place of the usual dissolve. No dialogue. The shell fills the sky, shedding apples, feathers and hail. Wren puts her staff down and holds out her arms. White, and silence. A Wren-shaped dent with two boots sticking out. The shell floats up and settles as a star. A little light is wrapped round Wren's arm. One apple lands on her head.*
+
 **Victory**
 
 > **Falling Star**  Did I hit you?  

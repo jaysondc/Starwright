@@ -41,6 +41,10 @@ class BedroomState(
     val flown: Float = 0f,
     val quilt: Boolean = true,
     val chartHere: Boolean = true,
+    /** The last night of the story: the vine is up round the window, the lighthouse is lit and Pip is on the bedpost. */
+    val home: Boolean = false,
+    /** How brightly each of the three stars over the sill shines. */
+    val stars: List<Float> = emptyList(),
 )
 
 /**
@@ -154,6 +158,7 @@ object Bedroom {
         glow(138f, 180f, 250f, 0xFFB98AC9.toInt(), 0.26f)
         staff()
         bedBack()
+        if (s.home) pip(s.now)
         pot()
         if (s.flown < 1f) gull(s)
     }
@@ -167,7 +172,9 @@ object Bedroom {
         val land = begin(); land.moveTo(180f, 250f); land.quadTo(205f, 236f, 240f, 238f); land.lineTo(240f, 280f); land.lineTo(172f, 280f); land.close(); fill(land, 0xFF2A2450.toInt())
         // The lighthouse, dark.
         val tower = begin(); tower.moveTo(212f, 239f); tower.lineTo(214f, 214f); tower.lineTo(222f, 214f); tower.lineTo(224f, 239f); tower.close(); fill(tower, 0xFF221D44.toInt())
-        rect(212.5f, 207f, 11f, 7f, 0xFF221D44.toInt()); val cap = begin(); cap.moveTo(211f, 207f); cap.lineTo(218f, 200f); cap.lineTo(225f, 207f); cap.close(); fill(cap, 0xFF221D44.toInt())
+        rect(212.5f, 207f, 11f, 7f, if (s.home) WC.goldPale else 0xFF221D44.toInt()); val cap = begin(); cap.moveTo(211f, 207f); cap.lineTo(218f, 200f); cap.lineTo(225f, 207f); cap.close(); fill(cap, 0xFF221D44.toInt())
+        if (s.home) glow(218f, 210.5f, 30f, WC.gold, 0.6f)
+        s.stars.forEachIndexed { i, a -> val v = STARS[i]; glow(v.x, v.y, 26f, WC.goldPale, 0.55f * a); fill(star4(v.x, v.y, 7.5f + 4 * a, 2.4f + a, 0f), rgba(WC.goldPale, 0.35f + 0.65f * a)) }
         restore()
         // Shutters folded back, and curtains stirring.
         for (side in intArrayOf(-1, 1)) {
@@ -178,6 +185,45 @@ object Bedroom {
             fill(c, 0xE6D9CBE8.toInt()); line(inner - side * 20f, 74f, inner - side * (8f + sway * 0.7f), 258f, LINEN_SHADE, 1.4f)
         }
         rect(26f, 62f, 224f, 9f, OAK_LIGHT)
+        if (s.home) frameVine(s)
+    }
+
+    /** The three stars over the sill, in the order she counts them. */
+    val STARS = listOf(V(104f, 172f), V(138f, 142f), V(172f, 172f))
+
+    /** The pea vine a summer on: out of its pot, up one side of the window and along the top. */
+    private fun Gfx.frameVine(s: BedroomState) {
+        val pts = (0..40).map { i ->
+            val u = i / 40f; val wave = 6 * sin(i * 0.9f)
+            if (u < 0.5f) V(34f + wave, lerp(240f, 66f, u * 2)) else V(lerp(34f, 244f, u * 2 - 1), 64f + wave)
+        }
+        val p = begin(); p.moveTo(84f, 236f); p.quadTo(48f, 252f, pts[0].x, pts[0].y); pts.forEach { p.lineTo(it.x, it.y) }
+        stroke(p, mixHex(STEM, 0xFF1A1530.toInt(), 0.35f), 4.6f); stroke(p, STEM, 3f)
+        for (i in 1..39 step 2) {
+            val v = pts[i]; val side = if (i / 2 % 2 == 0) 1 else -1
+            save(); translate(v.x, v.y); rotate((if (i < 20) 0f else 1.57f) + side * 0.8f + (if (side < 0) PIf else 0f) + 0.08f * sin(s.now * 0.0013f + i))
+            val leaf = begin(); leaf.moveTo(0f, 0f); leaf.quadTo(7f, -7f, 16f, 0f); leaf.quadTo(7f, 7f, 0f, 0f); leaf.close(); fill(leaf, LEAF); line(1f, 0f, 12f, 0f, STEM, 0.8f)
+            restore()
+        }
+        for (i in listOf(6, 14, 23, 30, 37)) flower(pts[i].x, pts[i].y - 2, 5f, 0.5f * i)
+        for (i in listOf(10, 27)) { save(); translate(pts[i].x, pts[i].y); rotate(1.4f); fill(rrect(0f, -3.4f, 21f, 6.8f, 3.4f), POD); restore() }
+    }
+
+    /** Pip, asleep on the bedpost by her pillow. */
+    private fun Gfx.pip(now: Float) {
+        val breath = 0.6f * sin(now * TAU / 2600)
+        save(); translate(329.5f, 342f); scale(1f, 1f + 0.02f * breath)
+        val brown = 0xFF8C6A54.toInt(); val dark = 0xFF6A4D40.toInt(); val pale = 0xFFE9D8C2.toInt()
+        for (x in intArrayOf(-5, 5)) line(x.toFloat(), -2f, x.toFloat(), 3f, 0xFFF0A04B.toInt(), 3f)
+        for (side in intArrayOf(-1, 1)) { val e = begin(); e.moveTo(side * 5f, -36f); e.lineTo(side * 15f, -44f); e.lineTo(side * 15f, -29f); e.close(); fill(e, dark) }
+        fill(ellipse(0f, -20f, 16.5f, 20f), brown); fill(ellipse(0f, -13f, 10.5f, 12f), pale)
+        for (i in 0 until 3) for (j in -1..1) stroke(begin().apply { moveTo(j * 6f - 2.4f, -17f + i * 5); quadTo(j * 6f, -14.4f + i * 5, j * 6f + 2.4f, -17f + i * 5) }, brown, 1.1f)
+        for (side in intArrayOf(-1, 1)) {
+            fill(ellipse(side * 14f, -17f, 5f, 13f), dark); fill(circle(side * 6.4f, -29f, 6.8f), pale)
+            stroke(begin().apply { moveTo(side * 6.4f - 3.6f, -29f); quadTo(side * 6.4f, -25.6f, side * 6.4f + 3.6f, -29f) }, WC.ink, 1.6f)
+        }
+        val b = begin(); b.moveTo(-2.6f, -26f); b.lineTo(2.6f, -26f); b.lineTo(0f, -21.5f); b.close(); fill(b, 0xFFF0A04B.toInt())
+        restore()
     }
 
     /** The empty evening sky. */
@@ -241,7 +287,7 @@ object Bedroom {
         save(); translate(x, y); rotate(rot); WrenRig.draw(this, 0f, 78f * k, k, src, now, 200f, headOnly = true); restore()
     }
 
-    private fun Gfx.sleeve(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float) {
+    internal fun Gfx.sleeve(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float) {
         val p = begin(); p.moveTo(ax, ay); p.quadTo(bx, by, cx, cy); stroke(p, WC.hood, 12f); stroke(p, WC.robe, 10f); fill(circle(cx, cy, 6.4f), WC.skin)
     }
 
@@ -282,7 +328,7 @@ object Bedroom {
                 flowerAt(s).let { flower(it.x, it.y, 6.4f, 0.4f) }
             }
         }
-        drawVine(s)
+        if (!s.home) drawVine(s)
         if (s.covered <= 0.5f) flowerAt(s).let { flower(it.x, it.y, 6.4f, 0.4f) }
     }
 

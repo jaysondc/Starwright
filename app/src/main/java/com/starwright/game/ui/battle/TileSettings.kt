@@ -35,6 +35,10 @@ data class TileSettings(
     val motion: TileMotion = TileMotion.FULL,
     /** How long battle numbers and status words stay up (see [Pacing]). */
     val speed: BattleSpeed = BattleSpeed.RELAXED,
+    /** The game's own vibration: words, casts, hits and hazards (see [HitHaptics]). */
+    val vibration: Boolean = true,
+    /** Enemies hit harder while Wren keeps winning with health to spare (see [com.starwright.game.logic.AdaptiveDamage]). */
+    val adaptive: Boolean = true,
 )
 
 internal val LocalTileSettings = compositionLocalOf { TileSettings() }
@@ -69,10 +73,20 @@ internal fun TileSettingsDialog(save: (TileSettings) -> Unit, dismiss: () -> Uni
         Setting("Battle pace", "How long battle text stays up. Tap the battle to skip it.") {
             ChartToggle(BattleSpeed.entries, draft.speed, { it.label }) { draft = draft.copy(speed = it) }
         }
+        val buzzer = rememberBuzzer(on = true)
+        Setting("Vibration", "Words, hits and hazards you can feel.") {
+            OnOff(draft.vibration) { draft = draft.copy(vibration = it); if (it) buzzer.play(HitHaptics.HIT) }
+        }
+        Setting("Adaptive difficulty", "Enemies hit harder while you keep winning easily.") {
+            OnOff(draft.adaptive) { draft = draft.copy(adaptive = it) }
+        }
         Text("Restore defaults", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally).clickable { draft = TileSettings() }.padding(horizontal = 16.dp, vertical = 14.dp))
     }
 }
+
+@Composable
+private fun OnOff(on: Boolean, onChange: (Boolean) -> Unit) = ChartToggle(listOf(true, false), on, { if (it) "On" else "Off" }, onPick = onChange)
 
 @Composable
 private fun Setting(name: String, note: String, control: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {

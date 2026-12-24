@@ -54,7 +54,7 @@ internal fun TapCue(afterMs: Int, modifier: Modifier = Modifier) {
 @Composable
 fun SceneOverlay(scene: Scene, enemy: EnemyDef, anchors: FxAnchors, onAdvance: () -> Unit, onSkip: () -> Unit, stage: Int = 0, onSkipWalk: () -> Unit = {}, onSkipTitle: () -> Unit = {}, onCutsceneEnd: () -> Unit = {}) {
     when {
-        scene.cutscene -> com.starwright.game.ui.cutscene.OpeningCutscene(onCutsceneEnd)
+        scene.cutscene != null -> com.starwright.game.ui.cutscene.CutscenePlayer(scene.cutscene, onCutsceneEnd)
         // Walking on from the last fight: no title card, the stage stays in view while it pans; a tap skips to the foe.
         scene.kind == SceneKind.INTRO && scene.index < 0 && scene.walk -> Box(
             Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onSkipWalk),

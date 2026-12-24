@@ -91,6 +91,16 @@ sealed interface CampaignSave {
     }
 }
 
+/** Applies the Adaptive difficulty setting, to a fight already under way too. */
+internal fun CampaignSave.withAdaptive(on: Boolean): CampaignSave = when (this) {
+    is CampaignSave.MapState -> copy(history = history.withAdaptive(on))
+    is CampaignSave.Active -> if (run.history.adaptive.enabled == on) this else run.withAdaptive(on).let { next ->
+        copy(run = next, battle = if (run.stage != ExpeditionStage.ENCOUNTER) battle
+            else battle?.copy(damageBonusFifths = next.history.adaptive.active(next.area)))
+    }
+    is CampaignSave.Legacy -> copy(profile = profile.copy(history = profile.history.withAdaptive(on)))
+}
+
 private fun ExpeditionHistory.withLegacyClears(): ExpeditionHistory {
     val wins = stats.defeated.filterValues { it > 0 }.keys
     val cleared = Campaign.original.filter { Campaign.isRelit(it, wins) }.map { it.number }.toSet()

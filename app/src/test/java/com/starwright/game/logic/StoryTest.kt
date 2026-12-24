@@ -11,7 +11,7 @@ import kotlin.random.Random
 class StoryTest {
     private val everyone = (Campaign.battles + Campaign.original.flatMap { it.battles }).distinctBy { it.id }
 
-    private fun spoken(s: EnemyStory) = s.opening + s.intro + s.phases + s.victory + s.escape + s.arrival
+    private fun spoken(s: EnemyStory) = s.opening + s.intro + s.phases + s.victory + s.cutscene + s.escape + s.arrival
 
     @Test
     fun everyFoeOnEitherRouteHasAScript() {
@@ -51,12 +51,7 @@ class StoryTest {
             // The opening is drawn, so its battlefield version isn't in the game.
             val script = file.readText().replace(Regex("""(?s)### Battlefield fallback.*?(?=\n## )"""), "")
             val written = script.lines().mapNotNull { box.find(it) }.map { it.groupValues[2].replace(cue, "").replace("*", "") }
-            val played = chapter.battles.flatMap { spoken(Story.of(it)) }.map { it.text }.toMutableList()
-            if (chapter.number == 30) {
-                // The words standing in for the last scene's pictures come from its battlefield version.
-                assertTrue(played.remove("Later, at home. Wren is in bed. Hush is tucked behind the roof."))
-                assertTrue(played.remove("Wren is fast asleep. The next star finishes for her."))
-            }
+            val played = chapter.battles.flatMap { spoken(Story.of(it)) }.map { it.text }
             assertEquals(file.name, written.sorted(), played.sorted())
         }
     }
@@ -94,7 +89,7 @@ class StoryTest {
 
     @Test
     fun theEndingFinishesWithTheThirdStar() {
-        val ending = Story.of(Campaign.battles.last()).victory
+        val ending = Story.of(Campaign.battles.last()).cutscene
         assertEquals(setOf(Guest.DOTTIE, Guest.HUSH), ending.mapNotNull { it.guest }.toSet())
         assertEquals(Line(Speaker.NARRATOR, "Three."), ending.last())
         assertNull(ending.last().guest)
