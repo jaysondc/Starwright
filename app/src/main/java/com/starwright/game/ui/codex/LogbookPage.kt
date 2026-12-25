@@ -1,5 +1,9 @@
 package com.starwright.game.ui.codex
 
+import com.starwright.game.ui.info.Keyword
+import com.starwright.game.ui.info.InfoCard
+import com.starwright.game.ui.info.InfoText
+import com.starwright.game.ui.info.holdForInfo
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,21 +94,21 @@ internal fun LogbookPage(
             Label("THE NIGHT SO FAR")
             val wins = stats.battlesWon
             Grid(listOf(
-                Tally("M5 4h14v16H5Z M9 9h6 M9 13h6", Palette.Gold, n(stats.wordsCast), "Words cast", if (stats.wordsCast > 0) "${stats.totalDamage / stats.wordsCast} damage a word" else "none yet"),
-                Tally("M12 3v4 M12 17v4 M3 12h4 M17 12h4 M5.6 5.6l2.8 2.8 M15.6 15.6l2.8 2.8 M18.4 5.6l-2.8 2.8 M8.4 15.6l-2.8 2.8", Palette.Ember, n(stats.totalDamage), "Damage dealt", "best hit: ${stats.bestDamage}"),
-                Tally("M6 21V4 M6 4h11l-2 4 2 4H6", Palette.Mint, n(wins), "Battles won", "${stats.battlesLost} lost"),
-                Tally("M12 3 20 6v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6Z M8.5 12l2.5 2.5 4.5-5", Color(0xFF7FB6FF), n(stats.flawlessWins), "Flawless wins", "no damage taken"),
-                Tally("M12 3l2 6.5H21l-5.5 4 2 6.5-5.5-4-5.5 4 2-6.5L3 9.5h7Z", Palette.Gold, n(stats.starsForged), "Celestial tiles forged", "${stats.meteorsForged} of them meteors"),
-                Tally("M14.5 3.5 20.5 9.5 9 21H3v-6Z M13 5l6 6", Palette.Lilac, n(stats.overkills), "Overkills", OverkillGrade.entries.getOrNull(stats.bestOverkillGrade)?.let { "best: ${it.label}" } ?: "none yet"),
-                Tally("M8 4h8 M9 4v4l-4 10a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3L15 8V4", Palette.Rose, n(stats.itemsUsed), "Items used", "${stats.shuffles} shuffles"),
-                Tally("M4 7h16 M4 12h10 M4 17h13", Color(0xFFFF9AA5), n(stats.themeWords), "Bonus words", "chapter themes hit"),
+                Tally("M5 4h14v16H5Z M9 9h6 M9 13h6", Palette.Gold, n(stats.wordsCast), "Words cast", if (stats.wordsCast > 0) "${stats.totalDamage / stats.wordsCast} damage a word" else "none yet", "Every word Wren has cast."),
+                Tally("M12 3v4 M12 17v4 M3 12h4 M17 12h4 M5.6 5.6l2.8 2.8 M15.6 15.6l2.8 2.8 M18.4 5.6l-2.8 2.8 M8.4 15.6l-2.8 2.8", Palette.Ember, n(stats.totalDamage), "Damage dealt", "best hit: ${stats.bestDamage}", "All her words' {damage} added up. Her best hit is one word."),
+                Tally("M6 21V4 M6 4h11l-2 4 2 4H6", Palette.Mint, n(wins), "Battles won", "${stats.battlesLost} lost", "Fights won and lost, replays included."),
+                Tally("M12 3 20 6v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6Z M8.5 12l2.5 2.5 4.5-5", Color(0xFF7FB6FF), n(stats.flawlessWins), "Flawless wins", "no damage taken", "Fights won without losing any HP."),
+                Tally("M12 3l2 6.5H21l-5.5 4 2 6.5-5.5-4-5.5 4 2-6.5L3 9.5h7Z", Palette.Gold, n(stats.starsForged), "Celestial tiles forged", "${stats.meteorsForged} of them meteors", "{Celestial tiles} earned with a forge length of *6* or more."),
+                Tally("M14.5 3.5 20.5 9.5 9 21H3v-6Z M13 5l6 6", Palette.Lilac, n(stats.overkills), "Overkills", OverkillGrade.entries.getOrNull(stats.bestOverkillGrade)?.let { "best: ${it.label}" } ?: "none yet", "Finishing words that went well past the enemy's last HP. {Overkill} forges a tile for the next fight."),
+                Tally("M8 4h8 M9 4v4l-4 10a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3L15 8V4", Palette.Rose, n(stats.itemsUsed), "Items used", "${stats.shuffles} shuffles", "Supplies used in fights. Neither they nor {Shuffle} cost a turn."),
+                Tally("M4 7h16 M4 12h10 M4 17h13", Color(0xFFFF9AA5), n(stats.themeWords), "Bonus words", "chapter themes hit", "Words that matched a chapter's theme. {Bonus words} hit harder."),
             ))
             WhatYouSpell(stats)
             Label("HOW YOU WIN · ${n(wins)} WIN${if (wins == 1) "" else "S"}")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WinTile(stats.quickWins, "Quick", "won within 3 turns", Palette.Teal, Modifier.weight(1f))
-                WinTile(stats.closeCallWins, "Close call", "won on 5 HP or less", Palette.Rose, Modifier.weight(1f))
-                WinTile(stats.steadyWins, "Steady", "no New letters used", Palette.Gold, Modifier.weight(1f))
+                WinTile(stats.quickWins, "Quick", "won within 3 turns", Palette.Teal, Modifier.weight(1f).holdForInfo({ InfoCard("Quick wins", listOf("Fights won in *3* turns or fewer.")) }))
+                WinTile(stats.closeCallWins, "Close call", "won on 5 HP or less", Palette.Rose, Modifier.weight(1f).holdForInfo({ InfoCard("Close calls", listOf("Fights won with *5* HP or less left.")) }))
+                WinTile(stats.steadyWins, "Steady", "no New letters used", Palette.Gold, Modifier.weight(1f).holdForInfo({ InfoCard("Steady wins", listOf("Fights won without using {New letters}.")) }))
             }
             TopWords(if (longest) stats.longestWords else stats.strongestWords, longest) { longest = it }
             Label("ACHIEVEMENTS")
@@ -112,7 +116,7 @@ internal fun LogbookPage(
             Label("SATCHEL")
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Item.entries.filter { it.ordinal < 3 || inventory[it] > 0 }.forEach { item ->
-                    Row(Modifier.height(36.dp).background(Palette.NightHigh, RoundedCornerShape(18.dp)).border(1.dp, Palette.Dusk, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.height(36.dp).background(Palette.NightHigh, RoundedCornerShape(18.dp)).border(1.dp, Palette.Dusk, RoundedCornerShape(18.dp)).holdForInfo({ InfoText.item(item, inventory[item], null) }).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Canvas(Modifier.size(18.dp)) { drawItemIcon(item) }
                         Spacer(Modifier.width(6.dp))
                         Text("${item.label} ×${inventory[item]}", color = Palette.GoldPale, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
@@ -150,7 +154,7 @@ private fun WrenCard(xp: Int, beaten: Set<String>) {
         Modifier.fillMaxWidth().background(Palette.NightHigh, RoundedCornerShape(20.dp)).border(1.dp, Palette.Mist.copy(alpha = 0.18f), RoundedCornerShape(20.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.holdForInfo({ InfoText.level(xp) }), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(92.dp).background(Palette.Gold, CircleShape).padding(3.dp).background(Palette.Dusk, CircleShape), contentAlignment = Alignment.Center) {
                 WrenFigure(Modifier.size(80.dp), headOnly = true)
             }
@@ -176,10 +180,10 @@ private fun WrenCard(xp: Int, beaten: Set<String>) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("♥\uFE0E", Palette.Mint, stats.maxHp.toString(), "Max HP", Modifier.weight(1f))
-            StatTile("★", Palette.Gold, "+${stats.focusPct}%", "Focus", Modifier.weight(1f))
-            StatTile("◈", Color(0xFF7FB6FF), stats.guard.toString(), "Guard", Modifier.weight(1f))
-            StatTile("☾", Palette.Silver, stats.moonlight.toString(), "Moonlight", Modifier.weight(1f))
+            StatTile("♥\uFE0E", Palette.Mint, stats.maxHp.toString(), "Max HP", Modifier.weight(1f).holdForInfo({ Holds.reward(LevelReward.VIGOR, stats.maxHp.toString()) }))
+            StatTile("★", Palette.Gold, "+${stats.focusPct}%", "Focus", Modifier.weight(1f).holdForInfo({ Holds.reward(LevelReward.FOCUS, "+${stats.focusPct}%") }))
+            StatTile("◈", Color(0xFF7FB6FF), stats.guard.toString(), "Guard", Modifier.weight(1f).holdForInfo({ Holds.reward(LevelReward.GUARD, stats.guard.toString()) }))
+            StatTile("☾", Palette.Silver, stats.moonlight.toString(), "Moonlight", Modifier.weight(1f).holdForInfo({ Holds.reward(LevelReward.MOONLIGHT, stats.moonlight.toString()) }))
         }
     }
 }
@@ -238,17 +242,17 @@ private fun BestWords(stats: Stats) {
             Text("STRONGEST WORD", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = Modifier.weight(1f))
             strongest?.let { TierChip(it.damage) }
         }
-        if (strongest != null) Box(Modifier.horizontalScroll(rememberScrollState())) { Plates(strongest.word, 30.dp) } else Text("Nothing cast yet.", color = Palette.Mist, fontSize = 13.sp)
+        if (strongest != null) Box(Modifier.horizontalScroll(rememberScrollState()).holdForInfo({ Holds.word(strongest) })) { Plates(strongest.word, 30.dp) } else Text("Nothing cast yet.", color = Palette.Mist, fontSize = 13.sp)
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Mist.copy(alpha = 0.15f)))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("LONGEST WORD", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, modifier = Modifier.weight(1f))
             longest?.let { Text("${it.word.length} letters", color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold) }
         }
-        if (longest != null) Box(Modifier.horizontalScroll(rememberScrollState())) { Plates(longest.word, 26.dp) }
+        if (longest != null) Box(Modifier.horizontalScroll(rememberScrollState()).holdForInfo({ Holds.word(longest) })) { Plates(longest.word, 26.dp) }
     }
 }
 
-private class Tally(val icon: String, val color: Color, val value: String, val label: String, val sub: String)
+private class Tally(val icon: String, val color: Color, val value: String, val label: String, val sub: String, val about: String)
 
 @Composable
 private fun Grid(tallies: List<Tally>) {
@@ -256,7 +260,7 @@ private fun Grid(tallies: List<Tally>) {
         tallies.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { t ->
-                    Row(Modifier.weight(1f).background(Palette.NightHigh, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.Top) {
+                    Row(Modifier.weight(1f).background(Palette.NightHigh, RoundedCornerShape(14.dp)).holdForInfo({ InfoCard(t.label, listOf(t.about), tag = t.value) }).padding(12.dp), verticalAlignment = Alignment.Top) {
                         Box(Modifier.size(30.dp).background(t.color.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) { Icon24(t.icon, t.color, 18.dp) }
                         Spacer(Modifier.width(10.dp))
                         Column {
@@ -281,7 +285,7 @@ private fun WhatYouSpell(stats: Stats) {
     ) {
         Text("WHAT YOU SPELL", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp)
         listOf(Triple("Nouns", stats.nounsCast, Color(0xFF7FB6FF)), Triple("Verbs", stats.verbsCast, Palette.Ember), Triple("Adjectives", stats.adjectivesCast, Palette.Lilac)).forEach { (label, count, c) ->
-            Row {
+            Row(Modifier.holdForInfo({ InfoCard(label, listOf("*${count * 100 / total}%* of Wren's words could be ${label.lowercase()}. Some {charms} favor one kind of word."), tag = n(count)) })) {
                 Text(label, color = Palette.GoldPale, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Text("$count · ${count * 100 / total}%", color = c, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
             }
@@ -319,7 +323,7 @@ private fun TopWords(list: List<WordRecord>, longest: Boolean, onToggle: (Boolea
         }
         if (list.isEmpty()) Text("Nothing yet. Go spell something!", color = Palette.Mist, fontSize = 13.sp)
         list.forEachIndexed { i, r ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().holdForInfo({ Holds.word(r) }).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 val medal = when (i) { 0 -> Palette.Gold; 1 -> Palette.Silver; 2 -> Palette.Bronze; else -> Palette.Dusk }
                 Box(Modifier.size(26.dp).background(medal, CircleShape), contentAlignment = Alignment.Center) {
                     Text("${i + 1}", color = if (i < 3) Palette.Ink else Palette.GoldPale, fontSize = 12.sp, fontWeight = FontWeight.Black)

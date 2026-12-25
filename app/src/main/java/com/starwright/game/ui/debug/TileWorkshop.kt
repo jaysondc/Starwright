@@ -68,7 +68,7 @@ internal fun TileWorkshop(initial: BoardShape, words: WordList?, back: () -> Uni
         }
     }
     CompositionLocalProvider(LocalTileSettings provides style) {
-        if (settings) TileSettingsDialog({ style = it; settings = false }, { settings = false })
+        if (settings) TileSettingsDialog({ style = it; settings = false }, dismiss = { settings = false })
         BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Night).safeDrawingPadding()) {
             Starfield(Modifier.fillMaxSize(), seed = 11, count = 60)
             val side = minOf((maxWidth - 44.dp) / board.columns, maxHeight * .115f, 94.dp)

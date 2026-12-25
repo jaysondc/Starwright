@@ -84,6 +84,8 @@ import com.starwright.game.logic.HitKind
 import com.starwright.game.logic.Phase
 import com.starwright.game.logic.Role
 import com.starwright.game.logic.StarKind
+import com.starwright.game.logic.Tool
+import com.starwright.game.logic.Tutorial
 import com.starwright.game.logic.WordPreview
 import com.starwright.game.logic.intent
 import com.starwright.game.ui.SceneKind
@@ -119,7 +121,7 @@ import kotlin.math.sin
 
 /** Where a battle sits in its chapter: "Chapter 1 · fight 4 of 6". */
 internal fun placeLine(state: BattleState): String {
-    val chapter = Campaign.chapterOf(state.enemy) ?: return ""
+    val chapter = Campaign.chapterOf(state.enemy) ?: return "Practice"
     val place = Campaign.required(chapter).indexOfFirst { it.id == state.enemy.id } + 1
     val what = when {
         state.enemy.role == Role.ELITE -> "elite"
@@ -266,8 +268,9 @@ internal fun BattleStage(
 ) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
-    val chapter = remember(state.enemy.id) { Campaign.chapterOf(state.enemy) }
-    val place = remember(state.enemy.id) { chapter?.battles?.indexOfFirst { it.id == state.enemy.id } ?: 0 }
+    // The practice fight stands where the first road starts.
+    val chapter = remember(state.enemy.id) { Campaign.chapterOf(state.enemy) ?: Campaign.chapter1.takeIf { state.enemy.id == Tutorial.FOE } }
+    val place = remember(state.enemy.id) { chapter?.battles?.indexOfFirst { it.id == state.enemy.id }?.coerceAtLeast(0) ?: 0 }
     val info = remember(chapter) { chapter?.let { StripArt.info(ctx, it.number) } }
     val art = androidx.compose.runtime.key(chapter) {
         produceState<Pair<SvgDoc, SvgDoc>?>(null) {
@@ -502,7 +505,7 @@ internal fun BattleStage(
 
         // Health across the top; the enemy's next move under its bar.
         BattleFeedback(state, stage, aim, enemyMs, walk.value, trailLoot, heroX + anchors.heroDx, enemyX + enemyDx, ground, h, onSkip)
-        HealthOverlay(state, stage, enemyMs, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
+        if (LocalCue.current?.shows(Tool.HEALTH) != false) HealthOverlay(state, stage, enemyMs, aim, status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 

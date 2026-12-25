@@ -33,6 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.starwright.game.logic.*
 import com.starwright.game.ui.art.wren.WrenFigure
 import com.starwright.game.ui.battle.drawItemIcon
+import com.starwright.game.ui.battle.cue
 import com.starwright.game.ui.codex.*
 import com.starwright.game.ui.info.*
 import com.starwright.game.ui.theme.Fonts
@@ -47,11 +48,13 @@ import com.starwright.game.ui.theme.Palette
 internal fun TentScreen(
     visit: TentVisit, staff: StaffSkin, threats: List<Keyword>,
     select: (ExpeditionSetup) -> Unit, chooseStaff: (StaffSkin) -> Unit, close: () -> Unit, depart: () -> Unit,
+    guide: Boolean = false, guided: () -> Unit = {},
 ) {
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val info = remember { InfoController() }
         var wardrobe by remember { mutableStateOf(false) }
-        val tent = remember { TentState(visit, select) }.also { it.visit = visit }
+        val tent = remember { TentState(visit, select).apply { if (guide) lesson = 0 } }.also { it.visit = visit }
+        val leave = { if (guide) guided(); depart() }
         // Back puts down what's held first; the tent itself closes only when nothing is.
         BackHandler(enabled = tent.held != null) { tent.held = null }
         CompositionLocalProvider(LocalInfo provides info) {
@@ -70,11 +73,12 @@ internal fun TentScreen(
                                 tent.Kit(staff) { wardrobe = true }
                             }
                             // Set out stays in reach however short the screen is.
-                            tent.Foot(chapter, threats, depart, targets = false)
+                            tent.Guide(guided)
+                            tent.Foot(chapter, threats, leave, targets = false)
                         }
                         tent.Satchel(Modifier.weight(1f), header = {}, bottom = 16.dp)
                     } else Box(Modifier.weight(1f)) {
-                        tent.Satchel(Modifier.fillMaxSize(), bottom = 170.dp) {
+                        tent.Satchel(Modifier.fillMaxSize(), bottom = if (tent.lesson != null) 290.dp else 170.dp) {
                             full { tent.CordPanel(diamonds) }
                             full { tent.Supplies() }
                             full { tent.Kit(staff) { wardrobe = true } }
@@ -84,7 +88,8 @@ internal fun TentScreen(
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                             .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 12.dp)) {
                             // The slots come down to the foot while something is held, so the satchel can stay scrolled.
-                            tent.Foot(chapter, threats, depart, targets = true)
+                            tent.Guide(guided)
+                            tent.Foot(chapter, threats, leave, targets = true)
                         }
                     }
                 }
@@ -103,6 +108,9 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
     val capacity get() = visit.capacity
     val options get() = visit.equipment
     var held by mutableStateOf<Held?>(null)
+
+    /** The first visit's guide: which part it's on, or null when there is none. */
+    var lesson by mutableStateOf<Int?>(null)
     var filter by mutableStateOf<CharmTag?>(null)
 
     /** One cell per charm family: the best version owned, or the base when neither is found yet. */
@@ -151,11 +159,35 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
         return if (known) InfoText.item(item, have, null) else InfoCard("Unknown supply", listOf("Not found yet. Enemies sometimes drop supplies."))
     }
 
+    /** A short tour of the tent on the first visit, one part at a time, above Set out. Everything still works meanwhile. */
+    @Composable
+    fun Guide(done: () -> Unit) {
+        val at = lesson ?: return
+        if (held != null) return
+        val parts = listOf(
+            "Wren can wear *${capacity.charmSlots}* {charms}. Tap one in the satchel, then a slot on her cord.",
+            "Supplies travel with her by themselves. She finds more on the road.",
+            "*Be ready for* shows what this road will throw at her, so pick charms that help.",
+            "Hold *anything* here to read about it.",
+        )
+        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).background(Palette.NightHigh, RoundedCornerShape(16.dp))
+            .border(1.5.dp, Palette.Gold.copy(alpha = .55f), RoundedCornerShape(16.dp)).padding(start = 14.dp, end = 6.dp, top = 10.dp)) {
+            Text(com.starwright.game.ui.info.Markup.render(parts[at], Palette.GoldPale), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp,
+                modifier = Modifier.padding(end = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${at + 1} of ${parts.size}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text(if (at == parts.lastIndex) "Got it" else "Next", color = Palette.Gold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.heightIn(min = 44.dp).clickable { if (at == parts.lastIndex) { lesson = null; done() } else lesson = at + 1 }
+                        .padding(horizontal = 14.dp, vertical = 12.dp))
+            }
+        }
+    }
+
     @Composable
     fun CordPanel(diamonds: Int) {
         val picking = held != null
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Cord(gear.charms, capacity.charmSlots, diamonds, capacity.enhancedSlots,
+            Box(Modifier.cue(lesson == 0 && !picking, 18.dp)) { Cord(gear.charms, capacity.charmSlots, diamonds, capacity.enhancedSlots,
                 picked = held?.from, inviting = picking,
                 slotModifier = { i, c ->
                     Modifier.holdForInfo(
@@ -163,7 +195,7 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
                             listOf(if (i < capacity.enhancedSlots) "A charm here gains ^+1^ level." else "Tap a charm in the satchel, then this slot.")) },
                         { tapCharmSlot(i) }, tapLabel = c?.label ?: "Slot ${i + 1}",
                     )
-                })
+                }) }
             Text(hint(), color = if (held != null) Palette.GoldPale else Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp)
         }
     }
@@ -175,7 +207,7 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
 
     @Composable
     fun Supplies() {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().cue(lesson == 1, 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("SUPPLIES")
             Text("All supplies travel with you. Hold one for details.", color = Palette.Mist, fontSize = 12.sp)
             options.items.chunked(4).forEach { row ->
@@ -294,7 +326,7 @@ private class TentState(first: TentVisit, val select: (ExpeditionSetup) -> Unit)
                         modifier = Modifier.heightIn(min = 44.dp).clickable(onClick = ::takeOff).padding(horizontal = 8.dp, vertical = 12.dp))
                 }
             }
-        } else SetOut(chapter, threats, visit.profile.history.stats.seen, depart)
+        } else SetOut(chapter, threats, visit.profile.history.stats.seen, lesson == 2, depart)
     }
 }
 
@@ -347,10 +379,10 @@ private fun KitTile(label: String, name: String, ring: Color, modifier: Modifier
 }
 
 @Composable
-private fun SetOut(chapter: Chapter, threats: List<Keyword>, seen: Set<String>, depart: () -> Unit) {
+private fun SetOut(chapter: Chapter, threats: List<Keyword>, seen: Set<String>, cued: Boolean, depart: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        chapter.theme?.let { Text("Bonus words · ${it.label}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-        com.starwright.game.ui.map.ThreatRow(threats)
+        chapter.theme?.let { Text("Bonus words · ${it.label}", color = Palette.Mist, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.holdForInfo({ com.starwright.game.ui.info.InfoText.theme(it) })) }
+        com.starwright.game.ui.map.ThreatRow(threats, Modifier.cue(cued, 14.dp))
         val boss = chapter.battles.lastOrNull()?.takeIf { it.id in seen }?.name
         Box(Modifier.fillMaxWidth().height(52.dp).background(Palette.Gold, RoundedCornerShape(16.dp)).clickable(onClick = depart),
             contentAlignment = Alignment.Center) {

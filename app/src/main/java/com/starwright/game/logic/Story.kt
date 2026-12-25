@@ -60,7 +60,7 @@ object Story {
     private fun w(t: String) = Line(Speaker.WREN, t)
     private fun e(t: String) = Line(Speaker.ENEMY, t)
 
-    private val stories = StoryDusk.stories + StoryMidnight.stories + StoryDawn.stories
+    private val stories = StoryDusk.stories + StoryMidnight.stories + StoryDawn.stories + (Tutorial.FOE to Tutorial.story)
 
     val losses = listOf(
         "Ow.", "Five more minutes.", "I meant to lie down.", "Nobody saw that.",

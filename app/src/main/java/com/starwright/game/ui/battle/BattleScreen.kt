@@ -64,6 +64,8 @@ import com.starwright.game.logic.intent
 import com.starwright.game.ui.GameViewModel
 import com.starwright.game.ui.SceneKind
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import com.starwright.game.ui.Stage
 import com.starwright.game.ui.drawChartGround
 import com.starwright.game.ui.ChartText
@@ -102,7 +104,8 @@ fun BattleScreen(vm: GameViewModel) {
     val backLabel = if (fromDebug) "Debug" else "Map"
     val live = rememberWren()
     val battle = state ?: return
-    val status = expedition.takeUnless { fromDebug }
+    val lesson by vm.tutorial.collectAsStateWithLifecycle()
+    val status = expedition.takeUnless { fromDebug || lesson != null }
     val anchors = remember { FxAnchors() }
     val density = LocalDensity.current
 
@@ -112,6 +115,14 @@ fun BattleScreen(vm: GameViewModel) {
     val preview = remember(battle, words) {
         words?.let { com.starwright.game.logic.BattleEngine.preview(battle, it) } ?: WordPreview(battle.word, false, 0)
     }
+    val cue = rememberCue(lesson, battle, preview, idle = !stage.busy && stage.scene == null && !leaveAsk && battle.phase == Phase.PLAYER_TURN)
+    val info = com.starwright.game.ui.info.LocalInfo.current
+    // The lesson about holding is done once a card has been opened and put away.
+    var reading by remember { mutableStateOf(false) }
+    LaunchedEffect(info.card) { if (info.card != null) reading = true else if (reading) { reading = false; vm.heldForInfo() } }
+    val history by vm.history.collectAsStateWithLifecycle()
+    val calm = lesson == null && !fromDebug && !atFork && !stage.busy && stage.scene == null && stage.shuffled == null && !leaveAsk && battle.phase == Phase.PLAYER_TURN
+    ShowTips(battle, history, calm, vm::tipped)
     val confirmRedraw = remember(battle.enemy.id) { mutableStateOf(false) }
     if (confirmRedraw.value) GiveUpMasteryDialog({ confirmRedraw.value = false; vm.newLetters() }) { confirmRedraw.value = false }
     val actions = remember(vm, confirmRedraw, status?.eligible) {
@@ -152,7 +163,7 @@ fun BattleScreen(vm: GameViewModel) {
     val cleared = chapter?.let { routeLights(it, battle, beaten) } ?: 0
     val eliteLit = chapter?.battles?.any { it.role == com.starwright.game.logic.Role.ELITE && it.id in beaten } == true
 
-    Box(Modifier.fillMaxSize().background(Palette.Night)) {
+    CompositionLocalProvider(LocalCue provides cue) { Box(Modifier.fillMaxSize().background(Palette.Night)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = shake.x; translationY = shake.y }) {
             AdaptiveSplit(
                 modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
@@ -162,7 +173,7 @@ fun BattleScreen(vm: GameViewModel) {
                     } else Modifier
                     SideEffect { anchors.sceneMode = mode }
                     Column(m.then(bottomInset).onGloballyPositioned { anchors.scene = it.boundsInRoot() }) {
-                        BattleHeader(battle, vm::askLeave, vm::debugTogglePanel.takeIf { fromDebug || debug.battleMenu }, backLabel)
+                        lesson?.let { LessonBar(it, battle, preview.valid, scene?.kind, cue?.stalled == true, vm::askLeave) } ?: BattleHeader(battle, vm::askLeave, vm::debugTogglePanel.takeIf { fromDebug || debug.battleMenu }, backLabel)
                         BattleStage(
                             status = status,
                             state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value, enemyMs = enemyClock.value,
@@ -225,9 +236,10 @@ fun BattleScreen(vm: GameViewModel) {
                 SceneOverlay(scene, battle.enemy, anchors, vm::advanceScene, vm::skipScene, stage = battle.stage, onSkipWalk = vm::skipWalk, onSkipTitle = vm::skipTitle, onCutsceneEnd = vm::endCutscene)
             }
         }
-        if (leaveAsk) LeaveDialog(battle.enemy, battle.stage, onPause = vm::pauseBattle, onRunAway = vm::runAway, onStay = vm::cancelLeave)
+        if (leaveAsk && lesson != null) SkipPracticeDialog(vm::skipPractice, vm::cancelLeave)
+        else if (leaveAsk) LeaveDialog(battle.enemy, battle.stage, onPause = vm::pauseBattle, onRunAway = vm::runAway, onStay = vm::cancelLeave)
         if (BuildConfig.DEBUG && debug.panelOpen && (fromDebug || debug.battleMenu)) BattleDebugPanel(vm, battle) { id -> live.play(id, com.starwright.game.ui.art.AnimClock.now()) }
-    }
+    } }
 }
 
 // ---- Scene: hero vs. enemy -----------------------------------------------------------------
@@ -418,6 +430,7 @@ internal fun marks(state: BattleState, enemy: Boolean = false): List<Mark> = bui
     if (state.brace > 0) status("brace", "Brace", Glyph.BRACE, StatusFamily.GUARD, state.brace, InfoText.braced(state.enemy.name, state.brace))
     if (state.wordShieldTurns > 0) status("wordShield", "Word shield", Glyph.THICK_HIDE, StatusFamily.GUARD, "5+",
         InfoCard("Word shield", listOf("Words under five letters deal no direct damage. Tiles and lingering damage still work."), tag = "${state.wordShieldTurns} turns"))
+    if (state.traits.auroraOnly) status("aurora", "Thick wool", Glyph.THICK_HIDE, StatusFamily.GUARD, null, InfoCard("Thick wool", state.traits.describe()))
     if (state.baseHide > 0) status("hide", "Thick Hide", Glyph.THICK_HIDE, StatusFamily.GUARD, state.baseHide, InfoText.hide(state))
     state.traits.deafTo?.let { status("deaf", "Deaf", Glyph.DEAF, StatusFamily.GUARD, null, InfoText.deaf(state.enemy.name, it)) }
     if (state.traits.tideRhythm) status("tide", if (state.highTide) "High tide" else "Low tide", Glyph.TIDE,

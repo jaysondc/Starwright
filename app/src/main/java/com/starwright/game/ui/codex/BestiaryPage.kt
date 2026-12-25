@@ -1,5 +1,6 @@
 package com.starwright.game.ui.codex
 
+import com.starwright.game.ui.info.holdForInfo
 import com.starwright.game.logic.xp
 import com.starwright.game.ui.info.InfoText
 
@@ -170,7 +171,7 @@ internal fun BestiaryPage(stats: Stats, beaten: Set<String>, onBack: () -> Unit,
                 Row(
                     Modifier.heightIn(min = 36.dp).background(if (on) Palette.Teal else Palette.NightHigh, RoundedCornerShape(50))
                         .border(1.dp, if (on) Palette.Teal else Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(50))
-                        .clickable(enabled = reachable) { act = a }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        .holdForInfo({ Holds.act(a, stats, reachable) }, { act = a }, tapEnabled = reachable, tapLabel = a.title).padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (!reachable) Icon24("M6 11V8a6 6 0 0 1 12 0v3 M5 11h14v10H5Z", ink, 15.dp, 2f)
@@ -180,7 +181,7 @@ internal fun BestiaryPage(stats: Stats, beaten: Set<String>, onBack: () -> Unit,
         }
         val seals = Campaign.chapters.filter { it.act == act }.flatMap { it.battles }.filter { it.role == Role.ELITE }
         Text("Elite seals · " + seals.joinToString(" ") { if ((stats.defeated[it.id] ?: 0) > 0) "◆" else "◇" },
-            color = Palette.Gold, modifier = Modifier.padding(horizontal = 16.dp))
+            color = Palette.Gold, modifier = Modifier.padding(horizontal = 16.dp).holdForInfo({ Holds.seals(stats, seals) }))
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
@@ -207,7 +208,7 @@ private fun ChapterSection(c: Chapter, stats: Stats, beaten: Set<String>, open: 
             .border(1.dp, if (current) Palette.Gold.copy(alpha = 0.5f) else Palette.Mist.copy(alpha = 0.18f), RoundedCornerShape(20.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = if (folded) "Expand" else "Collapse", onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).holdForInfo({ Holds.chapter(c, open) }, onToggle, tapLabel = if (folded) "Expand" else "Collapse"), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(42.dp).background(if (relit) Palette.Mint else if (open) Palette.Gold else Palette.Dusk, CircleShape), contentAlignment = Alignment.Center) {
                 // The same tick as a worn charm's check, drawn rather than typed.
                 if (relit) androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
@@ -238,7 +239,7 @@ private fun ChapterSection(c: Chapter, stats: Stats, beaten: Set<String>, open: 
 private fun CreatureCard(c: Chapter, place: Int, e: EnemyDef, stats: Stats, modifier: Modifier, onPick: (EnemyDef) -> Unit) {
     val seen = e.id in stats.seen
     val wins = stats.defeated[e.id] ?: 0
-    Column(modifier.clickable(enabled = seen) { onPick(e) }) {
+    Column(modifier.holdForInfo({ Holds.creature(e, seen) }, { onPick(e) }, tapEnabled = seen, tapLabel = if (seen) e.name else "Not yet met")) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1.13f)
                 .then(if (seen) Modifier.background(chapterSky(c.number), RoundedCornerShape(12.dp)).border(if (e.boss) 1.5.dp else 1.dp, if (e.boss) Palette.Gold else Palette.Mist.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
@@ -286,7 +287,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.fillMaxWidth()) {
                 Box(Modifier.fillMaxWidth().height(230.dp).background(chapterSky(chapter?.number ?: 1), RoundedCornerShape(20.dp))) {
-                    CreaturePortrait(e, Modifier.align(Alignment.Center).size(170.dp).offset(y = (-6).dp))
+                    CreaturePortrait(e, Modifier.align(Alignment.Center).size(170.dp).offset(y = (-6).dp).holdForInfo({ Holds.creature(e, true) }))
                     Text("Chapter ${chapter?.number ?: "?"} · " + when { e.boss -> "Boss"; e.role != Role.REGULAR -> e.role.label; else -> "Fight ${place + 1}" },
                         color = Palette.GoldPale, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(10.dp).background(Palette.Night.copy(alpha = 0.7f), RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 3.dp))
@@ -303,16 +304,16 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             Spacer(Modifier.height(12.dp))
             Text(
                 (if (e.boss) "Chapter boss" else if (e.role == Role.ELITE) "Elite · optional fight" else e.role.label) + (chapter?.theme?.let { " · ${it.label} words hit harder here" } ?: ""),
-                color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().then(chapter?.let { c -> Modifier.holdForInfo({ Holds.chapter(c, true) }) } ?: Modifier),
             )
             if (e.role == Role.ELITE && wins > 0) {
                 Text("◆ ${e.name.removePrefix("The ")} seal", color = Palette.Gold)
             }
             Text(e.blurb, color = Palette.GoldPale, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("♥", Palette.Rose, e.maxHp.toString(), "Health", Modifier.weight(1f))
-                StatTile("★", Palette.Gold, wins.toString(), "Defeated", Modifier.weight(1f))
-                StatTile("✦", Palette.Mint, chapter?.xp(e, true).toString(), "First XP", Modifier.weight(1f))
+                StatTile("♥", Palette.Rose, e.maxHp.toString(), "Health", Modifier.weight(1f).holdForInfo({ Holds.health(e) }))
+                StatTile("★", Palette.Gold, wins.toString(), "Defeated", Modifier.weight(1f).holdForInfo({ Holds.defeated(wins) }))
+                StatTile("✦", Palette.Mint, chapter?.xp(e, true).toString(), "First XP", Modifier.weight(1f).holdForInfo({ Holds.xp(chapter?.xp(e, true)) }))
             }
             Text(if (e.id == "hollow_wren") "ITS OPENING MOVE · THEN IT COPIES YOU" else "ITS MOVES · IN THIS ORDER, THEN AGAIN", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -322,7 +323,7 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
                         e.attackName(m), color = Palette.GoldPale, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.height(36.dp).background(Palette.NightHigh, RoundedCornerShape(18.dp))
                             .border(if (on) 1.5.dp else 1.dp, if (on) Palette.Gold else Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                            .clickable { move = i }.padding(horizontal = 14.dp, vertical = 9.dp),
+                            .holdForInfo({ Holds.move(e, m) }, { move = i }, tapLabel = e.attackName(m)).padding(horizontal = 14.dp, vertical = 9.dp),
                     )
                 }
             }
@@ -334,13 +335,15 @@ private fun BestiaryEntry(e: EnemyDef, stats: Stats, met: List<EnemyDef>, onBack
             }
             e.phases.forEach { phase ->
                 Text("At ${phase.atPct}% HP", color = Palette.Mist)
-                phase.pattern.forEach { Text("${e.namedIntent(it)} · ${it.explain()}", color = Palette.GoldPale) }
+                phase.pattern.forEach { m -> Text("${e.namedIntent(m)} · ${m.explain()}", color = Palette.GoldPale, modifier = Modifier.holdForInfo({ Holds.move(e, m) })) }
                 phase.traits.describe().forEach { Text(com.starwright.game.ui.info.Markup.render(it), color = Palette.Mist) }
             }
             e.traits.describe().forEach { line ->
-                Text(com.starwright.game.ui.info.Markup.render(line), fontSize = 13.sp, lineHeight = 18.sp, color = Palette.Mist)
+                val term = com.starwright.game.ui.info.Markup.keywords(line).firstOrNull { it.definition != null }
+                Text(com.starwright.game.ui.info.Markup.render(line), fontSize = 13.sp, lineHeight = 18.sp, color = Palette.Mist,
+                    modifier = if (term != null) Modifier.holdForInfo({ com.starwright.game.ui.info.InfoCard.of(term) }) else Modifier)
             }
-            Text(InfoText.payout(e), color = Palette.Mint, fontSize = 13.sp)
+            Text(InfoText.payout(e), color = Palette.Mint, fontSize = 13.sp, modifier = Modifier.holdForInfo({ com.starwright.game.ui.info.InfoCard.of(com.starwright.game.ui.info.Keyword.XP) }))
             Text(InfoText.spoils(e), color = Palette.Mist, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             // Wren's note, taped in.
             Box(Modifier.fillMaxWidth().padding(top = 8.dp, start = 6.dp, end = 6.dp)) {

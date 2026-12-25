@@ -238,9 +238,12 @@ data class Traits(
     val deafTo: WordType? = null,
     /** High and low tide alternate each turn: Thick Hide at high tide, exposed at low tide. Moon tiles pull the tide out. */
     val tideRhythm: Boolean = false,
+    /** Only words with a shining Aurora in them deal direct damage (the end of the practice fight). */
+    val auroraOnly: Boolean = false,
 ) {
     /** Short lines for the hint, in hint markup. */
     fun describe(): List<String> = buildList {
+        if (auroraOnly) add("{Thick Hide}: only a word with an {Aurora} in it gets through.")
         if (thickHide > 0) add("{Thick Hide} *$thickHide*: words under *$thickHide* letters deal half.")
         if (regrowth > 0) add("{Regrowth} *$regrowth*: heals *$regrowth* after each of its turns.")
         if (steadfast) add("{Steadfast}: hush halves its next hit instead. {Comet} still freezes it.")
@@ -548,6 +551,7 @@ val EnemyMove.sigil: String get() = when (this) {
 }
 
 private val attackThemes = mapOf(
+    "restless_sheep" to "Static",
     "gloomwisp" to "Wisp",
     "murk_moth" to "Dust",
     "brine_lurker" to "Salt",

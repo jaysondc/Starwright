@@ -1,5 +1,6 @@
 package com.starwright.game.ui.codex
 
+import com.starwright.game.ui.info.holdForInfo
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -101,17 +102,18 @@ internal fun CharmsPage(loadout: Loadout, progress: com.starwright.game.logic.Ex
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 full {
-                    Cord(loadout.equipped, 2, progress.mastered.size, progress.capacity.enhancedSlots) { sel = it }
+                    Cord(loadout.equipped, 2, progress.mastered.size, progress.capacity.enhancedSlots,
+                        slotModifier = { i, c -> Modifier.holdForInfo({ Holds.slot(c, i < progress.capacity.enhancedSlots) }, { sel = c }, tapEnabled = c != null, tapLabel = c?.label ?: "Empty slot") })
                 }
                 full {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.holdForInfo({ Holds.mastery(progress.mastered.size) }), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Label("LAST SETUP · ◆ ${progress.mastered.size} MASTERED")
                         Text("Three diamonds upgrade the left slot. Ten upgrade both. Each adds one charm level. Companions travel separately.", color = Palette.Mist, fontSize = 13.sp)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             loadout.equipped.forEachIndexed { index, c ->
                                 val level = c.baseLevel + if (index < progress.capacity.enhancedSlots) 1 else 0
-                                WearChip(CharmArt.of(c).ink, "${c.label} · Lv. $level", Palette.Gold, Palette.GoldPale, dashed = false) }
-                            repeat((2 - loadout.equipped.size).coerceAtLeast(0)) { WearChip("M12 5v14 M5 12h14", "Empty slot", Palette.Mist, Palette.Mist, dashed = true) }
+                                WearChip(CharmArt.of(c).ink, "${c.label} · Lv. $level", Palette.Gold, Palette.GoldPale, dashed = false, Modifier.holdForInfo({ Holds.slot(c, index < progress.capacity.enhancedSlots) }, { sel = c }, tapLabel = c.label)) }
+                            repeat((2 - loadout.equipped.size).coerceAtLeast(0)) { WearChip("M12 5v14 M5 12h14", "Empty slot", Palette.Mist, Palette.Mist, dashed = true, Modifier.holdForInfo({ Holds.slot(null, false) })) }
                         }
                     }
                 }
@@ -122,15 +124,18 @@ internal fun CharmsPage(loadout: Loadout, progress: com.starwright.game.logic.Ex
                     }
                 }
                 full { Row { Label("IN YOUR SATCHEL", Modifier.weight(1f)); Label("${owned.size} of ${all.count { it in loadout.owned }}") } }
-                items(owned) { c -> MedallionCell(c, true, c in loadout.equipped, grows = Charms.upgrades[c]?.let { it !in loadout.owned } ?: false, showLevel = c.baseLevel > 1) { sel = c } }
+                items(owned) { c -> MedallionCell(c, true, c in loadout.equipped, grows = Charms.upgrades[c]?.let { it !in loadout.owned } ?: false, showLevel = c.baseLevel > 1,
+                    interaction = Modifier.holdForInfo({ Holds.charm(c, true) }, { sel = c }, tapLabel = c.label)) }
                 if (out.isNotEmpty()) {
                     full { Row { Label("STILL OUT THERE", Modifier.weight(1f)); Label(out.size.toString()) } }
-                    items(out) { c -> MedallionCell(c, false, worn = false, grows = false) { sel = c } }
+                    items(out) { c -> MedallionCell(c, false, worn = false, grows = false,
+                        interaction = Modifier.holdForInfo({ Holds.charm(c, false) }, { sel = c }, tapLabel = "Not found")) }
                 }
                 val friends = Charms.campaignGear.filter { it.familiar }
                 if (filter == null && friends.isNotEmpty()) {
                     full { Row { Label("COMPANIONS", Modifier.weight(1f)); Label("${friends.count { it in loadout.owned }} of ${friends.size}") } }
-                    items(friends) { c -> MedallionCell(c, c in loadout.owned, worn = false, grows = false) { sel = c } }
+                    items(friends) { c -> MedallionCell(c, c in loadout.owned, worn = false, grows = false,
+                        interaction = Modifier.holdForInfo({ Holds.charm(c, c in loadout.owned) }, { sel = c }, tapLabel = if (c in loadout.owned) c.label else "Not found")) }
                 }
             }
         }
@@ -281,9 +286,9 @@ internal fun LevelBadge(level: Int, modifier: Modifier = Modifier, base: Dp = 22
 }
 
 @Composable
-internal fun WearChip(icon: String, text: String, iconColor: Color, ink: Color, dashed: Boolean) {
+internal fun WearChip(icon: String, text: String, iconColor: Color, ink: Color, dashed: Boolean, modifier: Modifier = Modifier) {
     Row(
-        Modifier.height(30.dp)
+        modifier.height(30.dp)
             .background(Palette.NightHigh, RoundedCornerShape(15.dp))
             .then(if (dashed) Modifier.dashedPill(Palette.Mist.copy(alpha = 0.45f)) else Modifier.border(1.dp, Palette.Gold.copy(alpha = 0.4f), RoundedCornerShape(15.dp)))
             .padding(start = 7.dp, end = 11.dp),
@@ -318,7 +323,7 @@ internal fun FilterChip(label: String, dot: Color, on: Boolean, onClick: () -> U
         Modifier.height(36.dp)
             .background(if (on) Palette.Gold else Palette.NightHigh, RoundedCornerShape(18.dp))
             .border(1.dp, if (on) Palette.Gold else Palette.Mist.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+            .holdForInfo({ Holds.filter(CharmTag.entries.firstOrNull { it.label == label }) }, onClick, tapLabel = label).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).background(if (on) Palette.Ink else dot, CircleShape))
@@ -391,7 +396,7 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
                     Text(if (worn) "On Wren's cord" else if (has) "In your satchel" else "Still out there", color = if (worn) Palette.Mint else Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
-            Column(Modifier.fillMaxWidth().background(Palette.Night, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth().background(Palette.Night, RoundedCornerShape(14.dp)).holdForInfo({ Holds.charm(charm, has) }).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("WHAT IT DOES", color = Palette.Mist, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp)
                 Text(if (has) highlightNumbers(charm.description) else buildAnnotatedString { append("Find it to learn what it does.") },
                     color = if (has) Palette.GoldPale else Palette.Mist, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 20.sp)
@@ -406,7 +411,7 @@ private fun CharmSheet(charm: Charm, loadout: Loadout, onClose: () -> Unit) {
                 Text(if (has) charm.earnedBy else look.hint, color = Palette.Mist, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp)
             }
             if (up != null) Row(
-                Modifier.fillMaxWidth().border(1.dp, Palette.Gold.copy(alpha = 0.45f), RoundedCornerShape(14.dp)).padding(12.dp),
+                Modifier.fillMaxWidth().border(1.dp, Palette.Gold.copy(alpha = 0.45f), RoundedCornerShape(14.dp)).holdForInfo({ Holds.charm(up, false) }).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Canvas(Modifier.size(38.dp)) { drawMedallion(charm, true) }

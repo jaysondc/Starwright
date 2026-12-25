@@ -1,5 +1,8 @@
 package com.starwright.game.ui.codex
 
+import com.starwright.game.ui.info.InfoCard
+import com.starwright.game.ui.info.InfoText
+import com.starwright.game.ui.info.holdForInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -107,7 +110,7 @@ internal fun CodexHeader(title: String, subtitle: String, onBack: () -> Unit, on
         }
         Box(Modifier.width(76.dp), contentAlignment = Alignment.CenterEnd) {
             if (onHelp != null) Box(
-                Modifier.size(40.dp).background(Palette.NightHigh, androidx.compose.foundation.shape.CircleShape).border(1.dp, Palette.Mist.copy(alpha = 0.4f), androidx.compose.foundation.shape.CircleShape).clickable(onClick = onHelp),
+                Modifier.size(40.dp).background(Palette.NightHigh, androidx.compose.foundation.shape.CircleShape).border(1.dp, Palette.Mist.copy(alpha = 0.4f), androidx.compose.foundation.shape.CircleShape).holdForInfo({ Holds.tab(CodexTab.GUIDE) }, onHelp, tapLabel = "Guide"),
                 contentAlignment = Alignment.Center,
             ) { Text("?", color = Palette.GoldPale, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
         }
@@ -135,7 +138,7 @@ private fun CodexTabs(tab: CodexTab, onPick: (CodexTab) -> Unit) {
             val on = t == tab
             val color = if (on) Palette.Gold else Palette.Mist
             Column(
-                Modifier.weight(1f).height(56.dp).background(if (on) Palette.Gold.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(16.dp)).clickable { onPick(t) },
+                Modifier.weight(1f).height(56.dp).background(if (on) Palette.Gold.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(16.dp)).holdForInfo({ Holds.tab(t) }, { onPick(t) }, tapLabel = t.label),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
                 Canvas(Modifier.size(24.dp)) {
@@ -162,18 +165,18 @@ private fun GuidePage(inventory: com.starwright.game.logic.Inventory, progress: 
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             header("EXPEDITIONS")
-            item { Card {
+            item { Card(Modifier.holdForInfo({ InfoCard("Elite", listOf("An optional, harder fight at the fork.", "Win for a seal, extra {XP}, a sure supply and a {Halo} if there's room. It's needed for mastery.")) })) {
                 Title("Choose your path")
                 Body("Each of the 30 expeditions has one optional elite. Most full paths have seven fights at Dusk, eight at Midnight and nine Before Dawn.")
                 Body("Mid-bosses and veterans are required. At a fork, take the optional elite for a seal, extra XP, a guaranteed supply and a Halo if space permits. Beat the guardian for equipment. Repeat wins pay half XP, rounded up.")
                 Body("Start each battle at full health. Your board carries over without hazards. Two revival stars cover the whole expedition. A retry restores the opening but spent supplies stay spent.")
             } }
-            item { Card {
+            item { Card(Modifier.holdForInfo({ InfoCard("Enemy moves", listOf("The move above an enemy comes next, with the damage it would do.", "Moves repeat in order. The Bestiary lists them for every creature Wren has met.")) })) {
                 Title("Reading the late fights")
                 Body("Hold an enemy or its next move for its rules. At Midnight, watch for changes in resistance and for guards that grow with Blight or stolen goods.")
                 Body("Before Dawn, check the intent for the named letter, armor or storm charge. The mirror answers your previous cast. The archive weakens repeated words. The last guardian changes moves twice in one fight.")
             } }
-            item { Card {
+            item { Card(Modifier.holdForInfo({ Holds.mastery(progress.mastered.size) })) {
                 Title("Mastery · ◆ ${progress.mastered.size} / 30")
                 Body("Clear in one expedition with the elite, no retries and no voluntary New letters. Items, Shuffle and automatic board correction are safe. Earn each diamond once, including on replays.")
                 Body("Choose two charms and an optional companion in the tent. Guardian upgrades replace earlier forms. Upgraded positions add one level while equipped. Swap positions before departure.")
@@ -182,7 +185,7 @@ private fun GuidePage(inventory: com.starwright.game.logic.Inventory, progress: 
                 }
             } }
             header("SUPPLIES")
-            item { Card {
+            item { Card(Modifier.holdForInfo({ InfoCard("Supplies", listOf("Using one is {Free}: it doesn't end your turn.", "Enemies drop more. Hold any supply below to read about it.")) })) {
                 Body("Stock travels automatically. Potions cost no turn. Ember Vials cannot stack. Temporary supplies are used first and expire at expedition end. Lantern Oil removes ailments and unsealed hazards even while muted.")
             } }
             items(com.starwright.game.logic.Items.campaignItems) { i -> ItemCard(i, inventory[i]) }
@@ -272,7 +275,7 @@ private fun RecordList(title: String, list: List<WordRecord>) {
 internal fun AchievementCard(a: Achievement, reached: Int, stats: com.starwright.game.logic.Stats) {
     val done = reached == a.goals.lastIndex
     val color = Palette.tier(reached, a.isLadder)
-    Card(Modifier.alpha(if (reached >= 0) 1f else 0.8f), color) {
+    Card(Modifier.alpha(if (reached >= 0) 1f else 0.8f).holdForInfo({ Holds.achievement(a, reached, stats) }), color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(30.dp)) {
                 val r = size.minDimension / 2
@@ -332,7 +335,7 @@ private fun CharmCard(charm: Charm, owned: Boolean, worn: Boolean, onToggle: () 
 
 @Composable
 private fun ItemCard(item: Item, count: Int) {
-    Card {
+    Card(Modifier.holdForInfo({ InfoText.item(item, count, null) })) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(40.dp)) { drawItemIcon(item) }
             Spacer(Modifier.width(10.dp))
@@ -348,7 +351,7 @@ private fun ItemCard(item: Item, count: Int) {
 
 @Composable
 private fun StarCard(kind: StarKind) {
-    Card {
+    Card(Modifier.holdForInfo({ InfoText.star(kind) })) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LetterTile(Tile(-1, 'S', star = kind), width = 56.dp, enabled = false)
             Spacer(Modifier.width(12.dp))
@@ -380,7 +383,7 @@ private fun HazardCard(hazard: Hazard) {
             }
         }
     }
-    Card {
+    Card(Modifier.holdForInfo({ InfoText.hazard(hazard) })) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LetterTile(Tile(-1, 'R', hazard = hazard, hazardTurns = if (hazard == Hazard.FROZEN) Board.FREEZE_TURNS else 2), width = 56.dp, enabled = false)
             Spacer(Modifier.width(12.dp))

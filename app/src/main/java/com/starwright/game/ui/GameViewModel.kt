@@ -251,6 +251,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             ?: com.starwright.game.ui.battle.BattleSpeed.RELAXED,
         vibration = prefs.getBoolean("vibration", true),
         adaptive = prefs.getBoolean("adaptive", true),
+        modernWords = prefs.getBoolean("modernWords", true),
     ))
     val tileSettings = _tileSettings.asStateFlow()
 
@@ -258,9 +259,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _tileSettings.value = value
         prefs.edit().putInt("tileOpacity", value.opacity).putInt("tileDiameter", value.diameter)
             .putString("tileMotion", value.motion.name).putString("battleSpeed", value.speed.name)
-            .putBoolean("vibration", value.vibration).putBoolean("adaptive", value.adaptive).apply()
+            .putBoolean("vibration", value.vibration).putBoolean("adaptive", value.adaptive)
+            .putBoolean("modernWords", value.modernWords).apply()
+        useWords()
         // Before the save has loaded there is nothing to change: loading applies the setting.
         if (_words.value != null && checkpoint.profile.history.adaptive.enabled != value.adaptive) { publish(checkpoint); reflect() }
+    }
+
+    /** The main word list, and the same with the modern words added; the setting picks which one the game uses. */
+    private var wordLists: Pair<WordList, WordList>? = null
+
+    private fun useWords() {
+        val (main, modern) = wordLists ?: return
+        _words.value = if (_tileSettings.value.modernWords) modern else main
+        // A word that's already spelled with an Aurora picks its letter again from the new list.
+        _battle.value?.takeIf { it.phase == Phase.PLAYER_TURN && !_stage.value.busy && it.auroraLetters.isNotEmpty() }?.let(::setBattle)
     }
 
     private val _boardShape = MutableStateFlow(BoardShape.entries.firstOrNull { it.name == prefs.getString(KEY_BOARD_SHAPE, null) } ?: BoardShape.DEFAULT)
@@ -325,11 +338,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                     checkpoint = campaign
                 }
             }
-            _words.value = withContext(Dispatchers.IO) {
-                app.assets.open("themes.txt").bufferedReader().useLines { themes ->
+            wordLists = withContext(Dispatchers.IO) {
+                val main = app.assets.open("themes.txt").bufferedReader().useLines { themes ->
                     app.assets.open("words.txt").bufferedReader().useLines { WordList.parse(it, themes) }
                 }
+                main to app.assets.open("modern.txt").bufferedReader().useLines(main::withModern)
             }
+            useWords()
             restoreCampaign()
         }
     }
@@ -391,13 +406,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun prepareArea(area: Int) {
         if (_screen.value is Screen.Battle || !checkpoint.profile.history.progress.isOpen(area)) return
         if (checkpoint !is CampaignSave.MapState) confirmArea.value = area
-        else tent.value = (checkpoint as CampaignSave.MapState).withGuardianGear().visit(area)
+        else open((checkpoint as CampaignSave.MapState).withGuardianGear().visit(area))
+    }
+
+    /** Opens the tent for [visit], or sets straight off when there's nothing to choose yet. */
+    private fun open(visit: TentVisit?) {
+        if (visit?.packsItself == true) { tent.value = visit.packed(); depart() } else tent.value = visit
     }
 
     fun confirmReplacement() {
         val area = confirmArea.value ?: return
         confirmArea.value = null
-        tent.value = checkpoint.giveUp().withGuardianGear().visit(area, confirmed = true)
+        open(checkpoint.giveUp().withGuardianGear().visit(area, confirmed = true))
     }
 
     fun depart() {
@@ -411,7 +431,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun launchEncounter(save: CampaignSave.Active, retry: Retry? = null) {
         val state = checkNotNull(save.run.start)
-        found.value = (save.run.history.owned - checkpoint.profile.history.owned).firstOrNull()
+        // What Wren already has on (the Trail Ration, on her first road) needs no announcing.
+        found.value = (save.run.history.owned - checkpoint.profile.history.owned - state.charms.toSet()).firstOrNull()
         publish(save)
         reflect()
         begin(state, retry)
@@ -465,6 +486,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             settle(state)
             return
         }
+        // The opening plays first and comes back here through [endCutscene].
+        if (!_fromDebug.value && retry == null && practiceDue(enemy) && !Story.opensWith(enemy, checkpoint.profile.history)) { practice { begin(state) }; return }
         // Major encounters get their own title after the walk.
         val walking = _walkFrom.value != null
         val scene = entrance(enemy, retry).copy(title = introTitle(index), walk = walking)
@@ -565,6 +588,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun askLeave() {
         val scene = _stage.value.scene
         if (viewing != null) { stopViewing(); return }
+        if (practicing) { _leaveAsk.value = !_leaveAsk.value; return }
         when {
             _leaveAsk.value -> _leaveAsk.value = false
             scene?.kind == SceneKind.VICTORY || scene?.kind == SceneKind.DEFEAT -> leaveBattle()
@@ -635,6 +659,99 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             leaveBattle()
             if (run != null) prepareArea(area)
         }
+    }
+
+    // ---- The practice fight ----------------------------------------------------------------
+
+    private val _tutorial = MutableStateFlow<Tutorial?>(null)
+    /** The lesson being taught, or null outside the practice fight. */
+    val tutorial: StateFlow<Tutorial?> = _tutorial.asStateFlow()
+    private val practicing get() = _tutorial.value != null
+    private var afterPractice: () -> Unit = {}
+
+    private fun practiceDue(enemy: EnemyDef) = Tutorial.due(enemy, checkpoint.profile.history)
+
+    /** Remembers a one-time marker, in or out of an expedition. */
+    private fun hear(vararg keys: String) {
+        when (val save = checkpoint) {
+            is CampaignSave.Active -> publish(save.copy(run = keys.fold(save.run) { run, key -> run.hear(key) }))
+            is CampaignSave.MapState -> publish(save.copy(history = save.history.copy(heard = save.history.heard + keys)))
+            is CampaignSave.Legacy -> return
+        }
+        // An open tent holds its own copy of the history, which becomes the save when she sets out.
+        tent.value = tent.value?.let { v -> v.copy(profile = v.profile.copy(history = v.profile.history.copy(heard = v.profile.history.heard + keys))) }
+        _history.update { it.copy(heard = it.heard + keys) }
+    }
+
+    /** A one-time tip was shown. */
+    fun tipped(key: String) = hear(key)
+
+    /** From Settings: the practice again, then back to the title. */
+    fun replayPractice() {
+        if (_screen.value is Screen.Battle) return
+        _fromDebug.value = false
+        practice { closeBattle(); openTitle() }
+    }
+
+    private fun practice(then: () -> Unit) {
+        job?.cancel()
+        afterPractice = then
+        settled = null
+        remarksLeft = 0
+        _leaveAsk.value = false
+        _walkFrom.value = null
+        trailLoot.value = emptyList()
+        _tutorial.value = Tutorial()
+        _battle.value = Tutorial.start()
+        _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, Tutorial.story.intro, title = "Practice"))
+        _screen.value = Screen.Battle(-1)
+        job = viewModelScope.launch {
+            beat(INTRO_TITLE_MS)
+            _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
+        }
+    }
+
+    /** The step is done ([met]) or tried again: its board, enemy and instruction come up. */
+    private fun teach(met: Boolean = true, missed: Boolean = !met) {
+        val now = _tutorial.value ?: return
+        val state = _battle.value ?: return
+        val step = if (met) now.step.next ?: return else now.step
+        _tutorial.value = Tutorial(step, missed)
+        val next = Tutorial.prepare(step, state, again = !met)
+        _battle.value = next
+        // A shuffle preview only makes sense for the board it was made from.
+        _stage.update { it.copy(busy = false, shuffled = it.shuffled.takeIf { next.board == state.board }) }
+    }
+
+    /** Goes on to the next step after [readMs], if this step was waiting for [goal]. */
+    private fun learned(goal: Goal, readMs: Long) {
+        if (_tutorial.value?.step?.goal != goal) return
+        _stage.update { it.copy(busy = true) }
+        job?.cancel()
+        job = viewModelScope.launch { beat(readMs); teach() }
+    }
+
+    /** After a word: the sheep takes its turn once the fight has turns, but not for a word that has to be tried again. */
+    private suspend fun answer(step: TutorialStep, met: Boolean) {
+        if (met && step >= TutorialStep.POWER) runEnemyTurn()
+        teach(met)
+    }
+
+    /** The player held something and read its card. */
+    fun heldForInfo() {
+        if (_tutorial.value?.step?.goal == Goal.HOLD && canAct) teach()
+    }
+
+    fun skipPractice() { if (practicing) finishPractice(skipped = true) }
+
+    private fun finishPractice(skipped: Boolean = false) {
+        job?.cancel()
+        _tutorial.value = null
+        _leaveAsk.value = false
+        _stage.value = Stage()
+        // What the practice taught needs no tip on the road. Skipping it leaves the tips to do the teaching.
+        hear(Tutorial.KEY, *(if (skipped) emptyArray() else com.starwright.game.ui.battle.Tips.taught))
+        afterPractice()
     }
 
     // ---- Wren's battle reactions -----------------------------------------------------------
@@ -738,6 +855,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (scene.cutscene != null) return
         val next = scene.at(scene.index + 1)
         if (next.done && viewing != null) { viewNext(); return }
+        if (next.done && practicing && scene.kind == SceneKind.VICTORY) { finishPractice(); return }
         if (next.done) remember(scene)
         when {
             next.done && scene.kind == SceneKind.INTRO -> _stage.value = _stage.value.copy(busy = false, scene = null)
@@ -763,6 +881,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         remember(scene)
         _stage.value = _stage.value.copy(scene = scene.copy(cutscene = null, once = null))
         job?.cancel()
+        if (practiceDue(enemy)) { val first = _battle.value ?: return; practice { begin(first) }; return }
         if (enemy.role != Role.REGULAR) return
         job = viewModelScope.launch {
             beat(INTRO_TITLE_MS)
@@ -791,6 +910,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun skipScene() {
         val scene = _stage.value.scene ?: return
         if (viewing != null) { viewNext(); return }
+        if (practicing && scene.kind == SceneKind.VICTORY) { finishPractice(); return }
         // Skipping the talk still leads to a cutscene that hasn't played, which has a Skip of its own.
         val next = scene.at(scene.lines.size)
         if (next.cutscene != null) { _stage.value = _stage.value.copy(scene = next); return }
@@ -821,7 +941,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val canPick: Boolean get() = _stage.value.pick != null && !_stage.value.busy && !_leaveAsk.value && _battle.value?.phase == Phase.PLAYER_TURN
 
     private fun syncInventory(state: BattleState?) {
-        if (state != null) _inventory.value = state.inventory
+        if (state != null && !practicing) _inventory.value = state.inventory
     }
 
     private fun setBattle(next: BattleState) {
@@ -833,6 +953,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Records [state] as where the battle stands, and saves it. */
     private fun settle(state: BattleState) {
+        // The practice fight isn't part of the campaign: nothing in it is saved.
+        if (practicing) return
         settled = state
         saveBattle()
     }
@@ -871,12 +993,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Shows the tiles in a new order, to help spot words. The board itself doesn't change. */
     fun shuffle() {
-        if (!canAct) return
+        if (!canAct || _tutorial.value?.shows(Tool.SHUFFLE) == false) return
         val state = _battle.value ?: return
         val first = !prefs.getBoolean(KEY_SHUFFLE_TIP, false)
         if (first) prefs.edit { putBoolean(KEY_SHUFFLE_TIP, true) }
         _stage.update { it.copy(shuffled = BattleEngine.previewOrder(state.board, random, it.shuffled), shuffleTip = it.shuffleTip || first) }
         state.expeditionStats?.let { setBattle(state.copy(expeditionStats = it.copy(shuffles = it.shuffles + 1))) }
+        learned(Goal.SHUFFLE, LESSON_READ_MS)
     }
 
     /** Ends the shuffle preview: the tiles go back to their squares, with the word still selected. */
@@ -903,10 +1026,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (item == Item.LANTERN_OIL) { pourOil(before, after); return }
         setBattle(after)
         remark(Reactions.toItem(before, after))
+        if (item == _tutorial.value?.step?.item) learned(Goal.ITEM, LESSON_ITEM_MS)
     }
 
     fun cast() {
-        if (!canAct) return
+        if (!canAct || _tutorial.value?.casts == false) return
         // Nothing is cast from a preview: the player sees where the word really sits first.
         if (_stage.value.shuffled != null) { backToBoard(); return }
         val words = _words.value ?: return
@@ -955,7 +1079,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                         _stage.update { it.copy(scene = Scene(SceneKind.PHASE, listOf(line), 0)) }
                         _stage.first { it.scene == null }
                     }
-                    runEnemyTurn()
+                    val lesson = _tutorial.value
+                    if (lesson != null && during != null) answer(lesson.step, lesson.met(during, strike, after)) else runEnemyTurn()
                 }
                 Phase.VICTORY -> runEnding()
                 else -> _stage.update { it.copy(busy = false) }
@@ -984,15 +1109,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun newLetters() {
-        if (!canAct) return
+        val lesson = _tutorial.value
+        if (!canAct || lesson?.redraws == false) return
         backToBoard()
         val after = BattleEngine.newLetters(_battle.value ?: return, random, playable)
+            .let { if (lesson?.redraws == true) lesson.redrawn(it) else it }
         setBattle(after)
         _stage.update { it.copy(busy = true) }
         job?.cancel()
         job = viewModelScope.launch {
             beat(650)
             runEnemyTurn()
+            if (lesson != null) teach(lesson.step == TutorialStep.REDRAW, missed = false)
         }
     }
 
@@ -1075,6 +1203,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             playAid(AidEvent(System.nanoTime(), Item.LANTERN_OIL.label, note, item = Item.LANTERN_OIL, tiles = cleared.map { before.board[it].id }, onHero = cured)) { setBattle(after) }
             _stage.update { it.copy(busy = false) }
+            if (_tutorial.value?.step == TutorialStep.CURE) teach()
         }
     }
 
@@ -1099,6 +1228,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun runEnding() {
         val state = _battle.value ?: return
         val won = state.phase == Phase.VICTORY
+        if (practicing) {
+            _stage.value = _stage.value.copy(busy = true, scene = Scene(SceneKind.VICTORY, Tutorial.story.victory))
+            beat(if (_stage.value.finished) OUTRO_FINISHED_MS else OUTRO_DISSOLVE_MS)
+            _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = 0)) } ?: s }
+            return
+        }
         val rewards = resultRewards()
         val scene = if (won) victoryScene(state.enemy, rewards) else defeatScene(state)
         _stage.value = _stage.value.copy(busy = true, scene = scene, rewards = rewards)
@@ -1525,6 +1660,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             // Closed or paused partway through the game's opening: start it again.
             untouched(state) && Story.opensWith(state.enemy, checkpoint.profile.history) ->
                 _stage.value = Stage(busy = true, scene = entrance(state.enemy).copy(title = introTitle(index)))
+            untouched(state) && practiceDue(state.enemy) -> practice { begin(state) }
             meta["intro"] != null && story.intro.isNotEmpty() -> {
                 val line = (meta["intro"]?.toIntOrNull() ?: 0).coerceIn(0, story.intro.lastIndex)
                 _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, story.intro, line, introTitle(index), once = BossIntros.metKey(state.enemy.id).takeIf { state.enemy.boss }))
@@ -1539,6 +1675,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val REMARK_MS = 2400L
+        /** How long a practice step stays up after it's done, so what it did can be seen. */
+        const val LESSON_READ_MS = 1500L
+        const val LESSON_ITEM_MS = 900L
         const val RESUME_ENEMY_MS = 600L
         /** Wren's turn-and-run, then the fade to the map after the last line. */
         const val FLEE_RUN_MS = 1300L
