@@ -703,7 +703,7 @@ sky of lanterns; Stellar (11 s) catches a meteor in space and throws it back; Su
 `Kit.kt` is what they share: the clock (`Hit` freezes it, then runs it slowly), camera, foe, Wren and the impact frame. `Pen.kt` draws in canvas terms.
 Each starts and ends lined up with the battle beneath, uses the word's real tiles, and leaves the new star where the battle keeps it (`FxAnchors.spot`).
 The Night Mother, Falling Star and Hollow get soft light: no freeze, impact frame or shake. An overkill's name is stamped near the end.
-With animations off, the impact frame stands still for 1.5 seconds. Debug → Finishing blows plays all of them, both ways.
+With animations off, the impact frame stands still for 1.5 seconds. Debug → Finisher tester plays all of them, both ways, against any foe.
 
 Landmarks on the roads stand well over the fighters, who are drawn about 110 strip units tall.
 All 30 chapters use individual painted roads with smoke ahead of the current stop. The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
@@ -846,6 +846,7 @@ custom health and boards of 16 or 20 letters, the board size for new battles, st
 
 Test battles always have the 🐞 button. Campaign battles have it only after turning on its switch on the Debug screen (off at first).
 
+The 🐞 panel starts each battle folded away. **Finisher tester** on the Debug screen skips straight to a foe with the finishers up, and the panel comes back after each one.
 The 🐞 panel has Win, Lose and Invincible up top, then folding sections: **Words by strength** (finds a
 word on the board for each attack tier, Plain to Supernova, and spells it for you), health, the enemy's next move,
 celestial tiles and hazards (on selected tiles), the board, the adaptive damage rate, finishing blows (each moment, or the whole sequence at any strength), each vibration, animations (attacks by tier and celestial tile, enemy moves and

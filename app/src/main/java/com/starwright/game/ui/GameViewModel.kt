@@ -139,8 +139,16 @@ data class DebugOptions(
     val battleMenu: Boolean = false,
     /** A cutscene playing over whatever is on screen, which it doesn't change. */
     val cutscene: Cutscene? = null,
-    val open: Set<String> = setOf("battle", "panel.words"),
-)
+    /** This battle was opened to try finishers: the panel leads with them and comes back after each one. */
+    val finishers: Boolean = false,
+    val open: Set<String> = emptySet(),
+) {
+    /** As a new battle starts: the panel's sections folded away, or just the finishers up when they're what it's for. */
+    fun forBattle(finishers: Boolean) = copy(
+        finishers = finishers, panelOpen = finishers,
+        open = open.filterNot { it.startsWith("panel.") }.toSet() + if (finishers) setOf("panel.finish") else emptySet(),
+    )
+}
 
 /**
  * Holds the whole game session and sequences battles so animations play out before the next step.
@@ -437,7 +445,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         launchEncounter(CampaignSave.Active(next, next.start))
     }
 
-    private fun begin(state: BattleState, retry: Retry? = null) {
+    private fun begin(state: BattleState, retry: Retry? = null, finishers: Boolean = false) {
+        _debug.update { it.forBattle(finishers) }
         val enemy = state.enemy
         val index = Campaign.indexOf(enemy)
         // Straight on from a won fight in the same chapter: the stage pans along the strip instead of cutting.
@@ -451,7 +460,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         allowRemarks(enemy)
         _battle.value = state
         _screen.value = Screen.Battle(index)
-        if (_debug.value.skipScenes) {
+        if (_debug.value.skipScenes || finishers) {
             _stage.value = Stage()
             settle(state)
             return
@@ -1249,6 +1258,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         ))
     }
 
+    /** Straight to a foe with the finishers up, no scenes first. */
+    fun debugTestFinishers(enemyIndex: Int) {
+        val enemy = Campaign.battles.getOrNull(enemyIndex) ?: return
+        debugEnemy = enemyIndex
+        _fromDebug.value = true
+        begin(debugOpening(enemy), finishers = true)
+    }
+
     private fun debugOpening(enemy: EnemyDef) = BattleEngine.start(
         enemy, random, _inventory.value, charms = _loadout.value.equipped, hero = hero, luck = luck,
         playable = playable, shape = _boardShape.value,
@@ -1314,13 +1331,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Plays the cut-in by itself. */
-    fun debugCutIn() = debugPlay { state -> cutIn(killingLine(state.enemy.id), KillingBlows.CUT_IN_MS) }
+    fun debugCutIn() = debugPlay { state -> cutIn(killingLine(state.enemy.id), KillingBlows.CUT_IN_MS); backToFinishers() }
 
     /** The finisher for a word of any strength, against the foe in front of Wren. The foe is left standing. */
     fun debugFinisher(word: String, damage: Int, gentle: Boolean) = debugPlay {
         val strike = fakeStrike(word, damage, null as StarKind?) ?: return@debugPlay
         playFinisher(FinisherShow(strike, strike.tier.coerceIn(0, 5), gentle), null, null)
+        backToFinishers()
     }
+
+    private fun backToFinishers() = _debug.update { if (it.finishers) it.copy(panelOpen = true) else it }
 
     /** A companion taking its turn, on tiles picked at random. */
     fun debugPlayCompanion(charm: Charm) = debugPlay { state ->

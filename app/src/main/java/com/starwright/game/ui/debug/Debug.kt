@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -327,6 +328,7 @@ fun DebugScreen(vm: GameViewModel) {
                 workshop = true
             }
             val picked = Campaign.battles.getOrNull(enemy)
+            DebugButton("Finisher tester · ${picked?.name ?: "?"}", Palette.Vine, Modifier.fillMaxWidth()) { vm.debugTestFinishers(enemy) }
             Collapsible(
                 "Test battle", section("battle"), { vm.debugToggleSection("battle") }, modifier = Modifier.widthIn(max = 760.dp),
                 summary = "${picked?.name ?: "?"} · Wren ${heroHp.toInt()} HP · enemy ${enemyPct.toInt()}% · ${shape.label}",
@@ -433,6 +435,15 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
         value = null
         value = vm.debugWordsByTier(state.copy(selection = emptyList()))
     }
+    val finishers = @Composable {
+        Collapsible("Finishing blows", section("finish"), { toggle("finish") }, summary = "The cut-in, and a finisher for every strength. The enemy survives") {
+            ButtonFlow { DebugButton("Cut-in") { vm.debugTogglePanel(); vm.debugCutIn() } }
+            listOf("Finishers" to false, "In soft light, as the gentle three get them" to true).forEach { (title, gentle) ->
+                Caption(title)
+                ButtonFlow { SAMPLE_STRIKES.forEachIndexed { tier, list -> list.first().let { (w, d) -> DebugButton("${TIER_LABELS[tier]} · $w", tierColor(tier).copy(alpha = 0.35f)) { vm.debugTogglePanel(); vm.debugFinisher(w, d, gentle) } } } }
+            }
+        }
+    }
     BackHandler { vm.debugTogglePanel() }
     Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
         Column(
@@ -458,7 +469,13 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                 DebugButton("Lose now", Color(0xFF8A3A4A), Modifier.weight(1f)) { vm.debugTogglePanel(); vm.debugLose() }
                 DebugButton(if (state.invincible) "Invincible ✓" else "Invincible", if (state.invincible) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk, Modifier.weight(1f)) { vm.debugToggleInvincible() }
             }
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(key(state.enemy.id) { rememberScrollState() }), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (options.finishers) {
+                    Collapsible("Change enemy", section("foe"), { toggle("foe") }, summary = state.enemy.name) {
+                        EnemyPicker(Campaign.indexOf(state.enemy)) { vm.debugTestFinishers(it) }
+                    }
+                    finishers()
+                }
                 Collapsible("Words by strength", section("words"), { toggle("words") }, summary = "Highlight a word on this board for each attack tier") {
                     Text("Picks a word on the board that casts at that strength and spells it for you. Tap Cast to see it.", color = Palette.Mist, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 8.dp))
                     val found = byTier
@@ -488,13 +505,7 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                     Text("Added to every enemy hit; powered hits use a third of it. Attack hints change to match.", color = Palette.Mist, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 6.dp))
                     ButtonFlow { listOf(0, 25, 50, 100, 150, 175).forEach { pct -> DebugButton("+$pct%", if (state.damageBonusFifths == pct * 5) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { vm.debugAdaptive(pct * 5) } } }
                 }
-                Collapsible("Finishing blows", section("finish"), { toggle("finish") }, summary = "The cut-in, and a finisher for every strength. The enemy survives") {
-                    ButtonFlow { DebugButton("Cut-in") { vm.debugTogglePanel(); vm.debugCutIn() } }
-                    listOf("Finishers" to false, "In soft light, as the gentle three get them" to true).forEach { (title, gentle) ->
-                        Caption(title)
-                        ButtonFlow { SAMPLE_STRIKES.forEachIndexed { tier, list -> list.first().let { (w, d) -> DebugButton("${TIER_LABELS[tier]} · $w", tierColor(tier).copy(alpha = 0.35f)) { vm.debugTogglePanel(); vm.debugFinisher(w, d, gentle) } } } }
-                    }
-                }
+                if (!options.finishers) finishers()
                 Collapsible("Vibration", section("feel"), { toggle("feel") }, summary = "Every buzz by itself") {
                     VibrationButtons(com.starwright.game.ui.battle.LocalTileSettings.current.vibration)
                 }
