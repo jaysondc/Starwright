@@ -181,13 +181,14 @@ fun BattleScreen(vm: GameViewModel) {
             enemyAct = stage.enemyAct,
             aid = stage.aid,
             // A companion is won over, not destroyed: it doesn't dissolve.
-            dissolveKey = scene?.takeIf { it.kind == SceneKind.VICTORY && it.index < 0 && it.cutscene == null && !battle.enemy.companion }?.kind,
+            dissolveKey = scene?.takeIf { !stage.finished && it.kind == SceneKind.VICTORY && it.index < 0 && it.cutscene == null && !battle.enemy.companion }?.kind,
             // The new star stays up while it talks and through the recap.
-            starUp = scene?.kind == SceneKind.VICTORY && scene.index >= 0 && !battle.enemy.companion,
+            starUp = scene?.kind == SceneKind.VICTORY && (scene.index >= 0 || stage.finished && scene.cutscene == null) && !battle.enemy.companion,
             enemyLook = battle.enemy.look,
             anchors = anchors,
             modifier = Modifier.fillMaxSize(),
         )
+        stage.finisher?.let { com.starwright.game.ui.battle.finisher.FinisherLayer(it, battle.enemy, battle.stage, anchors, vm::skipAhead) }
         stage.kill?.let { KillingBlow(it, anchors, vm::skipAhead) }
         if (scene != null && !atFork) {
             if (scene.done && scene.kind == SceneKind.VICTORY) {

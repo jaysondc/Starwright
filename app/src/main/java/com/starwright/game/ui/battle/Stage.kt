@@ -379,7 +379,7 @@ internal fun BattleStage(
         // Star fusions: the darkened sky and whatever rises behind the foe (a harvest halo, the tide) go under the
         // combatants; the rest of each fusion is drawn over everything by the effects layer.
         val origin = remember { floatArrayOf(0f, 0f) }
-        Canvas(Modifier.fillMaxSize().onGloballyPositioned { val p = it.positionInRoot(); origin[0] = p.x; origin[1] = p.y; anchors.stageTop = p.y }.then(shaken)) {
+        Canvas(Modifier.fillMaxSize().onGloballyPositioned { val p = it.positionInRoot(); origin[0] = p.x; origin[1] = p.y; anchors.stageTop = p.y; anchors.spot = FxAnchors.Spot(p.x + heroX, p.x + enemyX, p.y + ground, rigScale, unit) }.then(shaken)) {
             stage.strike?.let { drawStarBeats(it, strikeMs, anchors, behind = true, origin = Offset(origin[0], origin[1])) }
         }
 
@@ -408,7 +408,9 @@ internal fun BattleStage(
             // is much larger than the creature: Galaxy stretches it, and its mirror panes and limbs swing past its box.
             val spill = maxOf(enemyWidth, enemySize) * FOE_SPILL
             val roomy = with(density) { Modifier.requiredSize((enemyWidth + 2 * spill).toDp(), (enemySize + 2 * spill).toDp()) }
-            fun faded() = base.enemyAlpha * flick * sfx.foeAlpha
+            // A finisher draws both of them itself, and leaves no foe behind.
+            val foeGone = stage.finisher != null || stage.finished
+            fun faded() = if (foeGone) 0f else base.enemyAlpha * flick * sfx.foeAlpha
             Box(Modifier.fillMaxSize().holdForInfo(card = { foeCard(state) }))
             Canvas(
                 roomy.graphicsLayer {
@@ -474,7 +476,7 @@ internal fun BattleStage(
         }
 
         // Wren, drawn by her rig over the backdrop; call-outs and the screen flash come with her casts.
-        Canvas(Modifier.fillMaxSize().then(shaken)) {
+        if (stage.finisher == null) Canvas(Modifier.fillMaxSize().then(shaken)) {
             val now = clock.value
             drawIntoCanvas { c ->
                 val g = gfx.on(c.nativeCanvas)

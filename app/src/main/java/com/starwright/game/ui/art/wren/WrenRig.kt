@@ -63,6 +63,8 @@ private val CHANNELS = listOf(
     "x", "y", "lean", "sq", "turn", "head", "look", "toe", "kneel", "hx", "hy", "sa", "sg", "hold", "fx", "fy", "pv", "sbx", "sby",
     "bx", "by", "bh", "bsg", "blush", "blink", "sweat", "glow", "charge", "tier", "tint", "motes", "flare", "lift", "bob", "pant",
     "still", "alpha", "walk", "run", "stone",
+    // Finishers only: she stands awake in every star's light, or her staff is somewhere else.
+    "awake", "nostaff",
 )
 private val INDEX: Map<String, Int> = CHANNELS.withIndex().associate { it.value to it.index }
 private val SA = INDEX.getValue("sa")
@@ -369,7 +371,7 @@ private fun Gfx.drawLegs(sk: Sk) {
         val off = if (side > 0) 0f else PIf
         val stride = sin(sk.phW + off) * 5 * p["walk"] + sin(sk.phR + off) * 8 * p["run"]
         val lift = max(0f, cos(sk.phW + off)) * 3 * p["walk"] + max(0f, cos(sk.phR + off)) * 6 * p["run"]
-        line(side * 7f, -6f, side * 8 + stride + side * air * 2, GROUND + 5 * p["toe"] - lift - 3 * air, WC.robe, 4f)
+        line(side * 7f, -6f, side * 8 + stride + side * air * 2, GROUND + 5 * p["toe"] - lift - 3 * air, cloth.robe, 4f)
     }
     restore()
 }
@@ -389,13 +391,13 @@ private fun Gfx.drawRobe(sk: Sk) {
     path.quadTo(31 + 6 * f + kw, (top + Hy) / 2, Rx, Hy)
     for (i in 1..16) { val q = hem(i / 16f); path.lineTo(q.x, q.y) }
     path.quadTo(-31 - 6 * f - kw, (top + Hy) / 2, -25f, top)
-    path.close(); fill(path, WC.robe)
+    path.close(); fill(path, cloth.robe)
     val hemLine = begin()
     for (i in 0..16) {
         val q = hem(0.035f + 0.93f * i / 16)
         if (i == 0) hemLine.moveTo(q.x, q.y - 4) else hemLine.lineTo(q.x, q.y - 4)
     }
-    stroke(hemLine, WC.gold, 2.5f)
+    stroke(hemLine, cloth.hem, 2.5f)
 }
 
 private fun Gfx.drawSatchel(sk: Sk) {
@@ -407,6 +409,13 @@ private fun Gfx.drawSatchel(sk: Sk) {
     restore()
 }
 
+/** The colour of her eyes, when they have one. */
+private fun Gfx.iris(rx: Float, ry: Float, half: Boolean = false) {
+    val color = cloth.iris ?: return; val y = if (half) 0.4f else 0.25f
+    if (half) { val p = begin(); ellipseArc(0f, y, rx, ry, 0f, PIf); p.close(); fill(p, color) } else fill(ellipse(0f, y, rx, ry), color)
+    fill(circle(0f, y + if (half) 0.9f else 0.2f, 0.95f), 0xFF0C2A78.toInt())
+}
+
 private fun Gfx.eye(x: Float, y: Float, state: String, blink: Float, side: Int, far: Float, tierCol: Int, tA: Float) {
     save(); translate(x, y); scale(far, 1f)
     val open = 1 - clamp(blink, 0f, 1f)
@@ -415,7 +424,7 @@ private fun Gfx.eye(x: Float, y: Float, state: String, blink: Float, side: Int, 
     when (state) {
         "open", "wide" -> {
             val k = if (state == "wide") 1.18f else 1f
-            fill(ellipse(0f, 0f, 2.7f * k, 3.5f * k * open), WC.ink)
+            fill(ellipse(0f, 0f, 2.7f * k, 3.5f * k * open), WC.ink); iris(2.2f * k, 2.9f * k * open)
             if (open > 0.5f) fill(circle(1f, -1.4f, 0.95f * k), WC.white)
         }
         // Lit from within but steady: lidded like her focus, gold where the ink would be, the tier's colour at its heart.
@@ -430,14 +439,14 @@ private fun Gfx.eye(x: Float, y: Float, state: String, blink: Float, side: Int, 
         }
         "calm" -> {
             // Open and bright, as on the design canvas: a full oval and a catch-light, with one small lash at the outer corner.
-            fill(ellipse(0f, 0.2f, 2.7f, 3.4f * open), WC.ink)
+            fill(ellipse(0f, 0.2f, 2.7f, 3.4f * open), WC.ink); iris(2.2f, 2.85f * open)
             if (open > 0.5f) {
                 fill(circle(0.95f, -1.1f, 0.95f), WC.white)
                 line(2.1f * side, -2.6f, 3.5f * side, -3.7f, WC.ink, 1f)
             }
         }
         "focus" -> {
-            val p = begin(); ellipseArc(0f, 0.3f, 2.9f, 2.9f * open, 0f, PIf); p.close(); fill(p, WC.ink)
+            val p = begin(); ellipseArc(0f, 0.3f, 2.9f, 2.9f * open, 0f, PIf); p.close(); fill(p, WC.ink); iris(2.4f, 2.4f * open, half = true)
             line(-3.4f, -0.1f + side * 0.9f, 3.4f, -0.1f - side * 0.9f, WC.ink, 1.35f)
         }
         // Narrowed to a slit, the lid pressed flat: she is trying to make something out.
@@ -503,11 +512,11 @@ private fun Gfx.drawFace(p: Pose, lx: Float, tA: Float, shift: Float) {
 private fun Gfx.drawHead(sk: Sk) {
     val p = sk.p; val lx = sk.lookX; val a0 = alpha; val sh = sk.spinShift
     save(); translate(0f, -56 + sk.ku); scale(sk.headK, 1f); rotate(p["head"]); translate(0f, 56f)
-    fill(circle(0f, -78f, 26f), WC.hood)
+    fill(circle(0f, -78f, 26f), cloth.hood)
     if (sk.backVis > 0.01f) {
         alpha = a0 * sk.backVis
-        fill(circle(0f, -77f, 20f), WC.hoodBack)
-        val s = begin(); s.moveTo(0f, -103f); s.quadTo(1.5f, -80f, 0f, -57f); stroke(s, 0xFF141E52.toInt(), 1.5f)
+        fill(circle(0f, -77f, 20f), cloth.hoodBack)
+        val s = begin(); s.moveTo(0f, -103f); s.quadTo(1.5f, -80f, 0f, -57f); stroke(s, cloth.seam, 1.5f)
         alpha = a0
     }
     if (sk.faceVis > 0.01f) {
@@ -515,7 +524,7 @@ private fun Gfx.drawHead(sk: Sk) {
         save(); clip(Path(circle(0f, -78f, 25.6f)))
         fill(circle(lx * 3.4f + sh, -74f, 19f), WC.skin)
         save(); translate(lx * 4.2f + sh, 0f); fill(SvgPaths.of(BANGS), WC.hair); restore()
-        save(); translate(lx * 1.6f + sh * 0.85f, 0f); fill(SvgPaths.of(RIM), WC.robe); restore()
+        save(); translate(lx * 1.6f + sh * 0.85f, 0f); fill(SvgPaths.of(RIM), cloth.robe); restore()
         drawFace(p, lx, sk.tA, sh * 1.1f)
         restore()
         alpha = a0
@@ -525,14 +534,20 @@ private fun Gfx.drawHead(sk: Sk) {
 
 /** The skin being drawn right now: drawing happens on one thread, a frame at a time. */
 private var drawingSkin = StaffSkin.WILLOW
+/** What she wears: her indigo robe or, awake in a Supernova's finisher, a white one with gold trim, and blue eyes ([iris]). */
+private class Cloth(val robe: Int, val sleeve: Int, val hood: Int, val hoodBack: Int, val seam: Int, val hem: Int, val iris: Int?)
+private val INDIGO = Cloth(WC.robe, WC.robe, WC.hood, WC.hoodBack, 0xFF141E52.toInt(), WC.gold, null)
+private val AWAKE = Cloth(0xFFF7F9FF.toInt(), 0xFFDCE4F9.toInt(), 0xFFE2E8FA.toInt(), 0xFFCDD6F1.toInt(), 0xFFA9B5DC.toInt(), 0xFFFFD25E.toInt(), 0xFF2E8BFF.toInt())
+private var cloth = INDIGO
 
 private fun Gfx.arm(S: V, E: V, H: V) {
-    val p = begin(); p.moveTo(S.x, S.y); p.lineTo(E.x, E.y); p.lineTo(H.x, H.y); stroke(p, WC.robe, 8f)
+    val p = begin(); p.moveTo(S.x, S.y); p.lineTo(E.x, E.y); p.lineTo(H.x, H.y); stroke(p, cloth.sleeve, 8f)
     fill(circle(H.x, H.y, 5f), WC.skin)
 }
 
 private fun Gfx.drawStaffGroup(sk: Sk) {
     val p = sk.p; val tc = TIERS[p["tier"].toInt().coerceIn(0, 5)].color; val ch = p["charge"]
+    if (p["nostaff"] > 0.5f) { arm(sk.Sf, sk.Ef, sk.Hf); return }
     val look = StaffLook.of(drawingSkin)
     line(sk.SB.x, sk.SB.y, sk.ST.x, sk.ST.y, look.wood, 3.5f)
     arm(sk.Sf, sk.Ef, sk.Hf)
@@ -1541,6 +1556,17 @@ object WrenRig {
         env.fx.settle(tA)
         return SceneFx(shake, flash, max(screen, env.fx.flash), callouts, sk, env.fx)
     }
+
+    /** Wren alone, from poses already solved ([hist], newest first, 16 ms apart), in her own units. For the finishers. */
+    internal fun drawPosed(g: Gfx, hist: List<Sk>, awake: Boolean) {
+        motion(hist); drawingSkin = skin
+        if (awake) cloth = AWAKE
+        g.drawFigure(hist, false)
+        cloth = INDIGO
+    }
+
+    /** The star from the end of her staff, by itself. */
+    internal fun drawStaffStar(g: Gfx) { val star = SvgPaths.of(STAR); g.fill(star, StaffLook.of(skin).star); g.stroke(star, WC.goldPale, 1f) }
 
     /**
      * The marks Wren's casts leave on the ground under the foe (a crater, scorch, shadows where meteors will land),

@@ -13,8 +13,9 @@ import kotlinx.coroutines.channels.Channel
 import com.starwright.game.ui.battle.fx.EnemyTiming
 import com.starwright.game.ui.battle.BossIntros
 import com.starwright.game.ui.battle.KillBeat
-import com.starwright.game.ui.battle.KillMoment
 import com.starwright.game.ui.battle.KillPlan
+import com.starwright.game.ui.battle.finisher.FinisherShow
+import com.starwright.game.ui.battle.finisher.Finishers
 import com.starwright.game.ui.battle.KillingBlows
 import com.starwright.game.ui.battle.WrenCallouts
 import com.starwright.game.ui.battle.fx.AidEvent
@@ -107,8 +108,12 @@ data class Stage(
     val rewards: Rewards = Rewards(),
     /** What Wren says about what just happened. It never holds up play. */
     val remark: String? = null,
-    /** The moment of a killing blow on screen now. */
+    /** The cut-in before a killing blow, while it shows. */
     val kill: com.starwright.game.ui.battle.KillBeat? = null,
+    /** The finisher playing now, over everything. */
+    val finisher: FinisherShow? = null,
+    /** A finisher took the foe: it's gone, and its star is already up. */
+    val finished: Boolean = false,
     /** An item waiting for the player to pick its tiles (Lantern Oil, Starseed); null when not picking. */
     val pick: ItemPick? = null,
     /** The shuffle preview: which square's tile each place shows. Null while the real board is up. */
@@ -134,8 +139,16 @@ data class DebugOptions(
     val battleMenu: Boolean = false,
     /** A cutscene playing over whatever is on screen, which it doesn't change. */
     val cutscene: Cutscene? = null,
-    val open: Set<String> = setOf("battle", "panel.words"),
-)
+    /** This battle was opened to try finishers: the panel leads with them and comes back after each one. */
+    val finishers: Boolean = false,
+    val open: Set<String> = emptySet(),
+) {
+    /** As a new battle starts: the panel's sections folded away, or just the finishers up when they're what it's for. */
+    fun forBattle(finishers: Boolean) = copy(
+        finishers = finishers, panelOpen = finishers,
+        open = open.filterNot { it.startsWith("panel.") }.toSet() + if (finishers) setOf("panel.finish") else emptySet(),
+    )
+}
 
 /**
  * Holds the whole game session and sequences battles so animations play out before the next step.
@@ -432,7 +445,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         launchEncounter(CampaignSave.Active(next, next.start))
     }
 
-    private fun begin(state: BattleState, retry: Retry? = null) {
+    private fun begin(state: BattleState, retry: Retry? = null, finishers: Boolean = false) {
+        _debug.update { it.forBattle(finishers) }
         val enemy = state.enemy
         val index = Campaign.indexOf(enemy)
         // Straight on from a won fight in the same chapter: the stage pans along the strip instead of cutting.
@@ -446,7 +460,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         allowRemarks(enemy)
         _battle.value = state
         _screen.value = Screen.Battle(index)
-        if (_debug.value.skipScenes) {
+        if (_debug.value.skipScenes || finishers) {
             _stage.value = Stage()
             settle(state)
             return
@@ -916,7 +930,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             skipping = false
             val foe = (after ?: _battle.value)?.enemy
-            if (finish.cutInMs > 0 && foe != null) killMoment(KillBeat(KillMoment.CUT_IN, killingLine(foe.id)), finish.cutInMs)
+            if (finish.cutInMs > 0 && foe != null) cutIn(killingLine(foe.id), finish.cutInMs)
+            if (finish.finisher) {
+                playFinisher(FinisherShow(strike, strike.tier.coerceIn(0, 5), finish.gentle), during, after)
+                remark(reaction)
+                if (after?.phase == Phase.VICTORY) runEnding() else _stage.update { it.copy(busy = false) }
+                return@launch
+            }
             _stage.update { it.copy(strike = strike, launched = strike.letters.map { l -> l.tileId }.toSet()) }
             during?.let { _battle.value = it }
             beat(StrikeTiming.impactMs(strike).toLong())
@@ -926,9 +946,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             val readMs = com.starwright.game.ui.battle.Pacing.endMs(feedback)
             beat(maxOf(readMs, StrikeTiming.totalMs(strike) - StrikeTiming.impactMs(strike)).toLong())
             _stage.update { it.copy(strike = null) }
-            skipping = false
-            if (finish.silenceMs > 0) killMoment(KillBeat(KillMoment.SILENCE), finish.silenceMs)
-            finish.landing?.let { killMoment(KillBeat(it), finish.landingMs) }
             skipping = false
             remark(reaction)
             when (after?.phase) {
@@ -946,11 +963,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** One moment of a killing blow; a tap ([skipAhead]) cuts it short. */
-    private suspend fun killMoment(beat: KillBeat, ms: Int) {
-        _stage.update { it.copy(kill = beat) }
+    /** Wren's eyes and her line before a killing blow; a tap ([skipAhead]) cuts it short. */
+    private suspend fun cutIn(line: String, ms: Int) {
+        _stage.update { it.copy(kill = KillBeat(line)) }
         pace(ms.toLong())
         _stage.update { it.copy(kill = null) }
+        skipping = false
+    }
+
+    /** Plays [show] in place of the word's ordinary attack. The battle changes under it as the blow lands. */
+    private suspend fun playFinisher(show: FinisherShow, during: BattleState?, after: BattleState?) {
+        val length = if (android.animation.ValueAnimator.areAnimatorsEnabled()) Finishers.length(show.tier, show.gentle) else Finishers.Length(Finishers.STILL_MS / 2, Finishers.STILL_MS)
+        _stage.update { it.copy(finisher = show) }
+        during?.let { _battle.value = it }
+        pace(length.hitMs.toLong())
+        after?.let { setBattle(it) }
+        pace((length.totalMs - length.hitMs).toLong())
+        _stage.update { it.copy(finisher = null, finished = after?.phase == Phase.VICTORY) }
+        skipping = false
     }
 
     fun newLetters() {
@@ -1053,7 +1083,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** A tap during the enemy's turn: skip to the settled board. */
     fun skipAhead() {
         val s = _stage.value
-        if (s.announce != null || s.enemyAct != null || s.kill != null || s.aid != null) skipping = true
+        if (s.announce != null || s.enemyAct != null || s.kill != null || s.aid != null || s.finisher?.skippable == true) skipping = true
     }
 
     /** Like [beat], but a skip ends it at once. */
@@ -1075,7 +1105,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         saveBattle()
         // The catch takes the dissolve's place, and goes on from [endCutscene].
         if (scene.cutscene != null) return
-        beat(if (won) OUTRO_DISSOLVE_MS else OUTRO_COLLAPSE_MS)
+        beat(if (_stage.value.finished) OUTRO_FINISHED_MS else if (won) OUTRO_DISSOLVE_MS else OUTRO_COLLAPSE_MS)
         if (_debug.value.skipScenes) remember(scene)
         _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = if (_debug.value.skipScenes) it.lines.size else 0)) } ?: s }
         saveBattle()
@@ -1228,6 +1258,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         ))
     }
 
+    /** Straight to a foe with the finishers up, no scenes first. */
+    fun debugTestFinishers(enemyIndex: Int) {
+        val enemy = Campaign.battles.getOrNull(enemyIndex) ?: return
+        debugEnemy = enemyIndex
+        _fromDebug.value = true
+        begin(debugOpening(enemy), finishers = true)
+    }
+
     private fun debugOpening(enemy: EnemyDef) = BattleEngine.start(
         enemy, random, _inventory.value, charms = _loadout.value.equipped, hero = hero, luck = luck,
         playable = playable, shape = _boardShape.value,
@@ -1292,20 +1330,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         playStrike(fake, null, null)
     }
 
-    /** Plays one moment of a finishing blow by itself. */
-    fun debugKillMoment(moment: KillMoment) = debugPlay { state ->
-        val line = if (moment == KillMoment.CUT_IN) killingLine(state.enemy.id) else ""
-        val ms = if (moment == KillMoment.CUT_IN) KillingBlows.CUT_IN_MS else if (moment == KillMoment.SILENCE) KillingBlows.SILENCE_MS else KillPlan(landing = moment).landingMs
-        killMoment(KillBeat(moment, line), ms)
+    /** Plays the cut-in by itself. */
+    fun debugCutIn() = debugPlay { state -> cutIn(killingLine(state.enemy.id), KillingBlows.CUT_IN_MS); backToFinishers() }
+
+    /** The finisher for a word of any strength, against the foe in front of Wren. The foe is left standing. */
+    fun debugFinisher(word: String, damage: Int, gentle: Boolean) = debugPlay {
+        val strike = fakeStrike(word, damage, null as StarKind?) ?: return@debugPlay
+        playFinisher(FinisherShow(strike, strike.tier.coerceIn(0, 5), gentle), null, null)
+        backToFinishers()
     }
 
-    /** A whole finishing blow as a boss gets it, around a word at any strength. The foe is left standing. */
-    fun debugFinisher(word: String, damage: Int) {
-        val state = _battle.value ?: return
-        if (_stage.value.busy) return
-        val strike = fakeStrike(word, damage, null as StarKind?) ?: return
-        playStrike(strike, null, null, plan = KillingBlows.plan(state.enemy.copy(role = Role.BOSS), strike))
-    }
+    private fun backToFinishers() = _debug.update { if (it.finishers) it.copy(panelOpen = true) else it }
 
     /** A companion taking its turn, on tiles picked at random. */
     fun debugPlayCompanion(charm: Charm) = debugPlay { state ->
@@ -1515,6 +1550,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val INTRO_TITLE_MS = 2200L
         const val WALK_MS = 3400L
         const val OUTRO_DISSOLVE_MS = 1700L
+        /** After a finisher the foe is gone already: just long enough to see the star. */
+        const val OUTRO_FINISHED_MS = 700L
         const val OUTRO_COLLAPSE_MS = 1400L
     }
 }

@@ -99,8 +99,6 @@ object HitHaptics {
     /** An ordinary blow; [hit] scales it. */
     val HIT = listOf(Buzz(130, 230), Buzz(70, 90))
     val BLOCKED = listOf(Buzz(28, 130))
-    /** The white frame of a finishing blow. */
-    val FINISH = listOf(Buzz(200, 255), Buzz(120, 120))
     /** A hazard's price, or an ailment coming due: two quick stings. */
     val STING = listOf(Buzz(45, 210), Buzz(45, 0), Buzz(70, 235))
 

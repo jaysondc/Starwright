@@ -693,9 +693,17 @@ heard only at the end: closing the app partway starts it again. With animations 
 
 **Boss intros and killing blows.** `BossIntros.kt` has a row for each of the 30 bosses: where its eyes are, Wren's pose, the colour and any twist.
 An intro comes in over 3 seconds at most, or 1 second once the boss has been met (saved as `met:<id>` in `heard`), then stays until it is tapped away. Test battles always play it in full.
-`KillingBlows.plan` in `KillingBlow.kt` decides what a finishing word gets: a three-second cut-in with Wren's eyes and her line, a silence, then
-a white hit, or soft light for the Night Mother, Falling Star and Hollow. It adds 4 seconds at most and a tap skips it. The cut-in rotates three lines (`WrenCallouts.killing`),
-never the same twice running; the Hollow keeps its own. Each foe's own finishing line shows in her bubble while the word is spelled. With animations off, both show still frames.
+`KillingBlows.plan` in `KillingBlow.kt` decides what a finishing word gets: a three-second cut-in with Wren's eyes and her line (bosses, and anyone beaten by a Starfall overkill or bigger), then a finisher
+(those, elites and required fights; never a companion). A Supernova gets no cut-in. The cut-in rotates three lines (`WrenCallouts.killing`),
+never the same twice running; the Hollow keeps its own. Each foe's own finishing line shows in her bubble while the word is spelled.
+
+**Finishers.** One for each attack level, in `ui/battle/finisher/`, played over the whole screen in place of the word's ordinary attack. Plain (6 s) flips the
+last letter over her shoulder; Bright (7 s) bats a ball of light straight through the foe; Brilliant (8 s) drops her staff as lightning; Radiant (10 s) fires a
+sky of lanterns; Stellar (11 s) catches a meteor in space and throws it back; Supernova (20 s) wakes every star she has relit, in a white robe and with blue eyes. A tap skips any but the Supernova.
+`Kit.kt` is what they share: the clock (`Hit` freezes it, then runs it slowly), camera, foe, Wren and the impact frame. `Pen.kt` draws in canvas terms.
+Each starts and ends lined up with the battle beneath, uses the word's real tiles, and leaves the new star where the battle keeps it (`FxAnchors.spot`).
+The Night Mother, Falling Star and Hollow get soft light: no freeze, impact frame or shake. An overkill's name is stamped near the end.
+With animations off, the impact frame stands still for 1.5 seconds. Debug → Finisher tester plays all of them, both ways, against any foe.
 
 Landmarks on the roads stand well over the fighters, who are drawn about 110 strip units tall.
 All 30 chapters use individual painted roads with smoke ahead of the current stop. The shore is one long painted strip (sunset sea, dunes, a driftwood throne and an unlit lighthouse); each fight is a
@@ -838,6 +846,7 @@ custom health and boards of 16 or 20 letters, the board size for new battles, st
 
 Test battles always have the 🐞 button. Campaign battles have it only after turning on its switch on the Debug screen (off at first).
 
+The 🐞 panel starts each battle folded away. **Finisher tester** on the Debug screen skips straight to a foe with the finishers up, and the panel comes back after each one.
 The 🐞 panel has Win, Lose and Invincible up top, then folding sections: **Words by strength** (finds a
 word on the board for each attack tier, Plain to Supernova, and spells it for you), health, the enemy's next move,
 celestial tiles and hazards (on selected tiles), the board, the adaptive damage rate, finishing blows (each moment, or the whole sequence at any strength), each vibration, animations (attacks by tier and celestial tile, enemy moves and
