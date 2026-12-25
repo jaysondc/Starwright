@@ -1,39 +1,10 @@
 package com.starwright.game.ui.cutscene
 
-import android.animation.ValueAnimator
 import android.graphics.Path
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -41,16 +12,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.starwright.game.R
-import com.starwright.game.logic.Campaign
-import com.starwright.game.logic.Story
 import com.starwright.game.ui.art.svg.StripArt
 import com.starwright.game.ui.art.svg.StripInfo
 import com.starwright.game.ui.art.svg.SvgDoc
@@ -71,92 +33,40 @@ import com.starwright.game.ui.cutscene.Bedroom.drawStool
 import com.starwright.game.ui.cutscene.Bedroom.drawWren
 import com.starwright.game.ui.cutscene.Bedroom.patches
 import com.starwright.game.ui.cutscene.Bedroom.sky
-import com.starwright.game.ui.theme.Fonts
-import com.starwright.game.ui.theme.Palette
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-
-/** A moment the player can tap forward to, and the picture that stands for it when animations are off. */
-class Beat(val at: Float, val still: Float)
-
-/** When a line of the script is on screen. */
-class Cue(val line: Int, val from: Float, val to: Float)
 
 /**
  * The game's opening, shot by shot, in ms: asleep, the gull and the vine, the blank chart, the stars on the beach, a
  * try at getting up, back to bed, and the title over the shore. The words come from docs/ACT_I_CHAPTER_01.md.
  */
-object OpeningCut {
+object OpeningCut : Cut(31200f) {
     const val SIT = 6500f; const val CHART = 8300f; const val BEACH = 12300f; const val EDGE = 15500f; const val BACK = 18300f
     const val FLING = 27500f; const val TITLE = 27850f; const val END = 31200f
 
-    val beats = listOf(
+    override val beats = listOf(
         Beat(0f, 800f), Beat(4000f, 4950f), Beat(5000f, 5600f), Beat(SIT, 7100f), Beat(7300f, 8200f), Beat(CHART, 9200f), Beat(9300f, 10500f), Beat(10600f, 11900f),
         Beat(BEACH, 14300f), Beat(EDGE, 17000f), Beat(BACK, 19500f), Beat(20100f, 21000f), Beat(22600f, 23100f), Beat(24000f, 25800f), Beat(TITLE, 30000f),
     )
-    val cues = listOf(
+    override val cues = listOf(
         Cue(0, 5000f, 6400f), Cue(1, 9300f, 12300f), Cue(2, 12700f, 15400f), Cue(3, 16500f, 18250f), Cue(4, 20300f, 22700f), Cue(5, 24700f, FLING),
     )
-
-    fun cueAt(t: Float): Cue? = cues.firstOrNull { t >= it.from && t < it.to }
-    /** Where a tap goes: the next beat, or null for the end. */
-    fun after(t: Float): Float? = beats.firstOrNull { it.at > t }?.at
-    fun stillAt(t: Float): Float = beats.last { it.at <= t }.still
 }
 
-/** Plays the opening. A tap moves on to the next moment and Skip leaves it; either way [onEnd] is called once. */
+/** Loads what the opening draws with, and gives back what draws it. */
 @Composable
-fun OpeningCutscene(onEnd: () -> Unit) {
-    val moving = remember { ValueAnimator.areAnimatorsEnabled() }
-    var time by rememberSaveable { mutableFloatStateOf(0f) }
-    val end by rememberUpdatedState(onEnd)
-    val lines = remember { Story.of(Campaign.chapter1.battles.first()).opening }
+internal fun rememberOpening(): DrawScope.(Float, Gfx) -> Unit {
     val ctx = LocalContext.current
     val info = remember { StripArt.info(ctx, 1) }
     val strip = remember { StripArt.doc(ctx, 1) }
     val logo = painterResource(R.drawable.logo_starwright)
-    val gfx = remember { Gfx() }
     val walk = remember { WrenRig.ensure(); loopSource(CLIPS.getValue("composed")) }
-    LaunchedEffect(Unit) {
-        var last = withFrameMillis { it }
-        // A long gap (the app was away) doesn't count, so the scene waits for the player.
-        while (time < OpeningCut.END) withFrameMillis { time += (it - last).coerceIn(0L, 60L); last = it }
-        end()
-    }
-    val cue by remember { derivedStateOf { OpeningCut.cueAt(time) } }
-    Box(
-        Modifier.fillMaxSize().background(Color.Black)
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Next") { OpeningCut.after(time)?.let { time = it } ?: run { time = OpeningCut.END } },
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val t = time.coerceAtMost(OpeningCut.END - 1)
-            OpeningFrame(this, if (moving) t else OpeningCut.stillAt(t), gfx, info, strip, logo, walk).draw()
-        }
-        // Shade behind the words, which can fall across the pale chart on a short screen.
-        if (cue != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(190.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Palette.Night.copy(alpha = 0.85f)))))
-        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Text(
-                cue?.let { lines[it.line].text }.orEmpty(),
-                color = Palette.GoldPale, fontFamily = Fonts.body, fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
-                style = androidx.compose.ui.text.TextStyle(shadow = Shadow(Palette.Night, Offset(0f, 3f), 14f)),
-                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 28.dp).padding(bottom = 24.dp).heightIn(min = 76.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            Text(
-                "Skip ››", color = Palette.Mist, fontFamily = Fonts.body, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(24.dp)).background(Palette.Night.copy(alpha = 0.55f))
-                    .clickable(onClickLabel = "Skip the opening") { time = OpeningCut.END }.padding(horizontal = 18.dp, vertical = 14.dp),
-            )
-        }
-    }
+    return { t, g -> OpeningFrame(this, t, g, info, strip, logo, walk).draw() }
 }
 
 /** One frame of the opening at [t]. Each shot has a 360 by 520 heart that every screen shows, and spills past it. */
-private class OpeningFrame(val d: DrawScope, val t: Float, val g: Gfx, val info: StripInfo?, val strip: SvgDoc?, val logo: Painter, val wren: Source) {
-    val w = d.size.width; val h = d.size.height
-    val unit = min(w / 360f, h / 520f)
-
+private class OpeningFrame(d: DrawScope, t: Float, g: Gfx, val info: StripInfo?, val strip: SvgDoc?, val logo: Painter, val wren: Source) : CutFrame(d, t, g) {
     fun draw() = with(d) {
         drawIntoCanvas { c ->
             g.on(c.nativeCanvas)
@@ -172,10 +82,6 @@ private class OpeningFrame(val d: DrawScope, val t: Float, val g: Gfx, val info:
         // In from black, and out to the black the first title card opens on.
         val dark = max(1 - ramp(t, 0f, 700f), ramp(t, OpeningCut.END - 500, OpeningCut.END - 60))
         if (dark > 0f) drawRect(Color.Black.copy(alpha = dark))
-    }
-
-    private fun stage(cx: Float, cy: Float, zoom: Float, block: Gfx.() -> Unit) {
-        g.save(); g.translate(w / 2, h / 2); g.scale(unit * zoom); g.translate(-cx, -cy); g.block(); g.restore()
     }
 
     // ---- the bedroom ---------------------------------------------------------------------------

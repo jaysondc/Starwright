@@ -7,6 +7,8 @@ package com.starwright.game.logic
 data class AdaptiveDamage(
     val recent: List<Int> = emptyList(),
     val bonusFifths: Int = 0,
+    /** The player's setting. Off, hits get no bonus and results aren't recorded, so turning it back on picks up where it left off. */
+    val enabled: Boolean = true,
 ) {
     init {
         require(recent.size <= WINDOW && recent.all { it in 0..100 })
@@ -19,12 +21,12 @@ data class AdaptiveDamage(
         else -> MAX_BONUS
     }
 
-    fun active(area: Int) = if (area < 3) 0 else bonusFifths.coerceAtMost(cap(area))
+    fun active(area: Int) = if (!enabled || area < 3) 0 else bonusFifths.coerceAtMost(cap(area))
 
     /** Called once for each settled attempt, before the next enemy or retry. */
     fun record(area: Int, battle: BattleState): AdaptiveDamage {
         require(battle.isOver)
-        if (area == 1) return this
+        if (!enabled || area == 1) return this
         val remaining = if (battle.phase == Phase.DEFEAT) 0 else minOf(battle.heroHp, battle.lowestBeforeHeal)
         val pct = (100L * remaining / battle.heroMaxHp).toInt().coerceIn(0, 100)
         val next = (recent + pct).takeLast(WINDOW)
@@ -35,7 +37,7 @@ data class AdaptiveDamage(
             sum <= 50 * 5 -> 2 * (sum - 50 * 5)
             else -> 0
         }
-        return AdaptiveDamage(next, (bonusFifths + delta).coerceIn(0, cap(area)))
+        return copy(recent = next, bonusFifths = (bonusFifths + delta).coerceIn(0, cap(area)))
     }
 
     companion object {

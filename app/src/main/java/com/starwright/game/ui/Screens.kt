@@ -98,7 +98,11 @@ fun StarwrightApp(vm: GameViewModel = viewModel()) {
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.setAppVisible(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.setAppVisible(false) }
     val tiles by vm.tileSettings.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalInfo provides info, com.starwright.game.ui.battle.LocalTileSettings provides tiles) {
+    // With vibration off, the small ticks Compose plays itself go quiet too.
+    val touch = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptics = if (tiles.vibration) touch else com.starwright.game.ui.battle.NoHaptics
+    CompositionLocalProvider(LocalInfo provides info, com.starwright.game.ui.battle.LocalTileSettings provides tiles,
+        androidx.compose.ui.platform.LocalHapticFeedback provides haptics) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -116,6 +120,11 @@ fun StarwrightApp(vm: GameViewModel = viewModel()) {
             AchievementBanner(vm)
             InfoOverlay()
             ExpeditionDialogs(vm)
+            val debug by vm.debug.collectAsStateWithLifecycle()
+            debug.cutscene?.let {
+                androidx.activity.compose.BackHandler { vm.debugCutscene(null) }
+                com.starwright.game.ui.cutscene.CutscenePlayer(it) { vm.debugCutscene(null) }
+            }
         }
     }
 }

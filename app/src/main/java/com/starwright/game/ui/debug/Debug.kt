@@ -61,6 +61,11 @@ import com.starwright.game.logic.Hazard
 import com.starwright.game.logic.StarKind
 import com.starwright.game.logic.Story
 import com.starwright.game.logic.StoryPart
+import com.starwright.game.logic.Cutscene
+import com.starwright.game.ui.battle.CastHaptics
+import com.starwright.game.ui.battle.HitHaptics
+import com.starwright.game.ui.battle.KillMoment
+import com.starwright.game.ui.battle.rememberBuzzer
 import com.starwright.game.logic.StoryScene
 import com.starwright.game.logic.intent
 import com.starwright.game.ui.Collapsible
@@ -238,6 +243,29 @@ private fun ScenePicker(selected: Int, onSelect: (Int) -> Unit, onWatch: (List<S
     DebugButton("Watch all of chapter ${chapter.number}", Palette.Teal.copy(alpha = 0.7f), Modifier.fillMaxWidth()) { onWatch(chapter.battles.flatMap(Story::scenes)) }
 }
 
+// ---- Things to feel and watch, for the debug screen and the panel ----------------------------------
+
+/** Every vibration in the game by itself, whatever the player's setting says. */
+@Composable
+private fun VibrationButtons(on: Boolean) {
+    val buzzer = rememberBuzzer(on = true)
+    Text(
+        when { !buzzer.works -> "This device says it has no vibrator."; !on -> "Vibration is off in Settings. These buttons still play."; else -> "Each plays once, at the strength it has in a fight." },
+        color = Palette.Mist, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 6.dp),
+    )
+    ButtonFlow {
+        listOf(
+            "Word spelled" to CastHaptics.word(0), "Strong word" to CastHaptics.word(3), "Light hit" to HitHaptics.hit(3, 50), "Heavy hit" to HitHaptics.hit(20, 50),
+            "Blocked" to HitHaptics.BLOCKED, "Hazard's price" to HitHaptics.STING, "1 hazard lands" to HitHaptics.hazards(1), "4 hazards land" to HitHaptics.hazards(4),
+            "Finishing blow" to HitHaptics.FINISH,
+        ).forEach { (name, wave) -> DebugButton(name) { buzzer.play(wave) } }
+    }
+}
+
+/** Each cutscene over whatever is on screen. Nothing is saved, and the battle underneath stays as it was. */
+@Composable
+private fun CutsceneButtons(onPlay: (Cutscene) -> Unit) = ButtonFlow { Cutscene.entries.forEach { DebugButton(it.label, Palette.Vine) { onPlay(it) } } }
+
 // ---- The debug screen (from the title) -----------------------------------------------------
 
 /** The debug screen from the title: start any battle with custom conditions, the animation tester, and progress tools. */
@@ -293,6 +321,10 @@ fun DebugScreen(vm: GameViewModel) {
                 }
                 if (testAct != 0) DebugButton("Restore my save", Palette.Vine) { vm.switchPlaytest(0) }
             }
+            Row(Modifier.widthIn(max = 760.dp).fillMaxWidth().heightIn(min = 48.dp).clickable { vm.debugToggleBattleMenu() }, verticalAlignment = Alignment.CenterVertically) {
+                Switch(options.battleMenu, { vm.debugToggleBattleMenu() })
+                Text("  Show the 🐞 battle menu in campaign battles", color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
             DebugButton("Tile showcase · ${shape.label}", Palette.Vine, Modifier.fillMaxWidth()) {
                 workshop = true
             }
@@ -324,12 +356,18 @@ fun DebugScreen(vm: GameViewModel) {
                 DebugButton("Start test battle", Palette.Vine, Modifier.fillMaxWidth()) { vm.debugStartBattle(enemy, heroHp.toInt(), enemyPct.toInt(), letters) }
                 Text(
                     "Leaving a test battle comes back here. In battle, the 🐞 button opens tools for words by strength, health, tiles, " +
-                        "forced enemy moves and animations.",
+                        "forced enemy moves, finishing blows, vibration, cutscenes, adaptive damage and animations.",
                     color = Palette.Mist, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp),
                 )
             }
             Collapsible("Story scenes", section("story"), { vm.debugToggleSection("story") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Watch any scene without fighting") {
                 ScenePicker(enemy, { enemy = it }, vm::debugWatch)
+            }
+            Collapsible("Cutscenes & vibration", section("feel"), { vm.debugToggleSection("feel") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Play each one by itself") {
+                Caption("Cutscenes")
+                CutsceneButtons(vm::debugCutscene)
+                Caption("Vibration")
+                VibrationButtons(com.starwright.game.ui.battle.LocalTileSettings.current.vibration)
             }
             Collapsible("Animation tester", section("anim"), { vm.debugToggleSection("anim") }, modifier = Modifier.widthIn(max = 760.dp), summary = "Wren's clips, word attacks and enemy moves on a stage") {
                 Text(
@@ -448,6 +486,23 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                         DebugButton("Full") { vm.debugEnemyHp(999) }
                     }
                 }
+                Collapsible("Adaptive damage", section("adaptive"), { toggle("adaptive") }, summary = "Now +${com.starwright.game.logic.AdaptiveDamage.percent(state.damageBonusFifths)}, for this battle only") {
+                    Text("Added to every enemy hit; powered hits use a third of it. Attack hints change to match.", color = Palette.Mist, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    ButtonFlow { listOf(0, 25, 50, 100, 150, 175).forEach { pct -> DebugButton("+$pct%", if (state.damageBonusFifths == pct * 5) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { vm.debugAdaptive(pct * 5) } } }
+                }
+                Collapsible("Finishing blows", section("finish"), { toggle("finish") }, summary = "The cut-in, the silence and the flash. The enemy survives") {
+                    Caption("One moment")
+                    ButtonFlow {
+                        listOf("Cut-in" to KillMoment.CUT_IN, "Silence" to KillMoment.SILENCE, "White flash" to KillMoment.WHITE, "Soft light" to KillMoment.SOFT_LIGHT).forEach { (name, m) ->
+                            DebugButton(name) { vm.debugTogglePanel(); vm.debugKillMoment(m) }
+                        }
+                    }
+                    Caption("The whole blow, as a boss gets it")
+                    ButtonFlow { SAMPLE_STRIKES.forEachIndexed { tier, list -> list.first().let { (w, d) -> DebugButton("${TIER_LABELS[tier]} · $w", tierColor(tier).copy(alpha = 0.35f)) { vm.debugTogglePanel(); vm.debugFinisher(w, d) } } } }
+                }
+                Collapsible("Vibration", section("feel"), { toggle("feel") }, summary = "Every buzz by itself") {
+                    VibrationButtons(com.starwright.game.ui.battle.LocalTileSettings.current.vibration)
+                }
                 Collapsible("Enemy's next move", section("moves"), { toggle("moves") }, summary = "Force any move for the next enemy turn") {
                     ButtonFlow { SAMPLE_MOVES.forEach { m -> DebugButton(m.intent()) { vm.debugForceMove(m) } } }
                 }
@@ -489,18 +544,27 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                     ButtonFlow { WREN_CLIPS.filter { it.first != "defeat" && it.first != "flee" }.forEach { (id, label) -> DebugButton(label) { vm.debugTogglePanel(); onWrenClip(id) } } }
                 }
                 Collapsible("Scenes, items & charms", section("misc"), { toggle("misc") }) {
+                    Caption("Cutscenes")
+                    CutsceneButtons { vm.debugTogglePanel(); vm.debugCutscene(it) }
+                    if (com.starwright.game.ui.battle.BossIntros.of(state.enemy) != null) {
+                        Caption("${state.enemy.name}'s title card")
+                        ButtonFlow {
+                            DebugButton("First meeting") { vm.debugTogglePanel(); vm.debugBossIntro(met = false) }
+                            DebugButton("Met before") { vm.debugTogglePanel(); vm.debugBossIntro(met = true) }
+                        }
+                    }
+                    Caption("Battle")
                     ButtonFlow {
                         DebugButton("Replay intro") { vm.debugTogglePanel(); vm.debugReplayIntro() }
                         DebugButton("Fill items") { vm.debugFillItems() }
                         DebugButton("All charms") { vm.debugGiveAllCharms() }
                         DebugButton("Unlock achievements") { vm.debugUnlockAchievements() }
                     }
+                    val companions = listOf(Charm.WICK, Charm.MOTH_GUIDE, Charm.PIP, Charm.TANSY, Charm.GLASS_CROW, Charm.LANTERN_KEEPER, Charm.LARK_MENTOR)
+                    Caption("Play a companion's turn")
+                    ButtonFlow { companions.forEach { c -> DebugButton(if (c == Charm.MOTH_GUIDE) "Wick (moth guide)" else c.label) { vm.debugTogglePanel(); vm.debugPlayCompanion(c) } } }
                     Caption("Companion, ready to act after the enemy's next move")
-                    ButtonFlow {
-                        listOf(Charm.WICK, Charm.MOTH_GUIDE, Charm.PIP, Charm.TANSY, Charm.GLASS_CROW, Charm.LANTERN_KEEPER, Charm.LARK_MENTOR).forEach { c ->
-                            DebugButton(c.label) { vm.debugCompanion(c) }
-                        }
-                    }
+                    ButtonFlow { companions.forEach { c -> DebugButton(if (c == Charm.MOTH_GUIDE) "Wick (moth guide)" else c.label) { vm.debugCompanion(c) } } }
                 }
                 Spacer(Modifier.height(16.dp))
             }

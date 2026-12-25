@@ -55,11 +55,22 @@ enum class SceneKind { INTRO, VICTORY, DEFEAT, FLEE, PHASE }
  * 0 and up walk through [lines]; [lines].size means the scene is finished and rewards are showing.
  * An intro with [walk] set opens with Wren walking on from the last fight instead of a title card.
  * [once] names a one-time scene among the lines, remembered when they have been read or skipped.
- * [met] shortens the intro of a boss Wren has faced before. [cutscene] plays the game's opening before anything else.
+ * [met] shortens the intro of a boss Wren has faced before. [cutscene] is playing over everything now; [ahead] is one that
+ * plays once the first [aheadAt] lines have been read or skipped.
  */
-data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "", val walk: Boolean = false, val once: String? = null, val met: Boolean = false, val cutscene: Boolean = false) {
-    val inDialog: Boolean get() = index in lines.indices
-    val done: Boolean get() = index >= lines.size
+data class Scene(val kind: SceneKind, val lines: List<Line>, val index: Int = -1, val title: String = "", val walk: Boolean = false, val once: String? = null, val met: Boolean = false,
+                 val cutscene: Cutscene? = null, val ahead: Cutscene? = null, val aheadAt: Int = 0) {
+    val inDialog: Boolean get() = cutscene == null && index in lines.indices
+    val done: Boolean get() = cutscene == null && ahead == null && index >= lines.size
+
+    /** This scene at [index], or at the cutscene that comes first. */
+    fun at(index: Int): Scene = if (ahead != null && index >= aheadAt) copy(index = aheadAt, cutscene = ahead, ahead = null) else copy(index = index)
+
+    /** The cutscene is over: on to the lines after it. */
+    fun afterCutscene(): Scene = copy(cutscene = null, index = index.coerceAtLeast(0))
+
+    /** A victory with [cut] in its place: the catch comes before a word is said, the others after the first [at] lines. */
+    fun with(cut: Cutscene?, at: Int): Scene = when (cut) { null -> this; Cutscene.CATCH -> copy(cutscene = cut); else -> copy(ahead = cut, aheadAt = at) }
 }
 
 /** A battle the player left from the map button, waiting to be resumed exactly where it stood. */
@@ -106,6 +117,12 @@ data class Stage(
     val shuffleTip: Boolean = false,
 )
 
+/** [move] as the debug tools play it: what it would really cost Wren, on a few tiles picked at random. */
+internal fun sampleEvent(state: BattleState, move: EnemyMove, random: kotlin.random.Random): EnemyEvent {
+    val hits = BattleEngine.incoming(state, move)?.low.orEmpty()
+    return EnemyEvent(-System.nanoTime(), move, hits, hits.sum(), 0, state.board.tiles.indices.shuffled(random).take(3), 0)
+}
+
 /** The tiles picked so far for [item]. */
 data class ItemPick(val item: Item, val picked: List<Int> = emptyList())
 
@@ -113,6 +130,10 @@ data class ItemPick(val item: Item, val picked: List<Int> = emptyList())
 data class DebugOptions(
     val skipScenes: Boolean = false,
     val panelOpen: Boolean = false,
+    /** Shows the 🐞 button in ordinary battles too. Test battles always have it. */
+    val battleMenu: Boolean = false,
+    /** A cutscene playing over whatever is on screen, which it doesn't change. */
+    val cutscene: Cutscene? = null,
     val open: Set<String> = setOf("battle", "panel.words"),
 )
 
@@ -146,8 +167,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     internal val expeditionStatus = _expeditionStatus.asStateFlow()
     private var checkpoint: CampaignSave = CampaignSave.MapState()
         set(value) {
-            field = value
-            _expeditionStatus.value = (value as? CampaignSave.Active)?.status()
+            field = value.withAdaptive(_tileSettings.value.adaptive)
+            _expeditionStatus.value = (field as? CampaignSave.Active)?.status()
         }
     private val active get() = checkpoint as? CampaignSave.Active
     private val _history = MutableStateFlow(ExpeditionHistory())
@@ -204,7 +225,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** Boards must give the player something to spell (checked against the word list once it's loaded). */
     private val playable: (Board) -> Boolean = { b -> _words.value?.isPlayable(b) ?: true }
 
-    private val _debug = MutableStateFlow(DebugOptions())
+    private val _debug = MutableStateFlow(DebugOptions(battleMenu = prefs.getBoolean(KEY_BATTLE_MENU, false)))
     val debug: StateFlow<DebugOptions> = _debug.asStateFlow()
 
 
@@ -215,13 +236,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         TileMotion.entries.find { it.name == prefs.getString("tileMotion", null) } ?: TileMotion.FULL,
         com.starwright.game.ui.battle.BattleSpeed.entries.find { it.name == prefs.getString("battleSpeed", null) }
             ?: com.starwright.game.ui.battle.BattleSpeed.RELAXED,
+        vibration = prefs.getBoolean("vibration", true),
+        adaptive = prefs.getBoolean("adaptive", true),
     ))
     val tileSettings = _tileSettings.asStateFlow()
 
     fun setTileSettings(value: TileSettings) {
         _tileSettings.value = value
         prefs.edit().putInt("tileOpacity", value.opacity).putInt("tileDiameter", value.diameter)
-            .putString("tileMotion", value.motion.name).putString("battleSpeed", value.speed.name).apply()
+            .putString("tileMotion", value.motion.name).putString("battleSpeed", value.speed.name)
+            .putBoolean("vibration", value.vibration).putBoolean("adaptive", value.adaptive).apply()
+        // Before the save has loaded there is nothing to change: loading applies the setting.
+        if (_words.value != null && checkpoint.profile.history.adaptive.enabled != value.adaptive) { publish(checkpoint); reflect() }
     }
 
     private val _boardShape = MutableStateFlow(BoardShape.entries.firstOrNull { it.name == prefs.getString(KEY_BOARD_SHAPE, null) } ?: BoardShape.DEFAULT)
@@ -330,7 +356,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun publish(save: CampaignSave) {
         checkpoint = save
-        check(writes.trySend(playtest.pendingWrite(_testAct.value, save, store)).isSuccess)
+        check(writes.trySend(playtest.pendingWrite(_testAct.value, checkpoint, store)).isSuccess)
     }
 
     private fun reflect() {
@@ -430,7 +456,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val scene = entrance(enemy, retry).copy(title = introTitle(index), walk = walking)
         _stage.value = Stage(busy = true, scene = scene)
         settle(state)
-        if (scene.cutscene) return
+        if (scene.cutscene != null) return
         job = viewModelScope.launch {
             if (walking) beat(WALK_MS)
             if (!walking || enemy.role != Role.REGULAR) {
@@ -450,7 +476,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         return when {
             retry != null -> Scene(SceneKind.INTRO, Story.retry(retry), met = true)
             !_fromDebug.value && Story.opensWith(enemy, checkpoint.profile.history) ->
-                Scene(SceneKind.INTRO, story.intro, once = Story.OPENING, cutscene = true)
+                Scene(SceneKind.INTRO, story.intro, once = Story.OPENING, cutscene = Cutscene.OPENING)
             enemy.boss -> Scene(SceneKind.INTRO, story.intro, once = BossIntros.metKey(enemy.id), met = met(enemy))
             else -> Scene(SceneKind.INTRO, story.intro)
         }
@@ -650,7 +676,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         trailLoot.value = emptyList()
         val fresh = debugOpening(item.enemy)
         val index = Campaign.indexOf(item.enemy)
-        val won = item.part == StoryPart.VICTORY || item.part == StoryPart.ARRIVAL
+        val won = item.part == StoryPart.VICTORY || item.part == StoryPart.CUTSCENE || item.part == StoryPart.ARRIVAL
         _battle.value = when {
             won -> fresh.copy(enemyHp = 0, phase = Phase.VICTORY)
             item.part == StoryPart.LOSS -> fresh.copy(heroHp = 0, phase = Phase.DEFEAT)
@@ -661,14 +687,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val kind = when (item.part) {
             StoryPart.OPENING, StoryPart.ENTRANCE, StoryPart.RETRY -> SceneKind.INTRO
             StoryPart.BOSS_LINE -> SceneKind.PHASE
-            StoryPart.VICTORY, StoryPart.ARRIVAL -> SceneKind.VICTORY
+            StoryPart.VICTORY, StoryPart.CUTSCENE, StoryPart.ARRIVAL -> SceneKind.VICTORY
             StoryPart.LOSS, StoryPart.ESCAPE -> SceneKind.DEFEAT
             StoryPart.RETREAT -> SceneKind.FLEE
         }
         val met = item.part == StoryPart.RETRY
-        _stage.value = Stage(busy = true, scene = Scene(kind, item.lines, -1, introTitle(index), met = met, cutscene = item.part == StoryPart.OPENING))
+        val cut = when (item.part) { StoryPart.OPENING -> Cutscene.OPENING; StoryPart.CUTSCENE -> Cutscene.after(item.enemy); else -> null }
+        _stage.value = Stage(busy = true, scene = Scene(kind, item.lines, -1, introTitle(index), met = met, cutscene = cut))
         _screen.value = Screen.Battle(index)
-        if (item.part == StoryPart.OPENING || (kind == SceneKind.INTRO && item.enemy.role != Role.REGULAR)) return
+        if (cut != null || (kind == SceneKind.INTRO && item.enemy.role != Role.REGULAR)) return
         job = viewModelScope.launch {
             beat(when (kind) {
                 SceneKind.INTRO -> INTRO_TITLE_MS
@@ -694,7 +721,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val scene = _stage.value.scene ?: return
         if (scene.index < 0) return
         if (scene.done) return
-        val next = scene.copy(index = scene.index + 1)
+        if (scene.cutscene != null) return
+        val next = scene.at(scene.index + 1)
         if (next.done && viewing != null) { viewNext(); return }
         if (next.done) remember(scene)
         when {
@@ -706,13 +734,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         saveBattle()
     }
 
-    /** The opening has played or been skipped: remember it, then bring on the first foe. */
+    /** A cutscene has played or been skipped. After the opening comes the first foe; after a boss's, whatever is still to be said. */
     fun endCutscene() {
-        val scene = _stage.value.scene?.takeIf { it.cutscene } ?: return
+        val scene = _stage.value.scene?.takeIf { it.cutscene != null } ?: return
         if (viewing != null) { viewNext(); return }
         val enemy = _battle.value?.enemy ?: return
+        if (scene.cutscene != Cutscene.OPENING) {
+            val next = scene.afterCutscene()
+            if (next.done) remember(scene)
+            _stage.value = _stage.value.copy(scene = next)
+            saveBattle()
+            return
+        }
         remember(scene)
-        _stage.value = _stage.value.copy(scene = scene.copy(cutscene = false, once = null))
+        _stage.value = _stage.value.copy(scene = scene.copy(cutscene = null, once = null))
         job?.cancel()
         if (enemy.role != Role.REGULAR) return
         job = viewModelScope.launch {
@@ -724,7 +759,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** Tapping a title card moves on to the foe's first line, or into the fight when it has none. */
     fun skipTitle() {
         val scene = _stage.value.scene ?: return
-        if (scene.kind != SceneKind.INTRO || scene.index >= 0 || scene.walk || scene.cutscene) return
+        if (scene.kind != SceneKind.INTRO || scene.index >= 0 || scene.walk || scene.cutscene != null) return
         job?.cancel()
         _stage.value = if (scene.lines.isEmpty()) _stage.value.copy(busy = false, scene = null) else _stage.value.copy(scene = scene.copy(index = 0))
         saveBattle()
@@ -742,6 +777,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun skipScene() {
         val scene = _stage.value.scene ?: return
         if (viewing != null) { viewNext(); return }
+        // Skipping the talk still leads to a cutscene that hasn't played, which has a Skip of its own.
+        val next = scene.at(scene.lines.size)
+        if (next.cutscene != null) { _stage.value = _stage.value.copy(scene = next); return }
         remember(scene)
         if (scene.kind == SceneKind.FLEE) {
             if (!scene.done) { job?.cancel(); job = viewModelScope.launch { finishFlee() } }
@@ -756,7 +794,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             _walkFrom.value = null
             _stage.value = _stage.value.copy(busy = false, scene = null)
         } else {
-            _stage.value = _stage.value.copy(scene = scene.copy(index = scene.lines.size))
+            _stage.value = _stage.value.copy(scene = next)
         }
         saveBattle()
     }
@@ -866,15 +904,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         playStrike(strike, before.copy(selection = emptyList()), after, Reactions.toWord(before, after, strike))
     }
 
+    private var lastKilling: String? = null
+    private fun killingLine(enemyId: String) = WrenCallouts.killingBlow(enemyId, lastKilling, random).also { lastKilling = it }
+
     /** Plays a word attack: tiles fly, the hit lands at impact, then the enemy (or the ending) follows. */
-    private fun playStrike(strike: StrikeEvent, during: BattleState?, after: BattleState?, reaction: String? = null) {
+    private fun playStrike(strike: StrikeEvent, during: BattleState?, after: BattleState?, reaction: String? = null, plan: KillPlan? = null) {
         job?.cancel()
         com.starwright.game.ui.art.wren.rollForm(strike.tier, strike.id)
-        val finish = after?.takeIf { it.phase == Phase.VICTORY }?.let { KillingBlows.plan(it.enemy, strike) } ?: KillPlan()
+        val finish = plan ?: after?.takeIf { it.phase == Phase.VICTORY }?.let { KillingBlows.plan(it.enemy, strike) } ?: KillPlan()
         _stage.update { it.copy(busy = true) }
         job = viewModelScope.launch {
             skipping = false
-            if (finish.cutInMs > 0 && after != null) killMoment(KillBeat(KillMoment.CUT_IN, WrenCallouts.finishing(after.enemy.id)), finish.cutInMs)
+            val foe = (after ?: _battle.value)?.enemy
+            if (finish.cutInMs > 0 && foe != null) killMoment(KillBeat(KillMoment.CUT_IN, killingLine(foe.id)), finish.cutInMs)
             _stage.update { it.copy(strike = strike, launched = strike.letters.map { l -> l.tileId }.toSet()) }
             during?.let { _battle.value = it }
             beat(StrikeTiming.impactMs(strike).toLong())
@@ -1031,6 +1073,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val scene = if (won) victoryScene(state.enemy, rewards) else defeatScene(state)
         _stage.value = _stage.value.copy(busy = true, scene = scene, rewards = rewards)
         saveBattle()
+        // The catch takes the dissolve's place, and goes on from [endCutscene].
+        if (scene.cutscene != null) return
         beat(if (won) OUTRO_DISSOLVE_MS else OUTRO_COLLAPSE_MS)
         if (_debug.value.skipScenes) remember(scene)
         _stage.update { s -> s.scene?.let { s.copy(scene = it.copy(index = if (_debug.value.skipScenes) it.lines.size else 0)) } ?: s }
@@ -1042,6 +1086,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val story = Story.of(enemy)
         val joins = Story.arrivesWith(enemy, checkpoint.profile.history, rewards.charms.toSet())
         return Scene(SceneKind.VICTORY, if (joins) story.victory + story.arrival else story.victory, once = enemy.id.takeIf { joins })
+            .with(Cutscene.after(enemy).takeIf { !_debug.value.skipScenes }, story.victory.size)
     }
 
     private fun defeatScene(state: BattleState): Scene {
@@ -1085,6 +1130,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Debug tools ----------------------------------------------------------------------
 
     fun debugToggleSkipScenes() = _debug.update { it.copy(skipScenes = !it.skipScenes) }
+    fun debugToggleBattleMenu() {
+        _debug.update { it.copy(battleMenu = !it.battleMenu) }
+        prefs.edit { putBoolean(KEY_BATTLE_MENU, _debug.value.battleMenu) }
+    }
+    fun debugCutscene(cut: Cutscene?) = _debug.update { it.copy(cutscene = cut) }
     fun debugTogglePanel() = _debug.update { it.copy(panelOpen = !it.panelOpen) }
     fun debugToggleSection(key: String) = _debug.update { it.copy(open = if (key in it.open) it.open - key else it.open + key) }
 
@@ -1242,12 +1292,56 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         playStrike(fake, null, null)
     }
 
+    /** Plays one moment of a finishing blow by itself. */
+    fun debugKillMoment(moment: KillMoment) = debugPlay { state ->
+        val line = if (moment == KillMoment.CUT_IN) killingLine(state.enemy.id) else ""
+        val ms = if (moment == KillMoment.CUT_IN) KillingBlows.CUT_IN_MS else if (moment == KillMoment.SILENCE) KillingBlows.SILENCE_MS else KillPlan(landing = moment).landingMs
+        killMoment(KillBeat(moment, line), ms)
+    }
+
+    /** A whole finishing blow as a boss gets it, around a word at any strength. The foe is left standing. */
+    fun debugFinisher(word: String, damage: Int) {
+        val state = _battle.value ?: return
+        if (_stage.value.busy) return
+        val strike = fakeStrike(word, damage, null as StarKind?) ?: return
+        playStrike(strike, null, null, plan = KillingBlows.plan(state.enemy.copy(role = Role.BOSS), strike))
+    }
+
+    /** A companion taking its turn, on tiles picked at random. */
+    fun debugPlayCompanion(charm: Charm) = debugPlay { state ->
+        val tiles = state.board.tiles.indices.shuffled(random).take(2)
+        playAid(AidEvent.of(FamiliarEvent(-System.nanoTime(), charm, tiles, "Lends a hand"), state)) {}
+    }
+
+    /** The boss's title card again, whole or in the short form for a boss Wren has met. */
+    fun debugBossIntro(met: Boolean) {
+        val s = _battle.value ?: return
+        if (_stage.value.busy) return
+        job?.cancel()
+        _stage.value = Stage(busy = true, scene = Scene(SceneKind.INTRO, emptyList(), -1, introTitle((_screen.value as? Screen.Battle)?.index ?: Campaign.indexOf(s.enemy)), met = met))
+    }
+
+    fun debugAdaptive(fifths: Int) = debugEdit { it.copy(damageBonusFifths = fifths.coerceIn(0, AdaptiveDamage.MAX_BONUS)) }
+
+    /** Runs [block] as the only thing playing, and leaves the battle as it was. */
+    private fun debugPlay(block: suspend (BattleState) -> Unit) {
+        val state = _battle.value ?: return
+        if (_stage.value.busy) return
+        job?.cancel()
+        _stage.update { it.copy(busy = true) }
+        job = viewModelScope.launch {
+            skipping = false
+            block(state)
+            skipping = false
+            _stage.update { it.copy(busy = false) }
+        }
+    }
+
     /** Plays an enemy move animation without changing the battle. */
     fun debugPlayEnemyMove(move: EnemyMove) {
         val battle = _battle.value ?: return
         if (_stage.value.busy) return
-        val targets = battle.board.tiles.indices.shuffled(random).take(3)
-        val event = EnemyEvent(-System.nanoTime(), move, listOf(3, 3, 3).take(if (move is EnemyMove.Flurry) move.hits else 1), 0, 0, targets, 0)
+        val event = sampleEvent(battle, move, random)
         job?.cancel()
         job = viewModelScope.launch {
             playEnemy(event) {}
@@ -1415,6 +1509,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         const val FLEE_RUN_MS = 1300L
         const val FLEE_FADE_MS = 650L
         const val KEY_SHUFFLE_TIP = "shuffle_tip"
+        const val KEY_BATTLE_MENU = "debugBattleMenu"
         const val KEY_STAFF = "staffSkin"
         const val KEY_BOARD_SHAPE = "board_shape"
         const val INTRO_TITLE_MS = 2200L

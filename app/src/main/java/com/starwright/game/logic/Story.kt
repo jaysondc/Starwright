@@ -23,14 +23,29 @@ data class EnemyStory(
     val escape: List<Line> = emptyList(),
     /** The new companion's scene, after the first win only. */
     val arrival: List<Line> = emptyList(),
+    /** What is said over this foe's [Cutscene], which has no dialogue boxes. */
+    val cutscene: List<Line> = emptyList(),
 )
+
+/** A drawn scene that takes over the screen. All but the opening belong to a boss's defeat. */
+enum class Cutscene(val label: String, val foe: String? = null) {
+    OPENING("Opening"),
+    /** Plays before the star's first word, in place of the dissolve. */
+    CATCH("The catch", "falling_star"),
+    THUMB("The thumb", "star-eater"),
+    ENDING("The ending", "hollow");
+
+    companion object {
+        fun after(enemy: EnemyDef): Cutscene? = entries.firstOrNull { it.foe == enemy.id }
+    }
+}
 
 /** How Wren's last try at this fight ended. */
 enum class Retry { LOST, ESCAPED }
 
 /** A scene the Debug viewer can play by itself. */
 enum class StoryPart(val label: String) {
-    OPENING("Opening"), ENTRANCE("Entrance"), BOSS_LINE("Boss line"), VICTORY("Victory"), ESCAPE("Escape"),
+    OPENING("Opening"), ENTRANCE("Entrance"), BOSS_LINE("Boss line"), VICTORY("Victory"), CUTSCENE("Cutscene"), ESCAPE("Escape"),
     ARRIVAL("Companion arrival"), LOSS("Loss"), RETREAT("Running away"), RETRY("Retry")
 }
 
@@ -69,11 +84,18 @@ object Story {
     fun scenes(enemy: EnemyDef): List<StoryScene> = of(enemy).let { s ->
         listOf(StoryScene(enemy, StoryPart.OPENING, s.opening), StoryScene(enemy, StoryPart.ENTRANCE, s.intro)) +
             s.phases.mapIndexed { i, line -> StoryScene(enemy, StoryPart.BOSS_LINE, listOf(line), i + 1) } +
-            listOf(
-                StoryScene(enemy, StoryPart.ESCAPE, s.escape), StoryScene(enemy, StoryPart.VICTORY, s.victory),
-                StoryScene(enemy, StoryPart.ARRIVAL, s.arrival),
-            )
-    }.filter { it.lines.isNotEmpty() }
+            StoryScene(enemy, StoryPart.ESCAPE, s.escape) +
+            listOf(StoryScene(enemy, StoryPart.CUTSCENE, s.cutscene), StoryScene(enemy, StoryPart.VICTORY, s.victory))
+                .let { if (Cutscene.after(enemy) == Cutscene.CATCH) it else it.reversed() } +
+            StoryScene(enemy, StoryPart.ARRIVAL, s.arrival)
+    }.filter { it.lines.isNotEmpty() || (it.part == StoryPart.CUTSCENE && Cutscene.after(enemy) != null) }
+
+    /** [cut] by itself, for the Debug tools. */
+    fun scene(cut: Cutscene): StoryScene {
+        val enemy = cut.foe?.let { Campaign.byId(it) } ?: Campaign.battles.first()
+        val part = if (cut == Cutscene.OPENING) StoryPart.OPENING else StoryPart.CUTSCENE
+        return scenes(enemy).first { it.part == part }
+    }
 
     /** The scenes any fight can end or start again with. */
     fun shared(enemy: EnemyDef): List<StoryScene> = listOf(

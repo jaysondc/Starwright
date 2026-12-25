@@ -42,4 +42,13 @@ class InspectionTest {
             if (tile.star != null) assertTrue(card.lines.any { it.contains("+50% damage") })
         }
     }
+
+    @Test fun attackHintsShowTheScaledDamageAndNeverMentionScaling() = Campaign.battles.forEach { foe ->
+        val state = BattleEngine.start(foe, kotlin.random.Random(1)).copy(damageBonusFifths = 500)
+        val cards = listOf(InfoText.intent(state), InfoText.enemy(foe, state = state))
+        cards.forEach { card -> assertFalse(foe.id, (card.lines + listOfNotNull(card.then)).any { "adaptive" in it.lowercase() || "scaling" in it.lowercase() }) }
+        val hits = BattleEngine.incoming(state) ?: return@forEach
+        if (state.hushed || state.frozen) return@forEach
+        assertTrue("${foe.id}: ${cards[0].lines}", cards[0].lines.any { it.contains(hits.high.first().toString()) || it.contains(hits.high.sum().toString()) })
+    }
 }

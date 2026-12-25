@@ -18,7 +18,7 @@ December 22, 2026. Updated after the final script pass. Based on the 30 chapter 
 | Danger warnings, every chapter | **In the game** |
 | Finishing lines | **In the game.** Dusk's 68 foes and the 20 later bosses have their own; the rest share six |
 | Opening cutscene | **In the game** |
-| Ending cutscene | **Script only.** The no-cutscene version plays for now |
+| The catch, the thumb and the ending | **In the game** |
 | Boss intros and killing blows | **In the game** |
 | Sound | **Missing.** The game only has a system beep, and whistles, bells and a trumpet carry jokes |
 
@@ -57,7 +57,8 @@ The finishing lines below are in too. The other 141 foes share six.
 **5. Full cutscenes.** The only part that needs a lot of new art.
 
 - **Opening: done, December 22.** 31 seconds, once, before the first fight. A tap moves on and Skip leaves. `Bedroom.kt` draws the room, bed, vine, gull and Wren in bed, ready for the ending to reuse. `Opening.kt` has the shots and timing. No sound yet.
-- **The catch, the thumb and the ending:** not started.
+- **The catch, the thumb and the ending: done, December 24.** 13, 16 and 38 seconds, in `Catch.kt`, `Thumb.kt` and `Ending.kt`. No sound yet.
+- The gate (chapter 10) and the Night Mother's landing (chapter 20) stay as dialogue.
 
 ## Cutscenes
 
@@ -216,10 +217,6 @@ The other 141 foes in Midnight and Before Dawn can share a few lines until someo
 
 ## Art and sound still to make
 
-- **Bedroom:** drawn for the opening. The ending still needs the three stars over the sill, the names on the chart, and Pip on the bedpost.
-- **Roof** at night with the glow behind it.
-- **The hand**, and the Star-Eater's bite.
-- **The catch:** shell close up, Wren with her arms out, the dent.
 - **Six Wren panels** for the boss intros, and one strip of her eyes.
 - **Button, Peach and the companions.** Tansy, the Lark and the Glass Crow all currently borrow Pip's owl as their icon.
 - **Sound:** the three-note whistle first, since the plot runs on it for ten chapters. Then the slam, the ping, the chomp, the trumpet and the bell.

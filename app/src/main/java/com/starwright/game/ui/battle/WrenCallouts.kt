@@ -1,6 +1,7 @@
 package com.starwright.game.ui.battle
 
 import com.starwright.game.logic.WordPreview
+import kotlin.random.Random
 
 /** The small bubble while spelling. A preview can change or be cancelled, so nothing has landed yet. */
 internal object WrenCallouts {
@@ -114,7 +115,14 @@ internal object WrenCallouts {
     private val long = listOf("That's a nice long one.", "All of those, please.", "I like this one.", "Ooh, look at that.")
     private val strong = listOf("You ready?", "Ooh, this'll do.", "Give me some room!", "Here goes!")
 
-    /** What she says as she finishes this foe: in the bubble, and over the killing blow's cut-in. */
+    /** Her lines over the killing blow's cut-in. */
+    val killing = listOf("It's time for bed!", "Last word's mine!", "Say goodnight!")
+
+    /** The cut-in's line: any of [killing] but the [last] one shown. The last fight of the story keeps its own. */
+    fun killingBlow(enemyId: String, last: String?, random: Random): String =
+        if (enemyId == "hollow") finishing(enemyId) else (killing - setOfNotNull(last)).random(random)
+
+    /** What she thinks as she spells the word that finishes this foe. */
     fun finishing(enemyId: String): String = finish[enemyId] ?: sharedFinish[(enemyId.hashCode() and Int.MAX_VALUE) % sharedFinish.size]
 
     fun preview(enemyId: String, turn: Int, aim: WordPreview): String? {

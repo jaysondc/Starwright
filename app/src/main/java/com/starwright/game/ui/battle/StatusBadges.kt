@@ -315,6 +315,10 @@ internal fun EnemyMove.numbers(incoming: com.starwright.game.logic.IncomingHits?
     }
 }
 
+/** The move's short name with its damage as it would land: "Strike 20–24", "Root 2 tiles · 6". */
+internal fun EnemyMove.intent(incoming: com.starwright.game.logic.IncomingHits?): String =
+    if (incoming == null) intent() else "${intent().substringBefore(' ')} ${numbers(incoming)}"
+
 /** "24", "20–24", "3 × 10–12", or the total when the hits differ: "3 hits · 34–40". */
 internal fun com.starwright.game.logic.IncomingHits.text(): String {
     fun range(a: Int, b: Int) = if (a == b) "$a" else "$a–$b"

@@ -145,6 +145,8 @@ fun BattleScreen(vm: GameViewModel) {
     val trailLoot by vm.trailLoot.collectAsStateWithLifecycle()
     WordHaptics(aim)
     StrikeHaptics(stage.strike, strikeClock)
+    EnemyHaptics(stage.enemyAct, enemyClock, stage.beats, battle.heroMaxHp)
+    HazardHaptics(battle.board, battle.enemy.id, struck = stage.enemyAct?.let { it.damage + it.absorbed > 0 } == true)
     DriveWren(live, battle, stage, aim)
     val chapter = remember(battle.enemy.id) { com.starwright.game.logic.Campaign.chapterOf(battle.enemy) }
     val cleared = chapter?.let { routeLights(it, battle, beaten) } ?: 0
@@ -160,7 +162,7 @@ fun BattleScreen(vm: GameViewModel) {
                     } else Modifier
                     SideEffect { anchors.sceneMode = mode }
                     Column(m.then(bottomInset).onGloballyPositioned { anchors.scene = it.boundsInRoot() }) {
-                        BattleHeader(battle, vm::askLeave, vm::debugTogglePanel, backLabel)
+                        BattleHeader(battle, vm::askLeave, vm::debugTogglePanel.takeIf { fromDebug || debug.battleMenu }, backLabel)
                         BattleStage(
                             status = status,
                             state = battle, stage = stage, anchors = anchors, strikeMs = strikeClock.value, enemyMs = enemyClock.value,
@@ -179,7 +181,7 @@ fun BattleScreen(vm: GameViewModel) {
             enemyAct = stage.enemyAct,
             aid = stage.aid,
             // A companion is won over, not destroyed: it doesn't dissolve.
-            dissolveKey = scene?.takeIf { it.kind == SceneKind.VICTORY && it.index < 0 && !battle.enemy.companion }?.kind,
+            dissolveKey = scene?.takeIf { it.kind == SceneKind.VICTORY && it.index < 0 && it.cutscene == null && !battle.enemy.companion }?.kind,
             // The new star stays up while it talks and through the recap.
             starUp = scene?.kind == SceneKind.VICTORY && scene.index >= 0 && !battle.enemy.companion,
             enemyLook = battle.enemy.look,
@@ -223,7 +225,7 @@ fun BattleScreen(vm: GameViewModel) {
             }
         }
         if (leaveAsk) LeaveDialog(battle.enemy, battle.stage, onPause = vm::pauseBattle, onRunAway = vm::runAway, onStay = vm::cancelLeave)
-        if (BuildConfig.DEBUG && debug.panelOpen) BattleDebugPanel(vm, battle) { id -> live.play(id, com.starwright.game.ui.art.AnimClock.now()) }
+        if (BuildConfig.DEBUG && debug.panelOpen && (fromDebug || debug.battleMenu)) BattleDebugPanel(vm, battle) { id -> live.play(id, com.starwright.game.ui.art.AnimClock.now()) }
     }
 }
 
@@ -362,7 +364,7 @@ private fun inEffect(state: BattleState, enemy: Boolean): List<String> = marks(s
 
 /** Wren's card in battle: every status on her, then her standing numbers. */
 internal fun heroCard(state: BattleState): InfoCard =
-    InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct).let { it.copy(lines = inEffect(state, enemy = false) + it.lines) }
+    InfoText.hero(state.heroHp, state.heroMaxHp, state.guard, state.focusPct).let { it.copy(lines = (inEffect(state, enemy = false) + it.lines).ifEmpty { listOf("Nothing in effect.") }) }
 
 /** The foe's card in battle: every status on it, then what it is and does. */
 internal fun foeCard(state: BattleState): InfoCard =

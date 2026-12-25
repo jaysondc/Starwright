@@ -123,8 +123,7 @@ fun AnimLabScreen(vm: GameViewModel) {
     fun strike(word: String, damage: Int, star: StarKind? = null) = strikeWith(word, damage, listOfNotNull(star))
 
     fun enemyMove(move: EnemyMove) = play {
-        val targets = state.board.tiles.indices.shuffled(random).take(3)
-        val event = EnemyEvent(-System.nanoTime(), move, listOf(3, 3, 3).take(if (move is EnemyMove.Flurry) move.hits else 1), 0, 0, targets, 0)
+        val event = com.starwright.game.ui.sampleEvent(state, move, random)
         val timing = EnemyTiming.of(move)
         stage = Stage(busy = true, enemyAct = event)
         delay(timing.impactMs.toLong())
@@ -137,6 +136,8 @@ fun AnimLabScreen(vm: GameViewModel) {
     val strikeClock = rememberFxClock(stage.strike?.id, stage.strike?.let { StrikeTiming.totalMs(it) } ?: 0)
     val enemyClock = rememberFxClock(stage.enemyAct?.id, stage.enemyAct?.let { EnemyTiming.of(it.move).totalMs } ?: 0)
     DriveWren(live, state, stage, aim = null)
+    com.starwright.game.ui.battle.StrikeHaptics(stage.strike, strikeClock)
+    com.starwright.game.ui.battle.EnemyHaptics(stage.enemyAct, enemyClock, stage.beats, state.heroMaxHp)
 
     Box(Modifier.fillMaxSize().background(Palette.Night)) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {

@@ -77,6 +77,7 @@ object ExpeditionSave {
         put("xp", h.xp)
         put("recentHealth", h.adaptive.recent.joinToString(","))
         put("damageBonusFifths", h.adaptive.bonusFifths)
+        if (!h.adaptive.enabled) put("adaptiveOff", true)
         put("stats", h.stats.encode())
         put("achievements", Achievement.encode(h.achievements))
         put("heard", h.heard.joinToString(","))
@@ -141,6 +142,7 @@ object ExpeditionSave {
             adaptive = AdaptiveDamage(
                 get("recentHealth").orEmpty().split(',').filter(String::isNotEmpty).map(String::toInt),
                 get("damageBonusFifths")?.toInt() ?: 0,
+                enabled = get("adaptiveOff") != "true",
             ),
             heard = get("heard").orEmpty().split(',').filter(String::isNotEmpty).toSet(),
         ).let { if (it.progress.guardianGear) it.backfillCampaignGear() else it.claimPastElites() }
