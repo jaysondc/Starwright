@@ -14,7 +14,6 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -44,39 +43,33 @@ import com.starwright.game.ui.battle.fx.FxAnchors
 import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 
-/** A moment of a killing blow: Wren's eyes before the attack, the silence after it, then the hit landing. */
-enum class KillMoment { CUT_IN, SILENCE, WHITE, SOFT_LIGHT }
+/** The cut-in before a killing blow: Wren's eyes, and [line], what she says over them. */
+data class KillBeat(val line: String = "")
 
-/** The moment playing now; [line] is what Wren says over the cut-in. */
-data class KillBeat(val moment: KillMoment, val line: String = "")
-
-/** What a finishing word adds around its attack, in ms. The attack itself plays as it always does. */
-data class KillPlan(val cutInMs: Int = 0, val silenceMs: Int = 0, val landing: KillMoment? = null) {
-    val landingMs get() = when (landing) { KillMoment.WHITE -> KillingBlows.WHITE_MS; KillMoment.SOFT_LIGHT -> 500; else -> 0 }
-    val totalMs get() = cutInMs + silenceMs + landingMs
-}
+/**
+ * What a finishing word gets: the cut-in, then a finisher in place of its ordinary attack. [gentle] is the soft-light
+ * version, with no blow.
+ */
+data class KillPlan(val cutInMs: Int = 0, val finisher: Boolean = false, val gentle: Boolean = false)
 
 object KillingBlows {
     /** Long enough to take her in and read her line. A tap moves on. */
     const val CUT_IN_MS = 3000
-    const val SILENCE_MS = 400
-    /** Full white for a third of it, then out. Any shorter and it's gone before the eye has it. */
-    const val WHITE_MS = 300
 
-    /** These three aren't blasted: the light comes up softly instead of flashing. */
+    /** These three aren't struck down: warm light opens and lets them go. */
     val gentle = setOf("night_mother", "falling_star", "hollow")
 
     /**
-     * What a word that beats [enemy] adds: everything for a boss, the silence and the hit for an elite or required
-     * fight, and for anyone else the cut-in alone, earned by a big overkill. The strongest attacks run 8 to 9 seconds
-     * already, so they get no cut-in. A companion is won over, not finished off.
+     * What a word that beats [enemy] gets: both for a boss, the finisher for an elite or required fight, and for anyone
+     * else both, earned by a big overkill. A Supernova's finisher runs 20 seconds by itself, so it gets no cut-in. A
+     * companion is won over, not finished off.
      */
     fun plan(enemy: EnemyDef, strike: StrikeEvent): KillPlan {
         val cutIn = if (strike.tier >= 5) 0 else CUT_IN_MS
         return when {
             enemy.companion -> KillPlan(cutInMs = if (enemy.boss) cutIn else 0)
-            enemy.role == Role.REGULAR -> KillPlan(cutInMs = if ((strike.grade?.ordinal ?: -1) >= OverkillGrade.STARFALL.ordinal) cutIn else 0)
-            else -> KillPlan(if (enemy.boss) cutIn else 0, SILENCE_MS, if (enemy.id in gentle) KillMoment.SOFT_LIGHT else KillMoment.WHITE)
+            enemy.role == Role.REGULAR -> if ((strike.grade?.ordinal ?: -1) >= OverkillGrade.STARFALL.ordinal) KillPlan(cutIn, finisher = true) else KillPlan()
+            else -> KillPlan(if (enemy.boss) cutIn else 0, finisher = true, gentle = enemy.id in gentle)
         }
     }
 }
@@ -116,25 +109,12 @@ internal fun DrawScope.speedLines(area: Rect, run: Float, slant: Float, alpha: F
 /** Draws the current [beat] over the battle. A tap moves on. */
 @Composable
 internal fun KillingBlow(beat: KillBeat, anchors: FxAnchors, onSkip: () -> Unit) {
-    val clock = rememberSceneClock(beat, still = if (beat.moment == KillMoment.CUT_IN) 250f else 0f)
+    val clock = rememberSceneClock(beat, still = 250f)
     val measurer = rememberTextMeasurer()
     val gfx = remember { Gfx() }
-    val buzzer = rememberBuzzer()
-    LaunchedEffect(beat) { if (beat.moment == KillMoment.WHITE) buzzer.play(HitHaptics.FINISH) }
     Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onSkip)) {
         Canvas(Modifier.fillMaxSize()) {
-            val t = clock.value
-            val scene = anchors.scene.takeIf { it.height > 0f } ?: Rect(Offset.Zero, size)
-            when (beat.moment) {
-                KillMoment.CUT_IN -> cutIn(beat.line, t, scene, gfx, measurer)
-                KillMoment.SILENCE -> Unit
-                KillMoment.WHITE -> drawRect(Color.White.copy(alpha = ((KillingBlows.WHITE_MS - t) / (KillingBlows.WHITE_MS * 2f / 3f)).coerceIn(0f, 1f)), scene.topLeft, scene.size)
-                KillMoment.SOFT_LIGHT -> {
-                    val p = (t / 500f).coerceIn(0f, 1f)
-                    val r = anchors.enemySize * (0.5f + 0.7f * p)
-                    if (r > 0f) drawCircle(Brush.radialGradient(listOf(Palette.GoldPale.copy(alpha = 0.75f * p), Color.Transparent), anchors.enemy, r), r, anchors.enemy)
-                }
-            }
+            cutIn(beat.line, clock.value, anchors.scene.takeIf { it.height > 0f } ?: Rect(Offset.Zero, size), gfx, measurer)
         }
     }
 }

@@ -8,6 +8,7 @@ import com.starwright.game.ui.art.wren.CLIPS
 import com.starwright.game.ui.art.wren.WrenRig
 import com.starwright.game.ui.fakeStrike
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -19,32 +20,23 @@ class KillingBlowTest {
     private fun plan(e: EnemyDef, tier: Int = 2, grade: OverkillGrade? = null) = KillingBlows.plan(e, strike(tier, grade))
 
     @Test fun bossesGetEverything() = foes.filter { it.boss && !it.companion }.forEach {
-        val p = plan(it)
-        assertEquals(it.id, KillingBlows.CUT_IN_MS, p.cutInMs)
-        assertEquals(it.id, KillingBlows.SILENCE_MS, p.silenceMs)
-        assertEquals(it.id, if (it.id in KillingBlows.gentle) KillMoment.SOFT_LIGHT else KillMoment.WHITE, p.landing)
+        assertEquals(it.id, KillPlan(KillingBlows.CUT_IN_MS, finisher = true, gentle = it.id in KillingBlows.gentle), plan(it))
     }
 
-    @Test fun elitesAndRequiredFightsGetTheSilenceAndTheHit() = foes.filter { it.role != Role.REGULAR && !it.boss && !it.companion }.forEach {
-        assertEquals(it.id, KillPlan(0, KillingBlows.SILENCE_MS, KillMoment.WHITE), plan(it, grade = OverkillGrade.SUPERNOVA))
+    @Test fun elitesAndRequiredFightsGetTheFinisher() = foes.filter { it.role != Role.REGULAR && !it.boss && !it.companion }.forEach {
+        assertEquals(it.id, KillPlan(0, finisher = true), plan(it, grade = OverkillGrade.SUPERNOVA))
     }
 
     @Test fun ordinaryFoesNeedABigOverkill() {
         val foe = foes.first { it.role == Role.REGULAR && !it.companion }
         assertEquals(KillPlan(), plan(foe))
         assertEquals(KillPlan(), plan(foe, grade = OverkillGrade.ECLIPSE))
-        assertEquals(KillPlan(KillingBlows.CUT_IN_MS), plan(foe, grade = OverkillGrade.STARFALL))
+        assertEquals(KillPlan(KillingBlows.CUT_IN_MS, finisher = true), plan(foe, grade = OverkillGrade.STARFALL))
     }
 
     @Test fun theLongestAttacksGetNoCutIn() = foes.forEach { assertEquals(it.id, 0, plan(it, tier = 5, grade = OverkillGrade.SUPERNOVA).cutInMs) }
 
-    @Test fun theFreezeHoldsForThreeSecondsAndLittleElseIsAdded() = foes.filterNot { it.companion }.forEach {
-        val plan = plan(it, grade = OverkillGrade.SUPERNOVA)
-        assertTrue(it.id, plan.cutInMs == 0 || plan.cutInMs == 3000)
-        assertTrue(it.id, plan.totalMs - plan.cutInMs <= 1000)
-    }
-
-    @Test fun aCompanionIsNeverStruckDown() = foes.filter { it.companion }.forEach { assertNull(it.id, plan(it).landing); assertEquals(0, plan(it).silenceMs) }
+    @Test fun aCompanionIsNeverStruckDown() = foes.filter { it.companion }.forEach { assertFalse(it.id, plan(it, grade = OverkillGrade.SUPERNOVA).finisher) }
 
     @Test fun gentleFoesExist() = KillingBlows.gentle.forEach { id -> assertTrue(id, foes.any { it.id == id && it.boss }) }
 

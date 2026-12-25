@@ -64,7 +64,6 @@ import com.starwright.game.logic.StoryPart
 import com.starwright.game.logic.Cutscene
 import com.starwright.game.ui.battle.CastHaptics
 import com.starwright.game.ui.battle.HitHaptics
-import com.starwright.game.ui.battle.KillMoment
 import com.starwright.game.ui.battle.rememberBuzzer
 import com.starwright.game.logic.StoryScene
 import com.starwright.game.logic.intent
@@ -257,7 +256,6 @@ private fun VibrationButtons(on: Boolean) {
         listOf(
             "Word spelled" to CastHaptics.word(0), "Strong word" to CastHaptics.word(3), "Light hit" to HitHaptics.hit(3, 50), "Heavy hit" to HitHaptics.hit(20, 50),
             "Blocked" to HitHaptics.BLOCKED, "Hazard's price" to HitHaptics.STING, "1 hazard lands" to HitHaptics.hazards(1), "4 hazards land" to HitHaptics.hazards(4),
-            "Finishing blow" to HitHaptics.FINISH,
         ).forEach { (name, wave) -> DebugButton(name) { buzzer.play(wave) } }
     }
 }
@@ -490,15 +488,12 @@ fun BattleDebugPanel(vm: GameViewModel, state: BattleState, onWrenClip: (String)
                     Text("Added to every enemy hit; powered hits use a third of it. Attack hints change to match.", color = Palette.Mist, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 6.dp))
                     ButtonFlow { listOf(0, 25, 50, 100, 150, 175).forEach { pct -> DebugButton("+$pct%", if (state.damageBonusFifths == pct * 5) Palette.Teal.copy(alpha = 0.6f) else Palette.Dusk) { vm.debugAdaptive(pct * 5) } } }
                 }
-                Collapsible("Finishing blows", section("finish"), { toggle("finish") }, summary = "The cut-in, the silence and the flash. The enemy survives") {
-                    Caption("One moment")
-                    ButtonFlow {
-                        listOf("Cut-in" to KillMoment.CUT_IN, "Silence" to KillMoment.SILENCE, "White flash" to KillMoment.WHITE, "Soft light" to KillMoment.SOFT_LIGHT).forEach { (name, m) ->
-                            DebugButton(name) { vm.debugTogglePanel(); vm.debugKillMoment(m) }
-                        }
+                Collapsible("Finishing blows", section("finish"), { toggle("finish") }, summary = "The cut-in, and a finisher for every strength. The enemy survives") {
+                    ButtonFlow { DebugButton("Cut-in") { vm.debugTogglePanel(); vm.debugCutIn() } }
+                    listOf("Finishers" to false, "In soft light, as the gentle three get them" to true).forEach { (title, gentle) ->
+                        Caption(title)
+                        ButtonFlow { SAMPLE_STRIKES.forEachIndexed { tier, list -> list.first().let { (w, d) -> DebugButton("${TIER_LABELS[tier]} · $w", tierColor(tier).copy(alpha = 0.35f)) { vm.debugTogglePanel(); vm.debugFinisher(w, d, gentle) } } } }
                     }
-                    Caption("The whole blow, as a boss gets it")
-                    ButtonFlow { SAMPLE_STRIKES.forEachIndexed { tier, list -> list.first().let { (w, d) -> DebugButton("${TIER_LABELS[tier]} · $w", tierColor(tier).copy(alpha = 0.35f)) { vm.debugTogglePanel(); vm.debugFinisher(w, d) } } } }
                 }
                 Collapsible("Vibration", section("feel"), { toggle("feel") }, summary = "Every buzz by itself") {
                     VibrationButtons(com.starwright.game.ui.battle.LocalTileSettings.current.vibration)

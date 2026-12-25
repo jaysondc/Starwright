@@ -34,11 +34,14 @@ fun DrawScope.drawCreature(doc: SvgDoc?, enemy: EnemyDef, timeMs: Float, phaseT:
         val save = n.save()
         n.translate(ox, oy); n.scale(s, s)
         // Keep the two finale phase changes visible in dialogue as well as on stage.
-        if (stage > 0 && enemy.id in finaleTints) n.saveLayer(null, finaleTints[enemy.id])
+        finaleTint(enemy, stage)?.let { n.saveLayer(null, it) }
         SvgArt.draw(n, doc, timeMs, action = action, stage = stage)
         n.restoreToCount(save)
     }
 }
+
+/** The colour a finale turns in its later phases, if it does. */
+internal fun finaleTint(enemy: EnemyDef, stage: Int) = if (stage > 0) finaleTints[enemy.id] else null
 
 private val finaleTints by lazy {
     fun tint(red: Float, green: Float, blue: Float) = android.graphics.Paint().apply {

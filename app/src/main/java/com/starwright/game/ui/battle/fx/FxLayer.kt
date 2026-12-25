@@ -675,12 +675,17 @@ private fun DrawScope.drawDissolve(t: Float, anchors: FxAnchors) {
     }
 }
 
+/** Where the new star is, [p] of the way up. */
+internal fun androidx.compose.ui.unit.Density.newStarAt(anchors: FxAnchors, p: Float = 1f): Offset {
+    val from = anchors.enemy.y - anchors.enemySize * 0.4f
+    val top = maxOf(anchors.enemy.y - anchors.enemySize, anchors.stageTop + (46 + 16 * (0.5f + p)).dp.toPx())
+    return Offset(anchors.enemy.x, from + (top - from) * p)
+}
+
 /** The new star, [p] of the way up from the foe to its place overhead, kept below the names and health bars. */
 private fun DrawScope.drawNewStar(p: Float, anchors: FxAnchors, glow: Float = 1f): Offset {
     val r = 16.dp.toPx() * (0.5f + p)
-    val from = anchors.enemy.y - anchors.enemySize * 0.4f
-    val top = maxOf(anchors.enemy.y - anchors.enemySize, anchors.stageTop + 46.dp.toPx() + r)
-    val at = Offset(anchors.enemy.x, from + (top - from) * p)
+    val at = newStarAt(anchors, p)
     val halo = r * 3 * glow
     drawCircle(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.7f * p), Color.Transparent), center = at, radius = halo), radius = halo, center = at)
     drawPath(starPath(at.x, at.y, r * glow, r * glow * 0.35f), Palette.GoldPale.copy(alpha = p))

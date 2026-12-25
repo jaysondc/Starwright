@@ -114,5 +114,8 @@ class FxAnchors {
     var scene by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
     /** The stage's own top on screen (under any header), so effects in the sky stay clear of the health bars. */
     var stageTop = 0f
+    /** Where Wren and the foe stand on screen and how many pixels their units are, for a finisher to start and end on. */
+    var spot: Spot? = null
+    class Spot(val heroX: Float, val foeX: Float, val ground: Float, val scale: Float, val foeUnit: Float)
     var sceneMode by mutableStateOf(com.starwright.game.ui.adaptive.SplitMode.STACKED)
 }
