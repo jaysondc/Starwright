@@ -24,14 +24,18 @@ class BalanceReport {
 
     internal val words: WordList by lazy {
         WordList.parse(File("src/main/assets/words.txt").readLines().asSequence(), File("src/main/assets/themes.txt").readLines().asSequence())
+            .let { if (modern) it.withModern(File("src/main/assets/modern.txt").readLines().asSequence()) else it }
     }
+
+    /** The modern words are on by default. `STARWRIGHT_MODERN=0` plays without them, to compare. */
+    private val modern = System.getenv("STARWRIGHT_MODERN") != "0"
 
     /** Each word as tile letters (Q for Qu), with its tile counts and a letter mask for a quick reject. */
     private class Entry(val word: String, val tiles: String, val counts: IntArray, val mask: Int, val tagged: Boolean)
 
     private val entries: List<Entry> by lazy {
-        File("src/main/assets/words.txt").readLines().mapNotNull { line ->
-            val word = line.substringBefore(':').lowercase()
+        (File("src/main/assets/words.txt").readLines() + if (modern) File("src/main/assets/modern.txt").readLines() else emptyList()).mapNotNull { line ->
+            val word = line.substringBefore('\t').substringBefore(':').lowercase()
             if (word.length < 3 || !word.all { it in 'a'..'z' }) return@mapNotNull null
             val tiles = StringBuilder()
             var i = 0

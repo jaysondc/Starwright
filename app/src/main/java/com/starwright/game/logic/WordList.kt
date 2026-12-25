@@ -15,6 +15,8 @@ data class WordInfo(
     val adjective: Boolean = false,
     /** The bonus-word themes the word belongs to (see [WordTheme]). */
     val themes: Set<WordTheme> = emptySet(),
+    /** It comes from the modern list (`modern.txt`), not the main one. */
+    val modern: Boolean = false,
 ) {
     val partsOfSpeech: List<String>
         get() = buildList {
@@ -42,6 +44,7 @@ class WordList(
     private val words: Set<String>,
     private val flags: Map<String, Int> = emptyMap(),
     private val themes: Map<String, Long> = emptyMap(),
+    private val modern: Set<String> = emptySet(),
 ) {
 
     val size: Int get() = words.size
@@ -86,8 +89,24 @@ class WordList(
         val f = flags[w] ?: 0
         return WordInfo(
             valid = true, noun = f and NOUN != 0, verb = f and VERB != 0, adjective = f and ADJ != 0,
-            themes = Themes.fromMask(themes[w] ?: 0L),
+            themes = Themes.fromMask(themes[w] ?: 0L), modern = w in modern,
         )
+    }
+
+    /**
+     * This list with the modern words of `modern.txt` added. Lines are `word:nva`, then (after a tab) the bonus-word
+     * categories it belongs to. A word this list already has stays as it was.
+     */
+    fun withModern(lines: Sequence<String>): WordList {
+        val rows = lines.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
+        val extra = parse(rows.asSequence().map { it.substringBefore('\t') })
+        val added = extra.words - words
+        val byCategory = rows.asSequence().filter { '\t' in it }.flatMap { row ->
+            val word = row.substringBefore('\t').substringBefore(':')
+            row.substringAfter('\t').split(' ').map { "$it\t$word" }
+        }
+        val marks = Themes.parse(byCategory).filterKeys { it in added }
+        return WordList(words + added, flags + extra.flags.filterKeys { it in added }, themes + marks, added)
     }
 
     /**

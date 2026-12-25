@@ -82,6 +82,7 @@ import com.starwright.game.logic.BattleEngine
 import com.starwright.game.logic.BattleState
 import com.starwright.game.logic.Board
 import com.starwright.game.logic.Hazard
+import com.starwright.game.logic.Goal
 import com.starwright.game.logic.Item
 import com.starwright.game.logic.Themes
 import com.starwright.game.logic.WordTheme
@@ -90,6 +91,7 @@ import com.starwright.game.logic.Letters
 import com.starwright.game.logic.Phase
 import com.starwright.game.logic.Reach
 import com.starwright.game.logic.StarKind
+import com.starwright.game.logic.Tool
 import com.starwright.game.logic.Tile
 import com.starwright.game.logic.WordPreview
 import com.starwright.game.ui.ItemPick
@@ -185,8 +187,8 @@ fun BoardPanel(
                     TileGrid(state, stage, canAct, anchors, actions, Modifier.width(minOf(gridRoom, gridW)).fillMaxHeight())
                     Column(Modifier.width(side), verticalArrangement = Arrangement.spacedBy(gap * 1.25f)) {
                         CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.fillMaxWidth(), picking, k)
-                        SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.fillMaxWidth(), k)
-                        SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.fillMaxWidth(), k)
+                        ShuffleButton(stage, free, actions, Modifier.fillMaxWidth(), k)
+                        NewLettersButton(state, free, actions, Modifier.fillMaxWidth(), k)
                     }
                 } else Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(spacing)) {
                     TileGrid(state, stage, canAct, anchors, actions, Modifier.weight(1f).fillMaxHeight())
@@ -197,8 +199,8 @@ fun BoardPanel(
                         ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
                         CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.fillMaxWidth(), picking, k)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.weight(1f), k)
-                            SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.weight(1f), k)
+                            ShuffleButton(stage, free, actions, Modifier.weight(1f), k)
+                            NewLettersButton(state, free, actions, Modifier.weight(1f), k)
                         }
                     }
                 }
@@ -209,9 +211,9 @@ fun BoardPanel(
                 TileGrid(state, stage, canAct, anchors, actions, Modifier.fillMaxWidth().weight(1f))
                 ItemChips(state, canAct, actions.onItem, picking = picking, pickedItem = stage.pick?.item, k = k)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp * k), verticalAlignment = Alignment.CenterVertically) {
-                    SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", free, { InfoText.shuffle() }, actions.onShuffle, Modifier.width(92.dp * k), k)
+                    ShuffleButton(stage, free, actions, Modifier.width(92.dp * k), k)
                     CastButton(state, preview, stage.shuffled != null, free, actions, Modifier.weight(1f), picking, k)
-                    SideButton("New letters", free, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, Modifier.width(92.dp * k), k)
+                    NewLettersButton(state, free, actions, Modifier.width(92.dp * k), k)
                 }
             }
         }
@@ -296,6 +298,7 @@ internal class TileArrivals {
 @Composable
 fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnchors, actions: BoardActions, modifier: Modifier = Modifier, forging: Map<Int, StarKind> = emptyMap()) {
     val density = LocalDensity.current
+    val cue = LocalCue.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val columns = state.board.columns
         val rows = state.board.rows
@@ -387,6 +390,7 @@ fun TileGrid(state: BattleState, stage: Stage, enabled: Boolean, anchors: FxAnch
                         else -> PickMark.DIMMED
                     }
                     AnimatedTile(
+                        cued = cue?.tiles?.contains(pos) == true,
                         tile = state.displayTile(pos),
                         target = IntOffset(((place % columns) * stepX).roundToInt(), ((place / columns) * stepY).roundToInt()),
                         column = place % columns,
@@ -450,6 +454,8 @@ private fun AnimatedTile(
     clock: State<Float>? = null,
     sketch: Boolean = false,
     forging: StarKind? = null,
+    /** The practice fight is pointing at it. */
+    cued: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     // New tiles start above the grid and fall into place, staggered by column.
@@ -481,7 +487,8 @@ private fun AnimatedTile(
                 translationY = -lift * 4.dp.toPx() - gone * 26.dp.toPx()
                 alpha = 1f - gone
             }
-            .onGloballyPositioned { anchors.tiles[tile.id] = it.boundsInRoot().center },
+            .onGloballyPositioned { anchors.tiles[tile.id] = it.boundsInRoot().center }
+            .cue(cued, width * .2f),
     ) {
         LetterTile(tile, width, height, selectedOrder, fresh, enabled, pick, price, effects, clock, sketch, forging) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -778,20 +785,21 @@ private fun WordBar(state: BattleState, preview: WordPreview, canAct: Boolean, a
             val pct = preview.parts.boosts.firstOrNull { it.first == theme.label }?.second ?: if (theme == state.weakness) Themes.WEAKNESS_PCT else Themes.REGION_PCT
             ThemeTab(theme, pct, hit, Modifier.align(Alignment.TopStart).offset(x = 14.dp, y = (-11).dp))
         }
-        if (preview.valid && preview.parts.muffled) {
-            state.traits.deafTo?.let { type ->
-                Text(
-                    "Deaf to ${type.plural}: ½",
-                    color = Palette.Ink, fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black, maxLines = 1,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = (-9).dp)
-                        .background(KeyColors.Guard, RoundedCornerShape(50))
-                        .holdForInfo(card = { InfoText.deaf(state.enemy.name, type) })
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                )
+        if (preview.valid) Row(Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = (-9).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (preview.info.modern) BarTag("Modern", KeyColors.Aurora) { InfoText.modern(preview.word) }
+            state.traits.deafTo?.takeIf { preview.parts.muffled }?.let { type ->
+                BarTag("Deaf to ${type.plural}: ½", KeyColors.Guard) { InfoText.deaf(state.enemy.name, type) }
             }
         }
     }
 }
+
+/** A small pill on the word bar's top edge saying something about the word in it. */
+@Composable
+private fun BarTag(text: String, color: Color, card: () -> InfoCard) = Text(
+    text, color = Palette.Ink, fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black, maxLines = 1,
+    modifier = Modifier.background(color, RoundedCornerShape(50)).holdForInfo(card = card).padding(horizontal = 7.dp, vertical = 2.dp),
+)
 
 /** "Sky and shore +50%", on the bar's top edge; it lights up when the word is one of the chapter's bonus words. */
 @Composable
@@ -842,7 +850,12 @@ private fun ClearButton(enabled: Boolean, onClick: () -> Unit, k: Float = 1f) {
 @Composable
 private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Unit, picking: Boolean = false, pickedItem: Item? = null, k: Float = 1f, vertical: Boolean = false) {
     val shown = state.belt.filter { it in Items.potions || state.available(it) > 0 }
-    if (shown.isEmpty() && state.familiar == null) return
+    val cue = LocalCue.current
+    if (shown.isEmpty() && state.familiar == null) {
+        // The practice brings the items in later: their room is kept, so the board doesn't change size.
+        if (cue != null) Spacer(Modifier.height(42.dp * k))
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Every chip says the same amount: full names if they all fit, else first words, else just the counts.
         val cells = if (vertical) 1 else shown.size + (if (state.familiar != null) 1 else 0)
@@ -859,13 +872,13 @@ private fun ItemChips(state: BattleState, canAct: Boolean, onItem: (Item) -> Uni
         }
         // Stacked in a margin column beside the grid, or in a row under it.
         if (vertical) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gap * 1.5f)) {
-            shown.forEach { item -> ItemChip(item, state, canAct, onItem, picking, pickedItem, Modifier.fillMaxWidth(), k, level) }
+            shown.forEach { item -> ItemChip(item, state, canAct, onItem, picking, pickedItem, Modifier.fillMaxWidth().cue(cue?.item == item), k, level) }
             state.familiar?.let { f -> FamiliarPill(f, state, Modifier.fillMaxWidth(), k) }
         } else Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
         ) {
-            shown.forEach { item -> ItemChip(item, state, canAct, onItem, picking, pickedItem, Modifier.weight(1f), k, level) }
+            shown.forEach { item -> ItemChip(item, state, canAct, onItem, picking, pickedItem, Modifier.weight(1f).cue(cue?.item == item), k, level) }
             state.familiar?.let { f -> FamiliarPill(f, state, Modifier.weight(1f), k) }
         }
     }
@@ -989,7 +1002,8 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
         }
         return
     }
-    val enabled = canAct && preview.valid
+    val cue = LocalCue.current
+    val enabled = canAct && preview.valid && cue?.lesson?.casts != false
     val label = when {
         state.phase == Phase.ENEMY_TURN -> "${state.enemy.name}…"
         picking -> "Picking tiles…"
@@ -1007,6 +1021,7 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
     BoxWithConstraints(
         modifier
             .height(54.dp * k)
+            .cue(cue?.control == Goal.CAST)
             .drawBehind {
                 if (pulse > 0f) {
                     val spread = 5.dp.toPx() + 6.dp.toPx() * pulse
@@ -1040,6 +1055,25 @@ private fun CastButton(state: BattleState, preview: WordPreview, shuffled: Boole
 }
 
 /** Shuffle and New letters: quiet outlined buttons either side of Cast. */
+@Composable
+private fun ShuffleButton(stage: Stage, enabled: Boolean, actions: BoardActions, modifier: Modifier, k: Float) =
+    LessonTool(Tool.SHUFFLE, Goal.SHUFFLE, modifier) { m ->
+        SideButton(if (stage.shuffled != null) "Shuffle again" else "Shuffle", enabled, { InfoText.shuffle() }, actions.onShuffle, m, k)
+    }
+
+@Composable
+private fun NewLettersButton(state: BattleState, enabled: Boolean, actions: BoardActions, modifier: Modifier, k: Float) =
+    LessonTool(Tool.NEW_LETTERS, Goal.NEW_LETTERS, modifier) { m ->
+        SideButton("New letters", enabled, { InfoText.newLetters(state.enemy.name, state) }, actions.onNewLetters, m, k)
+    }
+
+/** A control that keeps its place but stays out of sight until the practice fight gets to it, then glows while it's the point. */
+@Composable
+private fun LessonTool(tool: Tool, goal: Goal, modifier: Modifier, control: @Composable (Modifier) -> Unit) {
+    val cue = LocalCue.current
+    if (cue?.shows(tool) == false) Box(modifier) else control(modifier.cue(cue?.control == goal))
+}
+
 @Composable
 private fun SideButton(text: String, enabled: Boolean, info: () -> InfoCard, onClick: () -> Unit, modifier: Modifier, k: Float = 1f) {
     val haptics = LocalHapticFeedback.current

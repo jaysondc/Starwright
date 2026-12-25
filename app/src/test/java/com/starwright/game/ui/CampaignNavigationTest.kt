@@ -18,6 +18,19 @@ class CampaignNavigationTest {
         assertEquals(Campaign.chapter(2)!!.battles.first().id, cleared.visit(2)!!.go().run.enemyId)
     }
 
+    @Test fun chapterOnePacksItselfUntilItIsRelit() {
+        val fresh = map.withGuardianGear()
+        val first = fresh.visit(1)!!
+        assertTrue(first.packsItself)
+        // Nothing has been chosen yet, so Wren wears the one charm she owns.
+        assertEquals(listOf(Charm.TRAIL_RATION), first.packed().selection.charms)
+        assertEquals(listOf(Charm.TRAIL_RATION), first.packed().go().battle!!.charms)
+        val relit = fresh.copy(history = fresh.history.copy(progress = fresh.history.progress.copy(relit = setOf(1)),
+            owned = fresh.history.owned + Charm.BRASS_SPURS))
+        assertFalse(relit.visit(1)!!.packsItself)
+        assertFalse(relit.visit(2)!!.packsItself)
+    }
+
     @Test fun lockedSlotsCannotBeSelected() {
         val visit = map.visit(1)!!
         assertThrows(IllegalArgumentException::class.java) {

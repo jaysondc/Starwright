@@ -12,7 +12,16 @@ internal data class TentVisit(
     val capacity get() = profile.history.progress.capacity
     val equipment = ExpeditionEquipment(profile.history.progress, profile.history.owned, profile.inventory)
 
+    /** Until the first constellation is lit there's nothing to choose between, so Wren sets off without opening the tent. */
+    val packsItself get() = area == 1 && 1 !in profile.history.progress.relit
+
     fun select(next: ExpeditionSetup) = copy(selection = equipment.lock(next))
+
+    /** Wears what Wren owns in any charm slot left empty, in the order the charms are listed. */
+    fun packed(): TentVisit {
+        val spare = Charm.entries.filter { it in equipment.charms && it !in selection.charms }
+        return select(selection.copy(charms = (selection.charms + spare).take(capacity.charmSlots)))
+    }
 
     fun depart(random: Random, shape: BoardShape, playable: (Board) -> Boolean): CampaignSave.Active {
         val run = profile.prepare(area).depart(selection, random, shape = shape, playable = playable)

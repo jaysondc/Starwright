@@ -39,12 +39,14 @@ data class TileSettings(
     val vibration: Boolean = true,
     /** Enemies hit harder while Wren keeps winning with health to spare (see [com.starwright.game.logic.AdaptiveDamage]). */
     val adaptive: Boolean = true,
+    /** Accept the words in `modern.txt` too: memes, slang, tech, games, food. */
+    val modernWords: Boolean = true,
 )
 
 internal val LocalTileSettings = compositionLocalOf { TileSettings() }
 
 @Composable
-internal fun TileSettingsDialog(save: (TileSettings) -> Unit, dismiss: () -> Unit) {
+internal fun TileSettingsDialog(save: (TileSettings) -> Unit, practice: () -> Unit = {}, dismiss: () -> Unit) {
     val current = LocalTileSettings.current
     var draft by remember { mutableStateOf(current) }
     ChartDialog(
@@ -80,6 +82,11 @@ internal fun TileSettingsDialog(save: (TileSettings) -> Unit, dismiss: () -> Uni
         Setting("Adaptive difficulty", "Enemies hit harder while you keep winning easily.") {
             OnOff(draft.adaptive) { draft = draft.copy(adaptive = it) }
         }
+        Setting("Modern words", "Accept words like YEET, SELFIE and RAMEN.") {
+            OnOff(draft.modernWords) { draft = draft.copy(modernWords = it) }
+        }
+        Text("Replay the tutorial", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
+            modifier = Modifier.align(Alignment.CenterHorizontally).clickable { save(draft); dismiss(); practice() }.padding(horizontal = 16.dp, vertical = 14.dp))
         Text("Restore defaults", color = Palette.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally).clickable { draft = TileSettings() }.padding(horizontal = 16.dp, vertical = 14.dp))
     }

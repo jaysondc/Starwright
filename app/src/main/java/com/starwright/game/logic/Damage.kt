@@ -147,7 +147,8 @@ object Damage {
             }
         }
         return DamageParts(wordPower(tiles), lengthMultiplierPct(wordLength), boosts, flats, brace, halved, muffled,
-            blocked = (context?.wordShieldTurns ?: 0) > 0 && spelled.length < 5)
+            blocked = (context?.wordShieldTurns ?: 0) > 0 && spelled.length < 5 ||
+                context?.traits?.auroraOnly == true && tiles.none { it.shining == StarKind.AURORA })
     }
 
     private fun celestialBoosts(tiles: List<Tile>, extraPct: Int = 0): List<Pair<String, Int>> =

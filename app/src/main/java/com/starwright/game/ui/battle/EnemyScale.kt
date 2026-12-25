@@ -10,6 +10,7 @@ internal data class EnemyScale(val percent: Int, val rise: Int, val radius: Int)
 }
 
 internal val enemyScales = mapOf(
+    "restless_sheep" to EnemyScale(94, 128, 90),
     "acorn_sprite" to EnemyScale(94, 144, 66),
     "antlered_hush" to EnemyScale(150, 253, 124),
     "archive_phantom" to EnemyScale(109, 153, 52),

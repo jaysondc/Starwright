@@ -203,7 +203,7 @@ fun TitleScreen(vm: GameViewModel) {
             }
         }
     }
-    if (settings) com.starwright.game.ui.battle.TileSettingsDialog(vm::setTileSettings) { settings = false }
+    if (settings) com.starwright.game.ui.battle.TileSettingsDialog(vm::setTileSettings, vm::replayPractice) { settings = false }
 }
 
 /** The attribution the word list's licence asks for. */

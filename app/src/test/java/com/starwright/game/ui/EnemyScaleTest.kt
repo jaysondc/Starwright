@@ -7,7 +7,7 @@ import org.junit.Test
 
 class EnemyScaleTest {
     @Test fun everyEncounterFitsItsStage() {
-        val foes = Campaign.battles + Campaign.original.flatMap { it.battles }
+        val foes = Campaign.battles + Campaign.original.flatMap { it.battles } + com.starwright.game.logic.Tutorial.foe
         assertEquals(foes.map { it.id }.toSet(), enemyScales.keys)
         for ((id, profile) in enemyScales) {
             for ((headroom, sideRoom) in listOf(150f to 100f, 108f to 75f, 220f to 80f)) {

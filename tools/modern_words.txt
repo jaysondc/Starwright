@@ -1,0 +1,233 @@
+# Starwright's modern words, written by hand for this game. tools/modern_words.py turns this into
+# app/src/main/assets/modern.txt, adding plurals and verb forms and leaving out anything words.txt already has.
+#
+# word/marks, where the marks are:
+#   n noun with a plural      N noun without one     a adjective    A adjective with -er and -est
+#   v verb                    V verb that doubles its last letter (vlogging)
+#   i anything else (interjections, short forms): accepted, but no word type
+# word/marks=form,form  gives the other forms by hand.
+# "## Section | category" sets the bonus-word category for the nouns below it; @category after a word overrides it.
+#
+# House rules: no slurs, no sexual words, no brands, no names of people or places.
+
+## Memes and slang
+rizz/N rizzler/n@noun.person yeet/v yeeter/n sus/a bruh/i lol/i rofl/i yolo/i fomo/N jomo/N stan/nV stannable/a
+doomscroll/v doomscroller/n noob/n@noun.person newb/n@noun.person newbie/n@noun.person nooby/a noobish/a skibidi/a delulu/a
+bussin/a cheugy/a lowkey/a highkey/a finna/i gonna/i gotta/i wanna/i kinda/i sorta/i dunno/i lemme/i gimme/i outta/i lotta/i
+whatcha/i gotcha/n betcha/i imma/i tryna/i coulda/i woulda/i shoulda/i musta/i hafta/i cuz/i boujee/a glowup/n clapback/n
+periodt/i yaas/i oof/i welp/i meh/a duh/i bae/n@noun.person fam/n@noun.person homie/n@noun.person bestie/n@noun.person
+wifey/n@noun.person dudebro/n@noun.person bromance/n womance/n bromantic/a broski/n@noun.person bruv/n@noun.person
+blud/n@noun.person innit/i frenemy/n@noun.person situationship/n ghoster/n@noun.person textationship/n
+hangry/A hangrily/i hanger/N mansplain/v mansplainer/n@noun.person manspread/v=manspreads,manspreading humblebrag/nV
+adulting/N adulted/v=adulted fanboy/nv@noun.person fangirl/nv@noun.person fandom/n headcanon/n cosplay/nv cosplayer/n@noun.person
+anime/n manga/n otaku/n@noun.person weeb/n@noun.person kawaii/a senpai/n@noun.person sensei/n@noun.person isekai/n
+mecha/n chibi/n shonen/N shojo/N tsundere/n@noun.person yokai/N kaiju/n baddie/n@noun.person
+chonk/n chonky/A smol/a floof/n floofy/A boop/nv bork/nv borked/a blep/n mlem/nv heckin/a chonker/n
+doggo/n@noun.animal pupper/n@noun.animal pupperino/n@noun.animal doge/n catto/n@noun.animal birb/n@noun.animal snek/n@noun.animal
+floofer/n@noun.animal woofer/n zoomies/N toebean/n@noun.body snoot/n@noun.body
+cottagecore/N normcore/N goblincore/N fairycore/N dadcore/N dadbod/n@noun.body momager/n@noun.person girlboss/nv@noun.person
+gaslight/v gaslighter/n@noun.person gatekeep/v=gatekeeps,gatekept,gatekeeping
+normie/n@noun.person boomer/n@noun.person zoomer/n@noun.person doomer/n@noun.person zillennial/n@noun.person millennial/n@noun.person
+emo/na goth/n@noun.person gothy/a hipster/n@noun.person hipsterish/a hipsterdom/N hypebeast/n@noun.person edgelord/n@noun.person
+cringey/a cringy/A cringefest/n cringeworthy/a facepalm/nv headdesk/nv eyeroll/nv trollface/n copypasta/n creepypasta/n
+clickbait/Nv clickbaity/a listicle/n lolcat/n rickroll/nv photobomb/nv photobomber/n@noun.person selfie/n groupfie/n
+meme/nv memer/n@noun.person memelord/n@noun.person memeify/v memeable/a memey/a memetic/a poggers/i kek/n derp/nv derpy/A
+nom/nV nomnom/n omnom/i janky/A jank/N blech/i eww/i yikes/i yowza/i woot/i woohoo/i kapow/i kaboom/i kablooey/i whee/i
+mwahaha/i muahaha/i hehe/i haha/i bwahaha/i teehee/i aww/i awww/i zzz/i shhh/i psst/i hmm/i hmmm/i brrr/i grrr/i whoosh/i
+awesomesauce/N weaksauce/N adorbs/a adorkable/a cray/a obvs/i probs/i deets/N soz/i merch/N vibey/a vibe/nv turnt/a swole/a
+brodown/n faff/nv mardy/a manky/A naff/A chuffed/a gobsmacked/a skeevy/A sketch/nv sketchy/A ginormous/a ginormously/i
+chillax/v fantabulous/a epicness/N whatevs/i hiya/i heya/i howzit/i toodles/i laters/i mkay/i okie/i dokey/i okey/i yep/i yup/i nope/i
+bling/N blingy/A cowabunga/i booyah/i boo/i hella/i legit/a snarky/A snarkily/i snarkiness/N snarkfest/n
+brainrot/N braindump/nv brainfreeze/n mindblown/a snoozefest/n gabfest/n lovefest/n geekfest/n nerdfest/n 
+kidult/n@noun.person tweenager/n@noun.person screenager/n@noun.person bajillion/n kajillion/n gajillion/n gazillion/n
+gazillionaire/n@noun.person trillionaire/n@noun.person snowpocalypse/n snowmageddon/n slacktivist/n@noun.person slacktivism/N
+hashtaggable/a cutesy/a cuteness/N cringelord/n@noun.person sadboi/n@noun.person sadfishing/N oversharer/n@noun.person overshare/v
+overthink/v=overthinks,overthought,overthinking overthinker/n@noun.person facetious/a crushable/a shippable/a
+chillness/N goofball/n@noun.person doofus/n@noun.person dorkus/n@noun.person dorky/A dorkily/i dorkiness/N nerdy/A nerdily/i nerdiness/N
+geekery/n geekdom/N geekily/i geekiness/N weirdo/n@noun.person wackadoo/n@noun.person whackadoodle/n@noun.person
+wackadoodle/n@noun.person rando/n@noun.person sicko/n@noun.person wimpy/A wuss/n@noun.person cheapo/n@noun.person
+smackdown/n beatdown/n throwdown/n meltdown/n showdown/n lockdown/n shutdown/n takedown/n putdown/n rundown/n
+humongous/a bodacious/a gnarly/A splurgy/a slay/nv slayage/N yassify/v uwu/i owo/i bleh/a blah/a blergh/i ugh/i argh/i
+thirst/Nv sneaky/A sassy/A sassily/i sassiness/N swag/N swagger/nv swaggy/a drippy/A crunk/a bananas/a cheeseball/n
+kerfuffle/n shenanigan/n snafu/nv ruckus/n brouhaha/n hullabaloo/n bamboozle/v bamboozler/n@noun.person flummox/v
+discombobulate/v discombobulated/a discombobulation/n gobbledygook/N gobbledegook/N doohickey/n thingamajig/n thingamabob/n
+whatchamacallit/n whatsit/n whatnot/n doodad/n gizmo/n thingy/n tchotchke/n
+smooshed/a smoosh/v smooshy/A squee/nv squish/nv squishy/A squoosh/v squooshy/a scooch/v skedaddle/v snoozy/a schmooze/nv
+schlep/nV schmaltzy/A klutzy/A kvetch/nv nosh/nv spiel/n schtick/n shtick/n schmutz/N futz/v chutzpah/N mensch/n@noun.person
+
+## Internet and media
+vlog/nV vlogger/n@noun.person vlogosphere/n blog/nV blogger/n@noun.person blogosphere/n bloggy/a weblog/n microblog/nV microblogger/n@noun.person
+podcast/nv=podcasts,podcasted,podcasting podcaster/n@noun.person livestream/nv livestreamer/n@noun.person liveblog/nV
+retweet/nv retweeter/n@noun.person subtweet/nv hashtag/nV emoji/n emoticon/n emote/nv gif/n jpeg/n username/n password/n
+login/n logon/n logout/n logoff/n signup/n signin/n captcha/n popup/n unfriend/v unfollow/v unfollower/n@noun.person defriend/v
+unlike/v unsubscribe/v unsubscriber/n@noun.person unmute/v unpin/V untag/V unshare/v unsend/v=unsends,unsent,unsending
+repost/nv reposter/n@noun.person reshare/nv upvote/nv upvoter/n@noun.person downvote/nv downvoter/n@noun.person
+subforum/n megathread/n crosspost/nv sockpuppet/nv flamewar/n netizen/n@noun.person netiquette/N modmail/N admin/n@noun.person
+webpage/n website/n webcam/n webcast/nv=webcasts,webcasting webcaster/n@noun.person webcomic/n webinar/n webisode/n webmaster/n@noun.person
+webmail/N webring/n webapp/n webhook/n internet/n intranet/n extranet/n broadband/N wifi/N hotspot/n paywall/nv
+influencer/n@noun.person microinfluencer/n@noun.person tastemaker/n@noun.person trendsetter/n@noun.person trendsetting/a
+unbox/v unboxing/n binge/nv bingeable/a rewatch/nv rewatchable/a showrunner/n@noun.person spoilery/a remaster/nv threequel/n
+prequel/n sequelitis/N retcon/nV reboot/nv rebooter/n fanfic/n fanfiction/N fanart/N fansub/nV fansite/n fanbase/n superfan/n@noun.person
+crowdfund/v crowdfunder/n crowdsource/v crowdsourcer/n@noun.person crowdsurf/v crowdsurfer/n@noun.person
+screencap/nV screengrab/nV screenshot/nV screencast/nv=screencasts,screencasting screenshare/nv newsfeed/n clickable/a clickthrough/n
+clicky/a scrollable/a swipeable/a tappable/a shareable/a taggable/a embeddable/a permalink/n hyperlink/nv backlink/nv hotlink/nv
+subdomain/n subfolder/n dropdown/n toolbar/n navbar/n tooltip/n checkbox/n textbox/n searchbar/n inbox/nv outbox/n homepage/n
+autoreply/n autocorrect/nv autocomplete/nv autofill/nv autosave/nv autoplay/nv autogenerate/v autoresponder/n
+ecommerce/N etailer/n ebook/n ereader/n ezine/n zine/n zinester/n@noun.person bookish/a 
+photoblog/nV videoblog/nV videochat/nV videoconference/nv chatroom/n chatbot/n spambot/n spam/NV spammer/n@noun.person spammy/A
+doxx/v doxxer/n@noun.person deepfake/nv shallowfake/n hacktivist/n@noun.person hacktivism/N lifehack/n lifehacker/n@noun.person
+backstory/n docuseries/N mockumentary/n romcom/n dramedy/n biopic/n telenovela/n infomercial/n supercut/n blooper/n sizzler/n
+popstar/n@noun.person rockstar/n@noun.person megastar/n@noun.person celebutante/n@noun.person starstruck/a jumpscare/n
+cliffhanger/n spinoff/n crossover/n colorist/n@noun.person storyboard/nv storyboarder/n@noun.person showreel/n
+timelapse/nv hyperlapse/n slideshow/n voiceover/n greenscreen/nv bluescreen/nv letterboxed/a splitscreen/n
+algorithmic/a algorithmically/i trackable/a trending/a virality/N viral/a virally/i engagement/n
+ragebait/N flamebait/N linkbait/N catfisher/n@noun.person catfishing/N paparazzi/N mansplaining/N factoid/n factcheck/nv
+factchecker/n@noun.person newsjack/v newsletter/n keymash/n 
+comms/N infosec/N opsec/N infodump/nv infographic/n meetup/n tweetstorm/n tweetable/a tweeter/n@noun.person
+lurker/n@noun.person moderator/n@noun.person unarchive/v unblock/v unmoderated/a unfiltered/a
+
+## Tech and work
+app/n smartphone/n smartwatch/n smartglasses/N flatscreen/n touchscreen/n touchpad/n trackpad/n mousepad/n mousewheel/n earbud/n 
+powerbank/n thumbdrive/n smartcard/n smartboard/n plugin/n addon/n dongle/n ethernet/n localhost/n backend/n frontend/n fullstack/a
+middleware/N firmware/N devops/N codebase/n codec/n refactor/nv refactoring/n changelog/n hotfix/nv bugfix/n rollback/n rollout/n backport/nv
+uptime/n downtime/n timestamp/nv namespace/n filename/n filesystem/n pathname/n metadata/N dataset/n datacenter/n datastore/n database/nv
+codename/nv codepath/n subclass/nv subroutine/n struct/n boolean/n enum/n regex/n tuple/n mutex/n async/a bytecode/n opcode/n pseudocode/N
+blockchain/n bitcoin/n altcoin/n stablecoin/n memecoin/n cryptocurrency/n tokenize/v tokenizer/n tokenomics/N
+chipset/n motherboard/n overclock/v overclocker/n@noun.person underclock/v megapixel/n gigapixel/n pixelate/v pixelation/N pixely/a
+upscaler/n downsample/v upsample/v upscaling/N raytrace/v raytracer/n framerate/n bitrate/n bitmap/nV voxel/n shader/n texel/n
+greyscale/N grayscale/N colorway/n hackable/a hacky/A hackathon/n hackerspace/n makerspace/n sideload/v jailbreak/nv=jailbreaks,jailbroke,jailbroken,jailbreaking
+rezip/V unzip/V glitchy/A glitchily/i laggy/A crashy/a buggy/A techie/n@noun.person techy/A techbro/n@noun.person techno/n technobabble/N
+unplug/V unplugged/a recharger/n rechargeable/n geotag/nV geocache/nv geocacher/n@noun.person geocaching/N geofence/nv geolocate/v geolocation/n
+quadcopter/n multicopter/n hoverboard/nv hovercar/n jetpack/n exosuit/n nanobot/n nanotech/N microbot/n biotech/n=biotechs roboticist/n@noun.person
+cybersecurity/N cybercrime/n cybercriminal/n@noun.person cybercafe/n cyberattack/n cyberthreat/n cyberbully/nv@noun.person
+cyberpunk/n cyberspace/N cyberwar/n cyberspy/n@noun.person steampunk/N solarpunk/N dieselpunk/N biopunk/N clockpunk/N
+biohack/v biohacker/n@noun.person bioprint/v bioprinter/n biometric/a biometrics/N
+telehealth/N telework/v teleworker/n@noun.person telecommute/v telecommuter/n@noun.person robocall/nv robocaller/n robotaxi/n voicemail/n
+malware/N spyware/N adware/N ransomware/N scareware/N vaporware/N bloatware/N freemium/a botnet/n phishing/N phisher/n@noun.person
+smishing/N vishing/N firewall/nv antivirus/n antimalware/a encrypt/v encryptor/n decryptor/n passcode/n passphrase/n passkey/n
+metaverse/n multiverse/n multiversal/a holo/n wearables/N wayfinding/N interoperable/a
+ebike/n escooter/n rideshare/nv carshare/nv bikeshare/n contactless/a hyperloop/n hypercar/n supercar/n crossfade/nv
+fintech/N edtech/N adtech/N greentech/N cleantech/N agritech/N medtech/N gamify/v gamification/N
+onboarding/N offboard/v offboarding/N upskill/v reskill/v rightsize/v coworking/N cowork/v hotdesk/v hotdesking/N workation/n
+solopreneur/n@noun.person mompreneur/n@noun.person entrepreneurial/a startup/n burnout/n deliverable/n stakeholder/n@noun.person
+actionable/a monetize/v monetization/N demonetize/v incentivize/v ideate/v ideation/N whiteboard/nv whiteboarding/N flipchart/n
+multitask/v multitasker/n@noun.person multitasking/N kanban/n scrum/n standup/n timebox/v timeboxed/a workflow/n worktop/n
+workspace/n workstream/n workstation/n roadmap/nV swimlane/n backlog/nV bandwidth/n copywriter/n@noun.person copywriting/N
+wireframe/nv wireframer/n mockup/n moodboard/n storymap/n clipart/N typeface/n webfont/n kerning/N keycap/n keyboarder/n@noun.person
+desktop/n laptop/n palmtop/n netbook/n notepad/n clipboard/n multitool/n multimeter/n
+printable/n offline/a online/a unwired/a hotkey/n numpad/n spacebar/n backspace/nv scrollbar/n scrollwheel/n
+debug/V debugger/n decompile/v decompiler/n recompile/v deserialize/v parser/n parseable/a sandboxed/a serverless/a stateful/a
+teraflop/n petabyte/n terabyte/n exabyte/n zettabyte/n yottabyte/n gigabit/n terabit/n exascale/a
+photorealistic/a photorealism/N lidar/n sonification/N drone/nv dronelike/a autotuner/n
+helpdesk/n helpline/n hackproof/a futureproof/v smarthome/n thermostatic/a microgrid/n microsite/n
+
+## Games
+gamer/n@noun.person gamertag/n gameplay/N gamepad/n joypad/n gamebook/n gameshow/n gamey/a
+speedrun/nv=speedruns,speedran,speedrunning speedrunner/n@noun.person roguelike/n roguelite/n platformer/n sidescroller/n shoot/n
+cutscene/n minigame/n minimap/n miniboss/n subquest/n sidequest/n questline/n questgiver/n@noun.person respawn/nv spawnpoint/n
+hitbox/n hurtbox/n hitpoint/n powerup/n permadeath/n pwn/v pwnage/N gank/v ganker/n@noun.person griefer/n@noun.person griefing/N
+aggro/N debuff/nv nerf/nv lootbox/n lootable/a gacha/n grindy/A grindfest/n multiplayer/na singleplayer/a deathmatch/n
+esport/n matchmaking/N leaderboard/n highscore/n playthrough/n playstyle/n replayability/N replayable/a playtest/nv playtester/n@noun.person
+walkthrough/n aimbot/n wallhack/nv modder/n@noun.person modding/N modpack/n moddable/a
+ragequit/v=ragequits,ragequitting overworld/n netherworld/n dungeoneer/n@noun.person dungeoneering/N spellcaster/n@noun.person spellcasting/N
+loremaster/n@noun.person larp/nv larper/n@noun.person boardgame/n boardgamer/n@noun.person meeple/n deckbuilder/n deckbuilding/N
+worldbuilding/N worldbuilder/n@noun.person dungeonmaster/n@noun.person arcadey/a keybind/n keybinding/n autoaim/N bossfight/n
+endgame/n postgame/a levelup/n crit/nV proc/nv=procs,procced,proccing chiptune/n spritesheet/n tilemap/n tileset/n
+healthbar/n skillshot/n killstreak/n winstreak/n winnable/a unwinnable/a rebalance/nv
+metagame/nv metagamer/n@noun.person cheatcode/n unlockable/n collectible/n savepoint/n quicksave/nv quickload/nv
+puzzler/n@noun.person sudoku/n nonogram/n crosswordese/N minecart/n crafter/n@noun.person mahjong/n hexcrawl/n battlemap/n initiative/n
+foosball/N airsoft/N dodgeball/n paintballer/n@noun.person dartboard/n skeeball/N trivia/N wordsmithy/a
+
+## Food and drink | noun.food
+boba/N ramen/N sriracha/N kombucha/n matcha/N barista/n@noun.person macchiato/n americano/n cortado/n affogato/n frappe/n ristretto/n
+gochujang/N gochugaru/N bulgogi/N bibimbap/N banchan/N japchae/N kimbap/N tteokbokki/N soju/N makgeolli/N kimchi/N
+mochi/N onigiri/N omakase/n yuzu/n panko/N ponzu/N tonkatsu/N katsu/N karaage/N donburi/n izakaya/n@noun.artifact gyoza/n wagyu/N
+tobiko/N shishito/n tonkotsu/N furikake/N okonomiyaki/N takoyaki/N taiyaki/N dorayaki/N shiitake/n enoki/n hojicha/N genmaicha/N sencha/N
+bao/n shumai/N siomai/N xiaolongbao/n jiaozi/N hoisin/N doubanjiang/N lychee/n rambutan/n longan/n calamansi/n
+adobo/n lumpia/N sinigang/N sisig/N pancit/N halohalo/N ube/N lechon/N longganisa/n turon/n pandesal/N bibingka/N
+sambal/n rendang/n laksa/n satay/n pho/N kaya/N roti/n
+acai/n pitaya/n jackfruit/n dragonfruit/n starfruit/n cherimoya/n quinoa/n freekeh/N farro/N teff/n amaranth/n microgreen/n romanesco/n
+aquafaba/N seitan/N tempeh/n falafel/n shawarma/n zaatar/N labneh/N halloumi/N shakshuka/N harissa/N dukkah/N baklava/n kunafa/N ayran/N
+burrata/N bocconcini/N nduja/N soppressata/N guanciale/N orecchiette/N cavatappi/N bucatini/N rigatoni/N arancini/N ciabatta/n tiramisu/n
+bruschetta/n panettone/n stracciatella/N porchetta/n pancetta/n panzanella/N caprese/N
+limoncello/N aperitivo/n spritzer/n mojito/n caipirinha/n michelada/n mocktail/n smoothie/n froyo/N gelato/n macaron/n
+milkshake/n milkshaky/a bubblegum/N slushie/n slushy/A cakepop/n blondie/n churro/n horchata/N elote/n birria/N barbacoa/N carnitas/N
+queso/N guac/N guacamole/n crema/n cotija/N taquito/n chilaquiles/N pupusa/n arepa/n empanada/n chimichurri/N habanero/n chipotle/n
+jalapeno/n poblano/n serrano/n tamale/n tostada/n quesadilla/n fajita/n nacho/n gordita/n sopapilla/n tomatillo/n
+poutine/N turducken/n cheesesteak/n linner/n brunch/nv brunchy/a bruncher/n@noun.person
+airfry/v airfryer/n@noun.artifact spiralize/v spiralizer/n@noun.artifact zoodle/n flexitarian/na@noun.person pescatarian/na@noun.person
+pescetarian/na@noun.person veganism/N veganize/v keto/a paleo/a carb/n carby/A snackable/a snacky/a zhuzh/v foodie/n@noun.person
+locavore/n@noun.person freegan/n@noun.person gastropub/n@noun.artifact brewpub/n@noun.artifact microbrew/nv microbrewery/n@noun.artifact
+homebrewer/n@noun.person saison/n kolsch/N hefeweizen/n kvass/N kefir/n skyr/N
+paneer/N paratha/n dosa/n masala/n tikka/n tandoori/N jalebi/n idli/n chaat/N chapati/n pakora/n bhaji/n korma/n vindaloo/n
+jollof/N injera/N suya/N fufu/N biltong/N rooibos/N chakalaka/N berbere/N egusi/N
+umami/N umaminess/N superfood/n superfruit/n supergreens/N flatbread/n flavorbomb/n veggie/n mayo/N aioli/n
+breadstick/n cheesecake/n cheeseboard/n@noun.artifact charcuterie/n cheesemonger/n@noun.person sourdough/n pretzel/n 
+marshmallowy/a chocolatey/a caramelly/a peanutty/a cinnamony/a lemony/a garlicky/a buttery/a melty/A gooey/a
+sundae/n gummies/N gummy/A jellybean/n lollipop/n snickerdoodle/n whoopie/n smore/n espresso/n decaf/n latte/n chai/n
+cappuccino/n caffeinated/a uncaffeinated/a crema/n cupcake/n cupcakery/n@noun.artifact creperie/n@noun.artifact
+takeout/n takeaway/n leftovers/N mealtime/n mealprep/nV snacktime/n doggybag/n@noun.artifact lunchbox/n@noun.artifact
+seasonable/a sheetpan/n@noun.artifact ovenproof/a dishwasher/n@noun.artifact ramekin/n@noun.artifact teriyaki/N edamame/N wasabi/n
+tartine/n waffly/a croffle/n pancakey/a sando/n hoagie/n banger/n kebab/n gyro/n souvlaki/n tzatziki/n spanakopita/n dolma/n
+
+## Style and home | noun.artifact
+hoodie/n onesie/n athleisure/N jeggings/N jorts/N skort/n tankini/n flipflop/n sneakerhead/n@noun.person streetwear/N loungewear/N
+shapewear/N activewear/N fauxhawk/n@noun.body manbun/n@noun.body balayage/N microblading/N mani/n pedi/n skincare/N haircare/N
+eyeshadow/n lipgloss/n bronzer/n concealer/n scrunchie/n fascinator/n croptop/n bralette/n romper/n minidress/n maxidress/n
+kidswear/N menswear/N womenswear/N swimwear/N sleepwear/N outerwear/N knitwear/N techwear/N fitted/a accessorize/v
+fashionista/n@noun.person stylista/n@noun.person maximalist/n@noun.person maximalism/N minimalistic/a decluttering/N declutter/v
+declutterer/n@noun.person hygge/N minifridge/n nightlight/n lightbox/n glowstick/n fidgety/a plushie/n plush/n beanbag/n futon/n
+upcycle/v upcycler/n@noun.person preloved/a thrifting/N thrifter/n@noun.person greenwash/v greenwashing/N reusable/n compostable/a
+composter/n zerowaste/a prepper/n@noun.person nannycam/n dashcam/n bodycam/n doorbell/n catio/n houseplant/n succulent/n@noun.plant
+terrarium/n monstera/n@noun.plant pothos/N@noun.plant bonsai/n@noun.plant plantfluencer/n@noun.person
+papercraft/n crafternoon/n yarnbomb/nv scrapbook/nv scrapbooker/n@noun.person scrapbooking/N crocheter/n@noun.person
+amigurumi/N kintsugi/N shibori/N upholster/v chalkboard/n corkboard/n pegboard/n tealight/n candlelit/a
+bidet/n showerhead/n loveseat/n daybed/n ottoman/n mudroom/n tiki/n teardown/n townhome/n condo/n penthouse/n
+crossbody/n fannypack/n backpack/nv backpacker/n@noun.person sunnies/N shades/N flannel/n beanie/n snapback/n dreadlocks/N cornrow/nv
+fingerless/a slouchy/A comfy/A cozily/i coziness/N glam/NV glammy/A glamorize/v bedazzle/v bedazzler/n tattooist/n@noun.person
+piercer/n@noun.person nailbrush/n microfiber/n microfleece/n memoryfoam/N
+
+## Out and about
+staycation/nv staycationer/n@noun.person daycation/n glamping/N glamp/v glamper/n@noun.person playdate/n babymoon/n minimoon/n
+roadtrip/nV roadtripper/n@noun.person jetlag/N jetlagged/a vanlife/N vanlifer/n@noun.person bikepack/v bikepacker/n@noun.person bikepacking/N
+overtourism/N voluntourism/N voluntourist/n@noun.person agritourism/N ecotourism/N ecotourist/n@noun.person ecolodge/n flightseeing/N
+pickleball/n pickleballer/n@noun.person padel/N parkour/N freerunner/n@noun.person freerunning/N paddleboard/nv paddleboarder/n@noun.person
+kitesurf/v kitesurfer/n@noun.person kitesurfing/N kiteboarder/n@noun.person kiteboarding/N longboarder/n@noun.person longboarding/N
+splitboard/nv slackline/nv slackliner/n@noun.person zipline/nv zipliner/n@noun.person wingsuit/n footgolf/N futsal/N bouldering/N
+canyoneering/N coasteering/N skijoring/N snowboarder/n@noun.person snowboarding/N snowkite/nv wakeboarder/n@noun.person wakeboarding/N
+skatepark/n halfpipe/n quarterpipe/n kickflip/nV ollie/nv=ollies,ollied,ollieing skateboarder/n@noun.person
+kettlebell/n burpee/n pilates/N cardio/N plyo/N plyometrics/N powerlifter/n@noun.person powerlifting/N deadlift/nv
+glute/n@noun.body delt/n@noun.body bodyweight/n gymgoer/n@noun.person gymrat/n@noun.person treadmill/n triathlete/n@noun.person
+ultramarathon/n ultramarathoner/n@noun.person ultrarunner/n@noun.person ultrarunning/N tailgater/n@noun.person tailgating/N
+dogwalker/n@noun.person dogsitter/n@noun.person dogsit/v=dogsits,dogsat,dogsitting petsitter/n@noun.person petsit/v=petsits,petsat,petsitting
+catsitter/n@noun.person catsit/v=catsits,catsat,catsitting housesit/v=housesits,housesat,housesitting housesitter/n@noun.person
+labradoodle/n@noun.animal goldendoodle/n@noun.animal cockapoo/n@noun.animal maltipoo/n@noun.animal schnoodle/n@noun.animal
+cavapoo/n@noun.animal puggle/n@noun.animal chiweenie/n@noun.animal pomsky/n@noun.animal bernedoodle/n@noun.animal
+sheepadoodle/n@noun.animal quokka/n@noun.animal axolotl/n@noun.animal capybara/n@noun.animal fennec/n@noun.animal
+cryptid/n@noun.animal chupacabra/n@noun.animal jackalope/n@noun.animal tardigrade/n@noun.animal pangolin/n@noun.animal
+stormchaser/n@noun.person flashmob/n moshpit/n festivalgoer/n@noun.person clubgoer/n@noun.person
+beachgoer/n@noun.person moviegoer/n@noun.person playgoer/n@noun.person partygoer/n@noun.person concertgoer/n@noun.person
+carpooler/n@noun.person carpooling/N bikeable/a walkability/N walkable/a megacity/n streetcar/n streetlife/N
+birdwatch/v birdwatcher/n@noun.person birdwatching/N stargaze/v stargazer/n@noun.person stargazing/N
+supermoon/n@noun.object megaflare/n exoplanet/n@noun.object exomoon/n@noun.object cubesat/n microgravity/N spacewalker/n@noun.person
+megastorm/n@noun.phenomenon superstorm/n@noun.phenomenon bombogenesis/N@noun.phenomenon thundersnow/N@noun.phenomenon
+firenado/n@noun.phenomenon derecho/n@noun.phenomenon microburst/n@noun.phenomenon graupel/N@noun.phenomenon
+
+## Music and people
+mixtape/n mashup/n playlist/nv earworm/n beatbox/nv beatboxer/n@noun.person beatmaker/n@noun.person dubstep/N reggaeton/N synthwave/N
+vaporwave/N chillwave/N lofi/a hyperpop/N electropop/N synthpop/N metalcore/N screamo/N shoegaze/N shoegazer/n@noun.person folktronica/N
+nightcore/N deathcore/N mathcore/N postrock/N psytrance/N darkwave/N coldwave/N chiptunes/N karaoke/n ukulele/n djembe/n cajon/n
+singalong/n deejay/nv emcee/nv turntablist/n@noun.person turntablism/N freestyler/n@noun.person kazoo/n vuvuzela/n melodica/n keytar/n
+theremin/n synth/n synthy/a loopable/a autoharp/n boombox/n subwoofer/n tweeter/n soundbar/n soundboard/n soundscape/n soundcheck/n
+headphone/n headbang/v headbanger/n@noun.person moshing/N mosher/n@noun.person
+neurodivergent/a neurotypical/a neurodiverse/a neurodiversity/N nonbinary/a cisgender/a transgender/a ableist/na@noun.person agender/a genderfluid/a
+ableism/N ageism/N allyship/N upstander/n@noun.person microaggression/n inclusivity/N intersectional/a
+stepdad/n@noun.person stepmom/n@noun.person grandkid/n@noun.person granddad/n@noun.person grandpup/n@noun.animal coparent/nv coparenting/N
+mindfulness/N selfless/a cheerlead/v=cheerleads,cheerled,cheerleading superspreader/n@noun.person quarantini/n@noun.food
+handwashing/N facemask/n sanitizer/n vax/nv=vaxes,vaxxed,vaxxing vaxxed/a unvaxxed/a booster/n nasally/a
+wingman/n=wingmen wingwoman/n=wingwomen anchorwoman/n=anchorwomen chairperson/n@noun.person firefighter/n@noun.person
+nontoxic/a judgy/A clingy/A flaky/A needy/A nosy/A chatty/A cuddly/A snuggly/A huggable/a snuggler/n@noun.person cuddler/n@noun.person
+superhost/n@noun.person bookworm/n@noun.person bibliophile/n@noun.person wordie/n@noun.person wordnerd/n@noun.person logophile/n@noun.person
+audiobook/n bookclub/n bookmark/nv bookbag/n bookshelf/n=bookshelves pageturner/n readathon/n hackerish/a danceathon/n
+walkathon/n telethon/n knitathon/n sleepathon/n sleepyhead/n@noun.person sleepover/n sleepytime/N naptime/n bedhead/n napper/n@noun.person
+nightowl/n@noun.animal insomniac/n@noun.person snooze/nv snoozer/n@noun.person catnap/nV powernap/nV melatonin/N

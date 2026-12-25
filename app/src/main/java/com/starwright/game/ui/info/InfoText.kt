@@ -163,7 +163,7 @@ object InfoText {
             p.boosts.forEach { (label, pct) -> add("$label *${if (pct > 0) "+" else ""}$pct%*.") }
             p.flats.forEach { (label, n) -> add("$label *+$n*.") }
             if (p.brace > 0) add("{Brace} *−${p.brace}*.")
-            if (p.blocked) add("Word shield blocks direct damage from words under five letters.")
+            if (p.blocked) add("Its shield stops this word's direct damage.")
             if (p.halved) add("{Thick Hide}: halved.")
             if (p.muffled) add("{Deaf}: it can't hear this word, so it deals half.")
             if (preview.echoes.isNotEmpty()) add("{Meteor}: strikes again for *${preview.echoes.joinToString(" + ")}*.")
@@ -211,6 +211,14 @@ object InfoText {
             }),
         subject = Keyword.NEW_LETTERS,
     )
+
+    /** A hazard, away from any one tile: what it does and how it ends. */
+    fun hazard(hazard: Hazard): InfoCard = InfoCard(hazard.label, listOf(hazard.effect, hazard.endsWhen), subject = hazardKeyword(hazard))
+
+    /** A celestial tile kind, away from any board: what it does and what forges it. */
+    fun star(kind: StarKind): InfoCard = InfoCard(kind.label, listOf(kind.effect, "Forged by: ${kind.forgedBy.replaceFirstChar(Char::lowercase)}"), subject = starKeyword(kind))
+
+    fun modern(word: String): InfoCard = InfoCard("Modern word", listOf("$word is from the modern word list. You can turn that list off in Settings, on the title screen."))
 
     fun clear(): InfoCard = InfoCard("Clear", listOf("Puts the whole word back. {Free}."))
 

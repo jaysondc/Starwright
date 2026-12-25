@@ -11,9 +11,10 @@ class CreatureArtTest {
     @Test fun everyRouteAndPhaseHasArt() {
         val assets = File("src/main/assets")
         val rig = CreatureMotion(assets.resolve("enemies.css").readText())
-        val foes = Campaign.battles + Campaign.original.flatMap { it.battles }
+        val foes = Campaign.battles + Campaign.original.flatMap { it.battles } +
+            Tutorial.foe.copy(pattern = TutorialStep.entries.map { it.move }.distinct())
         val portraits = assets.resolve("creatures").listFiles()!!.map { it.nameWithoutExtension }.toSet()
-        assertEquals(229, portraits.size)
+        assertEquals(230, portraits.size)
         assertEquals(foes.map { it.id }.toSet(), portraits)
         val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder()
         val missing = mutableSetOf<String>()

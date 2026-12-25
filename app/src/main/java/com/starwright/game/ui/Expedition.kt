@@ -36,6 +36,12 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
         emblem = { com.starwright.game.ui.art.wren.WrenFigure(Modifier.fillMaxSize().padding(2.dp), headOnly = true) },
         actions = { ChartButton("Pause and decide later", false, Modifier.fillMaxWidth(), vm::pauseBattle) },
     ) {
+        val history by vm.history.collectAsStateWithLifecycle()
+        val news = remember { com.starwright.game.ui.battle.Tips.FORK !in history.heard && !com.starwright.game.ui.battle.Tips.veteran(history) }
+        if (news) {
+            androidx.compose.runtime.LaunchedEffect(Unit) { vm.tipped(com.starwright.game.ui.battle.Tips.FORK) }
+            ChartWell { ChartEyebrow("Your first fork"); ChartText("Every road has one elite: a harder fight you can skip. Your health is full again before each fight, so it only risks your revival stars.") }
+        }
         ChartChoice(
             "Face the elite", "${status?.detour.orEmpty()} Win for extra XP, a guaranteed supply and a Halo if there’s room. Once chosen, it must be beaten before the guardian.",
             Palette.Rose, { drawFourPoint(it) },
@@ -69,7 +75,9 @@ internal fun ExpeditionDialogs(vm: GameViewModel) {
     // The hazards to be ready for, by type: no foe is named, so they show before any is met.
     val threats = remember(visit.area) { chapterThreats(chapter) }
     TentScreen(visit, staff, threats, select = { vm.tent.value = visit.select(it) }, chooseStaff = vm::chooseStaff,
-        close = { vm.tent.value = null }, depart = vm::depart)
+        close = { vm.tent.value = null }, depart = vm::depart,
+        guide = remember { visit.profile.history.heard.let { com.starwright.game.logic.Tutorial.KEY in it && com.starwright.game.ui.battle.Tips.TENT !in it } },
+        guided = { vm.tipped(com.starwright.game.ui.battle.Tips.TENT) })
 }
 
 
