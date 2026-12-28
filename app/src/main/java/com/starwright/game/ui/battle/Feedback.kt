@@ -59,7 +59,7 @@ internal fun BoxScope.BattleFeedback(
     // One bubble at a time: danger first, then the word being spelled, then what just happened.
     val warning = remember(state, aim, stage.busy) { if (stage.busy) null else Warnings.of(state, aim) }
     val words = warning ?: aim?.let { WrenCallouts.preview(state.enemy.id, state.turn, it) } ?: stage.remark
-    if (words != null && stage.scene == null) {
+    if (LocalTileSettings.current.battleBarks && words != null && stage.scene == null) {
         // Wren's own words. A warning turns the bubble rose.
         WrenAside(words, Modifier.align(Alignment.TopStart).graphicsLayer {
             translationX = (heroX - size.width / 2).coerceAtLeast(0f)

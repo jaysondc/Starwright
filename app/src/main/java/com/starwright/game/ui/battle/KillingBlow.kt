@@ -43,7 +43,7 @@ import com.starwright.game.ui.battle.fx.FxAnchors
 import com.starwright.game.ui.theme.Fonts
 import com.starwright.game.ui.theme.Palette
 
-/** The cut-in before a killing blow: Wren's eyes, and [line], what she says over them. */
+/** The cut-in before a killing blow: Wren's eyes, and [line], what she says over them. With no line her eyes fill the middle. */
 data class KillBeat(val line: String = "")
 
 /**
@@ -133,8 +133,9 @@ private fun DrawScope.cutIn(line: String, t: Float, scene: Rect, gfx: Gfx, measu
         speedLines(Rect(0f, cy - h / 2 - slant, w, cy + h / 2 + slant), t * w / 260f, slant, 0.55f, Palette.GoldPale)
         // Her eyes, close: they sit about 73 units over her feet.
         val s = h / 34f
-        val ex = minOf(w * 0.27f, h * 1.1f) + dx + t * 0.004f * density
+        val ex = (if (line.isEmpty()) w / 2 else minOf(w * 0.27f, h * 1.1f)) + dx + t * 0.004f * density
         drawIntoCanvas { c -> WrenRig.draw(gfx.on(c.nativeCanvas), ex, cy + 72f * s, s, loopSource(CLIPS.getValue("cutFocus")), t, 200f, headOnly = true) }
+        if (line.isEmpty()) return@clipPath
         val left = ex + 25f * s
         val room = (w - left - 16.dp.toPx()).toInt().coerceAtLeast(1)
         val style = TextStyle(color = Palette.GoldPale, fontFamily = Fonts.heading, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 29.sp, textAlign = TextAlign.Center)

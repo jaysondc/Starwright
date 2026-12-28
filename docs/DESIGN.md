@@ -702,6 +702,12 @@ play once and are saved as `heard`; replays keep the regular scenes and the endi
 talks. A boss's `cutscene` lines are
 shown only by its drawn cutscene; skipping the dialogue never skips the cutscene.
 
+**Two switches in Settings.** *Story dialogue* (off by default) covers everything told by tapping or captions: entrances, victories, arrivals,
+losses, retreats, retries, a finale's phase lines, the practice sheep's chat and the words over all four cutscenes. Off, title cards and cutscenes
+still play, silently, and one-time scenes still count as seen. `GameViewModel.told` is the gate; Debug's scene viewer ignores it, except for
+cutscene captions. *Battle barks* (on by default) covers Wren's bubble in a fight and her line over a killing blow, whose cut-in then shows only
+her eyes. Move names, intents, tips and lessons are information, so neither switch hides them.
+
 **Wren in battle.** One bubble: a warning, then her thought about the word being spelled, then a reaction. The same tool turns each
 chapter's "Wren in battle" table into `ReactionLines.kt`; a cue it can't match stops it. `Warnings.kt` plays the foe's next turn on a copy
 with the highest rolls to judge danger, and warnings show even when story scenes are skipped. Debug → Story scenes plays any scene without

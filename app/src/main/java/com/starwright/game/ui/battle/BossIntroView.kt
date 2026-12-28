@@ -70,6 +70,7 @@ internal fun BossIntroCard(title: String, enemy: EnemyDef, intro: BossIntro, sho
     val measurer = rememberTextMeasurer()
     val gfx = remember { Gfx() }
     val wren = remember(intro.clip) { WrenRig.ensure(); intro.clip?.let { onceSource(CLIPS.getValue(it), BossIntros.WREN_AT.toFloat()) } }
+    val voiced = LocalTileSettings.current.storyDialogue
     val total = if (short) BossIntros.SHORT_MS else intro.fullMs
     val leave = if (short) BossIntros.SHORT_OUT_MS else BossIntros.OUT_MS
     val hold = (total - leave).toFloat()
@@ -87,7 +88,7 @@ internal fun BossIntroCard(title: String, enemy: EnemyDef, intro: BossIntro, sho
             val live = clock.value + ahead
             val real = leftAt?.let { (hold + clock.value - it).coerceAtMost(total.toFloat()) } ?: live.coerceAtMost(hold)
             val t = if (moving) real else stillAt(real, short, total)
-            IntroFrame(this, t, if (moving) live else t, total, title, enemy, intro, short, creature, idle, measurer, gfx, wren, clock.value).draw()
+            IntroFrame(this, t, if (moving) live else t, total, title, enemy, intro, short, creature, idle, measurer, gfx, wren, clock.value, voiced).draw()
         }
         if (leftAt == null) TapCue(hold.toInt(), Modifier.align(Alignment.BottomCenter))
     }
@@ -104,7 +105,7 @@ internal fun stillAt(t: Float, short: Boolean, total: Int): Float = when {
 private class IntroFrame(
     /** [t] stops while the card holds; [live] runs on, for what Wren is doing. */
     val d: DrawScope, val t: Float, val live: Float, val total: Int, val title: String, val enemy: EnemyDef, val intro: BossIntro, val short: Boolean,
-    val creature: SvgDoc?, val idle: Float, val measurer: TextMeasurer, val gfx: Gfx, val wren: Source?, val now: Float,
+    val creature: SvgDoc?, val idle: Float, val measurer: TextMeasurer, val gfx: Gfx, val wren: Source?, val now: Float, val voiced: Boolean,
 ) {
     val w = d.size.width; val h = d.size.height
     val slant = minOf(w * 0.05f, h * 0.05f)
@@ -125,7 +126,7 @@ private class IntroFrame(
         }
         name()
         if (!short && wren != null) wrenPanel()
-        if (twist == IntroTwist.DARK && !short) shh()
+        if (twist == IntroTwist.DARK && !short && voiced) shh()
     }
 
     /** Draws the boss with SVG point ([px], [py]) at [at], [s] pixels a unit, leaning by [tilt] degrees about its feet. */

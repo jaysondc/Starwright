@@ -53,6 +53,7 @@ import com.starwright.game.ui.art.svg.SvgArt
 import com.starwright.game.ui.art.wren.Gfx
 import com.starwright.game.ui.art.wren.WrenRig
 import com.starwright.game.ui.battle.CastBuzz
+import com.starwright.game.ui.battle.LocalTileSettings
 import com.starwright.game.ui.battle.follow
 import com.starwright.game.ui.battle.rememberBuzzer
 import com.starwright.game.ui.theme.Fonts
@@ -108,7 +109,9 @@ fun CutscenePlayer(scene: Cutscene, onEnd: () -> Unit) = key(scene) {
         end()
     }
     LaunchedEffect(Unit) { buzzer.follow(cut.buzzes, clock) }
-    val cue by remember { derivedStateOf { cut.cueAt(clock.floatValue) } }
+    // Without story dialogue the pictures speak for themselves.
+    val captions = LocalTileSettings.current.storyDialogue
+    val cue by remember(captions) { derivedStateOf { if (captions) cut.cueAt(clock.floatValue) else null } }
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Next") { clock.floatValue = cut.after(clock.floatValue) ?: cut.length },
@@ -119,7 +122,7 @@ fun CutscenePlayer(scene: Cutscene, onEnd: () -> Unit) = key(scene) {
             when (scene) {
                 Cutscene.OPENING -> opening?.invoke(this, t, gfx)
                 Cutscene.CATCH -> CatchFrame(this, t, gfx).draw()
-                Cutscene.THUMB -> ThumbFrame(this, t, gfx, creature).draw()
+                Cutscene.THUMB -> ThumbFrame(this, t, gfx, creature, captions).draw()
                 Cutscene.ENDING -> EndingFrame(this, t, gfx).draw()
             }
         }
