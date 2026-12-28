@@ -41,6 +41,10 @@ data class TileSettings(
     val adaptive: Boolean = true,
     /** Accept the words in `modern.txt` too: memes, slang, tech, games, food. */
     val modernWords: Boolean = true,
+    /** The tap-through dialogue around fights and the captions over cutscenes. Off, the scenes play without words. */
+    val storyDialogue: Boolean = false,
+    /** Wren's bubbles in a fight: warnings, thoughts on a word, reactions, and her line over a killing blow. */
+    val battleBarks: Boolean = true,
 )
 
 internal val LocalTileSettings = compositionLocalOf { TileSettings() }
@@ -74,6 +78,12 @@ internal fun TileSettingsDialog(save: (TileSettings) -> Unit, practice: () -> Un
         }
         Setting("Battle pace", "How long battle text stays up. Tap the battle to skip it.") {
             ChartToggle(BattleSpeed.entries, draft.speed, { it.label }) { draft = draft.copy(speed = it) }
+        }
+        Setting("Story dialogue", "Conversations around fights and words over cutscenes.") {
+            OnOff(draft.storyDialogue) { draft = draft.copy(storyDialogue = it) }
+        }
+        Setting("Battle barks", "Wren's remarks on words and attacks, and her warnings of danger.") {
+            OnOff(draft.battleBarks) { draft = draft.copy(battleBarks = it) }
         }
         val buzzer = rememberBuzzer(on = true)
         Setting("Vibration", "Words, hits and hazards you can feel.") {

@@ -41,7 +41,7 @@ object ThumbCut : Cut(16400f) {
     override val buzzes = listOf(CastBuzz(CHOMP, listOf(Buzz(160, 255), Buzz(120, 120))))
 }
 
-internal class ThumbFrame(d: DrawScope, t: Float, g: Gfx, val eater: SvgDoc?) : CutFrame(d, t, g) {
+internal class ThumbFrame(d: DrawScope, t: Float, g: Gfx, val eater: SvgDoc?, val voiced: Boolean) : CutFrame(d, t, g) {
     private val c = ThumbCut
     /** The constellation. Peach is third from the end. */
     private val stars = listOf(V(28f, 172f), V(78f, 128f), V(128f, 104f), V(184f, 92f), V(238f, 104f), V(286f, 134f), V(330f, 178f))
@@ -159,7 +159,7 @@ internal class ThumbFrame(d: DrawScope, t: Float, g: Gfx, val eater: SvgDoc?) : 
 
     private fun Gfx.yelp() {
         val u = ramp(t, c.YELP + 650, c.YELP + 1300); if (u <= 0f || u >= 1f) return
-        save(); translate(120f, 40f - 16 * u); rotate(-0.2f); alpha *= 1 - u * u; text("ow!", 0f, 0f, 25f, 0xFFC9BCF5.toInt(), WrenFonts.heading, 700, outline = WC.night, outlineWidth = 5f); restore()
+        save(); translate(120f, 40f - 16 * u); rotate(-0.2f); alpha *= 1 - u * u; if (voiced) text("ow!", 0f, 0f, 25f, 0xFFC9BCF5.toInt(), WrenFonts.heading, 700, outline = WC.night, outlineWidth = 5f); restore()
     }
 
     /** Already up, and already cross. */

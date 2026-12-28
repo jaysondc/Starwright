@@ -80,6 +80,23 @@ class CutscenesTest {
         assertNull(playing.afterCutscene().at(said.size).cutscene)
     }
 
+    @Test fun withNothingToSayEveryCutsceneStillPlaysOnceAndLeadsToTheResult() {
+        for (cut in listOf(Cutscene.CATCH, Cutscene.THUMB, Cutscene.ENDING)) {
+            val start = Scene(SceneKind.VICTORY, emptyList()).with(cut, 0)
+            val playing = if (start.cutscene == null) start.at(0) else start
+            assertEquals(cut, playing.cutscene)
+            assertFalse(playing.done || playing.inDialog)
+            assertTrue(playing.afterCutscene().done)
+        }
+        assertTrue(Scene(SceneKind.VICTORY, emptyList()).at(0).done)
+    }
+
+    @Test fun storyIsOffAndBarksAreOnUntilThePlayerSaysOtherwise() {
+        val fresh = com.starwright.game.ui.battle.TileSettings()
+        assertFalse(fresh.storyDialogue)
+        assertTrue(fresh.battleBarks)
+    }
+
     @Test fun linesAfterACutsceneAreStillSaid() {
         val playing = Scene(SceneKind.VICTORY, said).with(Cutscene.THUMB, 2).at(3)
         assertEquals(2, playing.index)
